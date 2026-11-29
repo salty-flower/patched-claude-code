@@ -10498,3 +10498,79 @@ locator_kind = "ast_transform"
   kind = "static"
   name = "2.1.325 excludes predecessor insertion"
   assert_not_contains = "function eN(e){return qp()&&(e===void 0||Ve(e)||Lce(e)&&lZt(e)===null)}"
+
+[[patches]]
+name = "ultracode-capability-max-fallback-2-1-332-darwin"
+lineage = "ultracode-capability-max-fallback"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Retain the model-specific Ultracode max-effort fallback with the current capability helpers. This 2.1.332 variant targets darwin-arm64/chunk-fvcpr3mh.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L152-L167"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Z6"
+    source = "function Z6(e){return iy()&&(e===void 0||Ve(e))}"
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return iy()&&(e===void 0||Ve(e)||EMe(e)&&M5n(e)===null)}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin ultracode uses current max helpers"
+  assert_contains = "function Z6(e){return iy()&&(e===void 0||Ve(e)||EMe(e)&&M5n(e)===null)}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "function rN(e){return qf()&&(e===void 0||Ve(e)||Kce(e)&&CZt(e)===null)}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "function S$(e){return th()&&(e===void 0||Ve(e)||Uge(e)&&Emn(e)===null)}"
+
+[[patches]]
+name = "ultracode-capability-max-fallback-2-1-332-linux"
+lineage = "ultracode-capability-max-fallback"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Retain the model-specific Ultracode max-effort fallback with the current capability helpers. This 2.1.332 variant targets linux-x64/chunk-zqsqk5py.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L152-L167"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "zK"
+    source = "function zK(e){return oy()&&(e===void 0||Be(e))}"
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return oy()&&(e===void 0||Be(e)||fMe(e)&&K5n(e)===null)}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux ultracode uses current max helpers"
+  assert_contains = "function zK(e){return oy()&&(e===void 0||Be(e)||fMe(e)&&K5n(e)===null)}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "function eN(e){return qp()&&(e===void 0||Ve(e)||Lce(e)&&lZt(e)===null)}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "function _U(e){return th()&&(e===void 0||Ve(e)||Oge(e)&&imn(e)===null)}"

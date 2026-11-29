@@ -94,6 +94,7 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
     let carriedEffortValue: EffortValue | null | undefined
     const numericModels = new Set<string>()
     const heldModels = new Set<string>()
+    const organizationRestrictedModels = new Set<string>()
     const normalizeNumeric = (value: EffortValue) => (typeof value === "number" ? "high" : value)
     const normalize = (model: string) =>
       model.trim().toLowerCase() === "sonnet"
@@ -106,7 +107,8 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
       [binding("session owner", /const owner=([\w$]+)\(Symbol\.for/)]: () => owner,
       [binding("model normalization", /slug=([\w$]+)\(modelName\)/)]: normalize,
       [binding("default model", /modelName=model\?\?[^;]*\?\?([\w$]+)\(\)/)]: () => "gpt-5.6-luna",
-      [binding("environment effort", /const configured=([\w$]+)\(\)/)]: () => environmentEffort,
+      [binding("environment effort", /const configured=(?:[\w$]+\(\)\?\.effort\?\?)?([\w$]+)\(\)/)]: () =>
+        environmentEffort,
       [binding("model effort default", /chosen=([\w$]+)\(modelName,carriedEffort\);source="model default"/)]: (
         _model: string,
         carried: EffortValue | null | undefined,
@@ -127,11 +129,17 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
         heldModels.has(normalize(model)) ? "low" : undefined,
       [binding("numeric capability", /let __acc_numeric=([\w$]+)\(e\)!==null/)]: (model: string) =>
         numericModels.has(normalize(model)) ? { numeric: true } : null,
-      [binding("hook normalizer", /\?([\w$]+)\(s\):s;return/)]: normalizeNumeric,
+      [binding("hook normalizer", /\?([\w$]+)\([\w$]+\):[\w$]+;return/)]: normalizeNumeric,
       process: { env: environment },
     }
     if (gte(targetVersion(), "2.1.325")) {
       bindings[binding("native model normalization", /e=([\w$]+)\(e\);let __acc_numeric/)] = normalize
+    }
+    if (gte(targetVersion(), "2.1.332")) {
+      bindings[binding("organization effort", /const configured=([\w$]+)\(\)\?\.effort/)] = () => undefined
+      bindings[binding("organization restriction", /else if\(([\w$]+)\(modelName\)\)\{chosen=[\w$]+\("medium"/)] = (
+        model: string,
+      ) => organizationRestrictedModels.has(normalize(model))
     }
     // Execute both the active replacement and its public wrapper, not a reimplementation.
     const { read, turn } = new Function(
@@ -180,6 +188,13 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
     expect(read("sonnet").value).toBe("high")
     expect(read("sonnet", "clear").value).toBe("max")
     expect(read("gpt-6-astra").value).toBe("low")
+    if (gte(targetVersion(), "2.1.332")) {
+      organizationRestrictedModels.add("gpt-6-astra")
+      expect(read("gpt-6-astra")).toMatchObject({ value: "medium", source: "limited by organization" })
+      expect(turn("gpt-6-astra", "low")).toBe("medium")
+      expect(turn("gpt-6-astra", "low", { hookEffortValue: "high" })).toBe("high")
+      organizationRestrictedModels.clear()
+    }
     const firstSession = owner
     owner = { mainLoopEffortState: () => state }
     expect(read("sonnet").value).toBe("max")

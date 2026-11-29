@@ -1,6 +1,6 @@
 name = "account-email-context"
-target_version = "2.1.325"
-applies_to = ">=2.1.325 <2.1.326"
+target_version = "2.1.332"
+applies_to = ">=2.1.325 <2.1.333"
 
 [[patches]]
 name = "account-email-context-omit"

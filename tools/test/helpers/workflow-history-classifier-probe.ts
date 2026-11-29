@@ -275,6 +275,32 @@ const exportsByVersion = {
       description: "zis",
     },
   },
+  "2.1.332": {
+    "darwin-arm64": {
+      classifier: "chunk-yc52gktf.js",
+      serialize: "qll",
+      user: "Ne",
+      framing: "chunk-8n2r0ts9.js",
+      select: "ffo",
+      history: "upi",
+      task: "iLn",
+      authoring: "chunk-eeastwew.js",
+      reference: "_ci",
+      description: "yci",
+    },
+    "linux-x64": {
+      classifier: "chunk-bqhgd24a.js",
+      serialize: "Fil",
+      user: "Ne",
+      framing: "chunk-tr5vavyy.js",
+      select: "kur",
+      history: "$ui",
+      task: "DLn",
+      authoring: "chunk-3m17hedw.js",
+      reference: "Xli",
+      description: "Jli",
+    },
+  },
 } as const
 
 function nativeFunction<Args extends unknown[], Result>(
@@ -296,7 +322,7 @@ async function main(): Promise<void> {
   const [graphDirectory, version, platform] = process.argv.slice(2)
   if (
     !graphDirectory ||
-    (version !== "2.1.285" && version !== "2.1.289" && version !== "2.1.290" && version !== "2.1.293" && version !== "2.1.296" && version !== "2.1.301" && version !== "2.1.304" && version !== "2.1.310" && version !== "2.1.318" && version !== "2.1.325") ||
+    (version !== "2.1.285" && version !== "2.1.289" && version !== "2.1.290" && version !== "2.1.293" && version !== "2.1.296" && version !== "2.1.301" && version !== "2.1.304" && version !== "2.1.310" && version !== "2.1.318" && version !== "2.1.325" && version !== "2.1.332") ||
     (platform !== "darwin-arm64" && platform !== "linux-x64")
   ) {
     throw new Error("Expected rendered graph directory, supported target version and native platform")

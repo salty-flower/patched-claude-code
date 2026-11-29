@@ -10,7 +10,8 @@ import { renderRunnableBundle } from "./helpers/render-runnable-bundle"
 
 const ROOT = join(import.meta.dir, "..", "..")
 const TARGET_VERSION = targetVersion()
-const targetLabelsThinkingSummaries = ["2.1.304", "2.1.310", "2.1.318", "2.1.325"].includes(TARGET_VERSION)
+const targetLabelsThinkingSummaries = ["2.1.304", "2.1.310", "2.1.318", "2.1.325", "2.1.332"].includes(TARGET_VERSION)
+const targetUses332ThinkingLayout = TARGET_VERSION === "2.1.332"
 const activeThinkingPatches = loadPatchEntriesFromFile(join(ROOT, "patches", "thinking-display.toml")).filter((patch) =>
   patchApplies(patch, TARGET_VERSION),
 )
@@ -394,6 +395,20 @@ test("thinking deltas update the stream handler's live thinking callback", () =>
 })
 
 test("main-screen thinking display uses the same live state as transcript rendering", () => {
+  if (targetUses332ThinkingLayout) {
+    for (const [body, signature, reader, focus, turn, children] of [
+      [patched, "function _9e(m)", "Le", "B", "L", "fe,je,Be,St,et"],
+      [linuxPatched, "function rYe(m)", "He", "H", "B", "ge,We,Be,St,et"],
+    ]) {
+      const owner = getFunctionSourceUntilNextDeclaration(body, signature)
+      const stream = `(${focus}?${turn}:null)?.stream`
+      expect(owner).toContain(`${reader}(${stream},gD)??fs`)
+      expect(owner).toContain(`__acc_streamingThinking=${reader}(${stream},(state)=>state.streamingThinking)`)
+      expect(owner).toContain(`children:[${children},__acc_streamingThinking?.thinking?.trim()`)
+      expect(owner).not.toContain("Fe((V?H:null)?.stream,(state)=>state.streamingThinking)")
+    }
+    return
+  }
   if (TARGET_VERSION === "2.1.325") {
     for (const [body, signature, toolSelector] of [
       [patched, "function AAe(m)", "_D"],
@@ -674,11 +689,11 @@ test("live thinking memo updates its row when only the stream snapshot changes",
     const expectedAllocation = liveThinkingCacheSize(platform)
     expect(Number(allocation[2])).toBe(expectedAllocation)
     const inputs = /children:\[((?:[\w$]+,)+)__acc_streamingThinking/.exec(row[0])
-    const provider = /r\(([\w$]+)\.Provider,\{value:([\w$]+),/.exec(row[0])
+    const provider = /([\w$]+)\(([\w$]+)\.Provider,\{value:([\w$]+),/.exec(row[0])
     if (!inputs || !provider) throw new Error("Missing live row inputs")
     const nativeInputs = inputs[1].slice(0, -1).split(",")
     expect(nativeInputs.length).toBe(
-      ["2.1.318", "2.1.325"].includes(TARGET_VERSION) ? 5 : TARGET_VERSION === "2.1.310" ? 4 : 3,
+      ["2.1.318", "2.1.325", "2.1.332"].includes(TARGET_VERSION) ? 5 : TARGET_VERSION === "2.1.310" ? 4 : 3,
     )
     type Element = { children?: unknown[] | string }
     const jsx = (_type: unknown, props: Element) => props
@@ -686,9 +701,9 @@ test("live thinking memo updates its row when only the stream snapshot changes",
       allocation[1],
       "__acc_streamingThinking",
       ...nativeInputs,
+      provider[3],
       provider[2],
       provider[1],
-      "r",
       "e",
       "n",
       row[0],
@@ -1065,7 +1080,12 @@ test("live thinking is cleared before the next streamed content block", () => {
 test("completed summaries preserve native narration and render every nonblank body", () => {
   if (!targetLabelsThinkingSummaries) return
   const fixtures =
-    TARGET_VERSION === "2.1.325"
+    targetUses332ThinkingLayout
+      ? [
+          [patched, "darwin-arm64", "chunk-rknre3pa.js", "Cy", "unusedRendererSentinel", "jc", "$Zn", "if(!N&&!b){return null}", "JOi(ze)||Ze!==void 0"],
+          [linuxPatched, "linux-x64", "chunk-bjbzb3zh.js", "vy", "unusedRendererSentinel", "Uc", "QQn", "if(!N&&!b){return null}", "sxi(ze)||Ze!==void 0"],
+        ]
+      : TARGET_VERSION === "2.1.325"
       ? [
           [
             patched,
@@ -1166,7 +1186,9 @@ test("completed summaries preserve native narration and render every nonblank bo
             ]
   for (const [body, platform, chunk, unwrap, sentinel, markdown, glyph, gate, boundary] of fixtures) {
     const narration =
-      TARGET_VERSION === "2.1.325"
+      targetUses332ThinkingLayout
+        ? "zd"
+        : TARGET_VERSION === "2.1.325"
         ? "td"
         : TARGET_VERSION === "2.1.318"
           ? platform === "darwin-arm64"
@@ -1178,7 +1200,9 @@ test("completed summaries preserve native narration and render every nonblank bo
               : "ci"
             : "li"
     const rendererName =
-      TARGET_VERSION === "2.1.325"
+      targetUses332ThinkingLayout
+        ? platform === "darwin-arm64" ? "Ar" : "Ir"
+        : TARGET_VERSION === "2.1.325"
         ? platform === "darwin-arm64"
           ? "fr"
           : "gr"
@@ -1190,7 +1214,9 @@ test("completed summaries preserve native narration and render every nonblank bo
             ? "Ds"
             : "Bs"
     const continuation =
-      TARGET_VERSION === "2.1.325"
+      targetUses332ThinkingLayout
+        ? "Jn"
+        : TARGET_VERSION === "2.1.325"
         ? platform === "darwin-arm64"
           ? "Cn"
           : "An"
@@ -1202,25 +1228,31 @@ test("completed summaries preserve native narration and render every nonblank bo
               : "vn"
             : "yn"
     const native = readFileSync(join(ROOT, "staging", TARGET_VERSION, "graph", platform, chunk), "utf8")
-    expect(getFunctionSourceUntilNextDeclaration(body, `function ${narration}(m)`)).toBe(
-      getFunctionSourceUntilNextDeclaration(native, `function ${narration}(m)`),
+    const componentParam = targetUses332ThinkingLayout ? "d" : "m"
+    expect(getFunctionSourceUntilNextDeclaration(body, `function ${narration}(${componentParam})`)).toBe(
+      getFunctionSourceUntilNextDeclaration(native, `function ${narration}(${componentParam})`),
     )
     const thinkingCase = body.slice(body.indexOf('case"thinking":{if('))
     const completed = thinkingCase.slice(0, thinkingCase.indexOf('case"server_tool_use"'))
     expect(completed).not.toContain(gate)
-    expect(completed).toContain("if(!d.thinking.trim()){return null}")
-    expect(completed.indexOf("param:d,model:")).toBeLessThan(completed.indexOf("if(!d.thinking.trim())"))
+    const thinkingParam = targetUses332ThinkingLayout ? (platform === "darwin-arm64" ? "a" : "l") : "d"
+    expect(completed).toContain(`if(!${thinkingParam}.thinking.trim()){return null}`)
+    expect(completed.indexOf(`param:${thinkingParam},model:`)).toBeLessThan(
+      completed.indexOf(`if(!${thinkingParam}.thinking.trim())`),
+    )
     expect(body).toContain(`${boundary})`)
     expect(body).not.toContain(`${boundary}&&`)
 
-    const rendererRegion = getFunctionSourceUntilNextDeclaration(body, `function ${rendererName}(m)`)
+    const rendererRegion = getFunctionSourceUntilNextDeclaration(body, `function ${rendererName}(${componentParam})`)
     const rendererAst = parseSync("thinking-renderer.js", rendererRegion, { sourceType: "module" })
     expect(rendererAst.errors).toEqual([])
     const rendererNode = rendererAst.program.body[0]
     expect(rendererNode.type).toBe("FunctionDeclaration")
     const rendererSource = rendererRegion.slice(rendererNode.start, rendererNode.end)
     expect(rendererSource).toContain(
-      TARGET_VERSION === "2.1.325"
+      targetUses332ThinkingLayout
+        ? "let Z=!0;"
+        : TARGET_VERSION === "2.1.325"
         ? "let Q=!0;"
         : TARGET_VERSION === "2.1.318"
           ? "let ee=!0;"
@@ -1231,7 +1263,9 @@ test("completed summaries preserve native narration and render every nonblank bo
     const empty = Symbol("empty memo")
     const jsx = (type: string, props: Record<string, unknown>) => ({ type, ...props })
     const renderer = new Function(
-      TARGET_VERSION === "2.1.325"
+      targetUses332ThinkingLayout
+        ? "k"
+        : TARGET_VERSION === "2.1.325"
         ? platform === "darwin-arm64"
           ? "E"
           : "v"
@@ -1245,11 +1279,11 @@ test("completed summaries preserve native narration and render every nonblank bo
       sentinel,
       "e",
       "r",
-      "s",
+      targetUses332ThinkingLayout ? "g" : "s",
       "n",
       markdown,
       glyph,
-      "B",
+      targetUses332ThinkingLayout ? (platform === "darwin-arm64" ? "Li" : "Hi") : "B",
       `${rendererSource};return ${rendererName};`,
     )(
       (size: number) => Array<unknown>(size).fill(empty),

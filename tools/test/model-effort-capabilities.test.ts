@@ -99,8 +99,11 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
     const options = binding("request options", /\$\{([\w$]+)\.model\}/)
     const resolved = binding("resolved model", /,([\w$]+)!==[\w$]+\.model/)
     const latched: string[] = []
+    const requestOptions = { model: "alias", leavesEffortSupportAlone: false }
+    let organizationEffort: string | undefined
+    let scopedClears = 0
     const native: Record<string, unknown> = {
-      [options]: { model: "alias" },
+      [options]: requestOptions,
       [resolved]: "resolved-model",
       [binding("unsupported error classifier", /if\(!([\w$]+)\(/)]: (error: string) => error === "unsupported",
       [binding("unsupported model latch", /([\w$]+)\([\w$]+\.model\),/)]: (model: string) => latched.push(model),
@@ -117,6 +120,17 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
         level: typeof content === "string" ? level : content.error,
       }),
       [captureIdentifier(drain.original, "pending upstream warning", /if\(([\w$]+)!==void 0\)/)]: undefined,
+    }
+    const organizationSetting = callback.match(/if\(([\w$]+)\(\)\?\.effort!==void 0\)return null;/)?.[1]
+    if (organizationSetting) native[organizationSetting] = () => ({ effort: organizationEffort })
+    const scopedRetry = callback.match(/if\([\w$]+\.leavesEffortSupportAlone\)([\w$]+)\(([\w$]+),[\w$]+\);/)
+    if (scopedRetry?.[1] && scopedRetry[2]) {
+      const requestEffortState = Symbol("request-effort-state")
+      native[scopedRetry[2]] = requestEffortState
+      native[scopedRetry[1]] = (state: unknown) => {
+        expect(state).toBe(requestEffortState)
+        scopedClears++
+      }
     }
     const organizationRecovery = callback.match(/if\(![\w$]+\([\w$]+\)\)return ([\w$]+)\([\w$]+\);/)?.[1]
     if (organizationRecovery) {
@@ -139,6 +153,13 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
       expect(latched).toEqual([])
       expect([...run.drain()]).toEqual([])
     }
+    if (organizationSetting) {
+      organizationEffort = "high"
+      expect(run.retry("unsupported")).toBeNull()
+      expect(latched).toEqual([])
+      expect([...run.drain()]).toEqual([])
+      organizationEffort = undefined
+    }
     expect(run.retry("unsupported")).toBe("retry:effort-unsupported")
     expect(latched).toEqual(["alias", "resolved-model"])
     const messages = [...run.drain()]
@@ -148,5 +169,18 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
       "Model alias rejected the effort parameter. Retrying without effort; the backend default is unknown. Effort stays disabled for this model in this session.",
     )
     expect([...run.drain()]).toEqual([])
+    if (scopedRetry) {
+      requestOptions.leavesEffortSupportAlone = true
+      expect(run.retry("unsupported")).toBe("retry:effort-unsupported")
+      expect(latched).toEqual(["alias", "resolved-model"])
+      expect(scopedClears).toBe(1)
+      expect([...run.drain()]).toEqual([
+        {
+          text: "Model alias rejected the effort parameter. Retrying without effort; the backend default is unknown. Other requests to this model keep their effort setting.",
+          level: "warning",
+        },
+      ])
+      expect([...run.drain()]).toEqual([])
+    }
   }, 20_000)
 }

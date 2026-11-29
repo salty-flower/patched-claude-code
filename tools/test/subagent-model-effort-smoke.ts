@@ -123,6 +123,26 @@ function hasToolResult(body: unknown): boolean {
   })
 }
 
+function hasUserPrompt(body: unknown, expected: string): boolean {
+  const messages = record(body)?.messages
+  return (
+    Array.isArray(messages) &&
+    messages.some((input: unknown) => {
+      const message = record(input)
+      if (message?.role !== "user") return false
+      const content = message.content
+      return (
+        content === expected ||
+        (Array.isArray(content) &&
+          content.some((input: unknown) => {
+            const block = record(input)
+            return block?.type === "text" && block.text === expected
+          }))
+      )
+    })
+  )
+}
+
 function agentTool(body: unknown): JsonRecord {
   const tools = record(body)?.tools
   if (!Array.isArray(tools)) throw new Error("main request has no tools array")
@@ -189,8 +209,9 @@ async function main(): Promise<number> {
     const responder = (request: ClaudeApiRequest): Response => {
       if (request.path.endsWith("/messages/count_tokens")) return Response.json({ input_tokens: 1 })
       if (hasToolResult(request.jsonBody)) return messageResponse(request.jsonBody, "subagent override complete")
-      if (request.rawBody.includes(WORKER_MARKER)) return messageResponse(request.jsonBody, "worker override received")
-      if (request.rawBody.includes(MAIN_MARKER)) {
+      if (hasUserPrompt(request.jsonBody, WORKER_MARKER))
+        return messageResponse(request.jsonBody, "worker override received")
+      if (hasUserPrompt(request.jsonBody, MAIN_MARKER)) {
         const content = [
           {
             type: "tool_use",
@@ -280,11 +301,11 @@ async function main(): Promise<number> {
     }
 
     const messageRequests = stub.requests.filter((request) => request.path.endsWith("/messages"))
-    const mainRequest = messageRequests.find((request) => request.rawBody.includes(MAIN_MARKER))
+    const mainRequest = messageRequests.find((request) => hasUserPrompt(request.jsonBody, MAIN_MARKER))
     if (!mainRequest) throw new Error("main request did not reach the local API stub")
     assertAgentTool(agentTool(mainRequest.jsonBody))
 
-    const workerRequest = messageRequests.find((request) => request.rawBody.includes(WORKER_MARKER))
+    const workerRequest = messageRequests.find((request) => hasUserPrompt(request.jsonBody, WORKER_MARKER))
     if (!workerRequest) throw new Error("subagent request did not reach the local API stub")
     const workerBody = record(workerRequest.jsonBody)
     const outputConfig = record(workerBody?.output_config)

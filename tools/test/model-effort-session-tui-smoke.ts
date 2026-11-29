@@ -275,7 +275,7 @@ async function session(
     // Darwin script can split a frame after its heading. Sending Down before
     // the rows arrive moves the already-focused Luna row to Default.
     await waitFor(
-      () => selected() !== "" && /Enter to set as default[^\n]*Esc to cancel/.test(pickerText()),
+      () => selected() !== "" && /Enter to (?:set as default|save)[^\n]*Esc to cancel/.test(pickerText()),
       "picker rows and keyboard footer did not render",
     )
     for (let count = 0; !selected().includes("Luna effort test") && count < 20; count++) {
@@ -487,7 +487,9 @@ async function main(): Promise<number> {
     if (options.pickerDebugOnly) {
       await session(bundle, stub, home, options.timeoutSeconds, undefined, async (ui) => {
         await ui.command("/model fable", /Set model/)
-        await ui.rendered(/Current model runs with medium effort \(environment default for gpt-6-astra\)/)
+        await ui.rendered(
+          /(?:Current model runs|gpt-6-astra) with medium effort \(environment default for gpt-6-astra\)/,
+        )
         ui.snapshot("after switching to Fable")
         await ui.request(ASTRA, "medium")
         await ui.command("/effort low", /Effective effort for gpt-6-astra: low \(this session\)\./)

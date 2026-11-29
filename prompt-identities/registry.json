@@ -5377,7 +5377,448 @@
       "role": "system",
       "catalogPath": "entries/auxiliary/system/prompt-000768.md",
       "introducedIn": "2.1.325"
+    },
+    {
+      "lineageId": "prompt-000769",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000769.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000770",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000770.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000771",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000771.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000772",
+      "family": "title",
+      "role": "system",
+      "catalogPath": "entries/title/system/prompt-000772.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000773",
+      "family": "title",
+      "role": "system",
+      "catalogPath": "entries/title/system/prompt-000773.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000774",
+      "family": "tool-description",
+      "role": "tool",
+      "catalogPath": "entries/tool-description/tool/prompt-000774.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000775",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000775.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000776",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000776.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000777",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000777.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000778",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000778.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000779",
+      "family": "permission-security",
+      "role": "unknown",
+      "catalogPath": "entries/permission-security/unknown/prompt-000779.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000780",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000780.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000781",
+      "family": "hook",
+      "role": "user",
+      "catalogPath": "entries/hook/user/prompt-000781.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000782",
+      "family": "tool-description",
+      "role": "tool",
+      "catalogPath": "entries/tool-description/tool/prompt-000782.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000783",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000783.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000784",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000784.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000785",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000785.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000786",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000786.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000787",
+      "family": "tool-description",
+      "role": "tool",
+      "catalogPath": "entries/tool-description/tool/prompt-000787.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000788",
+      "family": "tool-description",
+      "role": "tool",
+      "catalogPath": "entries/tool-description/tool/prompt-000788.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000789",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000789.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000790",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000790.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000791",
+      "family": "memory",
+      "role": "unknown",
+      "catalogPath": "entries/memory/unknown/prompt-000791.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000792",
+      "family": "agent",
+      "role": "system",
+      "catalogPath": "entries/agent/system/prompt-000792.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000793",
+      "family": "permission-security",
+      "role": "unknown",
+      "catalogPath": "entries/permission-security/unknown/prompt-000793.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000794",
+      "family": "auxiliary",
+      "role": "user",
+      "catalogPath": "entries/auxiliary/user/prompt-000794.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000795",
+      "family": "tool-description",
+      "role": "tool",
+      "catalogPath": "entries/tool-description/tool/prompt-000795.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000796",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000796.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000797",
+      "family": "agent",
+      "role": "system",
+      "catalogPath": "entries/agent/system/prompt-000797.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000798",
+      "family": "agent",
+      "role": "unknown",
+      "catalogPath": "entries/agent/unknown/prompt-000798.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000799",
+      "family": "agent",
+      "role": "system",
+      "catalogPath": "entries/agent/system/prompt-000799.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000800",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000800.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000801",
+      "family": "permission-security",
+      "role": "system",
+      "catalogPath": "entries/permission-security/system/prompt-000801.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000802",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000802.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000803",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000803.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000804",
+      "family": "permission-security",
+      "role": "unknown",
+      "catalogPath": "entries/permission-security/unknown/prompt-000804.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000805",
+      "family": "auxiliary",
+      "role": "user",
+      "catalogPath": "entries/auxiliary/user/prompt-000805.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000806",
+      "family": "auxiliary",
+      "role": "user",
+      "catalogPath": "entries/auxiliary/user/prompt-000806.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000807",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000807.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000808",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000808.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000809",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000809.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000810",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000810.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000811",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000811.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000812",
+      "family": "tool-description",
+      "role": "tool",
+      "catalogPath": "entries/tool-description/tool/prompt-000812.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000813",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000813.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000814",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000814.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000815",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000815.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000816",
+      "family": "tool-description",
+      "role": "tool",
+      "catalogPath": "entries/tool-description/tool/prompt-000816.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000817",
+      "family": "compact",
+      "role": "system",
+      "catalogPath": "entries/compact/system/prompt-000817.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000818",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000818.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000819",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000819.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000820",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000820.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000821",
+      "family": "hook",
+      "role": "unknown",
+      "catalogPath": "entries/hook/unknown/prompt-000821.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000822",
+      "family": "auxiliary",
+      "role": "user",
+      "catalogPath": "entries/auxiliary/user/prompt-000822.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000823",
+      "family": "hook",
+      "role": "system",
+      "catalogPath": "entries/hook/system/prompt-000823.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000824",
+      "family": "memory",
+      "role": "unknown",
+      "catalogPath": "entries/memory/unknown/prompt-000824.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000825",
+      "family": "auxiliary",
+      "role": "user",
+      "catalogPath": "entries/auxiliary/user/prompt-000825.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000826",
+      "family": "auxiliary",
+      "role": "user",
+      "catalogPath": "entries/auxiliary/user/prompt-000826.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000827",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000827.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000828",
+      "family": "permission-security",
+      "role": "system",
+      "catalogPath": "entries/permission-security/system/prompt-000828.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000829",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000829.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000830",
+      "family": "auxiliary",
+      "role": "system",
+      "catalogPath": "entries/auxiliary/system/prompt-000830.md",
+      "introducedIn": "2.1.332"
+    },
+    {
+      "lineageId": "prompt-000831",
+      "family": "auxiliary",
+      "role": "unknown",
+      "catalogPath": "entries/auxiliary/unknown/prompt-000831.md",
+      "introducedIn": "2.1.332"
     }
   ],
-  "registrySha256": "sha256-5v/9/mQoOlmDLsBNUlQUocTNqwqoIZzw3me4jU5ZoTA="
+  "registrySha256": "sha256-2USOOalWSz+HQwaO3LR7fXFqFEDzGHrPAPHozzyOfvM="
 }

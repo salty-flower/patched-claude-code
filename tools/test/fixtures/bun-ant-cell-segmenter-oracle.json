@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "source": {
-    "upstreamVersion": "2.1.325",
+    "upstreamVersion": "2.1.332",
     "platform": "linux-x64",
-    "bunVersion": "1.4.4",
-    "nativeBinarySha256": "0dc4f4a9a165fc60746d7ae8489712e5fc352f1e7ad4eb22e7141bd0812eb0cf",
+    "bunVersion": "1.4.6",
+    "nativeBinarySha256": "a2df1f41bb00250992926420d0063f89b127cb81abdd284dbefb80c50ff1d026",
     "captureTool": "tools/debug/capture-bun-ant-cell-segmenter.ts"
   },
   "introspection": {
@@ -41,10 +41,13 @@
       "releasePowerAssertion",
       "windowsProcessCreationTime",
       "windowsProcessList",
+      "windowsPolicyValue",
       "CellSegmenter",
       "posixFsAt",
       "withThreadWorkingDirectory",
-      "isVmContextGlobal"
+      "isVmContextGlobal",
+      "disableCrashReportUpload",
+      "enableCrashReportUpload"
     ],
     "constructorLength": 0,
     "prototypeNames": [

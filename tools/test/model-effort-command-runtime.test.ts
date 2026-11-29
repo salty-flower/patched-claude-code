@@ -224,7 +224,7 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
     const status = captureIdentifier(
       native,
       "current-status component",
-      /o==="current"\|\|o==="status"\)return e\(([\w$]+),/,
+      /[\w$]+==="current"\|\|[\w$]+==="status"\)return e\(([\w$]+),/,
     )
     const guarded = patchedFunction(native, guard).patched
     const memo = captureIdentifier(guarded, "slider memo allocator", /\{let [\w$]+=([\w$]+)\(4\);/)

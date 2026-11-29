@@ -901,3 +901,117 @@ path = "arguments.2.body.callee"
   kind = "static"
   name = "325 replaces the current native descriptor callback"
   assert_not_contains = "hooksModule:RU(import.meta.dir,S,()=>fe()),userConfig:H"
+
+[[patches]]
+name = "agents-md-native-hook-host-path-2-1-332-darwin-arm64"
+lineage = "agents-md-native-hook-host-path"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Expose the native AGENTS.md hook descriptor in 2.1.332 darwin-arm64. The registration object in chunk-66sns9fp.js supplies module S and scan factory fe through $W, with userConfig V. Capture the native module and scan factory directly for the extracted host. Keep the easel descriptor on its own registration path. Remove when the extracted host handles this descriptor natively."
+rationale_ref = "reference/v2.1.88/sources/src/utils/plugins/loadPluginHooks.ts#L123-L148"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.module]
+kind = "identifier"
+path = "arguments.1"
+
+  [patches.ast.captures.module.select]
+  node = "CallExpression"
+  source_regex = "^[$\\w]+\\(import\\.meta\\.dir,"
+
+[patches.ast.captures.scan]
+kind = "identifier"
+path = "arguments.2.body.callee"
+
+  [patches.ast.captures.scan.select]
+  node = "CallExpression"
+  source_regex = "^[$\\w]+\\(import\\.meta\\.dir,"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "hooksModule"
+    source_regex = "userConfig:[A-Za-z_$][A-Za-z0-9_$]*\\}$"
+    strings = [ "userConfig:", "import.meta.dir" ]
+
+  [patches.transform]
+  op = "set_object_property"
+  property = "hooksModule"
+  value = "{module:%%CAPTURE:module%%,scan:%%CAPTURE:scan%%().scan,files:{}}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Uses the current hook module, scan callback, and user config"
+  assert_contains = "hooksModule:{module:S,scan:fe().scan,files:{}},userConfig:V"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Does not retain the predecessor insertion"
+  assert_not_contains = "hooksModule:{module:S,scan:fe().scan,files:{}},userConfig:H"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Replaces the current native callback descriptor"
+  assert_not_contains = "hooksModule:$W(import.meta.dir,S,()=>fe()),userConfig:V"
+
+[[patches]]
+name = "agents-md-native-hook-host-path-2-1-332-linux-x64"
+lineage = "agents-md-native-hook-host-path"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Expose the native AGENTS.md hook descriptor in 2.1.332 linux-x64. The registration object in chunk-8xes7vmd.js supplies module S and scan factory fe through Ij, with userConfig V. Capture the native module and scan factory directly for the extracted host. Keep the easel descriptor on its own registration path. Remove when the extracted host handles this descriptor natively."
+rationale_ref = "reference/v2.1.88/sources/src/utils/plugins/loadPluginHooks.ts#L123-L148"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.module]
+kind = "identifier"
+path = "arguments.1"
+
+  [patches.ast.captures.module.select]
+  node = "CallExpression"
+  source_regex = "^[$\\w]+\\(import\\.meta\\.dir,"
+
+[patches.ast.captures.scan]
+kind = "identifier"
+path = "arguments.2.body.callee"
+
+  [patches.ast.captures.scan.select]
+  node = "CallExpression"
+  source_regex = "^[$\\w]+\\(import\\.meta\\.dir,"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "hooksModule"
+    source_regex = "userConfig:[A-Za-z_$][A-Za-z0-9_$]*\\}$"
+    strings = [ "userConfig:", "import.meta.dir" ]
+
+  [patches.transform]
+  op = "set_object_property"
+  property = "hooksModule"
+  value = "{module:%%CAPTURE:module%%,scan:%%CAPTURE:scan%%().scan,files:{}}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Uses the current hook module, scan callback, and user config"
+  assert_contains = "hooksModule:{module:S,scan:fe().scan,files:{}},userConfig:V"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Does not retain the predecessor insertion"
+  assert_not_contains = "hooksModule:{module:S,scan:fe().scan,files:{}},userConfig:H"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Replaces the current native callback descriptor"
+  assert_not_contains = "hooksModule:Ij(import.meta.dir,S,()=>fe()),userConfig:V"

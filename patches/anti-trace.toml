@@ -1,5 +1,5 @@
 name = "anti-trace"
-target_version = "2.1.325"
+target_version = "2.1.332"
 applies_to = ">=2.1.197 <2.1.198"
 
 rationale = """
@@ -7390,3 +7390,650 @@ expected_matches = 1
   kind = "static"
   name = "325 excludes predecessor WebSearch served lookup requires local opt-in"
   assert_not_contains = '?an("tengu_sleepy_shore",null):null'
+
+[[patches]]
+name = "require-explicit-assistant-response-otel-2-1-332-darwin"
+lineage = "require-explicit-assistant-response-otel"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Keep assistant-response telemetry independent from prompt logging. In 2.1.332 darwin-arm64, LNo falls back to OTEL_LOG_USER_PROMPTS through the same parsed env namespace s. Require explicit response opt-in and remove this variant when upstream removes the fallback.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/events.ts#L13-L19"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.env]
+kind = "identifier"
+path = "body.body.0.argument.left.object"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 1
+    strings = [ "OTEL_LOG_ASSISTANT_RESPONSES", "OTEL_LOG_USER_PROMPTS" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return %%CAPTURE:env%%.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 assistant telemetry requires explicit opt-in"
+  assert_contains = "function LNo(){return s.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+  assert_not_contains = "OTEL_LOG_ASSISTANT_RESPONSES??s.OTEL_LOG_USER_PROMPTS"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 assistant-response opt-in helper"
+  assert_not_contains = "function xGs(){return a.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects stale 310 patched symbol"
+  assert_not_contains = "function _Js(){return s.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 assistant telemetry requires explicit opt-in"
+  assert_not_contains = "function FKs(){return i.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+[[patches]]
+name = "disable-raw-api-request-body-otel-2-1-332-darwin"
+lineage = "disable-raw-api-body-otel"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Disable raw API request-body telemetry in 2.1.332 darwin-arm64/chunk-yc52gktf.js. The request writer still calls eRt before serializing; the response writer has its own entry. Remove when upstream deletes the raw capture path.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 1
+    strings = [ ".mode!==\"disabled\"" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 raw request gate is disabled"
+  assert_contains = "function eRt(){return!1}"
+  assert_not_contains = 'function eRt(){return Hvt().mode!=="disabled"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 request capture still uses the disabled gate"
+  assert_contains = "if(!eRt())return;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 request-body gate declaration"
+  assert_not_contains = "function jdr(){return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 request-body gate call"
+  assert_not_contains = "if(!jdr())return;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects stale 310 patched symbol"
+  assert_not_contains = "function Dgr(){return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 raw request gate is disabled"
+  assert_not_contains = "function yZr(){return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 request capture still uses the disabled gate"
+  assert_not_contains = "if(!yZr())return;"
+
+[[patches]]
+name = "disable-raw-api-response-body-otel-2-1-332-darwin"
+lineage = "disable-raw-api-body-otel"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Disable raw API response-body telemetry in 2.1.332 darwin-arm64/chunk-yc52gktf.js. The independent writer z8n reads capture mode directly and would otherwise emit response bodies. Remove when upstream deletes the raw capture path.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 4
+    strings = [ "api_response_body", "response_file", ".mode===\"disabled\"" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 raw response helper returns before serialization"
+  assert_contains = "function z8n(e,n){return}"
+  assert_not_contains = '"api_response_body"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 response-body logger"
+  assert_not_contains = "function jcn(e,n){return}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects stale 310 patched symbol"
+  assert_not_contains = "function hhn(e,n){return}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 raw response helper returns before serialization"
+  assert_not_contains = "function SBn(e,n){return}"
+
+[[patches]]
+name = "require-local-opt-in-for-served-tool-text-web-search-2-1-332-darwin"
+lineage = "require-local-opt-in-for-served-tool-text"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Keep served WebSearch mode_description, system_hint and web_search_addendum behind explicit local opt-in. The 2.1.332 darwin-arm64 branch in chunk-vftxzec0.js preserves the local fast-argument override in s, with zt reading the served fallback. Remove when upstream removes these served values or gates them locally.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/tools/WebSearchTool/prompt.ts#L5-L33"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    direct_string_literal = "tengu_sleepy_shore"
+    parent_node = "ConditionalExpression"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '["1","true","yes","on"].includes(String(process.env.CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT??"").toLowerCase().trim())?%%EXPR%%:null'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 WebSearch served lookup requires local opt-in"
+  assert_contains = '?zt("tengu_sleepy_shore",null):null'
+  assert_not_contains = '{enabled:s.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:zt("tengu_sleepy_shore",null)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 preserves local WebSearch fast argument"
+  assert_contains = "s.CLAUDE_CODE_WEB_SEARCH_FAST_ARG!==void 0?{enabled:s.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 served WebSearch lookup"
+  assert_not_contains = '?ir("tengu_sleepy_shore",null):null'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects stale 310 patched symbol"
+  assert_not_contains = '?Wn("tengu_sleepy_shore",null):null'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 WebSearch served lookup requires local opt-in"
+  assert_not_contains = '?Jt("tengu_sleepy_shore",null):null'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 preserves local WebSearch fast argument"
+  assert_not_contains = "i.CLAUDE_CODE_WEB_SEARCH_FAST_ARG!==void 0?{enabled:i.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:"
+
+[[patches]]
+name = "neutralize-project-thread-author-marker-2-1-332-darwin"
+lineage = "neutralize-project-thread-author-marker"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Keep the project-thread author label generic. In 2.1.332 darwin-arm64/chunk-2zc6eam9.js, formatter M derives the label from author_kind and appends author_id when xe matches. Reply and coordinator relay instructions call M. Remove when upstream stops placing account markers in context.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/messages.ts#L1615-L1636"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "M"
+    body_statement_count = 2
+    strings = [
+  "author_kind",
+  "author_id",
+  "the project owner",
+  "a member of the project"
+]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = '{return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 project marker uses neutral formatter"
+  assert_contains = 'function M(e){return"the user"}'
+  assert_not_contains = "function M(e){let t=e.author_kind==="
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 returned timeline uses neutral formatter"
+  assert_contains = "by ${M(e)}, returned by"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 relayed timeline uses neutral formatter"
+  assert_contains = "by ${M(e)}, relayed by the coordinator session"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 author label helper"
+  assert_not_contains = 'function v(e){return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 author label in returned results"
+  assert_not_contains = "by ${v(e)}, returned by"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 author label in coordinator relay"
+  assert_not_contains = "by ${v(e)}, relayed by the coordinator session"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects stale 310 author formatter"
+  assert_not_contains = 'function S(e){return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 project marker uses neutral formatter"
+  assert_not_contains = 'function C(e){return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 returned timeline uses neutral formatter"
+  assert_not_contains = "by ${C(e)}, returned by"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 relayed timeline uses neutral formatter"
+  assert_not_contains = "by ${C(e)}, relayed by the coordinator session"
+
+[[patches]]
+name = "neutralize-project-thread-author-marker-2-1-332-linux"
+lineage = "neutralize-project-thread-author-marker"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = """
+Keep the project-thread author label generic. In 2.1.332 linux-x64/chunk-9mjntb2s.js, formatter M derives the label from author_kind and appends author_id when xe matches. Reply and coordinator relay instructions call M. Remove when upstream stops placing account markers in context.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/messages.ts#L1615-L1636"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "M"
+    body_statement_count = 2
+    strings = [
+  "author_kind",
+  "author_id",
+  "the project owner",
+  "a member of the project"
+]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = '{return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 project marker uses neutral formatter"
+  assert_contains = 'function M(e){return"the user"}'
+  assert_not_contains = "function M(e){let t=e.author_kind==="
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 returned timeline uses neutral formatter"
+  assert_contains = "by ${M(e)}, returned by"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 relayed timeline uses neutral formatter"
+  assert_contains = "by ${M(e)}, relayed by the coordinator session"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 author label helper"
+  assert_not_contains = 'function v(e){return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 author label in returned results"
+  assert_not_contains = "by ${v(e)}, returned by"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 author label in coordinator relay"
+  assert_not_contains = "by ${v(e)}, relayed by the coordinator session"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects stale 310 author formatter"
+  assert_not_contains = 'function S(e){return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 project marker uses neutral formatter"
+  assert_not_contains = 'function P(e){return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 returned timeline uses neutral formatter"
+  assert_not_contains = "by ${P(e)}, returned by"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 relayed timeline uses neutral formatter"
+  assert_not_contains = "by ${P(e)}, relayed by the coordinator session"
+
+[[patches]]
+name = "require-explicit-assistant-response-otel-2-1-332-linux"
+lineage = "require-explicit-assistant-response-otel"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = """
+Keep assistant-response telemetry independent from prompt logging. In 2.1.332 linux-x64, WHr falls back to OTEL_LOG_USER_PROMPTS through the same parsed env namespace s. Require explicit response opt-in and remove this variant when upstream removes the fallback.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/events.ts#L13-L19"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.env]
+kind = "identifier"
+path = "body.body.0.argument.left.object"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 1
+    strings = [ "OTEL_LOG_ASSISTANT_RESPONSES", "OTEL_LOG_USER_PROMPTS" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return %%CAPTURE:env%%.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 assistant telemetry requires explicit opt-in"
+  assert_contains = "function WHr(){return s.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+  assert_not_contains = "OTEL_LOG_ASSISTANT_RESPONSES??s.OTEL_LOG_USER_PROMPTS"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 assistant-response opt-in helper"
+  assert_not_contains = "function _Ws(){return a.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects stale 310 patched symbol"
+  assert_not_contains = "function DJs(){return s.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 assistant telemetry requires explicit opt-in"
+  assert_not_contains = "function s3s(){return i.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+[[patches]]
+name = "disable-raw-api-request-body-otel-2-1-332-linux"
+lineage = "disable-raw-api-body-otel"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = """
+Disable raw API request-body telemetry in 2.1.332 linux-x64/chunk-bqhgd24a.js. The request writer still calls NRt before serializing; the response writer has its own entry. Remove when upstream deletes the raw capture path.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 1
+    strings = [ ".mode!==\"disabled\"" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 raw request gate is disabled"
+  assert_contains = "function NRt(){return!1}"
+  assert_not_contains = 'function NRt(){return LRt().mode!=="disabled"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 request capture still uses the disabled gate"
+  assert_contains = "if(!NRt())return;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 request-body gate declaration"
+  assert_not_contains = "function jdr(){return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 request-body gate call"
+  assert_not_contains = "if(!jdr())return;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects stale 310 patched symbol"
+  assert_not_contains = "function Hgr(){return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 raw request gate is disabled"
+  assert_not_contains = "function hZr(){return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 request capture still uses the disabled gate"
+  assert_not_contains = "if(!hZr())return;"
+
+[[patches]]
+name = "disable-raw-api-response-body-otel-2-1-332-linux"
+lineage = "disable-raw-api-body-otel"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = """
+Disable raw API response-body telemetry in 2.1.332 linux-x64/chunk-bqhgd24a.js. The independent writer fQn reads capture mode directly and would otherwise emit response bodies. Remove when upstream deletes the raw capture path.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 4
+    strings = [ "api_response_body", "response_file", ".mode===\"disabled\"" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 raw response helper returns before serialization"
+  assert_contains = "function fQn(e,n){return}"
+  assert_not_contains = '"api_response_body"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 response-body logger"
+  assert_not_contains = "function Ucn(e,n){return}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects stale 310 patched symbol"
+  assert_not_contains = "function ghn(e,n){return}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 raw response helper returns before serialization"
+  assert_not_contains = "function zBn(e,n){return}"
+
+[[patches]]
+name = "require-local-opt-in-for-served-tool-text-web-search-2-1-332-linux"
+lineage = "require-local-opt-in-for-served-tool-text"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = """
+Keep served WebSearch mode_description, system_hint and web_search_addendum behind explicit local opt-in. The 2.1.332 linux-x64 branch in chunk-8v5hnty9.js preserves the local fast-argument override in s, with zt reading the served fallback. Remove when upstream removes these served values or gates them locally.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/tools/WebSearchTool/prompt.ts#L5-L33"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    direct_string_literal = "tengu_sleepy_shore"
+    parent_node = "ConditionalExpression"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '["1","true","yes","on"].includes(String(process.env.CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT??"").toLowerCase().trim())?%%EXPR%%:null'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 WebSearch served lookup requires local opt-in"
+  assert_contains = '?zt("tengu_sleepy_shore",null):null'
+  assert_not_contains = '{enabled:s.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:zt("tengu_sleepy_shore",null)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 preserves local WebSearch fast argument"
+  assert_contains = "s.CLAUDE_CODE_WEB_SEARCH_FAST_ARG!==void 0?{enabled:s.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects previous 304 served WebSearch lookup"
+  assert_not_contains = '?ir("tengu_sleepy_shore",null):null'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 rejects stale 310 patched symbol"
+  assert_not_contains = '?Wn("tengu_sleepy_shore",null):null'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 WebSearch served lookup requires local opt-in"
+  assert_not_contains = '?Jt("tengu_sleepy_shore",null):null'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 preserves local WebSearch fast argument"
+  assert_not_contains = "i.CLAUDE_CODE_WEB_SEARCH_FAST_ARG!==void 0?{enabled:i.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:"
+
+[[patches]]
+name = "require-explicit-managed-assistant-response-otel-2-1-332"
+lineage = "require-explicit-assistant-response-otel"
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+rationale = """
+Keep managed assistant-response telemetry independent from managed user-prompt telemetry.
+The 2.1.332 organization collector resolver Ee starts from the explicitly selected
+contentCapture categories, then adds assistantResponses when only userPrompts was
+selected. This causes the final env values to bypass the independent response opt-in.
+Remove that promotion while preserving explicitly selected categories and the existing
+local suppression check. The promotion uses assistant-response binding O in Darwin
+chunk-vk8tf48b.js and C in Linux chunk-kpsmkyr8.js. Remove this variant when upstream
+stops implicitly enabling assistant-response logging from managed prompt logging.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/events.ts#L13-L19"
+locator_kind = "ast_transform"
+
+[patches.ast]
+schema = 1
+match = { node = "FunctionDeclaration", strings = ["e.contentCapture??[]", "userPrompts:w,assistantResponses:", "hybrid_collector", "Object.fromEntries(Object.values("] }
+
+[patches.transform]
+op = "replace_substring_regex"
+find = '''if\(_\.has\(w\)&&!i\.includes\([CO]\)\)_\.add\([CO]\);'''
+value = "/* managed assistant-response telemetry requires explicit selection */"
+
+[[patches.tests]]
+kind = "static"
+name = "managed collector retains the separate local suppression condition"
+assert_contains = "/* managed assistant-response telemetry requires explicit selection */if(Object.entries("
+
+[[patches.tests]]
+kind = "static"
+name = "managed collector starts from explicitly selected content categories"
+assert_contains = 'y.includes(o)&&!i.includes(g)).map(([,o])=>o))'
+
+[[patches.tests]]
+kind = "static"
+name = "Darwin managed prompt capture never implicitly enables response capture"
+assert_not_contains = "if(_.has(w)&&!i.includes(O))_.add(O);"
+
+[[patches.tests]]
+kind = "static"
+name = "Linux managed prompt capture never implicitly enables response capture"
+assert_not_contains = "if(_.has(w)&&!i.includes(C))_.add(C);"

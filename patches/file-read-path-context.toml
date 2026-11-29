@@ -38,7 +38,7 @@ assert_contains = '''arguments[2]?.input?.file_path'''
 
 [[patches]]
 name = "read-result-path-context-2-1-281"
-target_version = "2.1.310"
+target_version = "2.1.332"
 applies_to = ">=2.1.281 <2.2.0"
 
 rationale = """
@@ -5854,3 +5854,271 @@ locator_kind = "ast_transform"
   name = "2.1.325 text result keeps its current line-count summary and adds the path suffix"
   assert_contains = '"lines"],Z])'
   assert_not_contains = 'children:["Read ",e(n,{bold:!0,children:t})," ",t===1?"line":"lines"]'
+
+[[patches]]
+name = "read-result-path-image-2-1-332"
+lineage = "read-result-path-image"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+rationale = "Append the path suffix from the FileRead result renderer to the native image summary. In 2.1.332, the Darwin and Linux renderers are F in chunk-6zp0r0ze.js and chunk-wdr92kma.js respectively. They accept the result object as their first argument. The preceding path-context patch declares Z in that same function before its switch. Preserve each platform's existing summary elements and size or count bindings."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L80-L88"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "Read image ("
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Renders the current image summary and path suffix"
+  assert_contains = '([...["Read image (",i,")"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed image summary"
+  assert_not_contains = 'children:["Read image (",i,")"]'
+
+[[patches]]
+name = "read-result-path-pdf-2-1-332"
+lineage = "read-result-path-pdf"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+rationale = "Append the path suffix from the FileRead result renderer to the native pdf summary. In 2.1.332, the Darwin and Linux renderers are F in chunk-6zp0r0ze.js and chunk-wdr92kma.js respectively. They accept the result object as their first argument. The preceding path-context patch declares Z in that same function before its switch. Preserve each platform's existing summary elements and size or count bindings."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L104-L112"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "Read PDF ("
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Renders the current pdf summary and path suffix"
+  assert_contains = '([...["Read PDF (",i,")"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed pdf summary"
+  assert_not_contains = 'children:["Read PDF (",i,")"]'
+
+[[patches]]
+name = "read-result-path-notebook-2-1-332-darwin-arm64"
+lineage = "read-result-path-notebook"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Append the path suffix from the FileRead result renderer to the native notebook summary. In 2.1.332, the Darwin and Linux renderers are F in chunk-6zp0r0ze.js and chunk-wdr92kma.js respectively. They accept the result object as their first argument. The preceding path-context patch declares Z in that same function before its switch. Preserve each platform's existing summary elements and size or count bindings."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L90-L102"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = " cells"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Renders the current notebook summary and path suffix on darwin-arm64"
+  assert_contains = '([...["Read ",e(n,{bold:!0,children:t.length})," cells"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed notebook summary on darwin-arm64"
+  assert_not_contains = 'children:["Read ",e(n,{bold:!0,children:t.length})," cells"]'
+
+[[patches]]
+name = "read-result-path-notebook-2-1-332-linux-x64"
+lineage = "read-result-path-notebook"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Append the path suffix from the FileRead result renderer to the native notebook summary. In 2.1.332, the Darwin and Linux renderers are F in chunk-6zp0r0ze.js and chunk-wdr92kma.js respectively. They accept the result object as their first argument. The preceding path-context patch declares Z in that same function before its switch. Preserve each platform's existing summary elements and size or count bindings."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L90-L102"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = " cells"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Renders the current notebook summary and path suffix on linux-x64"
+  assert_contains = '([...["Read ",e(n,{bold:!0,children:r.length})," cells"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed notebook summary on linux-x64"
+  assert_not_contains = 'children:["Read ",e(n,{bold:!0,children:r.length})," cells"]'
+
+[[patches]]
+name = "read-result-path-parts-2-1-332-darwin-arm64"
+lineage = "read-result-path-parts"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Append the path suffix from the FileRead result renderer to the native parts summary. In 2.1.332, the Darwin and Linux renderers are F in chunk-6zp0r0ze.js and chunk-wdr92kma.js respectively. They accept the result object as their first argument. The preceding path-context patch declares Z in that same function before its switch. Preserve each platform's existing summary elements and size or count bindings."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L104-L116"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "pages"
+    strings = [ "\"Read \"", ".file.originalSize", ".file.count" ]
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Renders the current parts summary and path suffix on darwin-arm64"
+  assert_contains = '([...["Read ",e(n,{bold:!0,children:o.file.count})," ",o.file.count===1?"page":"pages"," (",pn(o.file.originalSize),")"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed parts summary on darwin-arm64"
+  assert_not_contains = 'children:["Read ",e(n,{bold:!0,children:o.file.count})," ",o.file.count===1?"page":"pages"," (",pn(o.file.originalSize),")"]'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Does not retain the predecessor size helper"
+  assert_not_contains = 'nn(o.file.originalSize),")"],Z])'
+
+[[patches]]
+name = "read-result-path-parts-2-1-332-linux-x64"
+lineage = "read-result-path-parts"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Append the path suffix from the FileRead result renderer to the native parts summary. In 2.1.332, the Darwin and Linux renderers are F in chunk-6zp0r0ze.js and chunk-wdr92kma.js respectively. They accept the result object as their first argument. The preceding path-context patch declares Z in that same function before its switch. Preserve each platform's existing summary elements and size or count bindings."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L104-L116"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "pages"
+    strings = [ "\"Read \"", ".file.originalSize", ".file.count" ]
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Renders the current parts summary and path suffix on linux-x64"
+  assert_contains = '([...["Read ",e(n,{bold:!0,children:t.file.count})," ",t.file.count===1?"page":"pages"," (",pn(t.file.originalSize),")"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed parts summary on linux-x64"
+  assert_not_contains = 'children:["Read ",e(n,{bold:!0,children:t.file.count})," ",t.file.count===1?"page":"pages"," (",pn(t.file.originalSize),")"]'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Does not retain the predecessor size helper"
+  assert_not_contains = 'nn(o.file.originalSize),")"],Z])'
+
+[[patches]]
+name = "read-result-path-text-2-1-332-darwin-arm64"
+lineage = "read-result-path-text"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Append the path suffix from the FileRead result renderer to the native text summary. In 2.1.332, the Darwin and Linux renderers are F in chunk-6zp0r0ze.js and chunk-wdr92kma.js respectively. They accept the result object as their first argument. The preceding path-context patch declares Z in that same function before its switch. Preserve each platform's existing summary elements and size or count bindings."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L118-L127"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "lines"
+    strings = [ "\"Read \"", "bold:!0", "\"line\"" ]
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Renders the current text summary and path suffix on darwin-arm64"
+  assert_contains = '([...["Read ",e(n,{bold:!0,children:t})," ",t===1?"line":"lines"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed text summary on darwin-arm64"
+  assert_not_contains = 'children:["Read ",e(n,{bold:!0,children:t})," ",t===1?"line":"lines"]'
+
+[[patches]]
+name = "read-result-path-text-2-1-332-linux-x64"
+lineage = "read-result-path-text"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Append the path suffix from the FileRead result renderer to the native text summary. In 2.1.332, the Darwin and Linux renderers are F in chunk-6zp0r0ze.js and chunk-wdr92kma.js respectively. They accept the result object as their first argument. The preceding path-context patch declares Z in that same function before its switch. Preserve each platform's existing summary elements and size or count bindings."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L118-L127"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "lines"
+    strings = [ "\"Read \"", "bold:!0", "\"line\"" ]
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Renders the current text summary and path suffix on linux-x64"
+  assert_contains = '([...["Read ",e(n,{bold:!0,children:r})," ",r===1?"line":"lines"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed text summary on linux-x64"
+  assert_not_contains = 'children:["Read ",e(n,{bold:!0,children:r})," ",r===1?"line":"lines"]'

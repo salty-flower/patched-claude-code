@@ -1,5 +1,5 @@
 name = "subagent-preserve-tool-results"
-target_version = "2.1.325"
+target_version = "2.1.332"
 applies_to = ">=2.1.133 <2.2.0"
 
 rationale = """
@@ -48,3 +48,13 @@ assert_not_contains = "if(ie)Je.preserveToolUseResults=!0;"
 kind = "static"
 name = "2.1.325 removes the native conditional path on both platforms"
 assert_not_contains = "if(ee)nt.preserveToolUseResults=!0;"
+
+[[tests]]
+kind = "static"
+name = "2.1.332 Darwin removes the native opt-in gate"
+assert_not_contains = "if(Re)Ve.preserveToolUseResults=!0;"
+
+[[tests]]
+kind = "static"
+name = "2.1.332 Linux removes the native opt-in gate"
+assert_not_contains = "if(ve)ze.preserveToolUseResults=!0;"

@@ -114,8 +114,32 @@ const owners325 = {
     displayGate: "O$t",
   },
 } as const
+const owners332 = {
+  "darwin-arm64": {
+    file: "chunk-0sar3p2s.js",
+    resolver: "rda",
+    settings: "Rt",
+    summarySetting: "f1o",
+    noninteractive: "R2s",
+    caller: "chunk-pjgxxaxb.js",
+    request: "chunk-yc52gktf.js",
+    capability: "Scn",
+    displayGate: "Scn",
+  },
+  "linux-x64": {
+    file: "chunk-6bm6jz2w.js",
+    resolver: "maa",
+    settings: "Rt",
+    summarySetting: "yUr",
+    noninteractive: "sWs",
+    caller: "chunk-w9tzxq2j.js",
+    request: "chunk-bqhgd24a.js",
+    capability: "Vdn",
+    displayGate: "Vdn",
+  },
+} as const
 const owners =
-  version === "2.1.325" ? owners325 : version === "2.1.318" ? owners318 : version === "2.1.310" ? owners310 : owners304
+  version === "2.1.332" ? owners332 : version === "2.1.325" ? owners325 : version === "2.1.318" ? owners318 : version === "2.1.310" ? owners310 : owners304
 
 type Display = "summarized" | "omitted" | "highlights"
 type Input = { explicitDisplay?: Display; isNonInteractive: boolean; outputFormat: string; verbose: boolean }
@@ -170,7 +194,7 @@ if (version === "2.1.301" && featureEntries.length === 0) {
   })
 } else {
   test("current target must include the interactive summary feature on both platforms", () => {
-    expect(["2.1.304", "2.1.310", "2.1.318", "2.1.325"]).toContain(version)
+    expect(["2.1.304", "2.1.310", "2.1.318", "2.1.325", "2.1.332"]).toContain(version)
     for (const platform of Object.keys(owners)) expect(activePatch(entries, version, platform, prefix)).toBeDefined()
   })
 
@@ -309,7 +333,7 @@ if (version === "2.1.301" && featureEntries.length === 0) {
       test("native provider and capability display gates remain restrictive (separate from resolver)", () => {
         const request = readFileSync(join(graph, owner.request), "utf8")
         const parsedRequest = nodes(request)
-        if (version === "2.1.310" || version === "2.1.318" || version === "2.1.325") {
+        if (version === "2.1.310" || version === "2.1.318" || version === "2.1.325" || version === "2.1.332") {
           const gate = declaration(request, parsedRequest, owner.displayGate)
           const [blocked, supports, direct, alternate] = capture(
             gate,

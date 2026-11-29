@@ -6,8 +6,8 @@ import { createCommand, runCli } from "../lib/cli"
 import { type ClaudeApiRequest, startClaudeApiStub } from "./helpers/claude-api-stub"
 import { EventConditions } from "./helpers/event-conditions"
 import { recordOracleCheck } from "./helpers/oracle-evidence"
-import { emptyPrompt, submitPtyText } from "./helpers/pty-input"
 import { shellEnvironment, shellQuote } from "./helpers/pty"
+import { emptyPrompt, submitPtyText } from "./helpers/pty-input"
 import { AUTO_MODE_CLASSIFIER_RUNTIME_CHECKS } from "./helpers/runtime-oracle-checks"
 
 const cases = ["local-allow", "local-block", "local-unavailable", "server-block", "server-allow"] as const
@@ -99,15 +99,22 @@ async function smoke(bundle: string, customEndpoint: boolean): Promise<void> {
 
   let scenario: Scenario = "local-allow"
   let sentTool = false
-  let severityMode = false
   const stub = await startClaudeApiStub({
     responder(request) {
       if (request.path.endsWith("/messages/count_tokens")) return Response.json({ input_tokens: 10 })
       if (!request.path.endsWith("/messages")) return Response.json({}, { status: 404 })
-      const body = request.jsonBody as { model: string; tools?: Array<{ name: string }>; stop_sequences?: string[] }
+      const body = request.jsonBody as {
+        model: string
+        tools?: Array<{ name: string }>
+        stop_sequences?: string[]
+        messages?: Array<{ content: string | Array<{ text?: string }> }>
+      }
       if (!body.tools?.some((tool) => tool.name === "Bash")) {
         if (!body.model.includes("sonnet")) return messageResponse(request, "Stub auxiliary response")
-        if (body.stop_sequences) severityMode = body.stop_sequences.some((stop) => stop.includes("severity"))
+        const finalContent = body.messages?.at(-1)?.content
+        const finalText = typeof finalContent === "string" ? finalContent : finalContent?.at(-1)?.text
+        const severityMode =
+          body.stop_sequences?.includes("</severity>") || finalText?.includes("<severity>N</severity>")
         const text =
           scenario === "local-allow"
             ? severityMode
@@ -115,7 +122,7 @@ async function smoke(bundle: string, customEndpoint: boolean): Promise<void> {
               : "<block>no</block>"
             : scenario === "local-block"
               ? severityMode
-                ? "<severity>999</severity>"
+                ? "<severity>100</severity>"
                 : "<block>yes</block><reason>Stub local verdict blocks this action</reason>"
               : "No valid classifier output"
         return messageResponse(request, text)
@@ -243,7 +250,8 @@ async function smoke(bundle: string, customEndpoint: boolean): Promise<void> {
         throw new Error("missing fail-closed tool result for unavailable local classifier")
       }
       const ran = existsSync(join(root, next))
-      if (ran !== next.endsWith("-allow")) throw new Error(`unexpected Bash execution for ${next}`)
+      if (ran !== next.endsWith("-allow"))
+        throw new Error(`Bash ${ran ? "ran unexpectedly" : "did not run"} for ${next}`)
       console.log(
         `${customEndpoint ? "custom endpoint" : "first party"} ${next}: ${localStart?.[0] ?? "server verdict"}, Bash ${ran ? "ran" : "blocked"}`,
       )

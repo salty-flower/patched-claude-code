@@ -10,7 +10,7 @@ import { hostGraphPlatform, renderRunnableBundle } from "./helpers/render-runnab
 import type { ClassifierProbeResult } from "./helpers/workflow-history-classifier-probe"
 
 const root = resolve(process.env.PATCHED_CC_ROOT ?? join(import.meta.dir, "../.."))
-const supportedVersions = ["2.1.285", "2.1.289", "2.1.290", "2.1.293", "2.1.296", "2.1.301", "2.1.304", "2.1.310", "2.1.318", "2.1.325"] as const
+const supportedVersions = ["2.1.285", "2.1.289", "2.1.290", "2.1.293", "2.1.296", "2.1.301", "2.1.304", "2.1.310", "2.1.318", "2.1.325", "2.1.332"] as const
 const check = "native classifier preserves genuine answers and coordinator assignment provenance"
 const nativeFilesByVersion = {
   "2.1.285": {
@@ -264,6 +264,34 @@ const nativeFilesByVersion = {
       assignmentSynthesis: "ke=lGn({from:E??dl,text:v,summary:i})",
     },
   },
+  "2.1.332": {
+    "darwin-arm64": {
+      runner: "chunk-hshdy4e8.js",
+      framing: "chunk-8n2r0ts9.js",
+      provenanceGate: "cfo",
+      classifierGate: "Xo",
+      classifierCallCount: 4,
+      historyMessage: /\{rowSource:"recorded",content:nn,origin:\{kind:"human"\}\}/g,
+      taskMessage: /\{rowSource:"recorded",content:_e,origin:\{kind:"coordinator"\}\}/g,
+      runnerCoordinatorOrigins: 1,
+      assignmentWorker: "chunk-kjp5fnw6.js",
+      assignmentWorkerContent: 'rowSource:"recorded",content:Ee',
+      assignmentSynthesis: "Ee=mRo({from:u??Wd,text:A,summary:d})",
+    },
+    "linux-x64": {
+      runner: "chunk-tdj3adwd.js",
+      framing: "chunk-tr5vavyy.js",
+      provenanceGate: "wur",
+      classifierGate: "qo",
+      classifierCallCount: 4,
+      historyMessage: /\{rowSource:"recorded",content:tn,origin:\{kind:"human"\}\}/g,
+      taskMessage: /\{rowSource:"recorded",content:_e,origin:\{kind:"coordinator"\}\}/g,
+      runnerCoordinatorOrigins: 1,
+      assignmentWorker: "chunk-v0bphpr7.js",
+      assignmentWorkerContent: 'rowSource:"recorded",content:Ee',
+      assignmentSynthesis: "Ee=ECr({from:u??Bd,text:A,summary:d})",
+    },
+  },
 } as const
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -402,7 +430,8 @@ test(check, async () => {
       expect(functions(patchedClassifierProvenance, names.classifierProvenanceGate)).toEqual(nativeProvenanceGate)
     }
     expect(patchedRunner.match(names.historyMessage)).toHaveLength(1)
-    expect(patchedRunner.match(names.taskMessage)).toHaveLength(2)
+    const expectedRunnerOrigins = "runnerCoordinatorOrigins" in names ? names.runnerCoordinatorOrigins : 2
+    expect(patchedRunner.match(names.taskMessage)).toHaveLength(expectedRunnerOrigins)
     const originalHumanOrigins = objectPropertySources(originalRunner, "origin").filter((source) =>
       source.includes('kind:"human"'),
     ).length
@@ -416,12 +445,14 @@ test(check, async () => {
     const patchedCoordinatorOrigins = objectPropertySources(patchedRunner, "origin").filter((source) =>
       source.includes('kind:"coordinator"'),
     ).length
-    expect(patchedCoordinatorOrigins - originalCoordinatorOrigins).toBe(2)
+    expect(patchedCoordinatorOrigins - originalCoordinatorOrigins).toBe(expectedRunnerOrigins)
     let workerCoordinatorOriginDelta = 0
     if ("assignmentWorker" in names) {
-      const content = names.assignmentWorkerContent
-      const plainAssignment = new RegExp(`\\{content:${content}\\}`, "g")
-      const coordinatorAssignment = new RegExp(`\\{content:${content},origin:\\{kind:"coordinator"\\}\\}`, "g")
+      const assignment = "runnerCoordinatorOrigins" in names
+        ? names.assignmentWorkerContent
+        : `content:${names.assignmentWorkerContent}`
+      const plainAssignment = new RegExp(`\\{${assignment}\\}`, "g")
+      const coordinatorAssignment = new RegExp(`\\{${assignment},origin:\\{kind:"coordinator"\\}\\}`, "g")
       expect(originalAssignmentWorker).toContain(names.assignmentSynthesis)
       expect(originalAssignmentWorker.match(plainAssignment)).toHaveLength(1)
       expect(patchedAssignmentWorker.match(coordinatorAssignment)).toHaveLength(1)
@@ -435,7 +466,7 @@ test(check, async () => {
       expect(workerCoordinatorOriginDelta).toBe(1)
     }
     expect(patchedCoordinatorOrigins - originalCoordinatorOrigins + workerCoordinatorOriginDelta).toBe(
-      "assignmentWorker" in names ? 3 : 2,
+      expectedRunnerOrigins + ("assignmentWorker" in names ? 1 : 0),
     )
     expect(sourceNodes(support, (node) => node.type === "ImportDeclaration")).toEqual([])
 

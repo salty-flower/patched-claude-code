@@ -339,7 +339,7 @@ code = '''patchedAgentOverride:true'''
 [[patches.tests]]
 kind = "static"
 name = "runAgent marks only its definition effort layer"
-assert_contains = '''kind:"effort",effort:e.effort,patchedAgentOverride:true'''
+assert_contains = '''.effort,patchedAgentOverride:true}'''
 
 [[patches]]
 name = "agent-teammate-effort"
@@ -438,6 +438,7 @@ assert_not_contains = ''',hookEffortValue:p.hookEffortValue,agentOverride:p.agen
 [[patches]]
 name = "teammate-process-effort-flag"
 target_version = "2.1.310"
+applies_to = ">=2.1.263 <2.1.332"
 rationale = """
 Make an explicit teammate effort override reach both split-pane and separate-window processes.
 Upstream already emits inherited session effort, so append the per-call flag last and let it win by normal CLI precedence.
@@ -6672,3 +6673,808 @@ path = "object"
   kind = "static"
   name = "325 excludes predecessor spawn-input binding"
   assert_not_contains = "invokingRequestId:e.invokingRequestId,effort:e.effort"
+
+[[patches]]
+name = "agent-teammate-effort-2-1-332-darwin-arm64"
+lineage = "agent-teammate-effort"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Fill the current teammate effort property from the explicit call, native value, or selected definition. This 2.1.332 variant targets darwin-arm64/chunk-pjnw38r6.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L282-L300"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.agent]
+kind = "identifier"
+path = "properties.8.value"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "modelSource"
+    strings = [
+  "modelSource:_e?\"tool\":\"frontmatter\",effort:tt,agent_type:Te,agentDefinition:L,invokingRequestId:T?.requestId"
+]
+
+  [patches.transform]
+  op = "set_object_property"
+  property = "effort"
+  value = "patchedAgentEffort??tt??%%CAPTURE:agent%%?.effort"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 teammate launch preserves native override and definition fallback"
+  assert_contains = "effort:patchedAgentEffort??tt??L?.effort,agent_type:"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "agentDefinition:G,invokingRequestId:s?.requestId,effort:patchedAgentEffort??G?.effort"
+
+[[patches]]
+name = "agent-model-and-effort-schema-2-1-332-darwin-arm64"
+lineage = "agent-model-and-effort-schema"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Allow custom IDs in the native Agent tool model field while preserving the current effort field. This 2.1.332 variant targets darwin-arm64/chunk-pjnw38r6.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L81-L88"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.string]
+kind = "identifier"
+path = "properties.1.value.callee.object.callee"
+
+[patches.ast.captures.coordinator]
+kind = "identifier"
+path = "test.callee"
+
+  [patches.ast.captures.coordinator.select]
+  node = "ConditionalExpression"
+  source_regex = "^[A-Za-z_$][A-Za-z0-9_$]*\\(\\)\\?"
+  string = "CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL"
+
+[patches.ast.captures.settings]
+kind = "identifier"
+path = "object"
+
+  [patches.ast.captures.settings.select]
+  node = "MemberExpression"
+  member_property = "CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "model"
+    strings = [
+  "Optional model override for this agent.",
+  "Agents run in the background by default;"
+]
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = "model:[A-Za-z_$][A-Za-z0-9_$]*\\([A-Za-z_$][A-Za-z0-9_$]*\\)\\.optional\\(\\)"
+  value = "model:%%CAPTURE:string%%().optional()"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin schema accepts custom model IDs while retaining native effort"
+  assert_contains = "model:o().optional().describe(`Optional model override for this agent."
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin schema uses the current custom model string builder"
+  assert_contains = "model:o().optional().describe(`Optional model override for this agent."
+
+[[patches]]
+name = "agent-model-and-effort-description-2-1-332-darwin-arm64"
+lineage = "agent-model-and-effort-schema"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Describe priority for the current Agent effort input while preserving the coordinator limitation. This 2.1.332 variant targets darwin-arm64/chunk-pjnw38r6.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L81-L88"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.coordinator]
+kind = "identifier"
+path = "test.callee"
+
+  [patches.ast.captures.coordinator.select]
+  node = "ConditionalExpression"
+  source_regex = "^[A-Za-z_$][A-Za-z0-9_$]*\\(\\)\\?"
+  string = "CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL"
+
+[patches.ast.captures.settings]
+kind = "identifier"
+path = "object"
+
+  [patches.ast.captures.settings.select]
+  node = "MemberExpression"
+  member_property = "CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "effort"
+    strings = [
+  "Reasoning effort for this agent.",
+  "Optional model override for this agent.",
+  "Agents run in the background by default;"
+]
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = '("Reasoning effort for this agent\.[^"]*")'
+  value = "$1+\" Takes precedence over the agent definition's effort; otherwise the agent inherits its configured or parent effort.\"+(%%CAPTURE:coordinator%%()&&%%CAPTURE:settings%%.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL?\" Unavailable on this session: this parameter is ignored — do not set it.\":\"\")"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin native effort field keeps its levels and gains per-call precedence guidance"
+  assert_contains = "effort:U(ba).optional().describe(\"Reasoning effort for this agent. Set this ONLY when the user, or instructions such as CLAUDE.md or a skill, explicitly ask that this agent or delegated work run at a specific effort level, never on your own judgment; otherwise omit it and the agent runs at its usual effort.\"+\" Takes precedence over the agent definition's effort; otherwise the agent inherits its configured or parent effort.\"+(Ol()&&s.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL?\" Unavailable on this session: this parameter is ignored — do not set it.\":\"\")"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin native effort field retains its fork-specific suffix"
+  assert_contains = "+(dze()?' Ignored for subagent_type: \"fork\": a fork runs at your own effort.':\"\"))"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "effort:B(ui).optional().describe(\"Reasoning effort for this agent. Set this ONLY when the user, or instructions such as CLAUDE.md or a skill, explicitly ask that this agent or delegated work run at a specific effort level, never on your own judgment; otherwise omit it and the agent runs at its usual effort.\"+\" Takes precedence over the agent definition's effort; otherwise the agent inherits its configured or parent effort.\"+(za()&&i.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL?\" Unavailable on this session: this parameter is ignored — do not set it.\":\"\")"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "effort:B(Ii).optional().describe(\"Reasoning effort for this agent. Set this ONLY when the user, or instructions such as CLAUDE.md or a skill, explicitly ask that this agent or delegated work run at a specific effort level, never on your own judgment; otherwise omit it and the agent runs at its usual effort.\"+\" Takes precedence over the agent definition's effort; otherwise the agent inherits its configured or parent effort.\"+(Sa()&&i.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL?\" Unavailable on this session: this parameter is ignored — do not set it.\":\"\")"
+
+[[patches]]
+name = "agent-effective-effort-2-1-332-darwin-arm64"
+lineage = "agent-effective-effort"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Preserve relative effort and absolute per-call effort separately, and clear both under the native coordinator guard. This 2.1.332 variant targets darwin-arm64/chunk-pjnw38r6.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L239-L253"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    strings = [ "subagent_spawn_hook_retype_unreviewed" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "$r=Date.now();if(Ol()&&s.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL)mt=void 0;"
+  value = "$r=Date.now(),patchedAgentEffort=tt;if(Ol()&&s.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL)mt=patchedAgentEffort=tt=Dt=void 0;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 coordinator clears explicit and relative agent effort"
+  assert_contains = "$r=Date.now(),patchedAgentEffort=tt;if(Ol()&&s.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL)mt=patchedAgentEffort=tt=Dt=void 0;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "pe=Date.now(),patchedAgentEffort=he;if(za()&&i.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL)b=patchedAgentEffort=he=Y=void 0;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "fe=Date.now(),patchedAgentEffort=U;if(Sa()&&i.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL)y=patchedAgentEffort=U=x=void 0;"
+
+[[patches]]
+name = "agent-effort-resolver-priority-2-1-332-darwin-arm64"
+lineage = "agent-effort-resolver-priority"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Pass the explicit agent override into both the current effort request and its carried-effort comparison. This 2.1.332 variant targets darwin-arm64/chunk-yc52gktf.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/services/api/claude.ts#L1559-L1569"
+locator_kind = "ast_transform"
+expected_matches = 2
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.options]
+kind = "identifier"
+path = "object"
+
+  [patches.ast.captures.options.select]
+  node = "MemberExpression"
+  member_property = "hookEffortValue"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "hookEffortValue"
+    source_regex = "^\\{turnEffort:[A-Za-z_$][A-Za-z0-9_$]*\\.turnEffort,hookEffortValue:[A-Za-z_$][A-Za-z0-9_$]*\\.hookEffortValue,carriedEffort:[A-Za-z_$][A-Za-z0-9_$]*\\}$"
+    parent_node = "CallExpression"
+
+  [patches.transform]
+  op = "append_object_property"
+  code = "agentOverride:%%CAPTURE:options%%.agentEffortValue"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 effort request and carried comparison scope 1"
+  assert_contains = "carriedEffort:Sp,agentOverride:ie.agentEffortValue"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 effort request and carried comparison scope 2"
+  assert_contains = "carriedEffort:null,agentOverride:ie.agentEffortValue"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor request options binding"
+  assert_not_contains = "agentOverride:Ee.agentEffortValue"
+
+[[patches]]
+name = "agent-prompt-call-overrides-compact-2-1-332-darwin-arm64"
+lineage = "agent-prompt-call-overrides"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+rationale = "Describe explicit per-call model and effort overrides in the native Agent usage prompt. This 2.1.332 variant targets darwin-arm64/chunk-yc52gktf.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/prompt.ts#L255-L270"
+locator_kind = "ast_transform"
+platforms = [ "darwin-arm64" ]
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.settings]
+kind = "identifier"
+path = "object"
+
+  [patches.ast.captures.settings.select]
+  node = "MemberExpression"
+  member_property = "CLAUDE_CODE_SUBAGENT_MODEL_FORCE"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    strings = [
+  "When to fork",
+  "fork inherits your full conversation context",
+  "Each agent type's model, reasoning effort"
+]
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = "(- Each agent type's model, reasoning effort, and tools come from its definition [^\\n]+)(\\.)"
+  value = "$1${%%CAPTURE:settings%%.CLAUDE_CODE_SUBAGENT_MODEL_FORCE?\"; the `effort` parameter here overrides the definition's reasoning effort for this one call\":\"; the `model` and `effort` parameters here override the definition for this one call\"}$2"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 compact Agent prompt advertises both per-call overrides"
+  assert_contains = ".CLAUDE_CODE_SUBAGENT_MODEL_FORCE?\"; the `effort` parameter here overrides the definition's reasoning effort for this one call\":\"; the `model` and `effort` parameters here override the definition for this one call\""
+
+[[patches]]
+name = "agent-prompt-call-overrides-compact-2-1-332-linux-x64"
+lineage = "agent-prompt-call-overrides"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+rationale = "Describe explicit per-call model and effort overrides in the native Agent usage prompt. This 2.1.332 variant targets linux-x64/chunk-bqhgd24a.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/prompt.ts#L255-L270"
+locator_kind = "ast_transform"
+platforms = [ "linux-x64" ]
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.settings]
+kind = "identifier"
+path = "object"
+
+  [patches.ast.captures.settings.select]
+  node = "MemberExpression"
+  member_property = "CLAUDE_CODE_SUBAGENT_MODEL_FORCE"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    strings = [
+  "When to fork",
+  "fork inherits your full conversation context",
+  "Each agent type's model, reasoning effort"
+]
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = "(- Each agent type's model, reasoning effort, and tools come from its definition [^\\n]+)(\\.)"
+  value = "$1${%%CAPTURE:settings%%.CLAUDE_CODE_SUBAGENT_MODEL_FORCE?\"; the `effort` parameter here overrides the definition's reasoning effort for this one call\":\"; the `model` and `effort` parameters here override the definition for this one call\"}$2"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 compact Agent prompt advertises both per-call overrides"
+  assert_contains = ".CLAUDE_CODE_SUBAGENT_MODEL_FORCE?\"; the `effort` parameter here overrides the definition's reasoning effort for this one call\":\"; the `model` and `effort` parameters here override the definition for this one call\""
+
+[[patches]]
+name = "agent-ordinary-effort-2-1-332-darwin-arm64"
+lineage = "agent-ordinary-effort"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Apply an absolute effort override to the ordinary Agent definition before current model-facts resolution. This 2.1.332 variant targets darwin-arm64/chunk-pjnw38r6.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L603-L635"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "VariableDeclaration"
+    source_regex = '^let ht=await \$U\(\{agentDefinition:_,model:je,toolUseContext:e,run:"spawn",detached:ne'
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = "if(patchedAgentEffort!==void 0&&!G)_={..._,effort:patchedAgentEffort};"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 ordinary Agent effort updates the selected definition before model facts are resolved"
+  assert_contains = "if(patchedAgentEffort!==void 0&&!G)_={..._,effort:patchedAgentEffort};"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "if(patchedAgentEffort!==void 0&&!ee)R="
+
+[[patches]]
+name = "agent-teammate-effort-2-1-332-linux-x64"
+lineage = "agent-teammate-effort"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Fill the current teammate effort property from the explicit call, native value, or selected definition. This 2.1.332 variant targets linux-x64/chunk-7b7q4qf5.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L282-L300"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.agent]
+kind = "identifier"
+path = "properties.8.value"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "modelSource"
+    strings = [
+  "modelSource:_e?\"tool\":\"frontmatter\",effort:tt,agent_type:Te,agentDefinition:B,invokingRequestId:T?.requestId"
+]
+
+  [patches.transform]
+  op = "set_object_property"
+  property = "effort"
+  value = "patchedAgentEffort??tt??%%CAPTURE:agent%%?.effort"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 teammate launch preserves native override and definition fallback"
+  assert_contains = "effort:patchedAgentEffort??tt??B?.effort,agent_type:"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "agentDefinition:G,invokingRequestId:s?.requestId,effort:patchedAgentEffort??G?.effort"
+
+[[patches]]
+name = "agent-model-and-effort-schema-2-1-332-linux-x64"
+lineage = "agent-model-and-effort-schema"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Allow custom IDs in the native Agent tool model field while preserving the current effort field. This 2.1.332 variant targets linux-x64/chunk-7b7q4qf5.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L81-L88"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.string]
+kind = "identifier"
+path = "properties.1.value.callee.object.callee"
+
+[patches.ast.captures.coordinator]
+kind = "identifier"
+path = "test.callee"
+
+  [patches.ast.captures.coordinator.select]
+  node = "ConditionalExpression"
+  source_regex = "^[A-Za-z_$][A-Za-z0-9_$]*\\(\\)\\?"
+  string = "CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL"
+
+[patches.ast.captures.settings]
+kind = "identifier"
+path = "object"
+
+  [patches.ast.captures.settings.select]
+  node = "MemberExpression"
+  member_property = "CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "model"
+    strings = [
+  "Optional model override for this agent.",
+  "Agents run in the background by default;"
+]
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = "model:[A-Za-z_$][A-Za-z0-9_$]*\\([A-Za-z_$][A-Za-z0-9_$]*\\)\\.optional\\(\\)"
+  value = "model:%%CAPTURE:string%%().optional()"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux schema accepts custom model IDs while retaining native effort"
+  assert_contains = "model:r().optional().describe(`Optional model override for this agent."
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux schema uses the current custom model string builder"
+  assert_contains = "model:r().optional().describe(`Optional model override for this agent."
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "model:o().optional().describe(`Optional model override for this agent."
+
+[[patches]]
+name = "agent-model-and-effort-description-2-1-332-linux-x64"
+lineage = "agent-model-and-effort-schema"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Describe priority for the current Agent effort input while preserving the coordinator limitation. This 2.1.332 variant targets linux-x64/chunk-7b7q4qf5.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L81-L88"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.coordinator]
+kind = "identifier"
+path = "test.callee"
+
+  [patches.ast.captures.coordinator.select]
+  node = "ConditionalExpression"
+  source_regex = "^[A-Za-z_$][A-Za-z0-9_$]*\\(\\)\\?"
+  string = "CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL"
+
+[patches.ast.captures.settings]
+kind = "identifier"
+path = "object"
+
+  [patches.ast.captures.settings.select]
+  node = "MemberExpression"
+  member_property = "CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "effort"
+    strings = [
+  "Reasoning effort for this agent.",
+  "Optional model override for this agent.",
+  "Agents run in the background by default;"
+]
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = '("Reasoning effort for this agent\.[^"]*")'
+  value = "$1+\" Takes precedence over the agent definition's effort; otherwise the agent inherits its configured or parent effort.\"+(%%CAPTURE:coordinator%%()&&%%CAPTURE:settings%%.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL?\" Unavailable on this session: this parameter is ignored — do not set it.\":\"\")"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux native effort field keeps its levels and gains per-call precedence guidance"
+  assert_contains = "effort:U(ba).optional().describe(\"Reasoning effort for this agent. Set this ONLY when the user, or instructions such as CLAUDE.md or a skill, explicitly ask that this agent or delegated work run at a specific effort level, never on your own judgment; otherwise omit it and the agent runs at its usual effort.\"+\" Takes precedence over the agent definition's effort; otherwise the agent inherits its configured or parent effort.\"+(Pl()&&s.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL?\" Unavailable on this session: this parameter is ignored — do not set it.\":\"\")"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux native effort field retains its fork-specific suffix"
+  assert_contains = "+(Qze()?' Ignored for subagent_type: \"fork\": a fork runs at your own effort.':\"\"))"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "effort:B(ui).optional().describe(\"Reasoning effort for this agent. Set this ONLY when the user, or instructions such as CLAUDE.md or a skill, explicitly ask that this agent or delegated work run at a specific effort level, never on your own judgment; otherwise omit it and the agent runs at its usual effort.\"+\" Takes precedence over the agent definition's effort; otherwise the agent inherits its configured or parent effort.\"+(Ga()&&i.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL?\" Unavailable on this session: this parameter is ignored — do not set it.\":\"\")"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "effort:B(Ii).optional().describe(\"Reasoning effort for this agent. Set this ONLY when the user, or instructions such as CLAUDE.md or a skill, explicitly ask that this agent or delegated work run at a specific effort level, never on your own judgment; otherwise omit it and the agent runs at its usual effort.\"+\" Takes precedence over the agent definition's effort; otherwise the agent inherits its configured or parent effort.\"+(ba()&&i.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL?\" Unavailable on this session: this parameter is ignored — do not set it.\":\"\")"
+
+[[patches]]
+name = "agent-effective-effort-2-1-332-linux-x64"
+lineage = "agent-effective-effort"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Preserve relative effort and absolute per-call effort separately, and clear both under the native coordinator guard. This 2.1.332 variant targets linux-x64/chunk-7b7q4qf5.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L239-L253"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    strings = [ "subagent_spawn_hook_retype_unreviewed" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "jr=Date.now();if(Pl()&&s.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL)mt=void 0;"
+  value = "jr=Date.now(),patchedAgentEffort=tt;if(Pl()&&s.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL)mt=patchedAgentEffort=tt=Dt=void 0;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 coordinator clears explicit and relative agent effort"
+  assert_contains = "jr=Date.now(),patchedAgentEffort=tt;if(Pl()&&s.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL)mt=patchedAgentEffort=tt=Dt=void 0;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "ge=Date.now(),patchedAgentEffort=he;if(Ga()&&i.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL)w=patchedAgentEffort=he=Y=void 0;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "fe=Date.now(),patchedAgentEffort=U;if(ba()&&i.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL)y=patchedAgentEffort=U=x=void 0;"
+
+[[patches]]
+name = "agent-effort-resolver-priority-2-1-332-linux-x64"
+lineage = "agent-effort-resolver-priority"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Pass the explicit agent override into both the current effort request and its carried-effort comparison. This 2.1.332 variant targets linux-x64/chunk-bqhgd24a.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/services/api/claude.ts#L1559-L1569"
+locator_kind = "ast_transform"
+expected_matches = 2
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.options]
+kind = "identifier"
+path = "object"
+
+  [patches.ast.captures.options.select]
+  node = "MemberExpression"
+  member_property = "hookEffortValue"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "hookEffortValue"
+    source_regex = "^\\{turnEffort:[A-Za-z_$][A-Za-z0-9_$]*\\.turnEffort,hookEffortValue:[A-Za-z_$][A-Za-z0-9_$]*\\.hookEffortValue,carriedEffort:[A-Za-z_$][A-Za-z0-9_$]*\\}$"
+    parent_node = "CallExpression"
+
+  [patches.transform]
+  op = "append_object_property"
+  code = "agentOverride:%%CAPTURE:options%%.agentEffortValue"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 effort request and carried comparison scope 1"
+  assert_contains = "carriedEffort:_p,agentOverride:ie.agentEffortValue"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 effort request and carried comparison scope 2"
+  assert_contains = "carriedEffort:null,agentOverride:ie.agentEffortValue"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor request options binding"
+  assert_not_contains = "agentOverride:ke.agentEffortValue"
+
+[[patches]]
+name = "agent-ordinary-effort-2-1-332-linux-x64"
+lineage = "agent-ordinary-effort"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Apply an absolute effort override to the ordinary Agent definition before current model-facts resolution. This 2.1.332 variant targets linux-x64/chunk-7b7q4qf5.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L603-L635"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "VariableDeclaration"
+    source_regex = '^let ht=await LU\(\{agentDefinition:_,model:je,toolUseContext:e,run:"spawn",detached:ne'
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = "if(patchedAgentEffort!==void 0&&!G)_={..._,effort:patchedAgentEffort};"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 ordinary Agent effort updates the selected definition before model facts are resolved"
+  assert_contains = "if(patchedAgentEffort!==void 0&&!G)_={..._,effort:patchedAgentEffort};"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "if(patchedAgentEffort!==void 0&&!ee)w="
+
+[[patches]]
+name = "agent-effort-request-context-2-1-332-darwin-arm64"
+lineage = "agent-effort-request-context"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Read explicit Agent effort from the direct tool-use context on native request options. This 2.1.332 variant targets darwin-arm64/chunk-1baw8pfy.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/query.ts#L670-L695"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.context]
+kind = "identifier"
+path = "properties.106.value.object"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "effortValue"
+    strings = [
+  "advisorModel",
+  "skipCacheWrite",
+  "stickyBetas",
+  "promptTooLongIsHandled"
+]
+
+  [patches.transform]
+  op = "append_object_property"
+  code = "agentEffortValue:%%CAPTURE:context%%.permissionLayers?.reduce((value,layer)=>layer.patchedAgentOverride===true&&layer.effort!==void 0?layer.effort:value,void 0)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 request override binds the current tool-use context"
+  assert_contains = "agentEffortValue:k.permissionLayers?.reduce((value,layer)=>layer.patchedAgentOverride===true&&layer.effort!==void 0?layer.effort:value,void 0)"
+
+[[patches]]
+name = "agent-effort-request-context-2-1-332-linux-x64"
+lineage = "agent-effort-request-context"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Read explicit Agent effort from the direct tool-use context on native request options. This 2.1.332 variant targets linux-x64/chunk-s20mp5cn.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/query.ts#L670-L695"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.context]
+kind = "identifier"
+path = "properties.106.value.object"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "effortValue"
+    strings = [
+  "advisorModel",
+  "skipCacheWrite",
+  "stickyBetas",
+  "promptTooLongIsHandled"
+]
+
+  [patches.transform]
+  op = "append_object_property"
+  code = "agentEffortValue:%%CAPTURE:context%%.permissionLayers?.reduce((value,layer)=>layer.patchedAgentOverride===true&&layer.effort!==void 0?layer.effort:value,void 0)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 request override binds the current tool-use context"
+  assert_contains = "agentEffortValue:k.permissionLayers?.reduce((value,layer)=>layer.patchedAgentOverride===true&&layer.effort!==void 0?layer.effort:value,void 0)"
+
+[[patches]]
+name = "teammate-in-process-effort-config-2-1-332-darwin-arm64"
+lineage = "teammate-in-process-effort-config"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+rationale = "Carry captured teammate effort into the current in-process runner configuration. This 2.1.332 variant targets darwin-arm64/chunk-p1jnyhrg.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/shared/spawnMultiAgent.ts#L889-L934"
+locator_kind = "ast_transform"
+platforms = [ "darwin-arm64" ]
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.input]
+kind = "identifier"
+path = "object"
+
+  [patches.ast.captures.input.select]
+  node = "MemberExpression"
+  member_property = "description"
+  source_regex = "^[A-Za-z_$][A-Za-z0-9_$]*\\.description$"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "agentDefinition"
+    strings = [ "teammateContext", "toolUseContext", "invokingRequestId" ]
+
+  [patches.transform]
+  op = "append_object_property"
+  code = "effort:%%CAPTURE:input%%.effort"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 in-process runner carries effort from captured spawn input"
+  assert_contains = "invokingRequestId:e.invokingRequestId,effort:e.effort"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "invokingRequestId:n.invokingRequestId,effort:n.effort"
+
+[[patches]]
+name = "teammate-in-process-effort-config-2-1-332-linux-x64"
+lineage = "teammate-in-process-effort-config"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+rationale = "Carry captured teammate effort into the current in-process runner configuration. This 2.1.332 variant targets linux-x64/chunk-rshyga63.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/shared/spawnMultiAgent.ts#L889-L934"
+locator_kind = "ast_transform"
+platforms = [ "linux-x64" ]
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.input]
+kind = "identifier"
+path = "object"
+
+  [patches.ast.captures.input.select]
+  node = "MemberExpression"
+  member_property = "description"
+  source_regex = "^[A-Za-z_$][A-Za-z0-9_$]*\\.description$"
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    object_property_direct = "agentDefinition"
+    strings = [ "teammateContext", "toolUseContext", "invokingRequestId" ]
+
+  [patches.transform]
+  op = "append_object_property"
+  code = "effort:%%CAPTURE:input%%.effort"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 in-process runner carries effort from captured spawn input"
+  assert_contains = "invokingRequestId:e.invokingRequestId,effort:e.effort"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "invokingRequestId:n.invokingRequestId,effort:n.effort"

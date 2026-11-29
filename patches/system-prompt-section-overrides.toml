@@ -1,6 +1,6 @@
 name = "system-prompt-section-overrides"
 enabled = true
-target_version = "2.1.325"
+target_version = "2.1.332"
 applies_to = ">=2.1.217 <2.2.0"
 
 [[patches]]
@@ -920,3 +920,165 @@ locator_kind = "ast_transform"
   kind = "static"
   name = "325 excludes predecessor diagnostic observes final body after native bookkeeping"
   assert_not_contains = "?.(body,ne.querySource),body))((pA=Zc.effort??null,tM=Zc.now,jf))"
+
+[[patches]]
+name = "system-prompt-section-override-bridge-2-1-332-darwin-arm64"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Wrap the 2.1.332 darwin-arm64 structured prompt renderer in chunk-yc52gktf.js. The async constructor r6 awaits logical sections g and returns TZo(g,aoe()?R0:null).map((h)=>Ylt(h)). Its third argument r holds analysisOnly, teammate and isDetached; preserve those bypasses and the native renderer. Remove when upstream exposes section-level overrides.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/constants/prompts.ts#L444-L576"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    callee_property = "map"
+    source_regex = "^TZo\\(g,aoe\\(\\)\\?R0:null\\)\\.map\\("
+    parent_node = "ReturnStatement"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '((render)=>r?.analysisOnly||r?.teammate||r?.isDetached?render(g):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:g,render})??((orderedSections)=>globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v1")]?.({orderedSections})?.effectiveSections??orderedSections)(render(g)))((g)=>%%EXPR%%)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 bridge preserves current section renderer"
+  assert_contains = "TZo(g,aoe()?R0:null).map((h)=>Ylt(h))"
+  assert_not_contains = "Fto(s,MY()?GL:null).map((h)=>aMe(h))"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 structured bridge retains options bypass and sections binding"
+  assert_contains = 'r?.analysisOnly||r?.teammate||r?.isDetached?render(g):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:g,render})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 bridge preserves current section renderer"
+  assert_not_contains = "ZHo(s,nee()?eU:null).map((h)=>UVe(h))"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 structured bridge retains options bypass and sections binding"
+  assert_not_contains = 'r?.analysisOnly||r?.teammate||r?.isDetached?render(s):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:s,render})'
+
+[[patches]]
+name = "system-prompt-final-request-diagnostic-2-1-332-darwin-arm64"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Observe the final 2.1.332 darwin-arm64 request in chunk-yc52gktf.js. The return sequence wP=W9.effort??null,hj=W9.now,eT follows native request normalization and surrogate sanitization. The same builder reads normalized options ie.querySource for thinking normalization; preserve the sequence and returned body.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/services/api/claude.ts#L1699-L1729"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "SequenceExpression"
+    source = "wP=W9.effort??null,hj=W9.now,eT"
+    parent_node = "ReturnStatement"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '((body)=>(globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.request.v2")]?.(body,ie.querySource),body))((%%EXPR%%))'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 diagnostic observes final body after native bookkeeping"
+  assert_contains = "?.(body,ie.querySource),body))((wP=W9.effort??null,hj=W9.now,eT))"
+  assert_not_contains = "?.(body,Q.querySource),body))(Yc)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 diagnostic observes final body after native bookkeeping"
+  assert_not_contains = "?.(body,Ee.querySource),body))((rM=hy.effort??null,lW=hy.now,Yp))"
+
+[[patches]]
+name = "system-prompt-section-override-bridge-2-1-332-linux-x64"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = """
+Wrap the 2.1.332 linux-x64 structured prompt renderer in chunk-bqhgd24a.js. The async constructor X2 awaits logical sections g and returns cor(g,qne()?AH:null).map((h)=>Plt(h)). Its third argument o holds analysisOnly, teammate and isDetached; preserve those bypasses and the native renderer. Remove when upstream exposes section-level overrides.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/constants/prompts.ts#L444-L576"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    callee_property = "map"
+    source_regex = "^cor\\(g,qne\\(\\)\\?AH:null\\)\\.map\\("
+    parent_node = "ReturnStatement"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '((render)=>o?.analysisOnly||o?.teammate||o?.isDetached?render(g):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:g,render})??((orderedSections)=>globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v1")]?.({orderedSections})?.effectiveSections??orderedSections)(render(g)))((g)=>%%EXPR%%)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 bridge preserves current section renderer"
+  assert_contains = "cor(g,qne()?AH:null).map((h)=>Plt(h))"
+  assert_not_contains = "Lto(s,T9()?U0:null).map((h)=>tMe(h))"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 structured bridge retains options bypass and sections binding"
+  assert_contains = 'o?.analysisOnly||o?.teammate||o?.isDetached?render(g):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:g,render})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 bridge preserves current section renderer"
+  assert_not_contains = "eBo(s,VZ()?QU:null).map((h)=>Lqe(h))"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 structured bridge retains options bypass and sections binding"
+  assert_not_contains = 'r?.analysisOnly||r?.teammate||r?.isDetached?render(s):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:s,render})'
+
+[[patches]]
+name = "system-prompt-final-request-diagnostic-2-1-332-linux-x64"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = """
+Observe the final 2.1.332 linux-x64 request in chunk-bqhgd24a.js. The return sequence rO=F9.effort??null,Fj=F9.now,eT follows native request normalization and surrogate sanitization. The same builder reads normalized options ie.querySource for thinking normalization; preserve the sequence and returned body.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/services/api/claude.ts#L1699-L1729"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "SequenceExpression"
+    source = "rO=F9.effort??null,Fj=F9.now,eT"
+    parent_node = "ReturnStatement"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '((body)=>(globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.request.v2")]?.(body,ie.querySource),body))((%%EXPR%%))'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "332 diagnostic observes final body after native bookkeeping"
+  assert_contains = "?.(body,ie.querySource),body))((rO=F9.effort??null,Fj=F9.now,eT))"
+  assert_not_contains = "?.(body,Q.querySource),body))(Vc)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor bytes for 332 diagnostic observes final body after native bookkeeping"
+  assert_not_contains = "?.(body,ke.querySource),body))((iM=hy.effort??null,rW=hy.now,Yp))"

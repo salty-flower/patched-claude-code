@@ -32,7 +32,10 @@ for (const platform of ["darwin-arm64", "linux-x64"] as const) {
         /^([\w$]+)=([\w$]+)\("tengu_plum_vx3",!1\)\?([\w$]+)\(\):([\w$]+)\.mainLoopModel\(\)$/,
       )
       const splitSelection = entry.locator.match(/^([\w$]+)=([\w$]+)\?([\w$]+)\(\):([\w$]+)\.mainLoopModel\(\)$/)
-      const selection = inlineSelection ?? splitSelection
+      const sharedSelection = entry.locator.match(
+        /^let ([\w$]+)=([\w$]+)\("tengu_plum_vx3",!1\);return\{useHaiku:\1,model:\1\?([\w$]+)\(\):([\w$]+)\.loopModel\(\)\}$/,
+      )
+      const selection = inlineSelection ?? splitSelection ?? sharedSelection
       if (!selection) throw new Error("native WebSearch model selection changed")
       const [, selected, flag, small, context] = selection
       const flagAssignment = splitSelection
@@ -95,7 +98,7 @@ for (const platform of ["darwin-arm64", "linux-x64"] as const) {
               return "small-model"
             },
             [context]: {
-              mainLoopModel: () => {
+              [sharedSelection ? "loopModel" : "mainLoopModel"]: () => {
                 calls.push("main")
                 return "main-model"
               },
@@ -104,13 +107,22 @@ for (const platform of ["darwin-arm64", "linux-x64"] as const) {
           const run = (expression: string) =>
             new Function(
               ...Object.keys(bindings),
-              `let ${flagAssignment ? `${flagAssignment[0]},` : ""}${expression};return ${selected}`,
+              sharedSelection
+                ? expression
+                : `let ${flagAssignment ? `${flagAssignment[0]},` : ""}${expression};return ${selected}`,
             )(...Object.values(bindings))
           const result = run(entry.replacement)
           expect(calls).toEqual(
-            override ? [...(splitSelection ? ["flag"] : []), "parse"] : ["flag", flag ? "small" : "main"],
+            override
+              ? [...(splitSelection || sharedSelection ? ["flag"] : []), "parse"]
+              : ["flag", flag ? "small" : "main"],
           )
-          expect(result).toBe(override ? `resolved:${override}` : run(entry.locator))
+          if (sharedSelection) {
+            const native = run(entry.locator)
+            expect(result).toEqual({ useHaiku: flag, model: override ? `resolved:${override}` : native.model })
+          } else {
+            expect(result).toBe(override ? `resolved:${override}` : run(entry.locator))
+          }
         }
       }
     })

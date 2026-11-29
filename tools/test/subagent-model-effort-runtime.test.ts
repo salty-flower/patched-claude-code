@@ -9,6 +9,7 @@ import { patchedEntryFunction } from "./helpers/patched-function"
 
 const entries = loadPatchEntriesFromFile(resolve(import.meta.dir, "../../patches/subagent-model-effort.toml"))
 const version = targetVersion()
+const resolvesModelFacts = gte(version, "2.1.332")
 
 type Definition = { effort?: string }
 type Result = {
@@ -24,7 +25,7 @@ type Result = {
 }
 
 for (const platform of ["darwin-arm64", "linux-x64"]) {
-  test(`${platform}: shipped Agent launcher separates relative effort from absolute overrides`, () => {
+  test(`${platform}: shipped Agent launcher separates relative effort from absolute overrides`, async () => {
     const patch = activePatch(entries, version, platform, "agent-effective-effort-")
     const { patched: source } = patchedEntryFunction({
       graph: join(import.meta.dir, "../../staging", version, "graph", platform),
@@ -68,12 +69,24 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
     const selection = calculation.match(
       /(?:let |,)([\w$]+)=([\w$]+)\(([\w$]+)\(([\w$]+),([\w$]+)\),\5,([\w$]+),([\w$]+)(,\{agentDef:\4\})?\);/,
     )
-    if (!selection || !forkSelection || selection[4] !== definition || selection[6] !== forkSelection[1]) {
+    const modelFacts = calculation.match(
+      /await ([\w$]+)\(\{agentDefinition:([\w$]+),model:([\w$]+),toolUseContext:([\w$]+),run:"spawn",detached:([\w$]+)/,
+    )
+    if (
+      !forkSelection ||
+      (resolvesModelFacts
+        ? modelFacts?.[2] !== definition
+        : !selection || selection[4] !== definition || selection[6] !== forkSelection[1])
+    ) {
       throw new Error("shipped Agent model selection changed")
     }
-    const [, , modelResolver, definitionReader, , parentModel, , permissionMode, definitionOption] = selection
+    const [, , modelResolver, definitionReader, , parentModel, , permissionMode, definitionOption] = selection ?? []
     const [, , fork, modelAlias] = forkSelection
-    if (!fork || !modelAlias || !modelResolver || !definitionReader || !parentModel || !permissionMode) {
+    if (
+      !fork ||
+      !modelAlias ||
+      (!resolvesModelFacts && (!modelResolver || !definitionReader || !parentModel || !permissionMode))
+    ) {
       throw new Error("shipped Agent model selection bindings missing")
     }
     const requestEffort = captureIdentifier(calculation, "request effort", /,([\w$]+)=[\w$]+\?void 0:[\w$]+\?\?[\w$]+;/)
@@ -83,52 +96,42 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
     if (pickedEffortModel && pickedEffortModel[2] !== toolContext) {
       throw new Error("shipped Agent picked-effort model uses an unexpected context")
     }
-    const teammateFallback = source.match(/effort:patchedAgentEffort\?\?([\w$]+)\?\.effort/)
-    const teammateDefinition = teammateFallback?.[1]
-    if (!teammateDefinition) throw new Error("shipped teammate effort fallback missing")
+    const teammateFallback = source.match(/effort:(patchedAgentEffort\?\?(?:[\w$]+\?\?)?([\w$]+)\?\.effort)/)
+    const teammateExpression = teammateFallback?.[1]
+    const teammateDefinition = teammateFallback?.[2]
+    if (!teammateExpression || !teammateDefinition) throw new Error("shipped teammate effort fallback missing")
     const definitionPolicy =
       policyDeclaration &&
       source
         .slice(policyDeclaration.start, policyDeclaration.end)
-        .match(/:([\w$]+)\(([\w$]+),\{parentModel:([\w$]+)\(([\w$]+)\),callModel:([\w$]+),/)
+        .match(/:([\w$]+)\(([\w$]+),\{parentModel:((?:[\w$]+\([\w$]+\)|[\w$]+\.loopModel)),callModel:([\w$]+),/)
     if (policyDeclaration && (!definitionPolicy || definitionPolicy[2] !== definition)) {
       throw new Error("shipped Agent definition policy changed")
     }
-    const run = (
+    const run = async (
       effort?: string,
       coordinator = false,
       relativeEnabled = true,
       isFork = false,
       policyEffort?: string,
-    ): Result => {
+    ): Promise<Result> => {
       const adjustments: number[] = []
       const resolutionEfforts: Array<string | undefined> = []
-      const context = { getAppState: () => ({}), permissionLayers: [] }
+      const context = {
+        getAppState: () => ({}),
+        permissionLayers: [],
+        loopModel: "parent-model",
+        rootToolSurface: { mainLoopModel: "parent-model" },
+      }
       const bindings: Record<string, unknown> = {
         [input]: { effort, model: "custom-worker" },
-        [binding("relative effort flag", /,[\w$]+=([\w$]+)\(\)&&/)]: () => relativeEnabled,
+        [captureIdentifier(initialization, "relative effort flag", /,[\w$]+=([\w$]+)\(\)&&/)]: () => relativeEnabled,
         [binding("coordinator guard", /if\(([\w$]+)\(\)&&[\w$]+\.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL/)]:
           () => coordinator,
         [binding("settings", /if\([\w$]+\(\)&&([\w$]+)\.CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL/)]: {
           CLAUDE_CODE_COORDINATOR_FORCE_WORKER_INHERIT_MODEL: true,
         },
         [fork]: isFork,
-        [modelResolver]: (
-          selectedDefinition: Definition,
-          parent: string,
-          selected: string | undefined,
-          mode: string,
-          options?: { agentDef: Definition },
-        ) => {
-          expect(parent).toBe("parent-model")
-          expect(mode).toBe("default")
-          expect(options).toEqual(definitionOption ? { agentDef: selectedDefinition } : undefined)
-          return selected ?? "parent-model"
-        },
-        [definitionReader]: (definition: Definition) => {
-          resolutionEfforts.push(definition.effort)
-          return definition
-        },
         [binding("permission effort resolver", /:([\w$]+)\(\{agentDefinition:[\w$]+,isFork:/)]: (options: {
           agentDefinition: Definition
           pickedEffortModel?: string
@@ -147,9 +150,43 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
         [toolContext]: context,
         [teammateDefinition]: { effort: "medium" },
         [definition]: { effort: "medium" },
-        [parentModel]: "parent-model",
         [remote]: false,
-        [permissionMode]: "default",
+      }
+      if (modelFacts?.[1] && modelFacts[5]) {
+        bindings[modelFacts[1]] = async (options: {
+          agentDefinition: Definition
+          model?: string
+          toolUseContext: unknown
+          run: string
+        }) => {
+          expect(options.toolUseContext).toBe(context)
+          expect(options.run).toBe("spawn")
+          resolutionEfforts.push(options.agentDefinition.effort)
+          return { model: options.model && options.model !== "inherit" ? options.model : context.loopModel }
+        }
+        bindings[modelFacts[5]] = false
+        bindings[
+          captureIdentifier(calculation, "usage-credit guard", /if\(![\w$]+&&([\w$]+)\([\w$]+,[\w$]+\.rootToolSurface/)
+        ] = () => false
+      } else if (modelResolver && definitionReader && parentModel && permissionMode) {
+        bindings[modelResolver] = (
+          selectedDefinition: Definition,
+          parent: string,
+          selected: string | undefined,
+          mode: string,
+          options?: { agentDef: Definition },
+        ) => {
+          expect(parent).toBe("parent-model")
+          expect(mode).toBe("default")
+          expect(options).toEqual(definitionOption ? { agentDef: selectedDefinition } : undefined)
+          return selected ?? "parent-model"
+        }
+        bindings[definitionReader] = (definition: Definition) => {
+          resolutionEfforts.push(definition.effort)
+          return definition
+        }
+        bindings[parentModel] = "parent-model"
+        bindings[permissionMode] = "default"
       }
       if (definitionPolicy?.[1] && definitionPolicy[3]) {
         bindings[definitionPolicy[1]] = (
@@ -169,9 +206,12 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
           })
           return { definition: { ...definition, effort: policyEffort ?? definition.effort } }
         }
-        bindings[definitionPolicy[3]] = (actualContext: unknown) => {
-          expect(actualContext).toBe(context)
-          return "parent-model"
+        const parentReader = definitionPolicy[3].match(/^([\w$]+)\(/)?.[1]
+        if (parentReader) {
+          bindings[parentReader] = (actualContext: unknown) => {
+            expect(actualContext).toBe(context)
+            return "parent-model"
+          }
         }
       }
       if (pickedEffortModel?.[1]) {
@@ -180,10 +220,10 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
           return "parent-model"
         }
       }
-      const result = new Function(
+      const result = (await new Function(
         ...Object.keys(bindings),
-        `${initialization}let ${modelAlias}=${model};${calculation}return {absolute:${absolute},relative:${relative},override:patchedAgentEffort,model:${model},definition:${definition},requestEffort:${requestEffort},teammateEffort:patchedAgentEffort??${teammateDefinition}?.effort};`,
-      )(...Object.values(bindings)) as Omit<Result, "adjustments" | "resolutionEfforts">
+        `return (async()=>{${initialization}let ${modelAlias}=${model};${calculation}return {absolute:${absolute},relative:${relative},override:patchedAgentEffort,model:${model},definition:${definition},requestEffort:${requestEffort},teammateEffort:${teammateExpression}}})()`,
+      )(...Object.values(bindings))) as Omit<Result, "adjustments" | "resolutionEfforts">
       return { ...result, adjustments, resolutionEfforts }
     }
 
@@ -191,7 +231,7 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
       ["lower", -1, "low"],
       ["higher", 1, "high"],
     ] as const) {
-      expect(run(relative)).toMatchObject({
+      expect(await run(relative)).toMatchObject({
         relative,
         absolute: undefined,
         override: undefined,
@@ -201,7 +241,7 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
         adjustments: [direction],
         resolutionEfforts: ["medium"],
       })
-      expect(run(relative, false, false)).toMatchObject({
+      expect(await run(relative, false, false)).toMatchObject({
         absolute: undefined,
         relative: undefined,
         override: undefined,
@@ -210,7 +250,7 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
         adjustments: [],
       })
     }
-    expect(run("xhigh")).toMatchObject({
+    expect(await run("xhigh")).toMatchObject({
       absolute: "xhigh",
       relative: undefined,
       override: "xhigh",
@@ -220,19 +260,19 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
       adjustments: [],
       resolutionEfforts: ["xhigh"],
     })
-    expect(run()).toMatchObject({
+    expect(await run()).toMatchObject({
       definition: { effort: "medium" },
       teammateEffort: "medium",
       requestEffort: undefined,
     })
     if (policyDeclaration) {
-      expect(run(undefined, false, true, false, "low")).toMatchObject({
+      expect(await run(undefined, false, true, false, "low")).toMatchObject({
         definition: { effort: "low" },
         resolutionEfforts: ["low"],
       })
     }
     for (const effort of ["lower", "higher", "xhigh"]) {
-      expect(run(effort, true)).toMatchObject({
+      expect(await run(effort, true)).toMatchObject({
         absolute: undefined,
         relative: undefined,
         override: undefined,
@@ -242,11 +282,55 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
         requestEffort: undefined,
         adjustments: [],
       })
-      expect(run(effort, false, true, true)).toMatchObject({
+      expect(await run(effort, false, true, true)).toMatchObject({
         definition: { effort: "medium" },
         requestEffort: undefined,
         adjustments: [],
       })
     }
   }, 120_000)
+}
+
+if (resolvesModelFacts) {
+  for (const platform of ["darwin-arm64", "linux-x64"]) {
+    test(`${platform}: native teammate process emits one effort flag with explicit precedence`, async () => {
+      const graph = join(import.meta.dir, "../../staging", version, "graph", platform)
+      const launchers: string[] = []
+      for await (const file of new Bun.Glob("*.js").scan(graph)) {
+        const source = await Bun.file(join(graph, file)).text()
+        if (source.includes("tmux_pane_id") && source.includes('"--agent-id"')) launchers.push(source)
+      }
+      expect(launchers).toHaveLength(1)
+      const source = launchers[0] ?? ""
+      const forwarded = [
+        ...source.matchAll(
+          /([\w$]+)\(\{planModeRequired:[\w$]+,permissionMode:[^,]+,proactivityLevel:[^,]+,autoPickedByLevel:[^,]+,sessionEffort:[\w$]+\([^;]+?\)\.sessionEffort,effort:[\w$]+\.effort,permissionRules:/g,
+        ),
+      ]
+      expect(forwarded).toHaveLength(1)
+      const serializer = forwarded[0]?.[1]
+      const helper = parseSync("teammate-launcher.js", source).program.body.find(
+        (node) => node.type === "FunctionDeclaration" && node.id?.name === serializer,
+      )
+      if (!helper) throw new Error("native teammate argument serializer missing")
+      const body = source.slice(helper.start, helper.end)
+      expect([...body.matchAll(/"--effort"/g)]).toHaveLength(1)
+      const choice = body.match(
+        /let ([\w$]+)=([\w$]+)\?\?\(([\w$]+)&&([\w$]+)\(\3\)\);if\(\1!==void 0\)([\w$]+)\.push\(([\w$]+)\("--effort",\1\)\);/,
+      )
+      if (!choice) throw new Error("native teammate effort serialization changed")
+      const [expression, , explicit, inherited, level, flags, format] = choice
+      const run = (override?: string, sessionEffort?: { value: string }) =>
+        new Function(explicit!, inherited!, level!, flags!, format!, `${expression}return ${flags}`)(
+          override,
+          sessionEffort,
+          (session: { value: string }) => session.value,
+          [],
+          (flag: string, value: string) => [flag, value],
+        )
+      expect(run("high", { value: "low" })).toEqual([["--effort", "high"]])
+      expect(run(undefined, { value: "low" })).toEqual([["--effort", "low"]])
+      expect(run()).toEqual([])
+    }, 120_000)
+  }
 }

@@ -10,6 +10,8 @@ import { renderRunnableBundle } from "./helpers/render-runnable-bundle"
 
 const ROOT = join(import.meta.dir, "..", "..")
 const TARGET_VERSION = targetVersion()
+const targetUsesEffortTextCache = TARGET_VERSION === "2.1.332"
+const targetUsesSplitEffortMemo = ["2.1.318", "2.1.325", "2.1.332"].includes(TARGET_VERSION)
 const statuslinePatches = loadPatchEntriesFromFile(join(ROOT, "patches", "statusline-footer-control.toml"))
 const activeStatuslinePatches = statuslinePatches.filter((patch) => patchApplies(patch, TARGET_VERSION))
 const targetUsesModernStatuslineGraph = activeStatuslinePatches.some(
@@ -140,7 +142,7 @@ test("footer visibility invalidates notification memo callbacks and effect depen
       ["statusline-footer-control-effort-level", "__acc_hide_effort_level", true],
       ["statusline-footer-control-effort-notification", "__acc_hide_effort", false],
     ] as const) {
-      if (["2.1.318", "2.1.325"].includes(TARGET_VERSION) && focused) {
+      if (targetUsesSplitEffortMemo && focused) {
         for (const variant of ["focused", "default"] as const) {
           const selected = [variant, `${variant}-deps`].map((suffix) => {
             const name = `${lineage}-${TARGET_VERSION.replaceAll(".", "-")}-${suffix}`
@@ -167,6 +169,16 @@ test("footer visibility invalidates notification memo callbacks and effect depen
           if (!memo || !callback || !dependencies || !text || !key) throw new Error("Missing split effort bindings")
           const events: string[] = []
           const inputs = dependencies[2].split(",").filter((name) => name !== visibility)
+          let lastEffort: string | undefined
+          const effortTextCache = {
+            updateEffortText(text: string | undefined) {
+              const changed = text !== lastEffort
+              lastEffort = text
+              return changed
+            },
+          }
+          const defaultValues: unknown[] = ["effort message", () => events.push("add"), () => events.push("remove")]
+          if (targetUsesEffortTextCache) defaultValues.splice(1, 0, effortTextCache)
           const values: unknown[] =
             variant === "focused"
               ? [
@@ -175,7 +187,7 @@ test("footer visibility invalidates notification memo callbacks and effect depen
                   () => events.push("add"),
                   () => events.push("remove"),
                 ]
-              : ["effort message", () => events.push("add"), () => events.push("remove")]
+              : defaultValues
           const bindings: Record<string, unknown> = Object.fromEntries(
             inputs.map((name, index) => [name, values[index]]),
           )
@@ -232,7 +244,7 @@ test("footer visibility invalidates notification memo callbacks and effect depen
       const remove = () => events.push("remove")
       const inputValues = focused ? ["effort message", add, remove] : [add, remove, ["ultrathink"]]
       const additionalName = focused ? /key:([\w$]+),/.exec(block)?.[1] : /\.length&&([\w$]+)\(\)/.exec(block)?.[1]
-      if (!additionalName && !["2.1.318", "2.1.325"].includes(TARGET_VERSION))
+      if (!additionalName && !targetUsesSplitEffortMemo)
         throw new Error(`Missing native notification input: ${patch.name}`)
       const render = new Function(
         memo,
@@ -938,7 +950,8 @@ test("patched bundle exposes --hide-builtin-footer and wires it into statusLine.
       TARGET_VERSION === "2.1.304" ||
       TARGET_VERSION === "2.1.310" ||
       TARGET_VERSION === "2.1.318" ||
-      TARGET_VERSION === "2.1.325"
+      TARGET_VERSION === "2.1.325" ||
+      targetUsesEffortTextCache
     ) {
       const versionSuffix = TARGET_VERSION.replaceAll(".", "-")
       const effortMemoSlot = activeStatuslineMemoIndex(`statusline-footer-control-effort-level-${versionSuffix}`, 370)
@@ -1020,6 +1033,22 @@ test("patched bundle exposes --hide-builtin-footer and wires it into statusLine.
           expect(bundle).not.toContain("[436]?.[4]!==__acc_hide_effort_level")
           expect(bundle).not.toContain("[445]?.[3]!==__acc_hide_effort_level")
         }
+        if (targetUsesEffortTextCache) {
+          const constructor = platform === "darwin-arm64" ? "zs" : "Gs"
+          expect(bundle).toContain(`new ${constructor}("--hide-builtin-footer [items]","Hide built-in footer items")`)
+          const effortPayload = platform === "darwin-arm64"
+            ? "effort_level:ev(ot)?E$(ot,Ce)??null:null"
+            : "effort_level:ZE(nt)?b$(nt,Ae)??null:null"
+          expect(bundle).toContain(effortPayload)
+          for (const selector of ["__acc_hide_effort_level", "__acc_hide_effort"]) {
+            expect(bundle).toContain(`let ${selector}=Y((state)=>state.settings.statusLine`)
+            expect(bundle).not.toContain(`let ${selector}=q((state)=>state.settings.statusLine`)
+          }
+          expect(bundle).toContain("[449]?.[4]!==__acc_hide_effort_level")
+          expect(bundle).toContain("[460]?.[4]!==__acc_hide_effort_level")
+          expect(bundle).not.toContain("[435]?.[4]!==__acc_hide_effort_level")
+          expect(bundle).not.toContain("[444]?.[3]!==__acc_hide_effort_level")
+        }
         if (TARGET_VERSION === "2.1.304") {
           expect(bundle).toContain('new ls("--hide-builtin-footer [items]","Hide built-in footer items").preset("all")')
           expect(bundle).not.toContain('new ps("--hide-builtin-footer [items]"')
@@ -1063,7 +1092,7 @@ test("patched bundle exposes --hide-builtin-footer and wires it into statusLine.
           )
           expect(bundle).toContain(`,${selector}]`)
         }
-        if (["2.1.318", "2.1.325"].includes(TARGET_VERSION)) {
+        if (targetUsesSplitEffortMemo) {
           expect(bundle.match(/if\(__acc_hide_effort_level\|\|!/g)).toHaveLength(2)
           expect(bundle.match(/,__acc_hide_effort_level\]/g)).toHaveLength(2)
           expect(bundle).toMatch(/if\(__acc_hide_effort_level\|\|![\w$]+\)\{[\w$]+\([\w$]+\);return}/)
@@ -1078,8 +1107,8 @@ test("patched bundle exposes --hide-builtin-footer and wires it into statusLine.
           /__acc_hide_mode=[\w$]+\(\(__acc_mode_state\)=>__acc_mode_state\.settings\.statusLine\?\.hideBuiltinFooter/,
         )
         expect(bundle).toMatch(/toolPermissionContext:__acc_hide_mode\?void 0:[\w$]+,showHint:!__acc_hide_mode&&\(/)
-        expect(bundle).toContain("denseShowHint:!__acc_hide_mode&&(")
-        expect(bundle).toMatch(/if\(!0\|\|[\w$]+\[38\]/)
+        expect(bundle).toContain(`${targetUsesEffortTextCache ? "showKeyHints" : "denseShowHint"}:!__acc_hide_mode&&(`)
+        expect(bundle).toMatch(new RegExp(`if\\(!0\\|\\|[\\w$]+\\[${targetUsesEffortTextCache ? 39 : 38}\\]`))
         expect(bundle).toContain('__acc_rate_settings?.disabledFooter?.includes("rate_limit_warning")')
         expect(bundle).toContain('__acc_rate_settings?.disabledFooter?.includes("footer")')
         expect(bundle).toMatch(/__acc_remove_rate\("rate-limit-warning"\);[\w$]+=null;return}/)
@@ -1093,7 +1122,8 @@ test("patched bundle exposes --hide-builtin-footer and wires it into statusLine.
           TARGET_VERSION === "2.1.304" ||
           TARGET_VERSION === "2.1.310" ||
           TARGET_VERSION === "2.1.318" ||
-          TARGET_VERSION === "2.1.325"
+          TARGET_VERSION === "2.1.325" ||
+          targetUsesEffortTextCache
         ) {
           expect(bundle).toMatch(
             /effort_level:([\w$]+)\(([\w$]+)\)\?([\w$]+)\(\2,([\w$]+)\)\?\?null:null,\.\.\.\1\(\2\)&&\{effort:\{level:\3\(\2,\4\)}}/,

@@ -19376,3 +19376,1817 @@ expected_matches = 1
   kind = "static"
   name = "2.1.325 excludes predecessor insertion"
   assert_not_contains = '(Se)=>{const prior=p.getState(),previous=prior.mainLoopModelForSession??prior.mainLoopModel??HE(),target=s??HE(),changed=patchedEffort.session(previous).slug!==patchedEffort.session(target).slug;if(changed&&prior.sessionEffort?.kind==="level")patchedEffort.session(previous,"set",prior.sessionEffort.value);const effective=h!==void 0?patchedEffort.session(target,"set",h):patchedEffort.session(target);D=!!Se.fastMode;Y=Ls()?aH(s,Se.fastMode):D;return{...Se,mainLoopModel:s,mainLoopModelForSession:null,sessionEffort:h!==void 0?Hce(h):changed?{kind:"inherit"}:Se.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(Se.effortRevision??0)+1,ultracode:Se.ultracode??!1,...Y!==D&&{fastMode:Y}}}'
+
+[[patches]]
+name = "model-effort-picker-import-2-1-332-darwin"
+lineage = "model-effort-picker-import"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Import the current model-local effort resolver in the model picker. This 2.1.332 variant targets darwin-arm64/chunk-e7xyh6eh.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L1-L40"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{zCi,Uus,KCi,Pol,$Ne,Dur,QCi,jvt,ZCi,eAi,Ejt,Wur,c$n,BNe,xke,Oke,B3,Zz,mJ,wrl,ofr,zGe,Van,i7e,Af,l7e,Pke,Sse,afr,Sfs,Orl,fAi,dyo,Yan,Alt,Kvt,bfs,lfr,fyo,pyo,Hrl,xlt,mfr,Cfs,Hke,hfr,tln,nln,Ifs,Yvt,rln,Krl,Nfs,zNe,Qvt,rsl,O$n,CAi,yfr,isl,Ffs,$fs,wfr,eTt,p7e,mr,tl,hr,Gfs,aln,lln,kse,ex,gln,QGe,Njt,Vsl,oRi,Gc,rRi,iRi,Rcd,Pcd,dRi,j$n,Icd,cRi,Mcd,Hcd,Dcd,Lcd,Ncd,Fcd,Vfr,$cd,Yyo,Ucd,Bcd,Wcd,t6,pRi,mRi,hRi,xln,Xx,yRi,Cce,jU,tx,YNe,zB,Yfr,Kjt,cOe,Jfr,bRi,Kcd,Wlt,qjt,Sil,Fke,wil,vRi,TRi,epr,eUn,T7e,lSo,tUn,Mln,Kps,tms,Oil,Dln,oUn,rUn,IRi,fSo,opr,rpr,xce,mge,hTt,QNe,uUn,C7e,ZNe,ik,nze,FRi,$il,Yjt,$Ri,Uil,URi,pUn,eFe,dT,STt,$ln,R7e,GU,zlt,wUn,bUn,bSo,Qjt,Zjt,mms,hms,kSo,kUn,ESo,ppr,Vlt,vSo,EUn,Uln,TSo,NA,sN,wal,CUn,W3,PSo,dxi,Dms,Rf,yL,cT,wd,yge,zal,Val,qln,Xln,iFe,xUn,tll,nll,x7e,Zlt,rll,O7e,v2,yxi,PUn,aFe,NSo,QS,yOe,xse,ak,Bms,tdt,Ose,USo,nx,Txi,Yms,GSo,hll,rdt,gll,_ll,yll,Sll,Cxi,Axi,sdt,Upr,I7e,LUn,tdn,Rxi,wOe,Mce,Bke,Pse,Dll,PTt,wge,cdt,XSo,gc,qee,iN,adn,QSo,lhs,Kxi,uhs,DTt,Qpr,Zpr,Ise,L7e,LTt,Gll,zll,qUn,Yee,YUn,whs,swo,mze,sOi,edl,iOi,g2t,Dce,pdt,sdl,smr,pdn,ldl,ddl,fFe,QUn,pOi,lwo,U7e,Gke,B7e,w2t,vdn,W7e,hdt,va,Amr,i1n,Cdl,Dh,u1n,KF,f1n,kOi,jK,qke,Dmr,z7e,Ewo,vwo,yze,Mdn,YTt,ggs,Ldn,ox,Rwo,qB,SJ,x2t,E1n,ehr,Dgs,zOi,qOi,rhr,Bwo,TOe,bge,_cl,ycl,zwo,O1n,Qke,XH,Bgs,Wgs,jgs,bcl,qF,Tcl,I1n,AOe,M1n,Xwo,bFe,D2t,khr,YB,Zke,z3,bJ,iCt,o_s,D1n,L1n,sbo,Ahr,Acl,Rhr,$2t,Ohr,Ocl,lCt,POe,AM,Lse,Nse,eC,C2,NE,U2t,WC,vFe,$1n,U1n,Lcl,dCt,Bce,JH,mbo,Bhr,r6,$se,Whr,eEe,BPi,Khr,Zcl,j2t,nul,TFe,jPi,tcn,Sbo,Odt,uCt,sa,kJ,G2t,Wce,R_s,fCt,Y1n,X1n,jce,Aze,Yhr,Xhr,x_s,KK,tEe,ocn,tud,XPi,Use,tXe,nEe,Pdt,scn,YF,Idt,hul,hCt,Ege,ugr,oEe,ygr,dcn,wCt,bCt,EJ,$ul,Wul,jul,kCt,_ys,_Bn,Gbo,zbo,Vbo,Ldt,wBn,qK,jk,Hze,IIi,MIi,Xbo,hcn,TCt,X2t,Rys,HIi,xys,DIi,Ndt,J2t,lEe,Gce,HOe,Lh,RM,A2,R2,sXe,vBn,TBn,DOe,Qbo,Fgr,IFe,gfl,iXe,CBn,ABn,cEe,pP,Dze,Bse,CJ,Efl,RCt,tMi,OBn,LOe,aXe,sko,Yw,Jgr,jfl,eSs,x2,aN,Nze,HFe,nSs,Z2t,dko,Tcn,cXe,Xfl,pMi,cSs,MCt,fSs,LCt,Cge,Wt,CMi,Age,fXe,Kce,WBn,mko,Ta,Bdt,OSs,PMi,IMi,PSs,XK,hko,Ocn,rGt,c_r,u_r,JK,aud,f_r,DMi,NMi,kpl,vpl,hXe,gXe,Tpl,Y3,X3,USs,bko,Rge,hud,gud,_ud,yud,Sud,g_r,RJ,v_r,ste,xge,rx,wp,_c,yXe,dGt,Rw,qce,U8,xko,WCt,Xu,W8,ai,f_,VCt,pWn,wXe,zcn,Z3,SL,zko,xws,zse,Uu,Wze,kI,FE,qko,UFe,ni,yWn,Qce,yGt,Qko,wu,ah,BFe,SGt,Ll,X_r,Uws,kWn,jze,_Ee,wGt,bXe,bGt,Cv,Z_r,rDi,rEo,hDi,yEe,kXe,EXe,Ff,AWn,iyr,ZF,sEo,ZCt,iEo,Xcn,GFe,xWn,Ya,Dge,zze,Ydt,Qws,CGt,tAt,Zws,OJ,Qcn,wEe,$E,gyr,bEe,lte,ZS,kEe,I2,AGt,UOe,M2,VFe,uEo,_yr,pEo,LDi,Xdt,mEo,RGt,PJ,nAt,HWn,DWn,G8,rbs,EI,$Di,Qdt,BOe,gEo,a6,Q_,EEe,WOe,tue,JDi,cbs,Jw,oAt,ect,Ebs,iLi,cLi,WWn,oct,l6,bh,vI,jbs,Gbs,rct,rue,ew,jOe,AXe,Jbs,Jml,tjn,FGt,kL,LLi,cte,sct,Xze,cun,ict,p_,Fyr,NEo,Ba,yi,Jze,Ne,ojn,Qx,YFe,F_,K8,qU,UE,sm,ijn,H2,Dg,rhl,shl,is,$f,fun,Y8,li,pun,Dt,jEo,lhl,ljn,uhl,XLi,Kk,dct,VEo,d6,Zze,fAt,qyr,phl,Yyr,Xyr,Jyr,Qyr,Zyr,fjn,_un,TI,BGt,WGt,eSr,n0i,Qse,mte,eie,tie,Eks,s0i,QFe,pAt,Lg,Lge,gjn,c0i,bd,Xy,f0i,yun,bhl,mAt,khl,oSr,n6e,Si}from"./chunk-yc52gktf.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{sy as patchedEffort}from"./chunk-fvcpr3mh.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'import{sy as patchedEffort}from"./chunk-fvcpr3mh.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = 'import{Dg as patchedEffort}from"./chunk-efj9m2dc.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'import{Jh as patchedEffort}from"./chunk-44yzsqrf.js";'
+
+[[patches]]
+name = "model-effort-picker-cli-hint-2-1-332-darwin"
+lineage = "model-effort-picker-cli-hint"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Hide the model picker's adjustment hint when a launch flag pins effort. This 2.1.332 variant targets darwin-arm64/chunk-e7xyh6eh.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L328-L328"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "LogicalExpression"
+    source = '(!zo||Ln==="")&&r(ie,{children:[" ",e(Ce,{chord:Gr,action:"adjust"})]})'
+
+  [patches.transform]
+  op = "replace_node"
+  value = '!patchedEffort.session(ss).cli&&(!zo||Ln==="")&&r(ie,{children:[" ",e(Ce,{chord:Gr,action:"adjust"})]})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 hides the current scoped picker hint while CLI effort is fixed"
+  assert_contains = '!patchedEffort.session(ss).cli&&(!zo||Ln==="")&&r(ie,{children:[" ",e(Ce,{chord:Gr,action:"adjust"})]})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = '!patchedEffort.session(er).cli&&(!Mo||No==="")&&r(n,{dimColor:!0,children:[" ",e(Y,{chord:["left","right"],action:"adjust"})]})'
+
+[[patches]]
+name = "model-effort-picker-hotkey-echo-2-1-332-darwin"
+lineage = "model-effort-picker-hotkey-echo"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Report effective effort after a model-picker hotkey selection. This 2.1.332 variant targets darwin-arm64/chunk-e7xyh6eh.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L170-L224"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrowFunctionExpression"
+    strings = [
+  "Model set to ",
+  "model-switched",
+  "tengu_model_picker_hotkey"
+]
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = "let dC=([^;]+);if\\(dC=dC\\+Pat\\(h\\$,\\$I,lC\\)"
+  value = 'const effective=patchedEffort.session(lC);let dC=$1+" with "+(effective.value??"backend default")+" effort ("+effective.source+" for "+effective.slug+")";if(dC=dC+Pat(h$,$I,lC)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin picker-hotkey-echo uses audited current scope"
+  assert_contains = "const effective=patchedEffort.session(lC);let dC="
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "const effective=patchedEffort.session(sb);let Ew="
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "const effective=patchedEffort.session(cS);let mS="
+
+[[patches]]
+name = "model-effort-picker-initial-2-1-332-darwin"
+lineage = "model-effort-picker-initial"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Initialize the picker with the focused model's effective effort. This 2.1.332 variant targets darwin-arm64/chunk-e7xyh6eh.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L170-L184"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    source = "$u(rr!==void 0?v$(rr):void 0)"
+
+  [patches.transform]
+  op = "replace_node"
+  value = "$u((()=>{let initial=patchedEffort.session(bo.value).value;return initial!==void 0?v$(initial):rr!==void 0?v$(rr):void 0})())"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin picker-initial uses audited current scope"
+  assert_contains = "$u((()=>{let initial=patchedEffort.session(bo.value).value;return initial!==void 0?v$(initial):rr!==void 0?v$(rr):void 0})())"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "Bp((()=>{let initial=patchedEffort.session(oo.value).value;return initial!==void 0?oL(initial):Yo!==void 0?oL(Yo):void 0})())"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "Au((()=>{let initial=patchedEffort.session(ro.value).value;return initial!==void 0?g0(initial):cr!==void 0?g0(cr):void 0})())"
+
+[[patches]]
+name = "model-effort-picker-state-setter-2-1-332-darwin"
+lineage = "model-effort-picker-state-setter"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Expose the model picker's native effort setter to its adjustment handler. This 2.1.332 variant targets darwin-arm64/chunk-e7xyh6eh.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L170-L224"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    strings = [ "modelPicker:increaseEffort", "modelPicker:thisSessionOnly" ]
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = "const __acc_set_state=(value)=>Pr(value);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin picker-state-setter uses audited current scope"
+  assert_contains = "const __acc_set_state=(value)=>Pr(value);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "const __acc_set_state=(value)=>In(value);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "const __acc_set_state=(value)=>On(value);"
+
+[[patches]]
+name = "model-effort-picker-arrows-2-1-332-darwin"
+lineage = "model-effort-picker-arrows"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Apply arrow-key effort adjustments to the selected model for this session. This 2.1.332 variant targets darwin-arm64/chunk-e7xyh6eh.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L187-L224"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrowFunctionExpression"
+    source_regex = "^\\(si\\)=>\\{let Ms=wo\\(\\),Ci=Dn\\.find\\("
+
+  [patches.transform]
+  op = "replace_node"
+  value = '(si)=>{let selected=wo(),row=Dn.find((item)=>item.value===selected);if(row===void 0||row.disabled===!0)return;let model=HC(selected),config=r7(selected);if(!config.supportsEffort)return;let current=patchedEffort.session(model);if(current.cli)return;let next=Prt(current.value??config.defaultEffort,si,config.capLevels,config.supportsMax,config.supportsXHigh),effective=patchedEffort.session(model,"set",next);__acc_set_state(effective.value!==void 0?v$(effective.value):DRe(selected));vr(!0)}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin picker-arrows uses audited current scope"
+  assert_contains = '(si)=>{let selected=wo(),row=Dn.find((item)=>item.value===selected);if(row===void 0||row.disabled===!0)return;let model=HC(selected),config=r7(selected);if(!config.supportsEffort)return;let current=patchedEffort.session(model);if(current.cli)return;let next=Prt(current.value??config.defaultEffort,si,config.capLevels,config.supportsMax,config.supportsXHigh),effective=patchedEffort.session(model,"set",next);__acc_set_state(effective.value!==void 0?v$(effective.value):DRe(selected));vr(!0)}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = '(Zr)=>{let selected=to(),row=rr.find((item)=>item.value===selected);if(row===void 0||row.disabled===!0)return;let model=$w(selected),config=k2(selected);if(!config.supportsEffort)return;let current=patchedEffort.session(model);if(current.cli)return;let next=Pze(current.value??config.defaultEffort,Zr,config.capLevels,config.supportsMax,config.supportsXHigh),effective=patchedEffort.session(model,"set",next);__acc_set_state(effective.value!==void 0?oL(effective.value):Bpe(selected));En(!0)}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = '(zr)=>{let selected=no(),row=xn.find((item)=>item.value===selected);if(row===void 0||row.disabled===!0)return;let model=ik(selected),config=q5(selected);if(!config.supportsEffort)return;let current=patchedEffort.session(model);if(current.cli)return;let next=NYe(current.value??config.defaultEffort,zr,config.capLevels,config.supportsMax,config.supportsXHigh),effective=patchedEffort.session(model,"set",next);__acc_set_state(effective.value!==void 0?g0(effective.value):Afe(selected));Qn(!0)}'
+
+[[patches]]
+name = "model-effort-picker-focus-2-1-332-darwin"
+lineage = "model-effort-picker-focus"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Update the displayed effort when focus moves to another selectable model. This 2.1.332 variant targets darwin-arm64/chunk-e7xyh6eh.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L170-L184"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrowFunctionExpression"
+    source_regex = "^\\(si\\)=>\\{if\\(go\\(si\\),si===lS\\|\\|ir\\(\\)\\)return;"
+
+  [patches.transform]
+  op = "replace_node"
+  value = "(si)=>{if(go(si),si===lS||ir())return;let effective=patchedEffort.session(HC(si));Pr(effective.value!==void 0?v$(effective.value):DRe(si))}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = "(si)=>{if(go(si),si===lS||ir())return;let effective=patchedEffort.session(HC(si));Pr(effective.value!==void 0?v$(effective.value):DRe(si))}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = "(Zr)=>{if(Jt(Zr),pn())return;let effective=patchedEffort.session($w(Zr));In(effective.value!==void 0?oL(effective.value):Bpe(Zr))}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "(zr)=>{if(oo(zr),zr===jh||Vn())return;let effective=patchedEffort.session(ik(zr));On(effective.value!==void 0?g0(effective.value):Afe(zr))}"
+
+[[patches]]
+name = "model-effort-picker-select-2-1-332-darwin"
+lineage = "model-effort-picker-select"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Use model-local effort in the selection callback while preserving the native support and organization guards. This 2.1.332 variant targets darwin-arm64/chunk-e7xyh6eh.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L225-L249"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Yi"
+    strings = [ "tengu_model_command_menu_effort", "ev(Ms)" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "let cl=Mi&&Ms&&ev(Ms)&&!UT(si)?ma:void 0"
+  value = "let effective=Ms?patchedEffort.session(Ms):void 0,cl=Mi&&Ms&&ev(Ms)&&!UT(si)&&!effective.cli?(effective.value??ma):void 0"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 picker keeps the current support and organization guards when applying session effort"
+  assert_contains = "let effective=Ms?patchedEffort.session(Ms):void 0,cl=Mi&&Ms&&ev(Ms)&&!UT(si)&&!effective.cli?(effective.value??ma):void 0"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "let effective=Zs?patchedEffort.session(Zs):void 0,ws=Ur&&Zs&&Ab(Zs)&&!effective.cli?(effective.value??mi):void 0"
+
+[[patches]]
+name = "model-effort-picker-source-2-1-332-darwin"
+lineage = "model-effort-picker-source"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Label the source of the displayed effort for the focused model. This 2.1.332 variant targets darwin-arm64/chunk-e7xyh6eh.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L328-L328"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ConditionalExpression"
+    source = 'Fi===Oi?" (default)":""'
+
+  [patches.transform]
+  op = "replace_node"
+  value = 'patchedEffort.session(HC(Rr)).source==="default"?" (default)":" ("+patchedEffort.session(HC(Rr)).source+")"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin picker-source uses audited current scope"
+  assert_contains = 'patchedEffort.session(HC(Rr)).source==="default"?" (default)":" ("+patchedEffort.session(HC(Rr)).source+")"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = 'patchedEffort.session($w($n)).source==="default"?" (default)":" ("+patchedEffort.session($w($n)).source+")"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'patchedEffort.session(ik(wr)).source==="default"?" (default)":" ("+patchedEffort.session(ik(wr)).source+")"'
+
+[[patches]]
+name = "model-effort-slider-guard-2-1-332-darwin"
+lineage = "model-effort-slider-guard"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Use native effort status when CLI pins effort or when there is no supported value. This 2.1.332 variant targets darwin-arm64/chunk-m37bfb2r.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L130-L170"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "bo"
+    strings = [ "let o=k(4);", "e(Vo,{...d})", "e(Eo,{...d})" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "function bo(d){let o=k(4);"
+  value = "function bo(d){let o=k(4);const effective=patchedEffort.session();if(effective.cli||effective.value===void 0)return e(wn,{onDone:d.onDone});"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin slider-guard uses audited current scope"
+  assert_contains = "function bo(d){let o=k(4);const effective=patchedEffort.session();if(effective.cli||effective.value===void 0)return e(wn,{onDone:d.onDone});"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 status route is not typed command"
+  assert_contains = 'o==="current"||o==="status")return e(wn,{onDone:d});'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "function ro(u){let o=b(4);const effective=patchedEffort.session();if(effective.cli||effective.value===void 0)return e(on,{onDone:u.onDone});"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "function ro(u){let o=E(4);const effective=patchedEffort.session();if(effective.cli||effective.value===void 0)return e(on,{onDone:u.onDone});"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 slider routes to the current status component"
+  assert_contains = "function wn(d){let{onDone:t}"
+
+[[patches]]
+name = "model-effort-slider-import-2-1-332-darwin"
+lineage = "model-effort-slider-import"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Import the current model-local effort resolver in the slider module. This 2.1.332 variant targets darwin-arm64/chunk-m37bfb2r.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L130-L170"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{uqe,O0r,EMe,Z6,M5n,uIt,czl,pae,VTe,L0r,KTe,hIt,F0r}from"./chunk-fvcpr3mh.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{sy as patchedEffort}from"./chunk-fvcpr3mh.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'import{sy as patchedEffort}from"./chunk-fvcpr3mh.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = 'import{Dg as patchedEffort}from"./chunk-efj9m2dc.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'import{Jh as patchedEffort}from"./chunk-44yzsqrf.js";'
+
+[[patches]]
+name = "model-effort-slider-initial-2-1-332-darwin"
+lineage = "model-effort-slider-initial"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Initialize the slider from the selected model's effective effort. This 2.1.332 variant targets darwin-arm64/chunk-m37bfb2r.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L130-L170"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Ne"
+    strings = [ "o.levels.findIndex", "hIt(d,l)??KTe(d)" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{let __acc_selectedEffort=patchedEffort.session(d).value;if(__acc_selectedEffort!==void 0){let i=o.levels.findIndex((u)=>u.value===__acc_selectedEffort);if(i!==-1)return i}let i=hIt(d,__acc_selectedEffort)??KTe(d),u=o.levels.findIndex((i)=>i.value===i);return u===-1?mr:u}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin slider-initial uses audited current scope"
+  assert_contains = "{let __acc_selectedEffort=patchedEffort.session(d).value;if(__acc_selectedEffort!==void 0){let i=o.levels.findIndex((u)=>u.value===__acc_selectedEffort);if(i!==-1)return i}let i=hIt(d,__acc_selectedEffort)??KTe(d),u=o.levels.findIndex((i)=>i.value===i);return u===-1?mr:u}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "{let __acc_selectedEffort=patchedEffort.session(u).value;if(__acc_selectedEffort!==void 0){let i=o.levels.findIndex((m)=>m.value===__acc_selectedEffort);if(i!==-1)return i}let f=a7e(u,__acc_selectedEffort)??Foe(u),m=o.levels.findIndex((i)=>i.value===f);return m===-1?Gn:m}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "{let __acc_selectedEffort=patchedEffort.session(u).value;if(__acc_selectedEffort!==void 0){let i=o.levels.findIndex((f)=>f.value===__acc_selectedEffort);if(i!==-1)return i}let c=Tst(u,__acc_selectedEffort)??yce(u),f=o.levels.findIndex((i)=>i.value===c);return f===-1?Gn:f}"
+
+[[patches]]
+name = "model-effort-slider-scope-2-1-332-darwin"
+lineage = "model-effort-slider-scope"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Identify the model scope on both session-only slider hints, including Enter in a bare session. Preserve the native save action when available. This 2.1.332 variant targets darwin-arm64/chunk-m37bfb2r.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L130-L170"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string = 'e(Ce,{chord:wt,action:"use this session only",...V}):null,e(Ce,{chord:"enter",action:Qe?"use this session only":"save",...V})'
+
+  [patches.transform]
+  op = "replace_substring"
+  find = 'e(Ce,{chord:wt,action:"use this session only",...V}):null,e(Ce,{chord:"enter",action:Qe?"use this session only":"save",...V})'
+  value = 'e(Ce,{chord:wt,action:"use for this model, this session",...V}):null,e(Ce,{chord:"enter",action:Qe?"use for this model, this session":"save",...V})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 session-only shortcut names the current model"
+  assert_contains = 'e(Ce,{chord:wt,action:"use for this model, this session",...V})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Enter confirmation names the current model in session-only mode"
+  assert_contains = 'e(Ce,{chord:"enter",action:Qe?"use for this model, this session":"save",...V})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = '[gt," for this model, this session"]'
+
+[[patches]]
+name = "model-effort-command-import-2-1-332-darwin"
+lineage = "model-effort-command-import"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Import the current model-local effort resolver in the effort command. This 2.1.332 variant targets darwin-arm64/chunk-vhd4rbv7.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L17-L129"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{x0r,P0r,Z6,nR,uIt,GTe,zTe,pae,OW,Oet,rE,VTe,y1e,pqe,vMe,L0r,qTe,hIt,hk,wta,Own,D0o}from"./chunk-fvcpr3mh.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{sy as patchedEffort}from"./chunk-fvcpr3mh.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'import{sy as patchedEffort}from"./chunk-fvcpr3mh.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = 'import{Dg as patchedEffort}from"./chunk-efj9m2dc.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'import{Jh as patchedEffort}from"./chunk-44yzsqrf.js";'
+
+[[patches]]
+name = "model-effort-command-2-1-332-darwin"
+lineage = "model-effort-command"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Apply effort changes to the active model while retaining the current remote and Ultracode paths. This 2.1.332 variant targets darwin-arm64/chunk-vhd4rbv7.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L17-L129"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "U2e"
+    strings = [
+  "effortUpdate",
+  "await P(e,t,r",
+  "sessionEffort:d.sessionEffort"
+]
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'if(No()===null&&W(e.trim().toLowerCase())===void 0){const model=ct(),current=patchedEffort.session(model);if(current.cli)return{message:"Not applied: CLI --effort holds "+current.slug+" at "+(current.value??"backend default")+" this session."};let update;const result=await P(e,t,!1,(value)=>{if(Object.hasOwn(value,"value"))update=value},a);if(update&&result.effortUpdate){const effective=update.value===void 0?patchedEffort.session(model,"clear"):patchedEffort.session(model,"set",update.value);n((state)=>({...state,effortByModel:effective.effortByModel,effortRevision:(state.effortRevision??0)+1}));if(result.message.includes("CLAUDE_CODE_EFFORT_LEVEL="))result.message="Effective effort for "+effective.slug+": "+(effective.value??"backend default")+" ("+effective.source+")."}return result}if(No()===null)r=!1;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin command uses audited current scope"
+  assert_contains = 'if(No()===null&&W(e.trim().toLowerCase())===void 0){const model=ct(),current=patchedEffort.session(model);if(current.cli)return{message:"Not applied: CLI --effort holds "+current.slug+" at "+(current.value??"backend default")+" this session."};let update;const result=await P(e,t,!1,(value)=>{if(Object.hasOwn(value,"value"))update=value},a);if(update&&result.effortUpdate){const effective=update.value===void 0?patchedEffort.session(model,"clear"):patchedEffort.session(model,"set",update.value);n((state)=>({...state,effortByModel:effective.effortByModel,effortRevision:(state.effortRevision??0)+1}));if(result.message.includes("CLAUDE_CODE_EFFORT_LEVEL="))result.message="Effective effort for "+effective.slug+": "+(effective.value??"backend default")+" ("+effective.source+")."}return result}if(No()===null)r=!1;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "310 local Ultracode disables persistence but retains native callback and rollback"
+  assert_contains = "if(No()===null)r=!1;let u=!1,o=null,E=await P(e,t,r,"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = 'if(tr()===null&&M(e.trim().toLowerCase())===void 0){const model=it(),current=patchedEffort.session(model);if(current.cli)return{message:"Not applied: CLI --effort holds "+current.slug+" at "+(current.value??"backend default")+" this session."};let update;const result=await N(e,t,!1,(value)=>{if(Object.hasOwn(value,"value"))update=value},f);if(update&&result.effortUpdate){const effective=update.value===void 0?patchedEffort.session(model,"clear"):patchedEffort.session(model,"set",update.value);n((state)=>({...state,effortByModel:effective.effortByModel,effortRevision:(state.effortRevision??0)+1}));if(result.message.includes("CLAUDE_CODE_EFFORT_LEVEL="))result.message="Effective effort for "+effective.slug+": "+(effective.value??"backend default")+" ("+effective.source+")."}return result}if(tr()===null)r=!1;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'if(mr()===null&&P(e.trim().toLowerCase())===void 0){const model=at(),current=patchedEffort.session(model);if(current.cli)return{message:"Not applied: CLI --effort holds "+current.slug+" at "+(current.value??"backend default")+" this session."};let update;const result=await W(e,t,!1,(value)=>{if(Object.hasOwn(value,"value"))update=value},s);if(update&&result.effortUpdate){const effective=update.value===void 0?patchedEffort.session(model,"clear"):patchedEffort.session(model,"set",update.value);n((state)=>({...state,effortByModel:effective.effortByModel,effortRevision:(state.effortRevision??0)+1}));if(result.message.includes("CLAUDE_CODE_EFFORT_LEVEL="))result.message="Effective effort for "+effective.slug+": "+(effective.value??"backend default")+" ("+effective.source+")."}return result}if(mr()===null)r=!1;'
+
+[[patches]]
+name = "model-effort-current-2-1-332-darwin"
+lineage = "model-effort-current"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Use the model-local resolver for the current effort status. This 2.1.332 variant targets darwin-arm64/chunk-vhd4rbv7.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L72-L87"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "juo"
+    strings = [ "Current effort level:", "Effort level: auto", "Ultracode" ]
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'if(No()===null){const effective=patchedEffort.session(t);return{message:"Current effort level: "+(effective.value??"backend default")+" for "+effective.slug+" ("+effective.source+")."+(nR(n,t)?" · Ultracode on":"")}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin current uses audited current scope"
+  assert_contains = 'if(No()===null){const effective=patchedEffort.session(t);return{message:"Current effort level: "+(effective.value??"backend default")+" for "+effective.slug+" ("+effective.source+")."+(nR(n,t)?" · Ultracode on":"")}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "310 remote auto status retains the native absent-default branch"
+  assert_contains = "return{message:`Effort level: auto${r}`}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = 'if(tr()===null){const effective=patchedEffort.session(t);return{message:"Current effort level: "+(effective.value??"backend default")+" for "+effective.slug+" ("+effective.source+")."+(lg(n,t)?" · Ultracode on":"")}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'if(mr()===null){const effective=patchedEffort.session(t);return{message:"Current effort level: "+(effective.value??"backend default")+" for "+effective.slug+" ("+effective.source+")."+(d_(n,t)?" · Ultracode on":"")}}'
+
+[[patches]]
+name = "model-effort-inline-echo-2-1-332-darwin"
+lineage = "model-effort-inline-echo"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Report resolved effort after an inline model switch. This 2.1.332 variant targets darwin-arm64/chunk-4e7y14k1.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L143-L229"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    source_regex = '^QBt\(w,te,\(\)=>r\.getState\(\),C,be,"command",Re,g,'
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '%%EXPR%%.then((message)=>{const effective=patchedEffort.session(te);return message+"\nCurrent model runs with "+(effective.value??"backend default")+" effort ("+effective.source+" for "+effective.slug+")"})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin inline-echo uses audited current scope"
+  assert_contains = ".then((message)=>{const effective=patchedEffort.session(te);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = ".then((message)=>{const effective=patchedEffort.session(G);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = ".then((message)=>{const effective=patchedEffort.session(ie);"
+
+[[patches]]
+name = "model-effort-inline-model-state-import-2-1-332-darwin"
+lineage = "model-effort-inline-model-state-import"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Import the current resolver in the inline model-switch state module. This 2.1.332 variant targets darwin-arm64/chunk-xyr3ck98.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L143-L229"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{Zne,Aa,dw,jW,g4,Iae,Rh,OG,PG,_4e,u9,yr,eoe,toe,f9,Nv,pV,ype,CO,Fv,kHt,EEn,ic,St,MCe,PBe,W$,Ds,Jt,j$,Ry,AO,It}from"./chunk-0sar3p2s.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{sy as patchedEffort}from"./chunk-fvcpr3mh.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'import{sy as patchedEffort}from"./chunk-fvcpr3mh.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = 'import{Dg as patchedEffort}from"./chunk-efj9m2dc.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'import{Jh as patchedEffort}from"./chunk-44yzsqrf.js";'
+
+[[patches]]
+name = "model-effort-inline-model-state-2-1-332-darwin"
+lineage = "model-effort-inline-model-state"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Update model-specific effort in session state when switching models inline. This 2.1.332 variant targets darwin-arm64/chunk-xyr3ck98.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L143-L229"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrowFunctionExpression"
+    source = "(w)=>({...w,mainLoopModel:t,mainLoopModelForSession:null})"
+
+  [patches.transform]
+  op = "replace_node"
+  value = '(w)=>{const previous=w.mainLoopModelForSession??w.mainLoopModel??Fv(),from=previous,target=t??Fv(),changed=patchedEffort.session(from).slug!==patchedEffort.session(target).slug;if(changed&&w.sessionEffort?.kind==="level")patchedEffort.session(from,"set",w.sessionEffort.value);const effective=patchedEffort.session(target);return{...w,mainLoopModel:t,mainLoopModelForSession:null,sessionEffort:changed?{kind:"inherit"}:w.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(w.effortRevision??0)+(changed?1:0),ultracode:w.ultracode??!1}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin inline-model-state uses audited current scope"
+  assert_contains = '(w)=>{const previous=w.mainLoopModelForSession??w.mainLoopModel??Fv(),from=previous,target=t??Fv(),changed=patchedEffort.session(from).slug!==patchedEffort.session(target).slug;if(changed&&w.sessionEffort?.kind==="level")patchedEffort.session(from,"set",w.sessionEffort.value);const effective=patchedEffort.session(target);return{...w,mainLoopModel:t,mainLoopModelForSession:null,sessionEffort:changed?{kind:"inherit"}:w.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(w.effortRevision??0)+(changed?1:0),ultracode:w.ultracode??!1}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = '(b)=>{const previous=b.mainLoopModelForSession??b.mainLoopModel??NE(),from=previous,target=o??NE(),changed=patchedEffort.session(from).slug!==patchedEffort.session(target).slug;if(changed&&b.sessionEffort?.kind==="level")patchedEffort.session(from,"set",b.sessionEffort.value);const effective=patchedEffort.session(target);return{...b,mainLoopModel:o,mainLoopModelForSession:null,sessionEffort:changed?{kind:"inherit"}:b.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(b.effortRevision??0)+(changed?1:0),ultracode:b.ultracode??!1}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = '(b)=>{const previous=b.mainLoopModelForSession??b.mainLoopModel??cw(),from=previous,target=o??cw(),changed=patchedEffort.session(from).slug!==patchedEffort.session(target).slug;if(changed&&b.sessionEffort?.kind==="level")patchedEffort.session(from,"set",b.sessionEffort.value);const effective=patchedEffort.session(target);return{...b,mainLoopModel:o,mainLoopModelForSession:null,sessionEffort:changed?{kind:"inherit"}:b.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(b.effortRevision??0)+(changed?1:0),ultracode:b.ultracode??!1}}'
+
+[[patches]]
+name = "model-effort-model-import-2-1-332-darwin"
+lineage = "model-effort-model-import"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Import the current resolver in the model-selection command. This 2.1.332 variant targets darwin-arm64/chunk-4e7y14k1.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L47-L68"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{Pat,gI,Iat,_I,Mm,HK,QBt,L0n,N0n,Byi,Wyi,ace,Aas,qmo,Ymo,sNe}from"./chunk-xyr3ck98.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{sy as patchedEffort}from"./chunk-fvcpr3mh.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'import{sy as patchedEffort}from"./chunk-fvcpr3mh.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = 'import{Dg as patchedEffort}from"./chunk-efj9m2dc.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'import{Jh as patchedEffort}from"./chunk-44yzsqrf.js";'
+
+[[patches]]
+name = "model-effort-model-no-persist-2-1-332-darwin"
+lineage = "model-effort-model-no-persist"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Keep the model picker effort adjustment local to the session. This 2.1.332 variant targets darwin-arm64/chunk-4e7y14k1.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L47-L68"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    source = "qTe(h,ace(s),P,p)"
+
+  [patches.transform]
+  op = "set_call_arg"
+  index = 2
+  value = "!1"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin model-no-persist uses audited current scope"
+  assert_contains = "qTe(h,ace(s),!1,p)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "310 model default still persists independently"
+  assert_contains = "E?await L0n(s,p):null"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "$oe(h,$me(s),!1,i)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "Sce(w,TJ(s),!1,u)"
+
+[[patches]]
+name = "model-effort-model-echo-2-1-332-darwin"
+lineage = "model-effort-model-echo"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Include effective effort and its origin in the model selection notice while retaining native notices. This 2.1.332 variant targets darwin-arm64/chunk-4e7y14k1.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L47-L68"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "IfStatement"
+    source_regex = "^if\\(h!==void 0\\)\\{let "
+    strings = [ "effort for this session only" ]
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '{%%EXPR%%const effective=patchedEffort.session(s);if(h===void 0)x+=" with "+(effective.value??"backend default")+" effort";x+=" ("+effective.source+" for "+effective.slug+")";}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = "const effective=patchedEffort.session(s);if(h===void 0)x+="
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = '{const effective=patchedEffort.session(s);if(h!==void 0)de+=ve&&(!I||NDe(h)===void 0)?" · "+Kb(h)+" effort for this session only":" with "+Kb(h)+" effort";else de+=" with "+(effective.value??"backend default")+" effort";de+=" ("+effective.source+" for "+effective.slug+")";}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "const effective=patchedEffort.session(s);if(w===void 0)z+="
+
+[[patches]]
+name = "model-effort-model-state-2-1-332-darwin"
+lineage = "model-effort-model-state"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Update model and effort together without discarding native fast-mode updates. This 2.1.332 variant targets darwin-arm64/chunk-4e7y14k1.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L47-L68"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrowFunctionExpression"
+    source = "(Me)=>(O=!!Me.fastMode,V=Aa()?jW(s,Me.fastMode):O,{...Me,mainLoopModel:s,mainLoopModelForSession:null,...h!==void 0&&{sessionEffort:Ufe(h)},...V!==O&&{fastMode:V}})"
+
+  [patches.transform]
+  op = "replace_node"
+  value = '(Me)=>{const prior=g.getState(),previous=prior.mainLoopModelForSession??prior.mainLoopModel??Fv(),target=s??Fv(),changed=patchedEffort.session(previous).slug!==patchedEffort.session(target).slug;if(changed&&prior.sessionEffort?.kind==="level")patchedEffort.session(previous,"set",prior.sessionEffort.value);const effective=h!==void 0?patchedEffort.session(target,"set",h):patchedEffort.session(target);O=!!Me.fastMode;V=Aa()?jW(s,Me.fastMode):O;return{...Me,mainLoopModel:s,mainLoopModelForSession:null,sessionEffort:h!==void 0?Ufe(h):changed?{kind:"inherit"}:Me.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(Me.effortRevision??0)+1,ultracode:Me.ultracode??!1,...V!==O&&{fastMode:V}}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Darwin model-state uses audited current scope"
+  assert_contains = '(Me)=>{const prior=g.getState(),previous=prior.mainLoopModelForSession??prior.mainLoopModel??Fv(),target=s??Fv(),changed=patchedEffort.session(previous).slug!==patchedEffort.session(target).slug;if(changed&&prior.sessionEffort?.kind==="level")patchedEffort.session(previous,"set",prior.sessionEffort.value);const effective=h!==void 0?patchedEffort.session(target,"set",h):patchedEffort.session(target);O=!!Me.fastMode;V=Aa()?jW(s,Me.fastMode):O;return{...Me,mainLoopModel:s,mainLoopModelForSession:null,sessionEffort:h!==void 0?Ufe(h):changed?{kind:"inherit"}:Me.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(Me.effortRevision??0)+1,ultracode:Me.ultracode??!1,...V!==O&&{fastMode:V}}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = '(Se)=>{const prior=f.getState(),previous=prior.mainLoopModelForSession??prior.mainLoopModel??NE(),target=s??NE(),changed=patchedEffort.session(previous).slug!==patchedEffort.session(target).slug;if(changed&&prior.sessionEffort?.kind==="level")patchedEffort.session(previous,"set",prior.sessionEffort.value);const effective=h!==void 0?patchedEffort.session(target,"set",h):patchedEffort.session(target);D=!!Se.fastMode;Y=Hs()?uL(s,Se.fastMode):D;return{...Se,mainLoopModel:s,mainLoopModelForSession:null,sessionEffort:h!==void 0?qce(h):changed?{kind:"inherit"}:Se.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(Se.effortRevision??0)+1,ultracode:Se.ultracode??!1,...Y!==D&&{fastMode:Y}}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = '(me)=>{const prior=k.getState(),previous=prior.mainLoopModelForSession??prior.mainLoopModel??cw(),target=s??cw(),changed=patchedEffort.session(previous).slug!==patchedEffort.session(target).slug;if(changed&&prior.sessionEffort?.kind==="level")patchedEffort.session(previous,"set",prior.sessionEffort.value);const effective=w!==void 0?patchedEffort.session(target,"set",w):patchedEffort.session(target);R=!!me.fastMode;Y=Vs()?rH(s,me.fastMode):R;return{...me,mainLoopModel:s,mainLoopModelForSession:null,sessionEffort:w!==void 0?Bge(w):changed?{kind:"inherit"}:me.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(me.effortRevision??0)+1,ultracode:me.ultracode??!1,...Y!==R&&{fastMode:Y}}}'
+
+[[patches]]
+name = "model-effort-picker-import-2-1-332-linux"
+lineage = "model-effort-picker-import"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Import the current model-local effort resolver in the model picker. This 2.1.332 variant targets linux-x64/chunk-rc1vwjwv.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L1-L40"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{Zvi,bcs,tTi,wtl,CNe,Rco,iTi,wvt,aTi,lTi,Xjt,Lco,EFn,xNe,hke,gke,D5,z2,rJ,dnl,Xco,Dze,ban,K9e,Tf,q9e,_ke,ise,euo,eus,Snl,wTi,S_r,van,llt,vvt,nus,tuo,k_r,E_r,Enl,clt,auo,aus,wke,luo,Pan,Oan,pus,Avt,Man,Hnl,yus,MNe,xvt,Vnl,WFn,DTi,uuo,Ynl,Sus,wus,puo,Ovt,Z9e,mo,tl,ho,Tus,Han,Nan,dse,YR,Gan,Bze,cWt,Hrl,uAi,Bc,fAi,mAi,yld,bld,_Ai,r$n,kld,yAi,Eld,vld,Tld,Ald,Cld,Rld,Fuo,xld,syr,Pld,Old,Ild,V2,bAi,kAi,EAi,rln,Vx,AAi,uce,FU,XR,NNe,$1,Buo,wWt,Qxe,Wuo,xAi,Nld,Elt,bWt,dol,vke,col,IAi,MAi,Kuo,m$n,c7e,yyr,h$n,aln,Rfs,Hfs,wol,dln,_$n,y$n,UAi,kyr,Yuo,Xuo,mce,Zhe,Kvt,UNe,T$n,u7e,BNe,sk,zze,KAi,xol,kWt,VAi,Pol,qAi,C$n,jNe,dT,Xvt,pln,p7e,$U,Alt,D$n,L$n,Oyr,TWt,AWt,Yfs,Xfs,Iyr,H$n,Myr,sfo,Clt,Dyr,N$n,mln,Lyr,DC,rN,csl,U$n,L5,Byr,_Ci,gps,Af,_0,cT,Sd,rge,Lsl,Hsl,kln,vln,qNe,W$n,zsl,Ksl,m7e,Dlt,qsl,h7e,gG,ACi,z$n,YNe,Vyr,XS,iPe,gse,ik,kps,Hlt,_se,Xyr,JR,MCi,Pps,eSr,sil,$lt,iil,ail,lil,dil,DCi,LCi,Ult,Ifo,_7e,X$n,xln,HCi,lPe,yce,Cke,yse,Til,lTt,sge,zlt,iSr,mc,Hee,oN,Lln,lSr,Wps,tRi,Kps,fTt,Gfo,zfo,Sse,b7e,pTt,Dil,Lil,lUn,Nee,dUn,tms,hSr,r2e,pRi,Gil,mRi,WWt,wce,qlt,Yil,Jfo,Bln,Qil,Zil,eFe,fUn,bRi,ySr,T7e,Pke,A7e,VWt,Qln,C7e,Xlt,va,Spo,wUn,gal,Oh,TUn,WF,AUn,PRi,Lq,Dke,Cpo,P7e,MSr,DSr,a2e,adn,ATt,Jms,cdn,QR,FSr,j1,lJ,nGt,NUn,Kpo,ghs,ZRi,nxi,Xpo,JSr,pPe,ige,all,lll,twr,GUn,Fke,XD,khs,Ehs,vhs,ull,GF,hll,KUn,hPe,VUn,iwr,dFe,lGt,mmo,W1,$ke,F5,cJ,NTt,Fhs,YUn,XUn,hwr,Smo,_ll,wmo,fGt,kmo,wll,$Tt,SPe,AM,Ese,vse,eA,yG,HE,pGt,BA,fFe,ZUn,eBn,All,UTt,Ace,JD,vwr,Mmo,X2,Ase,Dmo,Uke,Yxi,$mo,jll,gGt,zll,pFe,Jxi,xdn,Rwr,udt,jTt,sa,uJ,_Gt,Cce,dgs,WTt,dBn,cBn,Rce,g2e,Bmo,jmo,cgs,$q,Bke,Odn,zld,oPi,Cse,U7e,jke,fdt,Mdn,zF,pdt,odl,KTt,lge,rho,Wke,cho,Ndn,JTt,QTt,fJ,Rdl,Odl,Idl,ZTt,Qgs,OBn,Zwr,ebr,tbr,_dt,DBn,Uq,jk,E2e,UPi,BPi,sbr,Wdn,nAt,EGt,d_s,jPi,c_s,WPi,ydt,vGt,qke,xce,kPe,Ih,CM,SG,wG,G7e,FBn,$Bn,EPe,abr,Pho,wFe,scl,z7e,UBn,BBn,Xke,uO,v2e,Rse,hJ,fcl,sAt,dOi,GBn,vPe,K7e,mbr,Vw,Who,Icl,L_s,bG,sN,A2e,kFe,N_s,AGt,ybr,Zdn,Y7e,$cl,bOi,z_s,cAt,V_s,pAt,uge,jt,DOi,fge,J7e,Ice,n1n,Ebr,Ta,kdt,uys,$Oi,UOi,fys,jq,vbr,ocn,OGt,ngo,rgo,Wq,Jld,ogo,WOi,zOi,uul,pul,eXe,tXe,mul,j5,W5,bys,Pbr,pge,sdd,idd,add,ldd,ddd,lgo,_J,ggo,Vee,mge,ZR,Sp,hc,rXe,HGt,Aw,Mce,P8,Fbr,SAt,qu,I8,ii,c_,EAt,C1n,sXe,Scn,K5,y0,ekr,cSs,Ise,Cf,O2e,kI,NE,rkr,RFe,vi,I1n,Nce,zGt,ikr,Su,ih,xFe,KGt,Hl,jgo,bSs,H1n,I2e,rEe,VGt,iXe,qGt,Tv,zgo,pMi,fkr,vMi,oEe,aXe,lXe,Nf,B1n,Qgo,YF,pkr,PAt,mkr,vcn,IFe,W1n,Ya,wge,D2e,Pdt,MSs,ZGt,IAt,DSs,SJ,Acn,iEe,FE,l_o,aEe,Xee,JS,lEe,vG,ezt,RPe,TG,DFe,Skr,d_o,bkr,zMi,Odt,kkr,tzt,wJ,MAt,q1n,Y1n,D8,$Ss,EI,qMi,Mdt,xPe,vkr,Z2,X_,dEe,PPe,Uce,iDi,zSs,Yw,DAt,Ldt,ows,hDi,SDi,njn,Fdt,eK,Sh,vI,vws,Tws,$dt,Wce,QS,OPe,fXe,Iws,Ufl,hjn,uzt,b0,zDi,Qee,Udt,$2e,Ncn,Bdt,u_,P_o,zkr,Ba,_i,U2e,Ne,_jn,Yx,NFe,H_,N8,WU,$E,nm,wjn,AG,Mg,Vfl,qfl,is,Ff,$cn,$8,ai,Ucn,Lt,Jkr,Jfl,kjn,epl,sLi,Kk,Gdt,eEr,tK,j2e,WAt,U_o,npl,B_o,j_o,W_o,G_o,z_o,Ajn,Gcn,TI,mzt,hzt,K_o,uLi,$se,nte,Bse,jse,obs,mLi,UFe,GAt,Dg,bge,Pjn,SLi,wd,qy,bLi,zcn,cpl,zAt,upl,Y_o,z2e,yi}from"./chunk-bqhgd24a.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{ry as patchedEffort}from"./chunk-zqsqk5py.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'import{ry as patchedEffort}from"./chunk-zqsqk5py.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = 'import{Dg as patchedEffort}from"./chunk-bc4jcw5z.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'import{Jh as patchedEffort}from"./chunk-k1rnnwp7.js";'
+
+[[patches]]
+name = "model-effort-picker-cli-hint-2-1-332-linux"
+lineage = "model-effort-picker-cli-hint"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Hide the model picker's adjustment hint when a launch flag pins effort. This 2.1.332 variant targets linux-x64/chunk-rc1vwjwv.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L328-L328"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "LogicalExpression"
+    source = '(!rn||Hn==="")&&o(ie,{children:[" ",e(Ae,{chord:Gr,action:"adjust"})]})'
+
+  [patches.transform]
+  op = "replace_node"
+  value = '!patchedEffort.session(ss).cli&&(!rn||Hn==="")&&o(ie,{children:[" ",e(Ae,{chord:Gr,action:"adjust"})]})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 hides the current scoped picker hint while CLI effort is fixed"
+  assert_contains = '!patchedEffort.session(ss).cli&&(!rn||Hn==="")&&o(ie,{children:[" ",e(Ae,{chord:Gr,action:"adjust"})]})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = '!patchedEffort.session(er).cli&&(!Po||Do==="")&&r(n,{dimColor:!0,children:[" ",e(Y,{chord:["left","right"],action:"adjust"})]})'
+
+[[patches]]
+name = "model-effort-picker-hotkey-echo-2-1-332-linux"
+lineage = "model-effort-picker-hotkey-echo"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Report effective effort after a model-picker hotkey selection. This 2.1.332 variant targets linux-x64/chunk-rc1vwjwv.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L170-L224"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrowFunctionExpression"
+    strings = [
+  "Model set to ",
+  "model-switched",
+  "tengu_model_picker_hotkey"
+]
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = "let iC=([^;]+);if\\(iC=iC\\+_at\\(M\\$,XI,rC\\)"
+  value = 'const effective=patchedEffort.session(rC);let iC=$1+" with "+(effective.value??"backend default")+" effort ("+effective.source+" for "+effective.slug+")";if(iC=iC+_at(M$,XI,rC)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux picker-hotkey-echo uses audited current scope"
+  assert_contains = "const effective=patchedEffort.session(rC);let iC="
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "const effective=patchedEffort.session(gb);let Ew="
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "const effective=patchedEffort.session(yS);let SS="
+
+[[patches]]
+name = "model-effort-picker-initial-2-1-332-linux"
+lineage = "model-effort-picker-initial"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Initialize the picker with the focused model's effective effort. This 2.1.332 variant targets linux-x64/chunk-rc1vwjwv.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L170-L184"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    source = "Fu(gr!==void 0?k$(gr):void 0)"
+
+  [patches.transform]
+  op = "replace_node"
+  value = "Fu((()=>{let initial=patchedEffort.session(vo.value).value;return initial!==void 0?k$(initial):gr!==void 0?k$(gr):void 0})())"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux picker-initial uses audited current scope"
+  assert_contains = "Fu((()=>{let initial=patchedEffort.session(vo.value).value;return initial!==void 0?k$(initial):gr!==void 0?k$(gr):void 0})())"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "jf((()=>{let initial=patchedEffort.session(oo.value).value;return initial!==void 0?eH(initial):Yo!==void 0?eH(Yo):void 0})())"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "Au((()=>{let initial=patchedEffort.session(no.value).value;return initial!==void 0?pM(initial):ur!==void 0?pM(ur):void 0})())"
+
+[[patches]]
+name = "model-effort-picker-state-setter-2-1-332-linux"
+lineage = "model-effort-picker-state-setter"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Expose the model picker's native effort setter to its adjustment handler. This 2.1.332 variant targets linux-x64/chunk-rc1vwjwv.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L170-L224"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    strings = [ "modelPicker:increaseEffort", "modelPicker:thisSessionOnly" ]
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = "const __acc_set_state=(value)=>Ir(value);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux picker-state-setter uses audited current scope"
+  assert_contains = "const __acc_set_state=(value)=>Ir(value);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "const __acc_set_state=(value)=>On(value);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "const __acc_set_state=(value)=>In(value);"
+
+[[patches]]
+name = "model-effort-picker-arrows-2-1-332-linux"
+lineage = "model-effort-picker-arrows"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Apply arrow-key effort adjustments to the selected model for this session. This 2.1.332 variant targets linux-x64/chunk-rc1vwjwv.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L187-L224"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrowFunctionExpression"
+    source_regex = "^\\(ri\\)=>\\{let Bs=po\\(\\),ki=Ln\\.find\\("
+
+  [patches.transform]
+  op = "replace_node"
+  value = '(ri)=>{let selected=po(),row=Ln.find((item)=>item.value===selected);if(row===void 0||row.disabled===!0)return;let model=OC(selected),config=c7(selected);if(!config.supportsEffort)return;let current=patchedEffort.session(model);if(current.cli)return;let next=Hrt(current.value??config.defaultEffort,ri,config.capLevels,config.supportsMax,config.supportsXHigh),effective=patchedEffort.session(model,"set",next);__acc_set_state(effective.value!==void 0?k$(effective.value):WRe(selected));kr(!0)}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux picker-arrows uses audited current scope"
+  assert_contains = '(ri)=>{let selected=po(),row=Ln.find((item)=>item.value===selected);if(row===void 0||row.disabled===!0)return;let model=OC(selected),config=c7(selected);if(!config.supportsEffort)return;let current=patchedEffort.session(model);if(current.cli)return;let next=Hrt(current.value??config.defaultEffort,ri,config.capLevels,config.supportsMax,config.supportsXHigh),effective=patchedEffort.session(model,"set",next);__acc_set_state(effective.value!==void 0?k$(effective.value):WRe(selected));kr(!0)}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = '(Zr)=>{let selected=to(),row=nr.find((item)=>item.value===selected);if(row===void 0||row.disabled===!0)return;let model=Vw(selected),config=t5(selected);if(!config.supportsEffort)return;let current=patchedEffort.session(model);if(current.cli)return;let next=Cze(current.value??config.defaultEffort,Zr,config.capLevels,config.supportsMax,config.supportsXHigh),effective=patchedEffort.session(model,"set",next);__acc_set_state(effective.value!==void 0?eH(effective.value):Ype(selected));In(!0)}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = '(zr)=>{let selected=oo(),row=xn.find((item)=>item.value===selected);if(row===void 0||row.disabled===!0)return;let model=ak(selected),config=H5(selected);if(!config.supportsEffort)return;let current=patchedEffort.session(model);if(current.cli)return;let next=KYe(current.value??config.defaultEffort,zr,config.capLevels,config.supportsMax,config.supportsXHigh),effective=patchedEffort.session(model,"set",next);__acc_set_state(effective.value!==void 0?pM(effective.value):Ofe(selected));Qn(!0)}'
+
+[[patches]]
+name = "model-effort-picker-focus-2-1-332-linux"
+lineage = "model-effort-picker-focus"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Update the displayed effort when focus moves to another selectable model. This 2.1.332 variant targets linux-x64/chunk-rc1vwjwv.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L170-L184"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrowFunctionExpression"
+    source_regex = "^\\(ri\\)=>\\{if\\(io\\(ri\\),ri===aS\\|\\|hr\\(\\)\\)return;"
+
+  [patches.transform]
+  op = "replace_node"
+  value = "(ri)=>{if(io(ri),ri===aS||hr())return;let effective=patchedEffort.session(OC(ri));Ir(effective.value!==void 0?k$(effective.value):WRe(ri))}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = "(ri)=>{if(io(ri),ri===aS||hr())return;let effective=patchedEffort.session(OC(ri));Ir(effective.value!==void 0?k$(effective.value):WRe(ri))}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = "(Zr)=>{if(Jt(Zr),fn())return;let effective=patchedEffort.session(Vw(Zr));On(effective.value!==void 0?eH(effective.value):Ype(Zr))}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "(zr)=>{if(Zt(zr),zr===jh||Vn())return;let effective=patchedEffort.session(ak(zr));In(effective.value!==void 0?pM(effective.value):Ofe(zr))}"
+
+[[patches]]
+name = "model-effort-picker-select-2-1-332-linux"
+lineage = "model-effort-picker-select"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Use model-local effort in the selection callback while preserving the native support and organization guards. This 2.1.332 variant targets linux-x64/chunk-rc1vwjwv.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L225-L249"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Yi"
+    strings = [ "tengu_model_command_menu_effort", "ZE(Bs)" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "let cl=Pi&&Bs&&ZE(Bs)&&!UT(ri)?ma:void 0"
+  value = "let effective=Bs?patchedEffort.session(Bs):void 0,cl=Pi&&Bs&&ZE(Bs)&&!UT(ri)&&!effective.cli?(effective.value??ma):void 0"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 picker keeps the current support and organization guards when applying session effort"
+  assert_contains = "let effective=Bs?patchedEffort.session(Bs):void 0,cl=Pi&&Bs&&ZE(Bs)&&!UT(ri)&&!effective.cli?(effective.value??ma):void 0"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "let effective=Zs?patchedEffort.session(Zs):void 0,Ss=Ur&&Zs&&AS(Zs)&&!effective.cli?(effective.value??mi):void 0"
+
+[[patches]]
+name = "model-effort-picker-source-2-1-332-linux"
+lineage = "model-effort-picker-source"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Label the source of the displayed effort for the focused model. This 2.1.332 variant targets linux-x64/chunk-rc1vwjwv.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/components/ModelPicker.tsx#L328-L328"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ConditionalExpression"
+    source = 'Li===Di?" (default)":""'
+
+  [patches.transform]
+  op = "replace_node"
+  value = 'patchedEffort.session(OC(Cr)).source==="default"?" (default)":" ("+patchedEffort.session(OC(Cr)).source+")"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux picker-source uses audited current scope"
+  assert_contains = 'patchedEffort.session(OC(Cr)).source==="default"?" (default)":" ("+patchedEffort.session(OC(Cr)).source+")"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = 'patchedEffort.session(Vw(jn)).source==="default"?" (default)":" ("+patchedEffort.session(Vw(jn)).source+")"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'patchedEffort.session(ak(br)).source==="default"?" (default)":" ("+patchedEffort.session(ak(br)).source+")"'
+
+[[patches]]
+name = "model-effort-slider-guard-2-1-332-linux"
+lineage = "model-effort-slider-guard"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Use native effort status when CLI pins effort or when there is no supported value. This 2.1.332 variant targets linux-x64/chunk-yc7tq0a0.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L130-L170"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Eo"
+    strings = [ "let r=k(4);", "e(So,{...d})", "e(Ro,{...d})" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "function Eo(d){let r=k(4);"
+  value = "function Eo(d){let r=k(4);const effective=patchedEffort.session();if(effective.cli||effective.value===void 0)return e(On,{onDone:d.onDone});"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux slider-guard uses audited current scope"
+  assert_contains = "function Eo(d){let r=k(4);const effective=patchedEffort.session();if(effective.cli||effective.value===void 0)return e(On,{onDone:d.onDone});"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 status route is not typed command"
+  assert_contains = 'r==="current"||r==="status")return e(On,{onDone:d});'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "function ro(u){let o=S(4);const effective=patchedEffort.session();if(effective.cli||effective.value===void 0)return e(on,{onDone:u.onDone});"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "function ro(u){let o=v(4);const effective=patchedEffort.session();if(effective.cli||effective.value===void 0)return e(on,{onDone:u.onDone});"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 slider routes to the current status component"
+  assert_contains = "function On(d){let{onDone:t}"
+
+[[patches]]
+name = "model-effort-slider-import-2-1-332-linux"
+lineage = "model-effort-slider-import"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Import the current model-local effort resolver in the slider module. This 2.1.332 variant targets linux-x64/chunk-yc7tq0a0.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L130-L170"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{e4e,v0o,fMe,zK,K5n,UOt,JWl,tae,ITe,P0o,MTe,GOt,I0o}from"./chunk-zqsqk5py.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{ry as patchedEffort}from"./chunk-zqsqk5py.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'import{ry as patchedEffort}from"./chunk-zqsqk5py.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = 'import{Dg as patchedEffort}from"./chunk-bc4jcw5z.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'import{Jh as patchedEffort}from"./chunk-k1rnnwp7.js";'
+
+[[patches]]
+name = "model-effort-slider-initial-2-1-332-linux"
+lineage = "model-effort-slider-initial"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Initialize the slider from the selected model's effective effort. This 2.1.332 variant targets linux-x64/chunk-yc7tq0a0.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L130-L170"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Ne"
+    strings = [ "r.levels.findIndex", "GOt(d,l)??MTe(d)" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{let __acc_selectedEffort=patchedEffort.session(d).value;if(__acc_selectedEffort!==void 0){let i=r.levels.findIndex((u)=>u.value===__acc_selectedEffort);if(i!==-1)return i}let i=GOt(d,__acc_selectedEffort)??MTe(d),u=r.levels.findIndex((i)=>i.value===i);return u===-1?mr:u}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux slider-initial uses audited current scope"
+  assert_contains = "{let __acc_selectedEffort=patchedEffort.session(d).value;if(__acc_selectedEffort!==void 0){let i=r.levels.findIndex((u)=>u.value===__acc_selectedEffort);if(i!==-1)return i}let i=GOt(d,__acc_selectedEffort)??MTe(d),u=r.levels.findIndex((i)=>i.value===i);return u===-1?mr:u}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "{let __acc_selectedEffort=patchedEffort.session(u).value;if(__acc_selectedEffort!==void 0){let i=o.levels.findIndex((m)=>m.value===__acc_selectedEffort);if(i!==-1)return i}let f=QXe(u,__acc_selectedEffort)??Coe(u),m=o.levels.findIndex((i)=>i.value===f);return m===-1?Gn:m}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "{let __acc_selectedEffort=patchedEffort.session(u).value;if(__acc_selectedEffort!==void 0){let i=o.levels.findIndex((f)=>f.value===__acc_selectedEffort);if(i!==-1)return i}let c=hst(u,__acc_selectedEffort)??cce(u),f=o.levels.findIndex((i)=>i.value===c);return f===-1?Gn:f}"
+
+[[patches]]
+name = "model-effort-slider-scope-2-1-332-linux"
+lineage = "model-effort-slider-scope"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Identify the model scope on both session-only slider hints, including Enter in a bare session. Preserve the native save action when available. This 2.1.332 variant targets linux-x64/chunk-yc7tq0a0.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L130-L170"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string = 'e(Ae,{chord:wt,action:"use this session only",...S}):null,e(Ae,{chord:"enter",action:Qe?"use this session only":"save",...S})'
+
+  [patches.transform]
+  op = "replace_substring"
+  find = 'e(Ae,{chord:wt,action:"use this session only",...S}):null,e(Ae,{chord:"enter",action:Qe?"use this session only":"save",...S})'
+  value = 'e(Ae,{chord:wt,action:"use for this model, this session",...S}):null,e(Ae,{chord:"enter",action:Qe?"use for this model, this session":"save",...S})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 session-only shortcut names the current model"
+  assert_contains = 'e(Ae,{chord:wt,action:"use for this model, this session",...S})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Enter confirmation names the current model in session-only mode"
+  assert_contains = 'e(Ae,{chord:"enter",action:Qe?"use for this model, this session":"save",...S})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = '[gt," for this model, this session"]'
+
+[[patches]]
+name = "model-effort-command-import-2-1-332-linux"
+lineage = "model-effort-command-import"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Import the current model-local effort resolver in the effort command. This 2.1.332 variant targets linux-x64/chunk-q58y0vz0.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L17-L129"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{E0o,T0o,zK,eR,UOt,PTe,OTe,tae,Ej,met,rE,ITe,aBe,n4e,pMe,P0o,DTe,GOt,mk,IZi,rwn,j0r}from"./chunk-zqsqk5py.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{ry as patchedEffort}from"./chunk-zqsqk5py.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'import{ry as patchedEffort}from"./chunk-zqsqk5py.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = 'import{Dg as patchedEffort}from"./chunk-bc4jcw5z.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'import{Jh as patchedEffort}from"./chunk-k1rnnwp7.js";'
+
+[[patches]]
+name = "model-effort-command-2-1-332-linux"
+lineage = "model-effort-command"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Apply effort changes to the active model while retaining the current remote and Ultracode paths. This 2.1.332 variant targets linux-x64/chunk-q58y0vz0.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L17-L129"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "xGe"
+    strings = [
+  "effortUpdate",
+  "await P(e,t,r",
+  "sessionEffort:d.sessionEffort"
+]
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'if(Hr()===null&&W(e.trim().toLowerCase())===void 0){const model=ct(),current=patchedEffort.session(model);if(current.cli)return{message:"Not applied: CLI --effort holds "+current.slug+" at "+(current.value??"backend default")+" this session."};let update;const result=await P(e,t,!1,(value)=>{if(Object.hasOwn(value,"value"))update=value},u);if(update&&result.effortUpdate){const effective=update.value===void 0?patchedEffort.session(model,"clear"):patchedEffort.session(model,"set",update.value);n((state)=>({...state,effortByModel:effective.effortByModel,effortRevision:(state.effortRevision??0)+1}));if(result.message.includes("CLAUDE_CODE_EFFORT_LEVEL="))result.message="Effective effort for "+effective.slug+": "+(effective.value??"backend default")+" ("+effective.source+")."}return result}if(Hr()===null)r=!1;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux command uses audited current scope"
+  assert_contains = 'if(Hr()===null&&W(e.trim().toLowerCase())===void 0){const model=ct(),current=patchedEffort.session(model);if(current.cli)return{message:"Not applied: CLI --effort holds "+current.slug+" at "+(current.value??"backend default")+" this session."};let update;const result=await P(e,t,!1,(value)=>{if(Object.hasOwn(value,"value"))update=value},u);if(update&&result.effortUpdate){const effective=update.value===void 0?patchedEffort.session(model,"clear"):patchedEffort.session(model,"set",update.value);n((state)=>({...state,effortByModel:effective.effortByModel,effortRevision:(state.effortRevision??0)+1}));if(result.message.includes("CLAUDE_CODE_EFFORT_LEVEL="))result.message="Effective effort for "+effective.slug+": "+(effective.value??"backend default")+" ("+effective.source+")."}return result}if(Hr()===null)r=!1;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "310 local Ultracode disables persistence but retains native callback and rollback"
+  assert_contains = "if(Hr()===null)r=!1;let l=!1,o=null,E=await P(e,t,r,"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = 'if(tr()===null&&M(e.trim().toLowerCase())===void 0){const model=it(),current=patchedEffort.session(model);if(current.cli)return{message:"Not applied: CLI --effort holds "+current.slug+" at "+(current.value??"backend default")+" this session."};let update;const result=await N(e,t,!1,(value)=>{if(Object.hasOwn(value,"value"))update=value},s);if(update&&result.effortUpdate){const effective=update.value===void 0?patchedEffort.session(model,"clear"):patchedEffort.session(model,"set",update.value);n((state)=>({...state,effortByModel:effective.effortByModel,effortRevision:(state.effortRevision??0)+1}));if(result.message.includes("CLAUDE_CODE_EFFORT_LEVEL="))result.message="Effective effort for "+effective.slug+": "+(effective.value??"backend default")+" ("+effective.source+")."}return result}if(tr()===null)r=!1;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'if(mr()===null&&P(e.trim().toLowerCase())===void 0){const model=at(),current=patchedEffort.session(model);if(current.cli)return{message:"Not applied: CLI --effort holds "+current.slug+" at "+(current.value??"backend default")+" this session."};let update;const result=await W(e,t,!1,(value)=>{if(Object.hasOwn(value,"value"))update=value},s);if(update&&result.effortUpdate){const effective=update.value===void 0?patchedEffort.session(model,"clear"):patchedEffort.session(model,"set",update.value);n((state)=>({...state,effortByModel:effective.effortByModel,effortRevision:(state.effortRevision??0)+1}));if(result.message.includes("CLAUDE_CODE_EFFORT_LEVEL="))result.message="Effective effort for "+effective.slug+": "+(effective.value??"backend default")+" ("+effective.source+")."}return result}if(mr()===null)r=!1;'
+
+[[patches]]
+name = "model-effort-current-2-1-332-linux"
+lineage = "model-effort-current"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Use the model-local resolver for the current effort status. This 2.1.332 variant targets linux-x64/chunk-q58y0vz0.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/effort/effort.tsx#L72-L87"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "eur"
+    strings = [ "Current effort level:", "Effort level: auto", "Ultracode" ]
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'if(Hr()===null){const effective=patchedEffort.session(t);return{message:"Current effort level: "+(effective.value??"backend default")+" for "+effective.slug+" ("+effective.source+")."+(eR(n,t)?" · Ultracode on":"")}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux current uses audited current scope"
+  assert_contains = 'if(Hr()===null){const effective=patchedEffort.session(t);return{message:"Current effort level: "+(effective.value??"backend default")+" for "+effective.slug+" ("+effective.source+")."+(eR(n,t)?" · Ultracode on":"")}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "310 remote auto status retains the native absent-default branch"
+  assert_contains = "return{message:`Effort level: auto${r}`}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = 'if(tr()===null){const effective=patchedEffort.session(t);return{message:"Current effort level: "+(effective.value??"backend default")+" for "+effective.slug+" ("+effective.source+")."+(lg(n,t)?" · Ultracode on":"")}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'if(mr()===null){const effective=patchedEffort.session(t);return{message:"Current effort level: "+(effective.value??"backend default")+" for "+effective.slug+" ("+effective.source+")."+(d_(n,t)?" · Ultracode on":"")}}'
+
+[[patches]]
+name = "model-effort-inline-echo-2-1-332-linux"
+lineage = "model-effort-inline-echo"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Report resolved effort after an inline model switch. This 2.1.332 variant targets linux-x64/chunk-zqq0k8m5.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L143-L229"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    source_regex = '^M1t\(w,te,\(\)=>r\.getState\(\),O,be,"command",Re,g,'
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '%%EXPR%%.then((message)=>{const effective=patchedEffort.session(te);return message+"\nCurrent model runs with "+(effective.value??"backend default")+" effort ("+effective.source+" for "+effective.slug+")"})'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux inline-echo uses audited current scope"
+  assert_contains = ".then((message)=>{const effective=patchedEffort.session(te);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = ".then((message)=>{const effective=patchedEffort.session(G);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = ".then((message)=>{const effective=patchedEffort.session(ie);"
+
+[[patches]]
+name = "model-effort-inline-model-state-import-2-1-332-linux"
+lineage = "model-effort-inline-model-state-import"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Import the current resolver in the inline model-switch state module. This 2.1.332 variant targets linux-x64/chunk-jqfjk1zx.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L143-L229"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{Une,Ca,aw,Hj,d6,wae,Ah,kz,Ez,s6e,nY,yo,Bne,jne,rY,Hv,sV,npe,vP,Nv,JMt,Ykn,sc,St,SAe,y1e,$$,Ds,Jt,U$,Ay,TP,It}from"./chunk-6bm6jz2w.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{ry as patchedEffort}from"./chunk-zqsqk5py.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'import{ry as patchedEffort}from"./chunk-zqsqk5py.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = 'import{Dg as patchedEffort}from"./chunk-bc4jcw5z.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'import{Jh as patchedEffort}from"./chunk-k1rnnwp7.js";'
+
+[[patches]]
+name = "model-effort-inline-model-state-2-1-332-linux"
+lineage = "model-effort-inline-model-state"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Update model-specific effort in session state when switching models inline. This 2.1.332 variant targets linux-x64/chunk-jqfjk1zx.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L143-L229"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrowFunctionExpression"
+    source = "(w)=>({...w,mainLoopModel:t,mainLoopModelForSession:null})"
+
+  [patches.transform]
+  op = "replace_node"
+  value = '(w)=>{const previous=w.mainLoopModelForSession??w.mainLoopModel??Nv(),from=previous,target=t??Nv(),changed=patchedEffort.session(from).slug!==patchedEffort.session(target).slug;if(changed&&w.sessionEffort?.kind==="level")patchedEffort.session(from,"set",w.sessionEffort.value);const effective=patchedEffort.session(target);return{...w,mainLoopModel:t,mainLoopModelForSession:null,sessionEffort:changed?{kind:"inherit"}:w.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(w.effortRevision??0)+(changed?1:0),ultracode:w.ultracode??!1}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux inline-model-state uses audited current scope"
+  assert_contains = '(w)=>{const previous=w.mainLoopModelForSession??w.mainLoopModel??Nv(),from=previous,target=t??Nv(),changed=patchedEffort.session(from).slug!==patchedEffort.session(target).slug;if(changed&&w.sessionEffort?.kind==="level")patchedEffort.session(from,"set",w.sessionEffort.value);const effective=patchedEffort.session(target);return{...w,mainLoopModel:t,mainLoopModelForSession:null,sessionEffort:changed?{kind:"inherit"}:w.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(w.effortRevision??0)+(changed?1:0),ultracode:w.ultracode??!1}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = '(b)=>{const previous=b.mainLoopModelForSession??b.mainLoopModel??HE(),from=previous,target=o??HE(),changed=patchedEffort.session(from).slug!==patchedEffort.session(target).slug;if(changed&&b.sessionEffort?.kind==="level")patchedEffort.session(from,"set",b.sessionEffort.value);const effective=patchedEffort.session(target);return{...b,mainLoopModel:o,mainLoopModelForSession:null,sessionEffort:changed?{kind:"inherit"}:b.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(b.effortRevision??0)+(changed?1:0),ultracode:b.ultracode??!1}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = '(b)=>{const previous=b.mainLoopModelForSession??b.mainLoopModel??dw(),from=previous,target=o??dw(),changed=patchedEffort.session(from).slug!==patchedEffort.session(target).slug;if(changed&&b.sessionEffort?.kind==="level")patchedEffort.session(from,"set",b.sessionEffort.value);const effective=patchedEffort.session(target);return{...b,mainLoopModel:o,mainLoopModelForSession:null,sessionEffort:changed?{kind:"inherit"}:b.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(b.effortRevision??0)+(changed?1:0),ultracode:b.ultracode??!1}}'
+
+[[patches]]
+name = "model-effort-model-import-2-1-332-linux"
+lineage = "model-effort-model-import"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Import the current resolver in the model-selection command. This 2.1.332 variant targets linux-x64/chunk-zqq0k8m5.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L47-L68"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{_at,gI,yat,_I,Om,Aq,M1t,pHn,mHn,M_i,D_i,qde,Ris,Smr,wmr,XHe}from"./chunk-jqfjk1zx.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{ry as patchedEffort}from"./chunk-zqsqk5py.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'import{ry as patchedEffort}from"./chunk-zqsqk5py.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = 'import{Dg as patchedEffort}from"./chunk-bc4jcw5z.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = 'import{Jh as patchedEffort}from"./chunk-k1rnnwp7.js";'
+
+[[patches]]
+name = "model-effort-model-no-persist-2-1-332-linux"
+lineage = "model-effort-model-no-persist"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Keep the model picker effort adjustment local to the session. This 2.1.332 variant targets linux-x64/chunk-zqq0k8m5.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L47-L68"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    source = "DTe(h,qde(s),T,p)"
+
+  [patches.transform]
+  op = "set_call_arg"
+  index = 2
+  value = "!1"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux model-no-persist uses audited current scope"
+  assert_contains = "DTe(h,qde(s),!1,p)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "310 model default still persists independently"
+  assert_contains = "P?await pHn(s,p):null"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = "Roe(h,Pme(s),!1,i)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "uce(A,gJ(s),!1,u)"
+
+[[patches]]
+name = "model-effort-model-echo-2-1-332-linux"
+lineage = "model-effort-model-echo"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Include effective effort and its origin in the model selection notice while retaining native notices. This 2.1.332 variant targets linux-x64/chunk-zqq0k8m5.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L47-L68"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "IfStatement"
+    source_regex = "^if\\(h!==void 0\\)\\{let "
+    strings = [ "effort for this session only" ]
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '{%%EXPR%%const effective=patchedEffort.session(s);if(h===void 0)U+=" with "+(effective.value??"backend default")+" effort";U+=" ("+effective.source+" for "+effective.slug+")";}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = "const effective=patchedEffort.session(s);if(h===void 0)U+="
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = '{const effective=patchedEffort.session(s);if(h!==void 0)de+=ve&&(!I||ILe(h)===void 0)?" · "+KS(h)+" effort for this session only":" with "+KS(h)+" effort";else de+=" with "+(effective.value??"backend default")+" effort";de+=" ("+effective.source+" for "+effective.slug+")";}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = "const effective=patchedEffort.session(s);if(A===void 0)z+="
+
+[[patches]]
+name = "model-effort-model-state-2-1-332-linux"
+lineage = "model-effort-model-state"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Update model and effort together without discarding native fast-mode updates. This 2.1.332 variant targets linux-x64/chunk-zqq0k8m5.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/commands/model/model.tsx#L47-L68"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrowFunctionExpression"
+    source = "(Me)=>(R=!!Me.fastMode,x=Ca()?Hj(s,Me.fastMode):R,{...Me,mainLoopModel:s,mainLoopModelForSession:null,...h!==void 0&&{sessionEffort:vfe(h)},...x!==R&&{fastMode:x}})"
+
+  [patches.transform]
+  op = "replace_node"
+  value = '(Me)=>{const prior=g.getState(),previous=prior.mainLoopModelForSession??prior.mainLoopModel??Nv(),target=s??Nv(),changed=patchedEffort.session(previous).slug!==patchedEffort.session(target).slug;if(changed&&prior.sessionEffort?.kind==="level")patchedEffort.session(previous,"set",prior.sessionEffort.value);const effective=h!==void 0?patchedEffort.session(target,"set",h):patchedEffort.session(target);R=!!Me.fastMode;x=Ca()?Hj(s,Me.fastMode):R;return{...Me,mainLoopModel:s,mainLoopModelForSession:null,sessionEffort:h!==void 0?vfe(h):changed?{kind:"inherit"}:Me.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(Me.effortRevision??0)+1,ultracode:Me.ultracode??!1,...x!==R&&{fastMode:x}}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 Linux model-state uses audited current scope"
+  assert_contains = '(Me)=>{const prior=g.getState(),previous=prior.mainLoopModelForSession??prior.mainLoopModel??Nv(),target=s??Nv(),changed=patchedEffort.session(previous).slug!==patchedEffort.session(target).slug;if(changed&&prior.sessionEffort?.kind==="level")patchedEffort.session(previous,"set",prior.sessionEffort.value);const effective=h!==void 0?patchedEffort.session(target,"set",h):patchedEffort.session(target);R=!!Me.fastMode;x=Ca()?Hj(s,Me.fastMode):R;return{...Me,mainLoopModel:s,mainLoopModelForSession:null,sessionEffort:h!==void 0?vfe(h):changed?{kind:"inherit"}:Me.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(Me.effortRevision??0)+1,ultracode:Me.ultracode??!1,...x!==R&&{fastMode:x}}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 excludes predecessor insertion"
+  assert_not_contains = '(Se)=>{const prior=p.getState(),previous=prior.mainLoopModelForSession??prior.mainLoopModel??HE(),target=s??HE(),changed=patchedEffort.session(previous).slug!==patchedEffort.session(target).slug;if(changed&&prior.sessionEffort?.kind==="level")patchedEffort.session(previous,"set",prior.sessionEffort.value);const effective=h!==void 0?patchedEffort.session(target,"set",h):patchedEffort.session(target);D=!!Se.fastMode;Y=Ls()?aH(s,Se.fastMode):D;return{...Se,mainLoopModel:s,mainLoopModelForSession:null,sessionEffort:h!==void 0?Hce(h):changed?{kind:"inherit"}:Se.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(Se.effortRevision??0)+1,ultracode:Se.ultracode??!1,...Y!==D&&{fastMode:Y}}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 excludes predecessor insertion"
+  assert_not_contains = '(me)=>{const prior=w.getState(),previous=prior.mainLoopModelForSession??prior.mainLoopModel??dw(),target=s??dw(),changed=patchedEffort.session(previous).slug!==patchedEffort.session(target).slug;if(changed&&prior.sessionEffort?.kind==="level")patchedEffort.session(previous,"set",prior.sessionEffort.value);const effective=A!==void 0?patchedEffort.session(target,"set",A):patchedEffort.session(target);R=!!me.fastMode;Y=Vs()?eH(s,me.fastMode):R;return{...me,mainLoopModel:s,mainLoopModelForSession:null,sessionEffort:A!==void 0?Mge(A):changed?{kind:"inherit"}:me.sessionEffort,effortByModel:effective.effortByModel,effortRevision:(me.effortRevision??0)+1,ultracode:me.ultracode??!1,...Y!==R&&{fastMode:Y}}}'

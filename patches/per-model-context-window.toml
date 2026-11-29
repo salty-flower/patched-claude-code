@@ -889,3 +889,77 @@ path = "params.0"
   kind = "static"
   name = "2.1.325 rejects previous insertion"
   assert_not_contains = "function fg(e,n){let __acc_model_context_key="
+
+[[patches]]
+name = "resolve-model-specific-context-window-2-1-332-darwin-arm64"
+lineage = "resolve-model-specific-context-window"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "darwin-arm64" ]
+rationale = "Honor the active model's configured context window before the native policy calculation. This 2.1.332 variant targets darwin-arm64/chunk-0sar3p2s.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/context.ts#L51-L98"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.model]
+kind = "identifier"
+path = "params.0"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Nm"
+    source_regex = "^function Nm\\(e,n,r=\\{context1mBeta:"
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'let __acc_model_context_key="CLAUDE_CODE_MAX_CONTEXT_TOKENS_"+%%CAPTURE:model%%.replace(/\[1m\]$/i,"").replace(/[^a-zA-Z0-9]/g,"_"),__acc_model_context=parseInt(process.env[__acc_model_context_key]??"",10);if(Number.isFinite(__acc_model_context)&&__acc_model_context>0)return __acc_model_context;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'let __acc_model_context_key="CLAUDE_CODE_MAX_CONTEXT_TOKENS_"+e.replace'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = "function pg(e,n){let __acc_model_context_key="
+
+[[patches]]
+name = "resolve-model-specific-context-window-2-1-332-linux-x64"
+lineage = "resolve-model-specific-context-window"
+enabled = true
+target_version = "2.1.332"
+applies_to = ">=2.1.332 <2.1.333"
+platforms = [ "linux-x64" ]
+rationale = "Honor the active model's configured context window before the native policy calculation. This 2.1.332 variant targets linux-x64/chunk-6bm6jz2w.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/context.ts#L51-L98"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.model]
+kind = "identifier"
+path = "params.0"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Lm"
+    source_regex = "^function Lm\\(e,n,o=\\{context1mBeta:"
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'let __acc_model_context_key="CLAUDE_CODE_MAX_CONTEXT_TOKENS_"+%%CAPTURE:model%%.replace(/\[1m\]$/i,"").replace(/[^a-zA-Z0-9]/g,"_"),__acc_model_context=parseInt(process.env[__acc_model_context_key]??"",10);if(Number.isFinite(__acc_model_context)&&__acc_model_context>0)return __acc_model_context;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.332 renders current scope insertion"
+  assert_contains = 'let __acc_model_context_key="CLAUDE_CODE_MAX_CONTEXT_TOKENS_"+e.replace'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.325 rejects previous insertion"
+  assert_not_contains = "function fg(e,n){let __acc_model_context_key="

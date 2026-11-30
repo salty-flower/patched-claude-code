@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { join, relative, resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
 import { valid } from "semver"
 import { createCommand, runCli } from "../lib/cli"
@@ -29,12 +29,20 @@ import {
 } from "./helpers/workflow-history-stub"
 
 import { loadPatchObligationLedger } from "../lib/patch-obligations"
-import { workflowHistoryPorted } from "./helpers/workflow-history-smoke-gate"
+import { workflowHistoryPorted, workflowHistoryRoot } from "./helpers/workflow-history-smoke-gate"
 
-const REPO_ROOT = resolve(process.env.PATCHED_CC_ROOT ?? join(import.meta.dir, "..", ".."))
+const REPO_ROOT = workflowHistoryRoot()
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
+}
+
+// The bundle is selected by the caller, so bind it to the requested target.
+// Without this a stale `--version` could gate on one ledger and exercise
+// another target's rendered graph.
+function bundleTargetVersion(bundlePath: string): string | undefined {
+  const match = /^staging\/([^/]+)\//.exec(relative(REPO_ROOT, bundlePath))
+  return match?.[1]
 }
 
 function screenText(terminal: Terminal): string {
@@ -250,6 +258,11 @@ async function main(): Promise<number> {
   )
   const bundle = resolve(options.bundle)
   assert(await Bun.file(bundle).exists(), `bundle missing: ${bundle}`)
+  const stagedVersion = bundleTargetVersion(bundle)
+  assert(
+    stagedVersion === options.version,
+    `bundle ${bundle} is staged for ${stagedVersion ?? "an unknown target"}, not ${options.version}`,
+  )
   const fixture = await startWorkflowHistoryStub()
   const home = realpathSync(mkdtempSync("/tmp/workflow-tui-"))
   try {

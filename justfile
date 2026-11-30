@@ -57,7 +57,7 @@ _api-stub-smoke-rendered version=target resume_timeout=resume_transcript_timeout
   if bun tools/node_modules/semver/bin/semver.js "{{version}}" --range ">=2.1.325" >/dev/null; then TARGET_VERSION="{{version}}" PCC_EMAIL_CONTEXT_BUNDLE="$PWD/staging/{{version}}/cli.patched.js" bun test --timeout 0 tools/test/account-email-context-runtime.test.ts; fi
   if bun tools/node_modules/semver/bin/semver.js "{{version}}" --range ">=2.1.310" >/dev/null; then bun run tools/test/web-search-model-tui-smoke.ts --bundle "staging/{{version}}/cli.patched.js"; fi
   bun run tools/test/ask-user-question-tui-smoke.ts --version "{{version}}" --bundle "staging/{{version}}/cli.patched.js"
-  if bun tools/test/helpers/workflow-history-smoke-gate.ts "{{version}}"; then bun run tools/test/workflow-history-tui-smoke.ts --version "{{version}}" --bundle "staging/{{version}}/cli.patched.js"; fi
+  if bun tools/test/helpers/workflow-history-smoke-gate.ts "{{version}}"; then bun run tools/test/workflow-history-tui-smoke.ts --version "{{version}}" --bundle "staging/{{version}}/cli.patched.js"; else status=$?; [ "$status" -eq 1 ] || exit "$status"; fi
   bun run tools/test/builtin-skill-tui-smoke.ts --version "{{version}}" --bundle "staging/{{version}}/cli.patched.js"
   bun run tools/test/thinking-stream-tui-smoke.ts --bundle "staging/{{version}}/cli.patched.js"
   if bun tools/node_modules/semver/bin/semver.js "{{version}}" --range ">=2.1.304" >/dev/null; then bun run tools/test/thinking-summaries-tui-smoke.ts --bundle "staging/{{version}}/cli.patched.js"; fi

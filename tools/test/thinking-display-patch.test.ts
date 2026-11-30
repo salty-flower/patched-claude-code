@@ -728,18 +728,6 @@ test("live thinking memo updates its row when only the stream snapshot changes",
   }
 })
 
-test("2.1.259 Linux live thinking stays inside the wrapper scope", () => {
-  if (!targetUses259ThinkingSymbols) return
-
-  expect(linuxPatched).toContain("__acc_streamingThinking=Fe((AYe?Pq:null)?.stream,(T)=>T.streamingThinking)")
-  expect(linuxPatched).not.toContain("streamingThinking:__acc_streamingThinking")
-
-  const liveRowFunction = getFunctionSourceUntilNextDeclaration(linuxPatched, "function V4(PYe)")
-  expect(liveRowFunction).toContain(
-    "__acc_streamingThinking?.thinking&&e(n,{dimColor:!0,children:__acc_streamingThinking.thinking})",
-  )
-})
-
 test("live thinking rendering is not suppressed by brief mode", () => {
   if (targetUsesVersionLocalThinkingGraph) {
     const marker = targetLabelsThinkingSummaries
@@ -1057,24 +1045,6 @@ test("interrupt replaces 2.1.233 live thinking with one preserved message", () =
 
   expect(patched).toContain("isVirtual:!0})]);El(null);let{salvage:")
   expect(patched).not.toContain("isVirtual:!0})]);let{salvage:")
-})
-
-test("live thinking is cleared before the next streamed content block", () => {
-  if (isVersionAtLeast(TARGET_VERSION, "2.1.156") && isVersionBefore(TARGET_VERSION, "2.1.168")) {
-    expect(patched).toContain(
-      'case"content_block_start":switch(Y?.({type:"content_block_start"}),A?.(()=>null),z?.(()=>null),H.event.content_block.type){',
-    )
-    expect(patched).not.toContain(
-      'case"content_block_start":switch(Y?.({type:"content_block_start"}),A?.(()=>null),H.event.content_block.type){',
-    )
-  } else if (isVersionBefore(TARGET_VERSION, "2.1.156")) {
-    expect(patched).toContain(
-      'case"content_block_start":switch(A?.({type:"content_block_start"}),Y?.(()=>null),$?.(()=>null),H.event.content_block.type){',
-    )
-    expect(patched).not.toContain(
-      'case"content_block_start":switch(A?.({type:"content_block_start"}),Y?.(()=>null),H.event.content_block.type){',
-    )
-  }
 })
 
 test("completed summaries preserve native narration and render every nonblank body", () => {

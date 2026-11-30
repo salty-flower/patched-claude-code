@@ -1,0 +1,7 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{Ke,Ph,oc}from"./chunk-bhankhfx.js";import{s}from"./chunk-e49737k9.js";import{xje}from"./chunk-1c10e5ys.js";import{yt}from"./chunk-8k72f2yb.js";import{It,zf,V1o,J2s,bn,w,moe}from"./chunk-0sar3p2s.js";import{Ij,cs,Gh,Xwe}from"./chunk-d3eg5azc.js";import{be}from"./chunk-mv82w4aa.js";import{j4e,YHe}from"./chunk-2zpkqm46.js";import{b9t,In,yk}from"./chunk-5phkdm2a.js";import{Tl}from"./chunk-58kjddc2.js";import{Ofe}from"./chunk-vbj6wa2j.js";function cZi(){if(!n())return!1;if(!It()||!l()||r())return!1;return Boolean(s.CLAUDE_CODE_HARBOR_KITE_CLOUD)||u()&&w("tengu_tidy_starfish",!1)}var a=new Set(["cli","claude-desktop","claude-vscode"]);function u(){return!oc()&&a.has(cs())&&!Gh()&&!s.CLAUDE_CODE_REMOTE&&b9t()===void 0&&!yk()&&(j4e()!==null||!YHe()&&J2s(xje))}function n(){return Tl()&&be()==="firstParty"&&!yt()&&In("allow_remote_sessions")}function r(){return Ofe()!==void 0&&!V1o()&&w("tengu_rosy_rocket",!0)}function yNs(){return r()&&Xwe()&&Ij()&&!Ke()&&!moe(Ph())&&n()}function jTd(e,t){if(!yNs())return"";let o=t?.();return`
+Your user's sessions outside this machine are not searched by name here. If '${e}' is one of them, nothing was sent to it.${o===void 0?"":` ${o} can message one by its session id.`}`}function l(){return Boolean(s.CLAUDE_CODE_ORGANIZATION_UUID)||Boolean(bn()?.organizationUuid)||zf()}
+export{cZi,yNs,jTd};

@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{pHe}from"./chunk-tfawmph3.js";import{Vd}from"./chunk-2qhhyfja.js";import{D,Tt,y,Nt,W}from"./chunk-xmqx6azt.js";W();function Un(e,t,n={}){let{context:o="Global",isActive:i=!0}=n,r=Vd(),[s]=y(()=>({handler:t}));Tt(()=>{s.handler=t}),D(()=>{if(!r||!i)return;return r.registerHandler({action:e,context:o,handler:()=>s.handler(),singleKey:!0})},[e,o,r,i,s])}function Ls(e,t={}){let{context:n="Global",isActive:o=!0}=t,i=Vd(),[r]=y(()=>({handlers:e})),s=Object.keys(e).sort().join("|");Tt(()=>{r.handlers=e}),D(()=>{if(!i||!o)return;let a=Object.keys(r.handlers).map((l)=>i.registerHandler({action:l,context:n,handler:()=>r.handlers[l]?.(),singleKey:!0}));return()=>{for(let l of a)l()}},[n,s,i,o,r])}function xtn(e){let t=Vd(),n=Nt(t?.keyHandlerRegistry.handlersChanged.subscribe??pHe,()=>t?.hasHandler(e)??!1);return t!==null&&n?()=>t.runAction(e):null}function Na(e,{isActive:t=!0}={}){let n=Vd(),[o]=y(()=>({handler:e}));Tt(()=>{o.handler=e}),D(()=>{if(!t||!n)return;return n.registerPreDispatch({handler:(i,r,s)=>o.handler(i,r,s)})},[t,n,o])}
+export{Un,Ls,xtn,Na};

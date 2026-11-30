@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{lstatSync as p,readlinkSync as d,realpathSync as a}from"fs";import{dirname as g,join as l,parse as h,resolve as y,sep as m}from"path";import{cwd as x}from"process";function gwt(n){return n}function fPa(n){return n}function zqr(){let n="";if(typeof process<"u"&&typeof process.cwd==="function"&&typeof a==="function")try{let e=x();try{n=gwt(fPa(e))}catch{n=gwt(e)}}catch{}return n}var RU=zqr(),Ywe=(()=>{if(typeof process>"u"||typeof process.cwd!=="function")return null;try{return process.cwd()}catch{return null}})();function E0e(){if(Ywe===null)return null;let n=process.env.CLAUDE_CODE_SESSION_KIND;return n!==void 0&&String(n).trim()==="bg"?null:Ywe}function w(n,e){let{root:o}=h(n),c=[],s=o,r=o;for(let i of n.slice(o.length).split(m).filter(Boolean)){s=l(s,i),r=l(r,i);let u=e(s);if(u!==void 0){let t=y(g(r),u);r=t.startsWith("\\\\?\\UNC\\")?`\\\\${t.slice(8)}`:/^\\\\\?\\[A-Za-z]:\\/.test(t)?t.slice(4):t,c.push(r)}}return c}var f=(()=>Object.freeze([]))();function Nod(){return Ywe}function Fod(){return f}function $od(){return E0e()===null?L:f}var L=Object.freeze([]);
+export{gwt,fPa,zqr,RU,Ywe,E0e,Nod,Fod,$od};

@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{D}from"./chunk-kn4g4q73.js";import{c,a}from"./chunk-ggw9fgdz.js";import{ye}from"./chunk-0sar3p2s.js";import{i}from"./chunk-8k72f2yb.js";import{VO,wi}from"./chunk-d3eg5azc.js";import{Wi}from"./chunk-hkverwjz.js";function Rfi(r){let t=r.supersededHintSink;if(t===void 0)return;let e=r.browserHints!==void 0&&r.browserHints.preferredDeviceId===void 0?r.lastSentPreferredDeviceId??null:null;if(e===r.supersededHintRecorded)return;r.supersededHintRecorded=e,t.notifyInternalMetadataChanged({chrome_hint_superseded:e})}function R4a(r,t){if(r===null||!wi()||!VO())return;try{let e=Wi();e.supersededHintSink=t;let n=r.internal?.chrome_hint_superseded;if(n==null&&r.readFailed!==!0)return;let o="mark_unreadable";if(typeof n==="string"){let d=ye().chromeExtension?.pairedDeviceId;if(d&&e.browserHints===void 0){e.supersededHintRecorded=n,e.lastSentPreferredDeviceId=n,e.browserHints={preferredDeviceId:void 0,localDeviceIds:[],hostPlatform:void 0},c("chrome_superseded_hint_restore");return}o=d?"hint_came_first":"no_pairing"}t.notifyInternalMetadataChanged({chrome_hint_superseded:null}),a("chrome_superseded_hint_restore",o)}catch(e){i(D(e))}}
+export{Rfi,R4a};

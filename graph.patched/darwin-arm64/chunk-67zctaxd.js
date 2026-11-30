@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{T6o,nRe}from"./chunk-9ddp3qq5.js";var a=[".local",".internal",".intranet",".lan",".corp",".home",".home.arpa",".localdomain",".private",".ts.net"];function cbi(s){if(s.type===void 0||s.type==="stdio")return"stdio";switch(s.type){case"sdk":case"sse-ide":case"ws-ide":case"claudeai-proxy":return"managed";case"sse":case"http":case"ws":return r(s.url)}}function r(s){if(/\$\{[^}]*\}/.test(s)||/^[a-z][a-z0-9+.-]*:\/\/\//i.test(s))return"other";let e;try{e=new URL(s).hostname.toLowerCase().replace(/^\[|\]$/g,"").replace(/\.$/,"")}catch{return"other"}if(!e)return"other";e=T6o(e)??e;let t=nRe(e);if(e==="localhost"||e==="localhost.localdomain"||e==="0.0.0.0"||e.endsWith(".localhost")||t==="loopback"||t==="unspecified")return"localhost";if(!e.includes(".")&&!e.includes(":")||t!==void 0&&t!=="this_network"||a.some((o)=>e.endsWith(o)))return"private_network";return"public"}function pQa(s){let e=new Set;for(let t of s)e.add(cbi(t));return{has_mcp_stdio:e.has("stdio"),has_mcp_managed:e.has("managed"),has_mcp_localhost:e.has("localhost"),has_mcp_private_network:e.has("private_network"),has_mcp_public:e.has("public"),has_mcp_other:e.has("other")}}
+export{cbi,pQa};

@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{$n}from"./chunk-zcryxhfm.js";import{Mn}from"./chunk-dm3dncrs.js";import{E}from"./chunk-vp0h7dqq.js";import{us}from"./chunk-2njvf01r.js";import{R}from"./chunk-hb5923nq.js";function zue(a){return R(a.flatMap((t)=>t.type==="attachment"?t.attachment?.type==="credential_org"?[t.attachment.organizationUuid]:[]:t.type==="system"&&t.subtype==="compact_boundary"?t.compactMetadata?.preCompactOrganizations??[]:[]).map((t)=>String(t).toLowerCase()).reverse()).reverse()}function LVi(a){return a.some((t)=>$n(t)&&t.compactMetadata?.preCompactOrganizationsCoverStart!==!0)||a.find((t)=>zue([t]).length>0||t.type==="assistant"&&t.message?.model!==us)?.type==="assistant"}function NVi(a){return a.some((t)=>$n(t)&&t.compactMetadata?.preCompactOrganizationsCoverStart===void 0)}function eIe(a,t){let o=zue(t);if(o.length>0)a.compactMetadata.preCompactOrganizations=o;a.compactMetadata.preCompactOrganizationsCoverStart=NVi(t)?void 0:!LVi(t)}function _Il(a){return E(a.compactMetadata)?{...a,compactMetadata:Mn(a.compactMetadata,["preCompactOrganizations","preCompactOrganizationsCoverStart"])}:a}
+export{zue,LVi,NVi,eIe,_Il};

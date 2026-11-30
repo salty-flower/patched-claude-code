@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{U_}from"./chunk-ke3ab95y.js";import{Aet,Eye}from"./chunk-10cfpdyr.js";import{MP,ozo}from"./chunk-gr1h2339.js";import{hh}from"./chunk-y86dghq8.js";import{readdir as a,stat as c}from"fs/promises";import{join as s,sep as p}from"path";function bTe(){if(!hh())return!1;let r=Aet()+p;return process.execPath.startsWith(r)}function Qu(r={}){return H3(cye(r))}function cye(r={}){if(!r.pinToCurrentBinary&&bTe()){let t=sMe();return{cmd:t,prefixArgs:[],target:t}}if(hh())return{cmd:process.execPath,prefixArgs:[],target:process.execPath};let e=process.argv[1];if(!e)return{cmd:process.execPath,prefixArgs:[],target:process.execPath};return{cmd:process.execPath,prefixArgs:[e],target:e}}function sMe(){return s(Eye(),"claude")}function H3(r){let e=U_();if(e.length===0||r.cmd===e[0])return r;return{cmd:e[0],prefixArgs:[...e.slice(1),r.cmd,...r.prefixArgs],target:r.target}}async function y5n(){let r=Aet(),e;try{e=await a(r)}catch{return null}let t=e.filter((n)=>!/\.tmp\.\d+\.\d+(\.\d+)?$/.test(n)&&MP(n)).sort(ozo);for(let n of t){let o=s(r,n);try{let i=await c(o);if(i.isFile()&&i.size>0)return o}catch{}}return null}
+export{bTe,Qu,cye,sMe,H3,y5n};

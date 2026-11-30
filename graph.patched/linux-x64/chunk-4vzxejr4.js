@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{Vo}from"./chunk-ekfnqr8w.js";import{zh}from"./chunk-02vnsswa.js";function IHe(e,n){let a;for(let s of Object.values(n))if(zh(s)&&s.identity.agentId===e){if(s.status==="running")return s;if(!a)a=s}return a}function EZr(e,n){let a=IHe(e,n);if(a)return{status:"found",task:a};let s=Object.values(n).filter(zh).filter((t)=>t.identity.resumableAgentId===e),o=s.find((t)=>t.status==="running")??s[0];if(o)return{status:"found",task:o};let i=new Map;for(let t of Object.values(n)){if(!zh(t)||t.identity.agentName!==e)continue;let d=i.get(t.identity.agentId);if(!d||d.status!=="running"&&t.status==="running")i.set(t.identity.agentId,t)}let u=[...i.values()],m=u.filter((t)=>t.status==="running"),r=m.length>0?m:u;if(r.length===1&&r[0]!==void 0)return{status:"found",task:r[0]};if(r.length>1)return{status:"ambiguous",candidates:r.map((t)=>t.identity.agentId),anyLive:r.some((t)=>!Vo(t.status))};return{status:"not_found"}}function yKa(e){return _rn(e).filter((n)=>n.status==="running").map((n)=>n.identity.agentId)}function _rn(e){return Object.values(e).filter(zh)}
+export{IHe,EZr,yKa,_rn};

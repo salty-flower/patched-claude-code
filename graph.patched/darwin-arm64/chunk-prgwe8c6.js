@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{o,u}from"./chunk-e8dbbm3k.js";import{t}from"./chunk-7f9wwz2z.js";import{s}from"./chunk-e49737k9.js";import{p}from"./chunk-9d17dr18.js";import{bCe,ojs,KMt,rjs,hHe}from"./chunk-001krhxy.js";var d=/^skill_(?:staging_|local_)?[A-Za-z0-9]{1,64}$/;function UKi(i){return d.test(i)}var r="skill_id";function rgn(i,e){let n={};if(typeof i==="string"&&UKi(i))n.skillId=i;if(typeof e==="string"&&hHe(e))n.pluginId=e;return n.skillId===void 0&&n.pluginId===void 0?void 0:n}var a=p(()=>u({[r]:o().regex(d).optional().catch(void 0),[KMt]:o().regex(rjs).optional().catch(void 0)})),_=262144,f=()=>{return};function CKt(){let i=s.CLAUDE_CODE_SKILL_ATTRIBUTION;if(i===void 0)return f;let e=ojs("CLAUDE_CODE_SKILL_ATTRIBUTION",i,_,I);return(n)=>e.get(bCe(n))}function I(i){let e=a().safeParse(i);if(!e.success){t("Ignoring a CLAUDE_CODE_SKILL_ATTRIBUTION entry: not a JSON object");return}let n=rgn(e.data[r],e.data[KMt]);if(typeof i==="object"&&i!==null){for(let[l,S]of[[r,n?.skillId],[KMt,n?.pluginId]])if(l in i&&S===void 0)t(`Ignoring a CLAUDE_CODE_SKILL_ATTRIBUTION entry field: invalid ${l}`)}return n}
+export{UKi,rgn,CKt};

@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+var C9e=["remote_tool_call","remote_plumbing_call","remote_tools_probe","remote_tools_reannounce"];
+export{C9e};

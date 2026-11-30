@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{r,de,P,u}from"./chunk-j7rrrdnv.js";import{p}from"./chunk-qrtx2q6a.js";import{kp,ZLo}from"./chunk-hmchy9vb.js";import{RA}from"./chunk-zhypw3dk.js";var V8e="anthropic/devicePassthrough",n=["get_device_info","device_bash","list_devices","sync_files"],_="Claude_Browser__",s=128,Pss=1,a=p(()=>u({v:P(Pss),tool:r().min(1).max(s),target:de().optional()}));function Cpr(t){let e=a().safeParse(t);if(!e.success)return;let o=ZLo(e.data.target);return o===void 0?void 0:{v:e.data.v,tool:kp(e.data.tool,s),target:o}}var c=n.map(RA),i=`${RA(_)}_`;function l(t){let e=`${RA(t)}_`;return c.some((o)=>e.startsWith(`${o}_`))}var E=new Set(["computer_request_access","computer_request_full_control","device_request_folder_access","device_request_delete_permission"]),d="device_bash";function Oss(t){let e=t.lastIndexOf("__"),o=e===-1?t:t.slice(e+2);return E.has(o)||t===d||`__${t}`.endsWith("__Claude_Browser__request_access")}function TSd(t,e){return e==="desktop_app"||dat(t)}function dat(t){return!l(t)&&!`${RA(t)}_`.startsWith(i)&&!Oss(t)}
+export{V8e,Pss,Cpr,Oss,TSd,dat};

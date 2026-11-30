@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{p}from"./chunk-9d17dr18.js";import{UQt}from"./chunk-b1veg6gh.js";import{bs}from"./chunk-ek5mc0ec.js";import{vk}from"./chunk-sdzb6ced.js";function upa(e){return e.hookCaller}function xg(e){return(e.agentId===void 0||e.agentId===e.agentCall?.agentId)&&e.forRemoteExecution!==!0&&e.forPromptShellCommand===void 0?e.hookCaller:void 0}function Iy(e){return e.hookCaller!==void 0||e.pluginSteered===!0}function p2r(e){let n=upa(e);if(n!==void 0)return UQt(n)?n:"";return Iy(e)?"":void 0}function Ant(e){return e?.type==="remote-agent"||e?.type==="plugin"}function MWo(e,n){return[...e.filter((r)=>r.value===n),...e.filter((r)=>r.value!==n)]}function h6s(e){if(!Array.isArray(e))return null;try{return e.filter((n)=>typeof n==="object"&&n!==null&&("type"in n)&&n.type==="addDirectories")}catch{return null}}var Rnt=bs({kind:"permission_prompt",payload:p(()=>vk((e)=>typeof e==="object"&&e!==null&&("requestId"in e)&&("toolName"in e)&&("permissionResult"in e))),result:p(()=>vk((e)=>typeof e==="object"&&e!==null&&("behavior"in e))),default:{behavior:"cancelled"}});
+export{upa,xg,Iy,p2r,Ant,MWo,h6s,Rnt};

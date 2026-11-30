@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{ekt,Le}from"./chunk-bw3hnxfv.js";import{an,Se,te,j}from"./chunk-h79psxmv.js";import{H6o}from"./chunk-6jak7ret.js";j();var q0=an(null),EXr=an(null),vXr=an(null);function oUt(){let e=Se(vXr);if(!e)throw ReferenceError("useMcpConnections cannot be called outside of an <AppStateProvider />");return e}var TXr=an(null);function Mde(){let e=Se(TXr);if(!e)throw ReferenceError("useActivePlugins cannot be called outside of an <AppStateProvider />");return e}function Hb(){let e=Se(EXr);if(!e)throw ReferenceError("useAppStateSession cannot be called outside of an <AppStateProvider />");return e}function Ko(){let e=Se(q0);if(!e)throw ReferenceError("useAppState/useSetAppState cannot be called outside of an <AppStateProvider />");return e}function Y(e){let t=Ko();return Le(t,e)}function fhe(e){let t=Se(q0)??n;return Le(t,()=>e())}var n={subscribe:ekt,getSnapshot:()=>null};function cr(){return Ko().setState}function qIn(){let e=Ko();return te(()=>H6o(e.setState),[e])}function zi(e){return Le(Se(q0),e)}
+export{q0,EXr,vXr,oUt,TXr,Mde,Hb,Ko,Y,fhe,cr,qIn,zi};

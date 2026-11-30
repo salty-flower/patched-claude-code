@@ -1,0 +1,5 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import"./chunk-qapb48jn.js";import"./chunk-anqebcfg.js";import"./chunk-50aq63vs.js";import"./chunk-8wjf2a0h.js";import"./chunk-c4myfnxq.js";import"./chunk-knv8t9y0.js";import"./chunk-1pzcrk77.js";import"./chunk-3syj6rc5.js";import"./chunk-8q1xh8ej.js";import{H}from"./chunk-80a7956b.js";import"./chunk-gn5xsr42.js";import{eo}from"./chunk-5wansapc.js";var E={};eo(E,{CCR_AGENT_PROXY_TOKEN_FILE_DESCRIPTOR:()=>O,CLAUDE_CODE_MCP_SERVE_AUTH_TOKEN:()=>_,CLAUDE_CODE_MCP_SERVE_ENABLED_PLUGINS:()=>C,CLAUDE_CODE_MCP_SERVE_GARBAGE_COLLECTIONS:()=>n,CLAUDE_CODE_MCP_SERVE_INTERFACE_MIN_VERSION:()=>e,CLAUDE_CODE_MCP_SERVE_MACHINE_PLUGINS:()=>S,CLAUDE_CODE_MCP_SERVE_SETTINGS:()=>t,CLAUDE_CODE_MCP_SERVE_TOOL_OUTPUT:()=>o,CLAUDE_CODE_MCP_SERVE_TUNNEL_BINARY_FRAMES:()=>p,CLAUDE_CODE_MCP_SERVE_WORKSPACE_ROOT:()=>r});var _=H.rawStr(),o=H.bool(),t=H.rawStr(),r=H.str(),e=H.int({min:1,digitsOnly:!0}),C=H.rawStr(),S=H.str(),p=H.bool(),n=H.str(),O=H.str();var D={...E};export{D as toolServerShape};

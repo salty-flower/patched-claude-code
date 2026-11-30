@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{d}from"./chunk-kn4g4q73.js";import{t}from"./chunk-7f9wwz2z.js";import{Xfe,d9t}from"./chunk-casjsts7.js";import{w}from"./chunk-0sar3p2s.js";import{Yet}from"./chunk-21gg7ekz.js";import{Nl,zRo}from"./chunk-94fszm0s.js";import{w$i}from"./chunk-a43z2hyg.js";function poi(){if(!w$i())return"off";try{return w("tengu_vast_tulip",!1)===!0?"enforce":"observe"}catch{return t("tool host attestation: reading tengu_vast_tulip threw; observing",{level:"warn"}),"observe"}}function s(e){let o=Yet(),{status:r,meetsLevel:n,configException:i}=d9t(e,o,{isCloudWorker:!1});return{status:r,verdict:!o.enforce?"not_policed":n?"pass":i?"config_exception":"below_floor"}}function w2e(e){let o=poi();return o==="off"?void 0:{mode:o,...s(Xfe(e))}}function e8e(e){return e?.mode==="enforce"&&e.verdict==="below_floor"}function x7o(){let e=w2e("UNSPECIFIED");return{attestation:e,heldBack:e8e(e)}}function N1a(e){try{e?.(zRo,Nl["repository_trust.served_calls.unattested"])}catch(o){t(`[remote-tools] the notice sink threw on ${zRo}: ${d(o)}`,{level:"error"})}}
+export{poi,w2e,e8e,x7o,N1a};

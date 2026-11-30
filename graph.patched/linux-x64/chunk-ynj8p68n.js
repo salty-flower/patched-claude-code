@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{SK}from"./chunk-8yrc6xzs.js";import{A}from"./chunk-04a43aph.js";function yCr(e){return e.normalize("NFC").toLowerCase().normalize("NFC")}var s=/[\u017f\u212a\ufb00-\ufb06]/;var u=/^\/mnt\/[a-z](?:\/|$)/i,i=/^\/mnt(?:\/[a-z])?\/?$/i;function Rji(e){return A()==="wsl"&&i.test(e)}function svo(e){switch(A()){case"macos":case"windows":return!0;case"wsl":return e!==void 0&&u.test(e);default:return!1}}function oTl(e){return s.test(e)}var n=/\p{Default_Ignorable_Code_Point}/gu,l=new RegExp(`(${n.source}+)`,"u"),a=/^[\x00-\x7f]*$/;function JU(e){return e.replace(n,"").normalize("NFKD").toLowerCase().toUpperCase().toLowerCase().replace(/i\u0307/g,"i").replace(/\u03c2/g,"\u03C3").normalize("NFC")}function sTl(e){let t=e.split(l);return t.length===1?null:t.map((r,o)=>o%2===1?r:JU(r)).join("")}function r2n(e){return a.test(e)?e:e.replace(n,"").normalize("NFKC")}function iTl(e){return e.replace(n,"")}function aTl(e){return e.split("/").some((t)=>t.length>SK)}
+export{yCr,Rji,svo,oTl,JU,sTl,r2n,iTl,aTl};

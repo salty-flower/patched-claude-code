@@ -1,0 +1,10 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{ti}from"./chunk-3dssw54v.js";import{Ge}from"./chunk-g6akbdp1.js";import{_,Z}from"./chunk-625sh1p3.js";import{Fei,pr}from"./chunk-da2eq5at.js";import{k}from"./chunk-tar8jgcy.js";import{Ccr}from"./chunk-a8xd0qks.js";import{xF}from"./chunk-c9g0aw69.js";import{Dt}from"./chunk-tq2gvzz4.js";import{e}from"./chunk-3p2378yr.js";import{sT}from"./chunk-dqx6fn7m.js";import{v0i}from"./chunk-k4w7cszc.js";import{an,Se,te,W}from"./chunk-xmqx6azt.js";W();W();W();var l=an(!1);function I8o(t){let s=k(2),{children:r}=t,o;if(s[0]!==r)o=e(l.Provider,{value:!0,children:r}),s[0]=r,s[1]=o;else o=s[1];return o}function u(){return Se(l)}function v(t){if(/^\s/.test(t))return t;try{let r=Z(t),s=_(r),o=t.replaceAll("\\/","/").replace(/\s+/g,""),i=s.replace(/\s+/g,"");if(o!==i)return t;return _(r,null,2)}catch{return t}}var E=1e4;function R(t){if(t.length>E)return t;return t.split(`
+`).map(v).join(`
+`)}var A=/https?:\/\/[^\s"'<>\\\x00-\x1f]+/g,H=1e5;function M8o(t,r){if(t.length>H)return t;let s=(o)=>o.replace(A,(i)=>sT(i,void 0,{themeName:r,mayWriteHyperlink:Ccr(i)}));if(!t.includes(Fei))return s(t);return t.split(`
+`).map((o)=>o.includes(Fei)?o:s(o)).join(`
+`)}function zW(t){let a=k(14),{content:r,verbose:s,isError:o}=t,{columns:i}=Ge(),[d]=ti(),j=u(),h=Se(xF),w=s||j,F;if(a[0]!==r||a[1]!==d)F=M8o(R(r),d),a[0]=r,a[1]=d,a[2]=F;else F=a[2];let m=F,g;at:{if(w){let n;if(a[3]!==m)n=c(m),a[3]=m,a[4]=n;else n=a[4];g=n;break at}let n;if(a[5]!==i||a[6]!==m||a[7]!==h)n=c(v0i(m,i,h)),a[5]=i,a[6]=m,a[7]=h,a[8]=n;else n=a[8];g=n}let N=g;const n=o?"error":"plain";let f;if(a[9]!==N)f=e(pr,{children:N}),a[9]=N,a[10]=f;else f=a[10];let O;if(a[11]!==n||a[12]!==f)O=e(Dt,{tone:n,children:f}),a[11]=n,a[12]=f,a[13]=O;else O=a[13];return O}function c(t){return t.replace(/\u001b\[([0-9]+;)*4(;[0-9]+)*m|\u001b\[4(;[0-9]+)*m|\u001b\[([0-9]+;)*4m/g,"")}
+export{I8o,M8o,zW};

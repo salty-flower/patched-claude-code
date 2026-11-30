@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{k}from"./chunk-hjx160jg.js";import{Ze,n}from"./chunk-yp26xq50.js";import{Vr,ht}from"./chunk-rd1t1jpv.js";import{_8}from"./chunk-kvdjmyxw.js";import{dIn}from"./chunk-n965yfpm.js";import{Rl}from"./chunk-wvcfm2mk.js";import{e}from"./chunk-rb9mzt8g.js";function d8(y){let i=k(18),{label:s,onPress:a,onCancel:l}=y,{refuseInput:o}=_8();if(Ze()){let r;if(i[0]!==a||i[1]!==o)r=function(d){if(d.key==="return"&&d.name==="return"){if(d.preventDefault(),!o())a()}},i[0]=a,i[1]=o,i[2]=r;else r=i[2];let t;if(i[3]!==s)t=e(dIn,{active:!0,children:e(n,{children:s})}),i[3]=s,i[4]=t;else t=i[4];let u;if(i[5]!==r||i[6]!==t)u=e(Rl,{onKeyDown:r,children:t}),i[5]=r,i[6]=t,i[7]=u;else u=i[7];return u}let r;if(i[8]!==s)r=[{label:s,value:"press"}],i[8]=s,i[9]=r;else r=i[9];let t;if(i[10]!==a||i[11]!==o)t=()=>{if(o()){return!1}a()},i[10]=a,i[11]=o,i[12]=t;else t=i[12];let u;if(i[13]!==l||i[14]!==o||i[15]!==r||i[16]!==t)u=e(ht,{options:r,hideIndexes:!0,disablePrintableKeybindings:!0,selectedValue:Vr,refuseInput:o,onChange:t,onCancel:l}),i[13]=l,i[14]=o,i[15]=r,i[16]=t,i[17]=u;else u=i[17];return u}
+export{d8};

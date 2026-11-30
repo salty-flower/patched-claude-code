@@ -1,0 +1,5 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{ya,Ka,bn,io,ig,V$}from"./chunk-0sar3p2s.js";import{D}from"./chunk-kn4g4q73.js";import{t}from"./chunk-7f9wwz2z.js";var H1t="no stored login";function Wer(){try{if(Ka().source!=="claude.ai"||!ig()||!ya())return H1t;let o=bn(),n=io();if(!o?.accountUuid||!o.organizationUuid||n===null)return;return`${o.accountUuid}:${o.organizationUuid}:${n}`}catch(o){t(`claude-platform: could not read who is signed in (${D(o).name}); the plugin is not offered`,{level:"error"});return}}function luo(){try{let o=bn(),n=V$();return o?.accountUuid!==void 0&&o.organizationUuid!==void 0&&n.accountUuid===o.accountUuid&&n.organizationUuid===o.organizationUuid}catch(o){return t(`claude-platform: could not read the account Claude Code's flag client was built with (${D(o).name}); the plugin is not offered`,{level:"error"}),!1}}export{H1t,Wer,luo};

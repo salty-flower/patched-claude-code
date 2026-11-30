@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{N}from"./chunk-bhankhfx.js";import{t}from"./chunk-7f9wwz2z.js";import{i}from"./chunk-8k72f2yb.js";import{xl}from"./chunk-ykzk90bn.js";import{W}from"./chunk-acvdgrxm.js";var zPr="in-process";class VFl{captured=null;cliOverride=null;setCliOverride(e){this.cliOverride=e}capture(e){this.captured=e}replaceWith(e){this.captured=e,this.cliOverride=null}}var Dpd=new W(()=>new VFl);function o(){return Dpd.of(N().host)}function STd(e){o().setCliOverride(e)}function y9i(){return o().cliOverride}function S9i(e){o().replaceWith(e),t(`[TeammateModeSnapshot] CLI override cleared, new mode: ${e}`)}function w9i(){return o().captured!==null}function WMs(){let e=o();if(e.cliOverride)e.capture(e.cliOverride),t(`[TeammateModeSnapshot] Captured from CLI override: ${e.captured}`);else e.capture(xl("teammateMode",zPr).value),t(`[TeammateModeSnapshot] Captured from config: ${e.captured}`)}function cqn(){let e=o();if(e.captured===null)i(Error("getTeammateModeFromSnapshot called before capture - this indicates an initialization bug")),WMs();return e.captured??zPr}
+export{zPr,VFl,Dpd,STd,y9i,S9i,w9i,WMs,cqn};

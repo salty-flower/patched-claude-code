@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{r,v,P,Gn}from"./chunk-j7rrrdnv.js";import{et}from"./chunk-42ndaqnr.js";import{p}from"./chunk-qrtx2q6a.js";import{ce}from"./chunk-af8jprfz.js";import{YE}from"./chunk-89607rrd.js";var l=p(()=>Gn({eval:v().refine(Number.isSafeInteger),status:r().optional().catch(void 0)})),E=p(()=>Gn({kind:P(YE),fields:l()}));function H1t(n,a){if(!ce())return;let t=E().safeParse(a);if(t.success)return u(t.data.fields);let d=/^<event\b([^>]*)>(?:\n(\{[^\n]*\})\n<\/event(?: nonce="([A-Za-z0-9_-]+)")?>$)?/,[,e,s,f]=d.exec(n)??[];if(e===void 0||!e.includes(` kind="${YE}"`))return;let i=/ eval="(\d+)"/.exec(e)?.[1];if(i!==void 0)return{evalId:Number(i),status:/ status="([^"]*)"/.exec(e)?.[1]};if(s===void 0||f!==/ nonce="([A-Za-z0-9_-]+)"/.exec(e)?.[1])return;let o=l().safeParse(et(s,!1));return o.success?u(o.data):void 0}function t7a(n){if(!ce())return[];let a=/<event\b[^>]*>(?:\n\{[^\n]*\}\n<\/event(?: nonce="[A-Za-z0-9_-]+")?>)?/g,t=[];for(let[d]of n.matchAll(a)){let e=H1t(d,void 0);if(e!==void 0)t.push(e)}return t}function u(n){return{evalId:n.eval,status:n.status}}
+export{H1t,t7a};

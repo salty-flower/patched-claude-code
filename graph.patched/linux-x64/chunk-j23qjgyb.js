@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{w,qe,ye}from"./chunk-6bm6jz2w.js";import{S,fe}from"./chunk-50aq63vs.js";import{a}from"./chunk-maknrb5e.js";import{ly}from"./chunk-w6586t0j.js";import{me,Qr}from"./chunk-xygbzv11.js";import{mq}from"./chunk-zaf5j1cc.js";function AXs(u,{requireOnboarding:n=!0}={}){let o=ye();if(n&&!o.hasCompletedOnboarding||o.hasSeenAutoDefaultNudge||!w("tengu_maple_pier",!0))return null;let e=me("userSettings")?.permissions?.defaultMode,t=["projectSettings","localSettings","flagSettings","policySettings"].some((r)=>me(r)?.permissions?.defaultMode);if(e&&e!=="auto"&&!t&&mq(u))return e;return null}function CXs(u,n,o){if(ye().hasSeenAutoDefaultNudge)return;let e=ly(n.current_mode);if(u==="shown"){a("tengu_auto_default_nudge_shown",{current_mode:fe(e),surface:S("ide")});return}let t=n.choice==="accept"?"accept":"decline";if(t==="accept")Qr("userSettings",{permissions:{defaultMode:"auto"}},void 0,o);qe((r)=>r.hasSeenAutoDefaultNudge?r:{...r,hasSeenAutoDefaultNudge:!0},o),a("tengu_auto_default_nudge_resolved",{choice:S(t),outcome:t==="accept"?S("switched"):S("declined"),current_mode:fe(e),surface:S("ide")})}
+export{AXs,CXs};

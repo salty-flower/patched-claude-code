@@ -1,0 +1,10 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{ti}from"./chunk-e1j9x5ga.js";import{Ge}from"./chunk-7r1jdgay.js";import{_,Z}from"./chunk-7f9wwz2z.js";import{lni,mo}from"./chunk-yp26xq50.js";import{k}from"./chunk-hjx160jg.js";import{cuo}from"./chunk-wmwsmb0g.js";import{MF}from"./chunk-me60edpj.js";import{Ht}from"./chunk-zbmmjjch.js";import{e}from"./chunk-rb9mzt8g.js";import{sT}from"./chunk-3bwec333.js";import{TNi}from"./chunk-0ma02nms.js";import{an,Se,te,j}from"./chunk-h79psxmv.js";j();j();j();var l=an(!1);function SYr(t){let s=k(2),{children:r}=t,o;if(s[0]!==r)o=e(l.Provider,{value:!0,children:r}),s[0]=r,s[1]=o;else o=s[1];return o}function u(){return Se(l)}function v(t){if(/^\s/.test(t))return t;try{let r=Z(t),s=_(r),o=t.replaceAll("\\/","/").replace(/\s+/g,""),i=s.replace(/\s+/g,"");if(o!==i)return t;return _(r,null,2)}catch{return t}}var E=1e4;function R(t){if(t.length>E)return t;return t.split(`
+`).map(v).join(`
+`)}var A=/https?:\/\/[^\s"'<>\\\x00-\x1f]+/g,H=1e5;function wYr(t,r){if(t.length>H)return t;let s=(o)=>o.replace(A,(i)=>sT(i,void 0,{themeName:r,mayWriteHyperlink:cuo(i)}));if(!t.includes(lni))return s(t);return t.split(`
+`).map((o)=>o.includes(lni)?o:s(o)).join(`
+`)}function Zj(t){let a=k(14),{content:r,verbose:s,isError:o}=t,{columns:i}=Ge(),[d]=ti(),w=u(),h=Se(MF),V=s||w,F;if(a[0]!==r||a[1]!==d)F=wYr(R(r),d),a[0]=r,a[1]=d,a[2]=F;else F=a[2];let m=F,g;at:{if(V){let n;if(a[3]!==m)n=c(m),a[3]=m,a[4]=n;else n=a[4];g=n;break at}let n;if(a[5]!==i||a[6]!==m||a[7]!==h)n=c(TNi(m,i,h)),a[5]=i,a[6]=m,a[7]=h,a[8]=n;else n=a[8];g=n}let N=g;const n=o?"error":"plain";let f;if(a[9]!==N)f=e(mo,{children:N}),a[9]=N,a[10]=f;else f=a[10];let O;if(a[11]!==n||a[12]!==f)O=e(Ht,{tone:n,children:f}),a[11]=n,a[12]=f,a[13]=O;else O=a[13];return O}function c(t){return t.replace(/\u001b\[([0-9]+;)*4(;[0-9]+)*m|\u001b\[4(;[0-9]+)*m|\u001b\[([0-9]+;)*4m/g,"")}
+export{SYr,wYr,Zj};

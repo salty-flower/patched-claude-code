@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{Fo,zw}from"./chunk-t2dc0fpd.js";import{oK}from"./chunk-rtrpjy8e.js";import{posix as a}from"path";var sFr=String.raw`\s\u2800\uFFF9-\uFFFB\p{Cc}\p{M}\p{Default_Ignorable_Code_Point}`,c=new RegExp(`^[${sFr}]+`,"u");function toa(n){return n.replace(c,"")}function B$s(n,r=MNo(n)){return Fo(n)||obn(n)||oK.test(r[0])||r.map(toa).some((e)=>Fo(e)||obn(e))}var u=/^\.\.\//;function obn(n){return zw(n)||zw(a.normalize(n).replace(u,"/"))||l(n)&&zw("/"+n)}function l(n){let r=a.normalize(n);return r===".."||r.startsWith("../")}function noa(n){let r=n.slice(7);return B$s(r)||B$s(r.slice(1))}var i=/(?:%[0-9A-Fa-f]{2}){1,512}/g,f=/^%[0-9A-Fa-f]{2}/;function MNo(n){if(!n.includes("%"))return[n,n];let r=new TextDecoder("utf-8",{fatal:!1,ignoreBOM:!0});return[n.replace(i,(e,t)=>{let o=t+e.length;return r.decode(s(e),{stream:f.test(n.slice(o,o+3))})}),n.replace(i,(e)=>Array.from(s(e),(t)=>String.fromCharCode(t)).join(""))]}function s(n){return Uint8Array.from(n.slice(1).split("%"),(r)=>parseInt(r,16))}
+export{sFr,toa,B$s,obn,noa,MNo};

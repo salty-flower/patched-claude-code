@@ -1,0 +1,12 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+var Eq="SetGoal",KPe="ProposeGoal",sRr=500,mPl="Set a session goal, a stop check that keeps you working until it is met, when the user asks you to set one (such as by naming /goal or set_goal)",hPl="Set a session goal, a stop check that keeps Claude working until a separate evaluator confirms it is met, asking the user first unless their own words stated it",gPl=`Set a completion condition for this session's work \u2014 a goal enforced by a stop check, which keeps you working until a separate evaluator confirms it is met. Non-blocking: a request for approval renders alongside your work, so keep working while it is handled.
+
+ask_user true (the default) asks the user first, with an approval dialog. If they decline you will not be notified \u2014 do not ask about the decision and do not re-propose the same or a reworded condition. Set ask_user false \u2014 which sets the goal directly, with no dialog \u2014 ONLY when the user's own words in this conversation stated this outcome as what they want; if you inferred it from their intent or the task's shape \u2014 or are in doubt \u2014 ask. While a goal is active the user is always asked, whatever ask_user says, and the current goal stays in force unless they approve. An approval reaches you as a "Goal set" message; until it does, the proposed goal is not set. You cannot see whether a proposal is still waiting or was declined, so never say it is pending; GetGoal shows the goal in force. Once a goal is set, work toward it without asking what to do. It clears by itself once met, so do not tell the user to run /goal clear after success.
+
+Set a goal only when the user has asked for an outcome with a verifiable end state ("make the tests pass", "migrate every call site") and the work spans multiple turns. Not for one-off tasks, and never to widen scope: the condition must follow from their request.
+
+The evaluator verifies the condition from the conversation alone \u2014 it cannot run commands or read files \u2014 so state one measurable end state with its check (e.g. "bun test exits 0"), in at most ${500} characters. One stop-check goal is active at a time; a newly approved goal replaces the current one.`;
+export{Eq,KPe,sRr,mPl,hPl,gPl};

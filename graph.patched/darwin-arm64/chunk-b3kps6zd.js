@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{tme}from"./chunk-e3hksk7s.js";import{Xgo,Qel,Zel,etl,ttl}from"./chunk-rgd2e4aa.js";import{Ml}from"./chunk-zap51za2.js";import{cj}from"./chunk-xvvmaj66.js";import{cIo}from"./chunk-wzbzjvs4.js";import{E}from"./chunk-vp0h7dqq.js";function Sdr(){return cIo()&&tme("allow_mcp_task_worker_wake")}function Vin(e){return e.type==="http"&&e.scope==="dynamic"&&!Ml(e)&&e.headersHelper===void 0&&cj(e.url)!==null&&Sdr()}function Ygo(e,r){{let o=E(e)?e[Qel]:void 0,t=E(o)&&o[etl]===r?o[Zel]:void 0;if(typeof t==="boolean")return t?"service":"client"}return}function FEi(e,r,o){return{[Xgo]:`${e}.${r??""}.${o}`}}class $Ei{#o=!0;#r=Date.now();#e;#t;constructor(e){this.#e=!e}isInForce(){return!this.#e}async untilPoll(e){if(!e.aborted&&!this.#e&&!this.#o){let r=Promise.withResolvers(),o=()=>r.resolve();this.#t=o,e.addEventListener("abort",o,{once:!0}),await r.promise,e.removeEventListener("abort",o)}}polled(){this.#o=!1}look(){if(Date.now()-this.#r<ttl)return!1;return this.#r=Date.now(),this.pollAgain(),!0}pollAgain(){this.#o=!0,this.#t?.()}begin(){this.#e=!1,this.#o=!0,this.#r=Date.now()}end(){this.#e=!0,this.#t?.()}}
+export{Sdr,Vin,Ygo,FEi,$Ei};

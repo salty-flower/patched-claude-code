@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{c,m}from"./chunk-za45hsjw.js";import{by}from"./chunk-05afy7wv.js";import{Bv}from"./chunk-rkap53dk.js";import{zFn,lrl,Pus}from"./chunk-bqhgd24a.js";var yoo=["on","connects when Claude needs it"],Mgi="Turn off computer use in all projects",kpr="Turned off computer use in all projects. Run /mcp enable computer-use to turn it back on.",lat="Computer use is still on because the change couldn\u2019t be saved. Run /mcp disable computer-use to try again.",n="Computer use is still on because it\u2019s turned on for all projects. Run /mcp disable computer-use to turn it off in all of them.";function XGe(e){if(e.name!==Bv||e.type!=="disabled"||e.heldBy!==void 0)return!1;return by().isOfferStanding?.()===!0&&lrl()}function z0n(e,t,o){if(!o&&t.some(XGe))return e===null?n:`${e} ${n}`;return e}async function p1t(e){await by().firstUseResolution;let t=zFn(),o={writesOnlyUnderLock:!0};if(await Pus("off",e,o))return c("mcp_server_toggle"),!0;return m("computer_use_first_use","mcp_switch_not_saved"),await Pus(t,e,o),!1}
+export{yoo,Mgi,kpr,lat,XGe,z0n,p1t};

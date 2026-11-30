@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{w9i}from"./chunk-bf1f5m44.js";import{ku}from"./chunk-g6a069km.js";import{wA}from"./chunk-xv20h9sv.js";import{qlt}from"./chunk-bqhgd24a.js";import{mJt}from"./chunk-88hqrw1a.js";function a(e,r){return Object.entries(e.frameUrls??{}).find(([t,o])=>o?.url!==void 0&&!qlt(t)&&ku(o.url)===r)?.[0]}function c(e,r){return Object.entries(e.frameUrls??{}).some(([t,o])=>o?.url!==void 0&&ku(o.url)===r&&(t.endsWith(".workshop.html")||t.endsWith(".workshop.md")))}var l=Object.freeze({}),d=mJt("artifactReadConsentSlugs",l),g=mJt("artifactConsentEpoch",0);function gui(e,r){return{ownPublishes:w9i(e,r),recordedPages:{isWorkshopPage:(t)=>c(e(),t),localSourcePath:(t)=>a(e(),t)},sharedReadConsent:d(e,r),consentEpoch:g(e,r)}}function jrn(){let e={};return gui(()=>e,(r)=>{e=r(e)})}var Wrn={assign:()=>wA[0],get:()=>{return}};function yBt(e){return{assign(r){let t=e.get(),o=t.assignments.get(r);if(o)return o;let n=wA[t.index%wA.length];return e.set((s)=>{if(s.assignments.has(r))return s;let i=new Map(s.assignments);return i.set(r,n),{assignments:i,index:s.index+1}}),n},get(r){return e.get().assignments.get(r)}}}
+export{gui,jrn,Wrn,yBt};

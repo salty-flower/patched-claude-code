@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{f}from"./chunk-4kmw6xf3.js";import{s}from"./chunk-e49737k9.js";import{NSt,_re}from"./chunk-d3eg5azc.js";import{be}from"./chunk-mv82w4aa.js";import{l}from"./chunk-twrxk7nz.js";import{Zo,lF}from"./chunk-bvxf13mq.js";import{jaa,fSe,m9,w}from"./chunk-0sar3p2s.js";import{oQ}from"./chunk-7qqq55km.js";import{ne}from"./chunk-wcztpp57.js";function Nsr(){let e=m9();if(e.error)return jaa()?"gateway":"no_creds";let t=e.headers["x-api-key"];return t&&fSe(t)===null?"gateway":null}function Omo(){return lF("feedbackDrafts")[0]??"notify"}function yyi(){if(oQ()!==null)return!1;if(NSt())return!1;if(_re())return!1;if(be()!=="firstParty")return!1;let e=s.CLAUDE_CODE_SEND_FEEDBACK;if(e===!1)return!1;return(e===!0&&!1||w("tengu_juniper_relay",!1))&&Nsr()!=="gateway"}function oce(){return Omo()!=="off"&&yyi()}function Fsr(e,{storageV5:t,via:r}){let n=ne()&&t!==void 0?Zo("userSettings",{feedbackDrafts:e},void 0,t):Zo("userSettings",{feedbackDrafts:e});return l("tengu_feedback_drafts_setting_changed",{value:f(e),via:f(r)}),n}
+export{Nsr,Omo,yyi,oce,Fsr};

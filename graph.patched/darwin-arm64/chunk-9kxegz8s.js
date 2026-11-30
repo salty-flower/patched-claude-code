@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{DO,xWe,mzr}from"./chunk-at8ktqd4.js";var l=["dev","engine","aot"];function dnn(n){return l.find((e)=>n.includes(`-${e}.`))??null}function Mao(n){return dnn(n)!==null}function cnn(n,e){if(!n)return!1;let t=dnn(n),r=dnn(e);return t!==null&&r!==null&&t!==r}var u=new RegExp(`-(?:${l.join("|")})\\.(\\d{8})\\.t(\\d{6})(?:\\.|$)`,"g");function unn(n){let e;for(let i of n.matchAll(u))e=i;let t=e?.[1],r=e?.[2];if(!t||!r)return null;let s=Date.UTC(Number(t.slice(0,4)),Number(t.slice(4,6))-1,Number(t.slice(6,8)),Number(r.slice(0,2)),Number(r.slice(2,4)),Number(r.slice(4,6)));return new Date(s).toISOString().slice(0,19).replace(/[-:]/g,"").replace("T","t")===`${t}t${r}`?s:null}function mUa(n,e){let t=unn(n),r=unn(e);return t!==null&&r!==null&&r<t}function skt(n,e){let t=unn(n),r=unn(e);if(t!==null&&r!==null){if(dnn(n)!==dnn(e))return!1;return t>r}if(Mao(n)||Mao(e))return!1;return DO(n)!==null&&DO(e)!==null&&xWe(n,e)}function Hao(n,e,t){if(!n)return!1;if(n===t)return!0;let r=unn(n);if(r!==null)return r>=e.commitMs;if(Mao(n))return!1;return DO(n)!==null&&mzr(n,e.release)}
+export{dnn,Mao,cnn,unn,mUa,skt,Hao};

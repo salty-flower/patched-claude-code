@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{k}from"./chunk-hjx160jg.js";import{hl}from"./chunk-7r1jdgay.js";import{g}from"./chunk-yp26xq50.js";import{V0}from"./chunk-ahye3hqr.js";import{zm}from"./chunk-hsv6w7gz.js";import{e,r}from"./chunk-rb9mzt8g.js";import{an,Se,j}from"./chunk-h79psxmv.js";j();var Aw=2,LU=0,Fbe=2,NIn=an(!1);function N_(X){let i=k(19),{children:s,color:f,insetX:m}=X,R=Se(NIn);if(hl()||R){const o=m??LU;const n=2*(m??LU);let t;if(i[0]!==s||i[1]!==n)t=e(V0,{count:n,children:s}),i[0]=s,i[1]=n,i[2]=t;else t=i[2];let c;if(i[3]!==o||i[4]!==t)c=e(g,{flexDirection:"column",paddingX:o,flexShrink:0,children:t}),i[3]=o,i[4]=t,i[5]=c;else c=i[5];return c}let o;if(i[6]!==f)o=e(zm,{color:f}),i[6]=f,i[7]=o;else o=i[7];const n=m??Aw,t=2*(m??Aw);let c;if(i[8]!==s)c=e(NIn,{value:!0,children:s}),i[8]=s,i[9]=c;else c=i[9];let l;if(i[10]!==t||i[11]!==c)l=e(V0,{count:t,children:c}),i[10]=t,i[11]=c,i[12]=l;else l=i[12];let a;if(i[13]!==n||i[14]!==l)a=e(g,{flexDirection:"column",paddingX:n,children:l}),i[13]=n,i[14]=l,i[15]=a;else a=i[15];let u;if(i[16]!==o||i[17]!==a)u=r(g,{flexDirection:"column",paddingTop:1,children:[o,a]}),i[16]=o,i[17]=a,i[18]=u;else u=i[18];return u}
+export{Aw,LU,Fbe,NIn,N_};

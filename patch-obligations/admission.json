@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "scope": "patch-obligation-admission",
+  "mode": "admission",
+  "targetVersion": "2.1.332",
+  "sourceCommit": "d5252827b3bb34caaa2db5620dce4b442eb7eaa1",
+  "registryObligations": 169,
+  "decisions": 169,
+  "dispositions": {
+    "ported": 105,
+    "upstream_equivalent": 6,
+    "retired": 58
+  },
+  "receipts": 2,
+  "status": "passed",
+  "errors": []
+}

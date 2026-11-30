@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{S}from"./chunk-4kmw6xf3.js";import{t}from"./chunk-7f9wwz2z.js";import{l}from"./chunk-twrxk7nz.js";import{to,Ztn}from"./chunk-yp26xq50.js";import{an,we,Se,y,j}from"./chunk-h79psxmv.js";j();function m(o,e,n){return o.isWindowActivation||d(e,n)}var Mz=an(null),Ktn=an(null),mXr=an(null);function Yti(o){let e=Se(mXr),[n=!1,s]=o&&e||[],[r,u]=y(n);function c(i){u(i),s?.(i)}return[r,c,()=>s?.(!1)]}function Mb(){let o=to(),[e]=y(()=>o.now()),n=Se(Mz),s=Se(Ktn);return we((r,u,c)=>{let i=s?.(r,c===!0);if(n!==null||i==="target")return n?.(),r.dropAsStray(),!0;let a=o.now();if(!m(r,e,a)){let p=i==="promptInWait";if(i===void 0||p&&c===void 0)return!1;if(u?.(p),i==="prompt")r.dropAsStray();return!c}let f=r.isWindowActivation?S("window_activation"):S("mount_settle");return t(`Select: dropped stray click (${r.isWindowActivation?"window-activation click":`${a-e}ms after mount`})`),l("tengu_select_stray_click_dropped",{reason:f}),r.dropAsStray(),!0},[o,e,n,s])}function GIn(){let o=to(),[e]=y(()=>o.now()),n=Se(Mz)!==null;return we(()=>n||d(e,o.now()),[o,e,n])}function d(o,e){return e-o<Ztn}
+export{Mz,Ktn,mXr,Yti,Mb,GIn};

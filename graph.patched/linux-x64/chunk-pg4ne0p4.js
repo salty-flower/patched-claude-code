@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{kl}from"./chunk-kpsx6rkm.js";import{bt}from"./chunk-e6bf40e9.js";import{sF}from"./chunk-xygbzv11.js";import{Ol,It,w,Yt}from"./chunk-6bm6jz2w.js";import{Jk}from"./chunk-mgxwxmw5.js";import{he}from"./chunk-gfea5xef.js";function Tmr(){return sF("autoContinueAtUsageLimit")[0]}function Lso(e){return Tmr()??e==="absent"}var i="tengu_marble_heron";function Dis(){let e=t();return o(e)?e:{}}function PEt(){let e=t();return r(o(e)?e.enabled:e)}function yHn(){return kl()&&!Yt()&&!bt()}function X9a(){return yHn()&&PEt()}function Hso(){return r(Dis().autoArm)}function t(){return w(i,{})}function o(e){return typeof e==="object"&&e!==null&&!Array.isArray(e)}function r(e){if(e===void 0)return!0;if(typeof e==="string"){let n=e.trim().toLowerCase();return n!==""&&n!=="false"&&n!=="0"}return Boolean(e)}function Amr(e){if(!he("tengu_encapsulated_crab",{safe:!0}))return"same";let n=Jk();if(!It()||e&&!n||e?.organizationUuid&&!n?.organizationUuid)return"missing";return n&&!Ol(n,e)?"other":"same"}
+export{Tmr,Lso,Dis,PEt,yHn,X9a,Hso,Amr};

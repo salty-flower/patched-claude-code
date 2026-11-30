@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{M,P,u,xe}from"./chunk-j7rrrdnv.js";import{Ee}from"./chunk-kpsx6rkm.js";import{p}from"./chunk-qrtx2q6a.js";import{C5,Eq}from"./chunk-5zjj1fe4.js";import{nq}from"./chunk-vzy2eqke.js";import{P0e}from"./chunk-vq85q9cm.js";var r="anthropic/renderUnderSessionRules";function Lhd(){return{experimental:{[r]:{v:1}}}}var g=p(()=>u({experimental:u({[r]:u({v:P(1)})})}));var a=p(()=>xe({v:P(1),permissionContext:C5(),offersHandOff:M(),classifiesEveryCall:M(),grantsApply:M()}));function _9s(n,i,t){let e=Eq(n)?void 0:a().safeParse(n).data;if(e===void 0||i===void 0)return;let{mode:o,...s}=e.permissionContext;if(!(o==="default"||o==="dontAsk"||o==="acceptEdits"||o==="auto"&&e.offersHandOff)||Object.values(s.alwaysAllowRules).some((l)=>l.length>0)||s.strippedDangerousRules!==void 0||s.additionalWorkingDirectories.$map.length>0||s.trustedNetworkDirectories!==void 0)return;return{offersHandOff:e.offersHandOff,classifiesEveryCall:e.classifiesEveryCall,toolPermissionContext:{...P0e(nq(e.permissionContext,i,Ee(),t)),...!e.grantsApply&&{pollEventDeliveryGuard:!0}}}}
+export{Lhd,_9s};

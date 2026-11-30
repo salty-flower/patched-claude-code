@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{yBr,jtt,O7n,m6,ye}from"./chunk-6bm6jz2w.js";import{Vc}from"./chunk-xqwqqvqj.js";import{Cm,me,Qr}from"./chunk-xygbzv11.js";import{Jo}from"./chunk-h1d9cca0.js";import{ao}from"./chunk-2jcqtaht.js";var bMe=["theme","editorMode","verbose","preferredNotifChannel","autoCompactEnabled","autoScrollEnabled","fileCheckpointingEnabled","showTurnDuration","showMessageTimestamps","terminalProgressBarEnabled","todoFeatureEnabled","teammateMode","remoteControlAtStartup","autoUploadSessions","inputNeededNotifEnabled","agentPushNotifEnabled"];function xl(o,s,r){let i=Jo();for(let e=i.length-1;e>=0;e--){let t=i[e],n=me(t)?.[o];if(Vc(n,r?[r]:[])===void 0)continue;if(t==="projectSettings"&&i.includes("userSettings")&&Cm())continue;return{value:n,source:t}}if(bMe.includes(o)){let e=o,t=ye()[e];if(t!==void 0&&t!==m6[e]){let n=yBr(e)?O7n(e,t):jtt(e,t);if(n!==void 0)return{value:n,source:"legacyGlobalConfig"}}}return{value:s,source:"default"}}function WI({error:o}){if(o)ao().saveFailed.emit()}function Cfe(o,s,r){Qr("userSettings",{[o]:s},void 0,r).then(WI)}
+export{bMe,xl,WI,Cfe};

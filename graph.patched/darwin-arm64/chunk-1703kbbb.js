@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{He}from"./chunk-h5r42mbr.js";import{l}from"./chunk-twrxk7nz.js";import{Wqo}from"./chunk-f3zd3dk2.js";import{t}from"./chunk-7f9wwz2z.js";import{b5e}from"./chunk-2gg16mh3.js";import{z_,Em}from"./chunk-ta4hymjj.js";import{hol}from"./chunk-k2ra5519.js";import{openSync as o}from"fs";import{ReadStream as a}from"tty";function s(){if(process.stdin.isTTY)return{kind:"stdin"};if(He(!1))return{kind:"unavailable",reason:"ci"};if(Wqo()==="mcp")return{kind:"unavailable",reason:"mcp"};try{let n=o("/dev/tty","r"),e=new a(n);return b5e(e),e.on("error",(r)=>{l("tengu_tty_stream_error",z_(r)),t(`/dev/tty stream error: ${r}`,{level:"debug"})}),e.isTTY=!0,{kind:"override",stream:e}}catch(n){return t(`Could not open /dev/tty for stdin override: ${n}`,{level:"error"}),{kind:"unavailable",reason:"tty_unavailable"}}}class i{input=null;get(){return this.input??=s()}reset(){this.input=null}}var gce=new i;function uP(n=!1){hol();let e=gce.get(),r={exitOnCtrlC:n};if(e.kind==="override")r.stdin=e.stream;return r.isScreenReaderEnabled=Em(),r}
+export{gce,uP};

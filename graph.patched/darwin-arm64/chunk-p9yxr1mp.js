@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{c,m}from"./chunk-ggw9fgdz.js";import{Yl}from"./chunk-t9vmt8r7.js";import{Rm}from"./chunk-hbrwk192.js";import{g7e,Cfr,fln}from"./chunk-yc52gktf.js";var usr=["on","connects when Claude needs it"],nyi="Turn off computer use in all projects",smo="Turned off computer use in all projects. Run /mcp enable computer-use to turn it back on.",Tat="Computer use is still on because the change couldn\u2019t be saved. Run /mcp disable computer-use to try again.",n="Computer use is still on because it\u2019s turned on for all projects. Run /mcp disable computer-use to turn it off in all of them.";function aGe(e){if(e.name!==Rm||e.type!=="disabled"||e.heldBy!==void 0)return!1;return Yl().isOfferStanding?.()===!0&&Cfr()}function _0n(e,t,o){if(!o&&t.some(aGe))return e===null?n:`${e} ${n}`;return e}async function NBt(e){await Yl().firstUseResolution;let t=g7e(),o={writesOnlyUnderLock:!0};if(await fln("off",e,o))return c("mcp_server_toggle"),!0;return m("computer_use_first_use","mcp_switch_not_saved"),await fln(t,e,o),!1}
+export{usr,nyi,smo,Tat,aGe,_0n,NBt};

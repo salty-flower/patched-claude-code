@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{Iy}from"./chunk-3tve9qhq.js";import{w}from"./chunk-0sar3p2s.js";import{Z4}from"./chunk-1q2q3c0k.js";import{x8e}from"./chunk-jv88e58g.js";import{va}from"./chunk-yc52gktf.js";function Hon(n,o,s,e,i){return e||Iy(s)||n.suppressesAlwaysAllowRule?.(o,!w("tengu_valiant_crayon",!1))===!0&&!(i??[]).some((r)=>(r.type==="addRules"||r.type==="replaceRules")&&r.behavior==="allow"&&r.rules.some((t)=>t.ruleContent!==void 0))||void 0}function der(n,o,s,e,i){return e.ruleUsuallyOffered===!0&&e.suppressAlwaysAllowRule===!0&&e.defaultToNo!==!0&&e.hooksMayRefuse!==!0&&e.oneTimeAnswersOnly!==!0&&va(e.decisionReason,(r)=>!r.classifierApprovable)===void 0&&Hon(n,o,s,!1,i)===void 0||void 0}function cer(n,o,s,e){return e.metadata?.mcpSkill!==void 0&&(e.matchedAskRule!==void 0||Hon(n,o,s,e.suppressAlwaysAllowRule,e.suggestions)===!0)?void 0:e.suggestions}function sDn(n,o,s){if(va(n.decisionReason,Z4)!==void 0||x8e(s))return!0;if(o.requiresUserInteraction?.())return!0;return n.forcedByCaller===!0||n.personOnly===!0}
+export{Hon,der,cer,sDn};

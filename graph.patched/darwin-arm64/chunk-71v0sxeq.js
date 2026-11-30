@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{Do}from"./chunk-kn4g4q73.js";import{t}from"./chunk-7f9wwz2z.js";import{oD}from"./chunk-rmx6wepz.js";import{U0e}from"./chunk-9qw4evek.js";import{nin}from"./chunk-a837qfnx.js";import{readdir as m,statfs as u}from"fs/promises";var f="256m",l=5000,a=new Map;async function s(n){return U0e.get((await u(n)).type)==="tmpfs"}function c(n){let r=a.get(n);if(r===void 0)r=nin(`mountpoint -q '${n}' || mount -t tmpfs -o size=${f},mode=700,nosuid,nodev tmpfs '${n}'`,AbortSignal.timeout(l)).finally(()=>a.delete(n)),a.set(n,r);return r}function xZo(n,r){return g(n,r).catch((e)=>Do(e)??"unknown")}async function g(n,r){if(!/^\/[A-Za-z0-9._/-]+$/.test(n))return"odd_path";let e=await oD(n,r);if(typeof e==="string")return e;let i;try{if(i=await s(e.at),!i&&(await m(e.at)).length>0)t("A folder that gets a mount in memory holds files",{level:"warn"})}finally{await e.release()}if(!i)await c(n);let o=await oD(n,0);if(typeof o==="string")return o;if(await s(o.at).catch(()=>!1))return o;return await o.release(),"not_in_memory"}
+export{xZo};

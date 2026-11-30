@@ -1,0 +1,7 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{De}from"./chunk-qapb48jn.js";import{Y_,v0e}from"./chunk-yf1f31ht.js";import{pe}from"./chunk-knv8t9y0.js";import{pt}from"./chunk-9khvbj98.js";import{t6}from"./chunk-vpzvz453.js";var l=1000;function XYn(e=process.argv.slice(2)){return v0e(e)&&Y_("--output-format",e)==="stream-json"}function $4e(){return De(process.env.CLAUDE_CODE_STARTUP_FAILURE_RESULTS)}var d=new Set(["org_config_required_unavailable","org_config_refused","config_file_invalid"]);function f(e){return d.has(e)||$4e()}function JYn(e,t=process.argv.slice(2)){let r=Y_("--session-id",t);return(Y_("--sdk-url",t)===void 0?pt(r):r)||e}function tht({sessionId:e,message:t,reason:r,invalidConfigFile:i,resultIndex:n=0}){return{...t6(e,[t]),...r!==void 0&&{startup_failure_reason:r},...i!==void 0&&{invalid_config_file:i},...n!==null&&{result_index:n}}}async function Oj(e){if(f(e.reason))await uYt([tht({...e,sessionId:JYn(e.sessionId)})])}async function uYt(e,{goesOn:t=!1}={}){let r=process.stdout;if(!XYn()||r.writableEnded||r.destroyed)return!1;let i=e.map((o)=>JSON.stringify(o)+`
+`).join(""),n=(o)=>{},u=new Promise((o)=>{n=o}),s=()=>n(!1);r.once("error",s);try{r.write(i,(o)=>n(!o))}catch{return!1}let a=await pe(u,l)??!1;if(t&&a)r.off("error",s);return a}
+export{XYn,$4e,JYn,tht,Oj,uYt};

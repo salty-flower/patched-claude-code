@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{sIt}from"./chunk-7yac2y24.js";import{Ze,ko}from"./chunk-da2eq5at.js";import{Gi,PF}from"./chunk-ww2svd60.js";import{ud,Pa}from"./chunk-fmwey2yp.js";import{mo,tl}from"./chunk-bqhgd24a.js";import{cd}from"./chunk-s02e5wwd.js";import{I,y,W}from"./chunk-xmqx6azt.js";W();W();function h(){let[o]=y(()=>sIt()?PF:Gi);return o}function pst(o,{selfOpened:u,hasOpeningGrace:r=u,onCancelled:S,owedAtExit:b}){let[C,s]=y(!1),n=I(!1),[c,R]=y(!1),e=I(!1),i=h(),E=ko(r?i:null),d=!r||E,x=Ze()?!0:!1,A=ud(i),{refusedWithin:g,noteRefused:v}=Pa();function w(){if(r&&(A()||g(i)))return v(),!0;return!1}let a=cd(()=>{if(e.current)return;let t=n.current;n.current=!0;let l=S(t);if(l===void 0){e.current=!0;let p=b?.(t);if(p===void 0){tl(1);return}p.then((m)=>mo(1,"other",m===void 0?void 0:{finalMessage:m}),()=>mo(1));return}s(!0),f(l)},void 0,u&&!c);function _(){if(n.current||!d)return!1;return n.current=!0,s(!0),!0}function f(t){if(e.current)return;e.current=!0,R(!0),o(t)}return{choicesDisabled:!d&&!x,decided:C,take:_,refuseInput:w,settled:()=>e.current,handBack:f,exit:a,exitHintShowing:a.pending&&!c}}
+export{pst};

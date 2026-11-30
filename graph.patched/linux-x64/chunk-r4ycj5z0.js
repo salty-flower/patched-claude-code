@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{s}from"./chunk-xc5r471z.js";import{Vn}from"./chunk-wkjwe08f.js";function oes(n){if(!n.startsWith("https://"))return{ok:!1,cause:"non_https"};let e;try{e=new URL(n)}catch{return{ok:!1,cause:"unparseable"}}if(e.protocol!=="https:")return{ok:!1,cause:"non_https"};if(e.username!==""||e.password!==""||e.search!==""||e.hash!==""||e.pathname!==""&&e.pathname!=="/")return{ok:!1,cause:"origin_extras"};return{ok:!0,origin:e.origin}}var t=/^cse_[A-Za-z0-9_]+$/;function i(){if(!s.CCR_SESSION_PROFILE)return{ok:!1,cause:null};let n=s.SESSION_INGRESS_URL;if(!n)return{ok:!1,cause:"missing_ingress_url"};let e=oes(n);if(!e.ok)return{ok:!1,cause:`invalid_ingress_origin:${e.cause}`};let r=s.CLAUDE_CODE_REMOTE_SESSION_ID;if(!r)return{ok:!1,cause:"missing_session_id"};if(!r.startsWith("cse_"))return{ok:!1,cause:"non_cse_session_id"};if(!t.test(r))return{ok:!1,cause:"malformed_session_id"};if(!Vn())return{ok:!1,cause:"non_first_party"};return{ok:!0,config:{ingressOrigin:e.origin,remoteSessionId:r}}}function rxe(){let n=i();return n.ok?n.config:null}function Lai(){let n=i();return n.ok?null:n.cause}function Hai(){return s.CCR_SESSION_PROFILE}
+export{oes,rxe,Lai,Hai};

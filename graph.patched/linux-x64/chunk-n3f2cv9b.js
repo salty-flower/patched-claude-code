@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+var S$l=10485760,w$l=2000,b$l=2000,y6t=3000,aQ=512000;var I={imageMaxRawBytes:307200,wholePdfMaxRawBytes:0,pdfMaxPagesPerRead:3},a={imageMaxRawBytes:512000,wholePdfMaxRawBytes:2500000,pdfMaxPagesPerRead:6};function kLs(e){switch(e){case"session":case"relay":return a;case"bridge":case"direct":return I;default:{let _=e;return I}}}var bMo=28;function z_e(e,_){if(e<=0||_<=0)return 0;return Math.ceil(e/bMo)*Math.ceil(_/bMo)}function J4n(e,_,t=1568,o=1568){if(e<=t&&_<=t&&z_e(e,_)<=o)return[e,_];if(_>e){let[E,n]=J4n(_,e,t,o);return[n,E]}let M=e/_,r=1,A=e;while(r+1<A){let E=Math.floor((r+A)/2),n=Math.max(s(E/M),1);if(E<=t&&z_e(E,n)<=o)r=E;else A=E}return[r,Math.max(s(r/M),1)]}function s(e){let _=Math.floor(e),t=e-_;return t>0.5||t===0.5&&_%2===1?_+1:_}var ZA={maxWidth:2000,maxHeight:2000,maxBase64Size:5242880,targetRawSize:3932160},S6t=33554432,Q4n=20971520,k$l=100,Z4n=104857600,ofe=20,w6t=10,E$l=100,kMo=600,A7i=20,v$l=[510,255,127],T$l=78643200,C7i=S6t-8388608,A$l=25165824,R7i=10485760,kDr=64000,C$l=65536;
+export{S$l,w$l,b$l,y6t,aQ,kLs,bMo,z_e,J4n,ZA,S6t,Q4n,k$l,Z4n,ofe,w6t,E$l,kMo,A7i,v$l,T$l,C7i,A$l,R7i,kDr,C$l};

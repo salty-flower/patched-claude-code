@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{Bd,Ux,$p,wz}from"./chunk-t2dc0fpd.js";import{t}from"./chunk-7f9wwz2z.js";import{s}from"./chunk-e49737k9.js";import{delimiter as a,isAbsolute as u,resolve as o}from"path";var Vns="CLAUDE_CODE_PLUGIN_DIRS",Oui="Unset CLAUDE_CODE_PLUGIN_DIRS (in the environment, or in the settings `env` block that sets it) to run without those folders.";function tEt(){let n=(s.CLAUDE_CODE_PLUGIN_DIRS??"").split(a).map((e)=>$p(e.trim())).filter((e)=>e!==""),i=n.filter((e)=>!l(e));if(i.length>0)t(`${Vns}: skipped ${i.join(", ")}: a plugin folder here is an absolute local path or starts with ~`,{level:"warn"});return n.filter(l).map((e)=>o(e))}function Pui(){let n=tEt();if(s.CLAUDE_CODE_PLUGIN_DIRS!==void 0)s.set("CLAUDE_CODE_PLUGIN_DIRS",n.join(a));return n}function BB(...n){let i=new Map;for(let e of n.flat()){let r=o(e);if(!i.has(r))i.set(r,e)}return[...i.values()]}function kxe(n,i){let e=new Set(i.map((r)=>o(r)));return n.filter((r)=>!e.has(o(r)))}function l(n){return u(n)&&!wz(n)&&!Bd(n)&&!Ux(n)}
+export{Vns,Oui,tEt,Pui,BB,kxe};

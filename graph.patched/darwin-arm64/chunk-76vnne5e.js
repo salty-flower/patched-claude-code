@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{D}from"./chunk-kn4g4q73.js";import{s}from"./chunk-e49737k9.js";import{i}from"./chunk-8k72f2yb.js";import{be,ha,K9,cd,Nd}from"./chunk-mv82w4aa.js";import{Ja,RO}from"./chunk-0sar3p2s.js";import{Woe}from"./chunk-rz3gym43.js";import{bae}from"./chunk-ef7mfyga.js";function BY(r=be()){if(r!=="firstParty"||!ha())return!1;if(K9())return!0;return n()}function vLo(r=be()){if(r!=="firstParty"||!cd())return!1;return n()}function yO(r=be()){if(r!=="firstParty"||!cd())return!1;if(s.ANTHROPIC_BASE_URL!==void 0||!Ja()||!RO())return!0;let t=bae(),e=t===void 0?Woe()??null:t;return e===null||Nd(e)}function n(){if(s.ANTHROPIC_BASE_URL!==void 0||!RO())return!0;let r=bae();return r===null||r!==void 0&&Nd(r)}function o(){try{return be()==="firstParty"&&s.ANTHROPIC_UNIX_SOCKET===void 0&&cd()&&!RO()}catch(r){i(D(r));return}}function xfe(){return o()??!1}function zDr(){return o()??!0}function TLo(r){return Nd(r.baseURL)&&!(r.fetchOptions&&("unix"in r.fetchOptions))}function hNs(){if(s.ANTHROPIC_BASE_URL!==void 0)return s.ANTHROPIC_BASE_URL;try{if(RO()){let r=bae();if(typeof r==="string")return r}}catch{}return"https://api.anthropic.com"}
+export{BY,vLo,yO,xfe,zDr,TLo,hNs};

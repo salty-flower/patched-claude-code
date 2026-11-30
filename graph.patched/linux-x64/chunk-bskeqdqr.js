@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{K,Nu}from"./chunk-kpsx6rkm.js";import{er,ks}from"./chunk-8q1xh8ej.js";import{s}from"./chunk-xc5r471z.js";var l={claudeMd:!0,skills:!0,workflows:!1,plugins:!0,pluginMonitors:!1,themes:!1,hljsLanguages:!0,hooks:!0,statusLine:!1,fileSuggestion:!1,mcpAutoDiscovered:!1,mcpClaudeAi:!1,mcpAgentFrontmatter:!0,agents:!0,outputStyles:!1,lspServers:!0,keybindings:!1},a={claudeMd:!1,skills:!1,workflows:!1,plugins:!1,pluginMonitors:!1,themes:!1,hljsLanguages:!1,hooks:!0,statusLine:!0,fileSuggestion:!0,mcpAutoDiscovered:!1,mcpClaudeAi:!1,mcpAgentFrontmatter:!1,agents:!1,outputStyles:!1,lspServers:!1,keybindings:!1},o={claudeMd:!1,skills:!1,workflows:!0,plugins:!1,pluginMonitors:!1,themes:!1,hljsLanguages:!1,hooks:!1,statusLine:!0,fileSuggestion:!0,mcpAutoDiscovered:!1,mcpClaudeAi:!1,mcpAgentFrontmatter:!1,agents:!1,outputStyles:!1,lspServers:!1,keybindings:!0};function Xr(e,t){if(o[e]&&K())return!0;if(ks()&&!a[e])return!0;if(er()&&!t?.explicitlyRequested)return l[e];return!1}function S$(){return Boolean(s.CLAUDE_CODE_DISABLE_CLAUDE_MDS||Xr("claudeMd",{explicitlyRequested:Nu().length>0}))}
+export{Xr,S$};

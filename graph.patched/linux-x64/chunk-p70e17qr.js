@@ -1,0 +1,8 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{UEt}from"./chunk-xnqgk4pd.js";import n from"process";class s{append(e){if(typeof e==="string")e=Buffer.from(e,"utf8");if((this._pending??=[]).push(e),e.includes(10))this._buffer=Buffer.concat(this._buffer?[this._buffer,...this._pending]:this._pending),this._pending=void 0}readMessage(){if(!this._buffer)return null;let e=this._buffer.indexOf(`
+`);if(e===-1)return null;let t=this._buffer.toString("utf8",0,e).replace(/\r$/,"");return this._buffer=this._buffer.subarray(e+1),a(t)}clear(){this._pending=void 0,this._buffer=void 0}}function a(e){return UEt.parse(JSON.parse(e))}function i(e){return JSON.stringify(e)+`
+`}class yLn{constructor(e=n.stdin,t=n.stdout){this._stdin=e,this._stdout=t,this._readBuffer=new s,this._started=!1,this._ondata=(r)=>{this._readBuffer.append(r),this.processReadBuffer()},this._onerror=(r)=>{this.onerror?.(r)}}async start(){if(this._started)throw Error("StdioServerTransport already started! If using Server class, note that connect() calls start() automatically.");this._started=!0,this._stdin.on("data",this._ondata),this._stdin.on("error",this._onerror)}processReadBuffer(){while(!0)try{let e=this._readBuffer.readMessage();if(e===null)break;this.onmessage?.(e)}catch(e){this.onerror?.(e)}}async close(){if(this._stdin.off("data",this._ondata),this._stdin.off("error",this._onerror),this._stdin.listenerCount("data")===0)this._stdin.pause();this._readBuffer.clear(),this.onclose?.()}send(e){return new Promise((t)=>{let r=i(e);if(this._stdout.write(r))t();else this._stdout.once("drain",t)})}}
+export{yLn};

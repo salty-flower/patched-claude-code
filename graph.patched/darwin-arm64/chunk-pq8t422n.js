@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{ae,yb}from"./chunk-0sar3p2s.js";import{Qd,Gu}from"./chunk-21mty76x.js";import{GWe}from"./chunk-hbrwk192.js";import{mCe}from"./chunk-6fcn6gtt.js";import{PRo}from"./chunk-agqra0hm.js";import{mtt,htt,t8t}from"./chunk-mgd6q35g.js";var Sg=(o)=>o.name===GWe&&Qd(o);var Zw=(o)=>{let e=o.startsWith("classic.")||o==="tool.describe"||o==="tool.call"||o==="tool.run"||o==="tool.check";return ae().loadedModules.filter((t)=>!(e&&Sg(t))&&!(o==="tool.check"&&t.name===PRo&&Qd(t)))};function a6n(o,e,t,s){let r=typeof t.tool==="string"?{...t,tool:yb(t.tool)}:t,l=Qd(o)?mtt:htt;return[o.matcherFor(e)].flat(1/0).some((d)=>t8t(d,r,s,l))}function aa(o,e,t){let s=e&&mCe(o);return(t??ae().loadedModules).some((r)=>r.hooks(o)&&Gu(r)&&(e===void 0||a6n(r,o,e,s)))}var hq=(o,e=Zw("tool.call"))=>aa("tool.call",{tool:o},e)||aa("tool.run",{tool:o},e);var i="toolu_01AAAAAAAAAAAAAAAAAAAAAA",MPe=(o,e,t=i)=>aa("tool.check",o,e)||aa("tool.judge",{...o,tool_use_id:t},e.flatMap((s)=>[s.matcherFor("tool.judge")].flat(1/0).map((r)=>({...s,matcherFor:()=>r}))));
+export{Sg,Zw,a6n,aa,hq,MPe};

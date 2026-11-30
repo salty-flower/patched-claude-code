@@ -1,0 +1,5 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import"./chunk-qapb48jn.js";import"./chunk-9khvbj98.js";import"./chunk-zqvh4cs4.js";import{ge,Fn}from"./chunk-kpsx6rkm.js";import"./chunk-anqebcfg.js";import"./chunk-50aq63vs.js";import"./chunk-8wjf2a0h.js";import"./chunk-c4myfnxq.js";import"./chunk-knv8t9y0.js";import"./chunk-1pzcrk77.js";import"./chunk-3syj6rc5.js";import"./chunk-qr777a8f.js";import"./chunk-gn5xsr42.js";var e={type:"local-jsx",name:"goal",description:"Set a goal Claude checks before stopping",argumentHint:"[<condition> | clear]",immediate:!0},o={type:"local",name:"goal",supportsNonInteractive:!0,thinClientDispatch:"post-text",description:"Set a goal \u2014 keep working until the condition is met",get isHidden(){return!ge()},isEnabled:()=>ge()||Fn(),load:()=>import("./chunk-551s35h1.js")},n=e;export{n as default,o as goalNonInteractive};

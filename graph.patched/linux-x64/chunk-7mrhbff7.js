@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{xC}from"./chunk-kpsx6rkm.js";import{Nzl,hd}from"./chunk-4es9153b.js";import{yL}from"./chunk-0e0s0ps8.js";function qto(t,e){hd("user_prompt",{prompt_length:String(e?.length??0),...Nzl(e,t.origin),...t.attributes})}function Db(t){let e=t.trim();if(!e.startsWith("/"))return null;let{name:r,args:n}=yL(e);if(!r)return null;let o="(MCP)";if(n===o)return{commandName:`${r} ${o}`,args:"",isMcp:!0};if(n.startsWith(o)&&/\s/.test(n.charAt(o.length)))return{commandName:`${r} ${o}`,args:n.slice(o.length).trimStart(),isMcp:!0};return{commandName:r,args:n,isMcp:!1}}function Nit(t,e){if(!t.subcommands)return;let r=e.trimStart(),n=r.search(/\s/),o=n===-1?r:r.slice(0,n),s=o?t.subcommands[o.toLowerCase()]:void 0;if(s===void 0)return;let m=n===-1?"":r.slice(n+1).trim();if(t.subcommandsBareOnly&&m!=="")return;return{targetName:s,consumedToken:o,remainingArgs:m}}function IBt(t,e){let r=xC();if(e===void 0){qto(t,t.text);return}e({text:t.text,attributes:{...r&&{"prompt.id":r},...t.attributes},origin:t.origin})}
+export{Db,Nit,qto,IBt};

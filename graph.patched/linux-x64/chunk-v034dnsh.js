@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{$n}from"./chunk-78gy94ph.js";import{Mn}from"./chunk-j12q2fys.js";import{E}from"./chunk-jy8bh45d.js";import{us}from"./chunk-g1px2jh4.js";import{R}from"./chunk-5kq44zrd.js";function Rue(a){return R(a.flatMap((t)=>t.type==="attachment"?t.attachment?.type==="credential_org"?[t.attachment.organizationUuid]:[]:t.type==="system"&&t.subtype==="compact_boundary"?t.compactMetadata?.preCompactOrganizations??[]:[]).map((t)=>String(t).toLowerCase()).reverse()).reverse()}function b2i(a){return a.some((t)=>$n(t)&&t.compactMetadata?.preCompactOrganizationsCoverStart!==!0)||a.find((t)=>Rue([t]).length>0||t.type==="assistant"&&t.message?.model!==us)?.type==="assistant"}function k2i(a){return a.some((t)=>$n(t)&&t.compactMetadata?.preCompactOrganizationsCoverStart===void 0)}function $Oe(a,t){let o=Rue(t);if(o.length>0)a.compactMetadata.preCompactOrganizations=o;a.compactMetadata.preCompactOrganizationsCoverStart=k2i(t)?void 0:!b2i(t)}function Wxl(a){return E(a.compactMetadata)?{...a,compactMetadata:Mn(a.compactMetadata,["preCompactOrganizations","preCompactOrganizationsCoverStart"])}:a}
+export{Rue,b2i,k2i,$Oe,Wxl};

@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{EO}from"./chunk-yt7gc5rq.js";import{E$r}from"./chunk-7xwkhaec.js";import{Dsa}from"./chunk-qjg8q12s.js";import{EG}from"./chunk-6x68cxb3.js";import{Sk}from"./chunk-gjrsmdvm.js";import{DT}from"./chunk-cz3pknwd.js";import{at}from"./chunk-xq602sdx.js";var a=at(EG());var c=DT(),d=EO(),l=Sk(),u=EG(),S=Dsa();var g=(e)=>`AWS_BEARER_TOKEN_${e.replace(/[\s-]/g,"_").toUpperCase()}`;var r=g;var s=at(Sk()),w$r=({logger:e,signingName:n}={})=>async()=>{if(e?.debug?.("@aws-sdk/token-providers - fromEnvSigningName"),!n)throw new s.TokenProviderError("Please pass 'signingName' to compute environment variable key",{logger:e});let t=r(n);if(!(t in process.env))throw new s.TokenProviderError(`Token not present in '${t}' environment variable`,{logger:e});let o={token:process.env[t]};return a.setTokenFeature(o,"BEARER_SERVICE_ENV_VARS","3"),o};var i=at(Sk());var b$r=(e={})=>i.memoize(i.chain(E$r(e),async()=>{throw new i.TokenProviderError("Could not load token from any providers",!1)}),(n)=>n.expiration!==void 0&&n.expiration.getTime()-Date.now()<300000,(n)=>n.expiration!==void 0);
+export{w$r,b$r};

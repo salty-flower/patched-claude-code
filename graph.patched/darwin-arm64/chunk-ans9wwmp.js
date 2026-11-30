@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.332
+import{rr}from"./chunk-28vknbwp.js";import{C}from"./chunk-qg37gakr.js";import{ble}from"./chunk-gptzjbax.js";import{no}from"./chunk-5j155as6.js";import{_s}from"./chunk-tzv1r99n.js";import{Pe}from"./chunk-q01qmvh8.js";import{pg}from"./chunk-h9v28gw6.js";import n from"path";function cMo(){let r=[process.execPath],o=process.argv[1];if(!pg()&&o)r.push(o);return r}var a="--eval-artifacts-server",uMo=["publish_version","edit_version","publish_files","create_from_type"],a$l=["guide","get_artifact","read_artifact","list_artifacts","list_files","read_file","list_types"];function fMo(r){return r.map((o)=>no(_s,o))}var p=/[*?[{]/;function l$l(r,o){let e=(o.alwaysAllowRules.cliArg??[]).flatMap((t)=>{let{toolName:i,ruleContent:s}=rr(t);return i===Pe&&s?.startsWith("//")===!0?[s.slice(1).replace(/\/\*\*$/,"")]:[]});return[r,...e.filter((t)=>!p.test(t)).map((t)=>n.posix.normalize(t).replace(/\/+$/,"")).filter((t)=>t!==""&&t!==".").map((t)=>C()==="windows"?ble(t):t)]}function d$l(r,o){let[e=process.execPath,...t]=cMo();return{type:"stdio",command:e,args:[...t,a,r,...o],env:{}}}
+export{cMo,uMo,a$l,fMo,l$l,d$l};

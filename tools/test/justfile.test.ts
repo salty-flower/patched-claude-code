@@ -102,6 +102,9 @@ test("api stub smoke renders once and runs the complete local PTY matrix", () =>
   )
   expect(renderedRecipe).toContain('tui-stub-smoke.ts --bundle "staging/{{version}}/cli.patched.js"')
   expect(renderedRecipe).toContain(
+    'if bun tools/test/helpers/workflow-history-smoke-gate.ts "{{version}}"; then bun run tools/test/workflow-history-tui-smoke.ts --version "{{version}}" --bundle "staging/{{version}}/cli.patched.js"; fi',
+  )
+  expect(renderedRecipe).toContain(
     'ask-user-question-tui-smoke.ts --version "{{version}}" --bundle "staging/{{version}}/cli.patched.js"',
   )
   expect(renderedRecipe).toContain('thinking-stream-tui-smoke.ts --bundle "staging/{{version}}/cli.patched.js"')

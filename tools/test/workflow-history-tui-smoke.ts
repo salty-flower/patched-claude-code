@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
 import { valid } from "semver"
@@ -27,6 +27,11 @@ import {
   WORKFLOW_DONE,
   WORKFLOW_RUNNING,
 } from "./helpers/workflow-history-stub"
+
+import { loadPatchObligationLedger } from "../lib/patch-obligations"
+import { workflowHistoryPorted } from "./helpers/workflow-history-smoke-gate"
+
+const REPO_ROOT = resolve(process.env.PATCHED_CC_ROOT ?? join(import.meta.dir, "..", ".."))
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
@@ -225,24 +230,20 @@ async function main(): Promise<number> {
     .parse(process.argv.slice(2), { from: "user" })
     .opts<{ bundle: string; version: string; timeoutSeconds: number; keepArtifacts?: boolean }>()
   assert(valid(options.version), "--version must be an explicit semver")
-  if (
-    options.version !== "2.1.285" &&
-    options.version !== "2.1.289" &&
-    options.version !== "2.1.290" &&
-    options.version !== "2.1.293" &&
-    options.version !== "2.1.296" &&
-    options.version !== "2.1.301" &&
-    options.version !== "2.1.304" &&
-    options.version !== "2.1.310" &&
-    options.version !== "2.1.318" &&
-    options.version !== "2.1.325" &&
-    options.version !== "2.1.332"
-  ) {
-    console.log(
-      `skip: workflow history PTY supports targets 2.1.285, 2.1.289, 2.1.290, 2.1.293, 2.1.296, 2.1.301, 2.1.304, 2.1.310, 2.1.318, 2.1.325 and 2.1.332 (got ${options.version})`,
-    )
-    return 0
-  }
+  // The obligation runner submits this smoke as the ported workflow-history
+  // runtime oracle, and its receipt requires this smoke to record its live
+  // check. Failing loudly here beats exiting zero and letting admission reject
+  // a receipt for a missing callback, so gate on the target's own disposition.
+  const ledgerPath = join(REPO_ROOT, "patch-obligations", "versions", `${options.version}.json`)
+  assert(existsSync(ledgerPath), `workflow history PTY requires a target ledger at ${ledgerPath}`)
+  assert(
+    loadPatchObligationLedger(REPO_ROOT, options.version).targetVersion === options.version,
+    `target ledger ${ledgerPath} does not declare ${options.version}`,
+  )
+  assert(
+    workflowHistoryPorted(REPO_ROOT, options.version),
+    `workflow history PTY requires a ported workflow-history decision for ${options.version}`,
+  )
   assert(
     Number.isSafeInteger(options.timeoutSeconds) && options.timeoutSeconds > 0,
     "timeout must be a positive integer",

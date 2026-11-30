@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { targetVersion } from "../lib/target"
+import { captureCommand } from "./helpers/captured-command"
 import { type ClaudeApiRequest, type ClaudeApiStub, startClaudeApiStub } from "./helpers/claude-api-stub"
 import { renderRunnableBundle } from "./helpers/render-runnable-bundle"
 
@@ -11,6 +12,9 @@ const TARGET_VERSION = targetVersion()
 const CUSTOM_MODEL_1 = "provider/custom-model-1"
 const CUSTOM_MODEL_2 = "provider/custom-model-2"
 const CUSTOM_MODEL_10 = "provider/custom-model-10"
+const PRINT_TIMEOUT_MS = 60_000
+// The suite also renders a fresh graph before launching four CLI processes.
+const TEST_TIMEOUT_MS = 120_000 + 4 * PRINT_TIMEOUT_MS
 
 const tempDirs: string[] = []
 const stubs: ClaudeApiStub[] = []
@@ -43,7 +47,9 @@ async function runPrint(bundle: string, home: string, stub: ClaudeApiStub, model
       ([key]) => !key.startsWith("ANTHROPIC_") && !key.startsWith("CLAUDE_CODE_") && key !== "CLAUDE_CONFIG_DIR",
     ),
   )
-  const proc = Bun.spawn({
+  const { exitCode, stdout, stderr } = await captureCommand({
+    label: `custom model effort request for ${model}`,
+    timeoutMs: PRINT_TIMEOUT_MS,
     cmd: [
       process.execPath,
       bundle,
@@ -80,15 +86,8 @@ async function runPrint(bundle: string, home: string, stub: ClaudeApiStub, model
       CLAUDE_CODE_SKIP_PROMPT_HISTORY: "1",
       DISABLE_PROMPT_CACHING: "1",
     },
-    stdout: "pipe",
-    stderr: "pipe",
   })
 
-  const [exitCode, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ])
   if (exitCode !== 0) throw new Error(`rendered bundle exited ${exitCode}\n${stdout}\n${stderr}`)
 
   const request = stub.requests
@@ -133,4 +132,4 @@ test("custom model slots keep their efforts separate from each other and global 
   const globalRequest = requestBody(await runPrint(bundle, home, stub, "claude-sonnet-4-6"))
   expect(globalRequest.model).toBe("claude-sonnet-4-6")
   expect(globalRequest.output_config?.effort).toBe("low")
-}, 120000)
+}, TEST_TIMEOUT_MS)

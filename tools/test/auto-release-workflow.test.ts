@@ -4,12 +4,19 @@ import { join } from "node:path"
 
 const ROOT = join(import.meta.dir, "..", "..")
 
+const WORKFLOW = readFileSync(join(ROOT, ".github", "workflows", "auto-release.yml"), "utf8")
+
 function workflowStep(name: string): string {
-  const workflow = readFileSync(join(ROOT, ".github", "workflows", "auto-release.yml"), "utf8")
-  const start = workflow.indexOf(`- name: ${name}`)
+  const start = WORKFLOW.indexOf(`- name: ${name}`)
   expect(start).toBeGreaterThanOrEqual(0)
-  const next = workflow.indexOf("\n      - name:", start + 1)
-  return workflow.slice(start, next === -1 ? workflow.length : next)
+  const rest = WORKFLOW.slice(start)
+  return rest.split(/\n(?: {6}- | {2}[\w-]+:)/, 1)[0]!
+}
+
+function workflowJob(name: string): string {
+  const start = WORKFLOW.indexOf(`\n  ${name}:\n`)
+  expect(start).toBeGreaterThanOrEqual(0)
+  return WORKFLOW.slice(start + 1).split(/\n {2}[\w-]+:/, 1)[0]!
 }
 
 test("auto-release only creates Nix source refs after canonical promotion", () => {
@@ -22,22 +29,19 @@ test("auto-release only creates Nix source refs after canonical promotion", () =
   const exactTagPush = 'git push origin "refs/tags/$tag" --force'
   const latestPush = 'git push origin "refs/tags/$tag:refs/heads/claude-code-latest" --force'
 
-  expect(lines).toContain(
-    "if: steps.detect.outputs.action == 'promote' && steps.identity.outputs.status == 'ready-existing'",
-  )
-  expect(lines).toContain('just _release-source-rendered "${{ steps.detect.outputs.version }}" "patch.1"')
+  expect(lines).toContain("if: needs.poll.outputs.action == 'promote'")
+  expect(lines).toContain('just _release-source-rendered "$TARGET_VERSION" "patch.1"')
   expect(lines).toContain("bun ./cli.js --version")
   expect(lines).toContain(exactTagPush)
   expect(lines.filter((line) => line === latestPush)).toHaveLength(1)
 })
 
 test("auto-release reuses rendered bundle across release checks", () => {
-  const workflow = readFileSync(join(ROOT, ".github", "workflows", "auto-release.yml"), "utf8")
   const renderStep = workflowStep("Verify, render, and smoke")
   const previousCatalogStep = workflowStep("Fetch previous prompt catalog source tag")
   const packageStep = workflowStep("Package release artifact")
 
-  expect(workflow).not.toContain("- name: Stage candidate")
+  expect(WORKFLOW).not.toContain("- name: Stage candidate")
   expect(renderStep).toContain('just render "${{ steps.detect.outputs.version }}"')
   expect(renderStep).toContain('just smoke-rendered "${{ steps.detect.outputs.version }}"')
   expect(renderStep).toContain('just _patch-test-rendered "${{ steps.detect.outputs.version }}"')
@@ -51,9 +55,37 @@ test("auto-release reuses rendered bundle across release checks", () => {
   expect(previousCatalogStep).toContain('[[ "$catalog_version" == "$candidate_version" ]]')
   expect(previousCatalogStep).toContain("No lower released prompt catalog source tag found below $version")
   expect(previousCatalogStep).toContain("git fetch --no-tags origin")
-  expect(packageStep).toContain('just _package-rendered "${{ steps.detect.outputs.version }}" "patch.1"')
-  expect(packageStep).toContain("steps.identity.outputs.status == 'ready-existing'")
-  expect(workflow).toContain("dist/prompt-review.md")
+  expect(packageStep).toContain('just _package-rendered "$TARGET_VERSION" "patch.1"')
+  expect(WORKFLOW).toContain("dist/prompt-review.md")
+})
+
+test("auto-release waits for both platform receipts before packaging", () => {
+  const pollJob = workflowJob("poll")
+  const darwinJob = workflowJob("darwin-obligation-evidence")
+  const linuxJob = workflowJob("linux-obligation-evidence")
+  const packageJob = workflowJob("package")
+  const ready = "if: needs.poll.outputs.action != 'none' && needs.poll.outputs.identity_status == 'ready-existing'"
+
+  for (const job of [darwinJob, linuxJob, packageJob]) {
+    expect(job).toContain(ready)
+    expect(job).toContain('name: auto-release-stage-${{ env.TARGET_VERSION }}')
+  }
+  for (const job of [pollJob, darwinJob, linuxJob, packageJob]) {
+    expect(job).toContain('ref: ${{ github.sha }}')
+  }
+  expect(darwinJob).toContain('runs-on: macos-15')
+  expect(linuxJob).toContain('runs-on: ubuntu-24.04')
+  for (const [job, platform] of [[darwinJob, 'darwin-arm64'], [linuxJob, 'linux-x64']] as const) {
+    expect(job).toContain('TARGET_SOURCE: ${{ needs.poll.outputs.source }}')
+    expect(job).toContain(`just obligation-evidence "$TARGET_VERSION" ${platform}`)
+    const artifact = `name: patch-obligation-evidence-${platform}-\${{ env.TARGET_VERSION }}`
+    expect(job).toContain(artifact)
+    expect(packageJob).toContain(artifact)
+  }
+  expect(packageJob).toContain('needs: [poll, darwin-obligation-evidence, linux-obligation-evidence]')
+  expect(packageJob).toContain('path: dist/patch-obligation-evidence/${{ env.TARGET_VERSION }}')
+  expect(workflowStep("Create or update prerelease")).toContain("if: needs.poll.outputs.action == 'prerelease'")
+  expect(workflowStep("Promote prerelease")).toContain("if: needs.poll.outputs.action == 'promote'")
 })
 
 test("auto-release audits both canonical stage layouts before promotion", () => {
@@ -69,15 +101,14 @@ test("auto-release audits both canonical stage layouts before promotion", () => 
 })
 
 test("auto-release commits only exact-only identity transitions to a bot PR", () => {
-  const workflow = readFileSync(join(ROOT, ".github", "workflows", "auto-release.yml"), "utf8")
   const prepareStep = workflowStep("Prepare prompt identity ledger")
   const uploadStep = workflowStep("Upload prompt identity review")
   const commitStep = workflowStep("Commit exact-only prompt identity ledger")
   const blockStep = workflowStep("Block unresolved prompt identities")
 
-  expect(workflow).toContain("pull-requests: write")
-  expect(workflow).toContain("group: auto-release")
-  expect(workflow).toContain("cancel-in-progress: false")
+  expect(WORKFLOW).toContain("pull-requests: write")
+  expect(WORKFLOW).toContain("group: auto-release")
+  expect(WORKFLOW).toContain("cancel-in-progress: false")
   expect(prepareStep).toContain('just prompt-identity-prepare "$version"')
   expect(uploadStep).toContain("actions/upload-artifact@v7.0.1")
   expect(commitStep).toContain("if: steps.identity.outputs.status == 'finalized-exact-only'")

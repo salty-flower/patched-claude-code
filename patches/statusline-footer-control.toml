@@ -13653,6 +13653,10 @@ name = "2.1.251 bare and valued CLI flags record the override"
 assert_contains = '''new U("--hide-builtin-footer [items]","Hide built-in footer items").preset("all").argParser((e)=>{globalThis.__acc_disabled_footer=e==="all"'''
 [[patches.tests]]
 kind = "static"
+name = "2.1.251 valued override splits the argument on commas"
+assert_contains = '''String(e).split(",").map((r)=>r.trim()).filter(Boolean);return e})'''
+[[patches.tests]]
+kind = "static"
 name = "stale 2.1.250 optional parser is absent"
 assert_not_contains = '''.option("--hide-builtin-footer [items]","Hide built-in footer items",(e)=>{let t=e??"all";'''
 

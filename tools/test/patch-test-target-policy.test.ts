@@ -9,19 +9,21 @@ import type { VersionDispatchFinding } from "../lib/test-version-dispatch"
 // A target bump should not force edits to executable tests. The 2.1.332 bump
 // touched sixteen paths under tools/test because tests branched on the target
 // version to pick a minified symbol, a chunk name, or a fixture entry. This
-// audit finds those sites so the migration can proceed in reviewable slices and
-// a ratchet can be installed on top of a measured baseline.
+// audit measures those sites so the remaining ones can be reviewed.
 //
 // It asserts the audit itself: the detector runs over every test source, the
 // baseline is non-empty, and fingerprint counts are real. It does NOT reject
-// new dispatch yet; that switch is a separate, reviewed step.
+// new dispatch. Enforcement was considered and deliberately deferred: a finding
+// counts a recognized version predicate or lookup, while the regression that
+// matters is a test that must change when the bundle's symbols change. Those
+// are not the same set, so gating this count as "no new symbol coupling" would
+// overstate what it checks. The bump review in docs/guides/Bumping-Target.md
+// carries that judgement instead.
 //
 // Known limitation, accepted for this stage: the version predicate itself is
 // reported, but reusing an already-detected boolean to pick a new symbol is
 // not. `targetUses332ThinkingLayout ? "aa" : "bb"` added next to existing uses
-// keeps every key unchanged. Enforcement must close that gap before the guard
-// can claim "no new symbol dispatch"; until then the report is an inventory, not
-// a gate.
+// keeps every key unchanged.
 
 const ROOT = join(import.meta.dir, "..", "..")
 const TEST_ROOT = join(ROOT, "tools", "test")
@@ -71,12 +73,11 @@ test("current dispatch baseline is measured, not assumed", () => {
   expect(liveFiles.has("tools/test/statusline-hide-builtin-footer-cli.test.ts")).toBe(true)
   expect(liveFiles.has("tools/test/thinking-display-patch.test.ts")).toBe(true)
 
-  // Fingerprints separate sites: 389 findings do not collapse to a handful of
-  // keys. This is the property a ratchet would rely on, so assert it directly
-  // rather than comparing a set with itself.
-  const keys = new Map<string, number>()
-  for (const finding of findings) keys.set(findingFingerprint(finding), (keys.get(findingFingerprint(finding)) ?? 0) + 1)
-  expect(keys.size).toBeGreaterThan(findings.length / 2)
+  // Fingerprints separate sites rather than collapsing to a handful of keys.
+  // Count live and historic separately: mixing them makes a total look like a
+  // live count, which is how a trimmed file can appear not to have shrunk.
+  const keyCount = (subset: typeof findings) => new Set(subset.map(findingFingerprint)).size
+  expect(keyCount(live)).toBeGreaterThan(live.length / 2)
 
   const summary = [...live.reduce((counts, finding) => {
     counts.set(finding.file, (counts.get(finding.file) ?? 0) + 1)
@@ -86,7 +87,8 @@ test("current dispatch baseline is measured, not assumed", () => {
     .map(([file, count]) => `  ${String(count).padStart(4)}  ${file}`)
     .join("\n")
   console.log(
-    `version dispatch baseline: ${findings.length} sites (${findings.length - live.length} historic), ` +
-      `${keys.size} fingerprints across ${liveFiles.size} live files\n${summary}`,
+    `version dispatch, live: ${live.length} sites, ${keyCount(live)} keys, ${liveFiles.size} files\n${summary}\n` +
+      `version dispatch, historic (frozen replay, no allowance): ${findings.length - live.length} sites, ` +
+      `${keyCount(findings.filter((finding) => finding.file.startsWith(HISTORIC_PREFIX)))} keys`,
   )
 })

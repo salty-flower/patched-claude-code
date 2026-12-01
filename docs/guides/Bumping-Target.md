@@ -80,6 +80,24 @@ The *target* is the Claude Code version we patch and ship. The *reference*
    - Prefer `ast_transform` locators when the semantic node survives but
      local identifier names drift.
 
+   **Account for every executable-test edit.** `bump-prepare` runs the tool suite
+   with `TARGET_VERSION` set to the candidate. A test that only passes after its
+   own source changed is the signal that matters: the bundle's symbols moved and
+   the test was carrying them.
+
+   | Test edit | Disposition |
+   | --- | --- |
+   | Symbol-only repair: minified name, chunk file, or fixture row | Move the binding into the patch contract: select the entry with `activePatch` and derive the name with `captureIdentifier`, or extract the function with `patchedEntryFunction`. Record the edit in the commit body. |
+   | Behavior expectation changed because upstream changed | Keep it, state the upstream change, and gate it on the version range that introduced it. |
+   | Test deleted or its assertion weakened | Justify it in the commit body; a bump is not a reason to lower coverage. |
+
+   `just tool-test` also reports the current version-dispatch inventory in
+   `tools/test/patch-test-target-policy.test.ts`, live and frozen-replay counts
+   separated. It measures recognized version predicates, which is narrower than
+   "tests that carry bundle symbols" — a hard-coded symbol with no version
+   predicate around it never appears there. Treat the count as a trend, not as
+   proof that no symbol coupling was added.
+
 3. **Run the anti-trace audit.**
 
    Review the staged unpatched bundle before accepting the rendered result.

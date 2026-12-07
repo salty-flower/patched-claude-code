@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { gte } from "semver"
 import { loadPatchEntriesFromFile } from "../lib/patch-files"
 import { targetVersion } from "../lib/target"
 import { activePatch, captureIdentifier } from "./helpers/patch-contract"
@@ -114,15 +113,12 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
         "native effort equality",
         /(?:if\(|return )([\w$]+)\([\w$]+(?:\.sessionEffort,[\w$]+|,\{sessionEffort:)/,
       )]: (left: unknown, right: unknown) => {
-        if (gte(version, "2.1.325")) {
-          const previous = left as State
-          const next = right as Pick<State, "sessionEffort" | "ultracode">
-          return (
-            JSON.stringify(previous.sessionEffort) === JSON.stringify(next.sessionEffort) &&
-            (previous.ultracode ?? false) === (next.ultracode ?? false)
-          )
-        }
-        return JSON.stringify(left) === JSON.stringify(right)
+        const previous = left as State
+        const next = right as Pick<State, "sessionEffort" | "ultracode">
+        return (
+          JSON.stringify(previous.sessionEffort) === JSON.stringify(next.sessionEffort) &&
+          (previous.ultracode ?? false) === (next.ultracode ?? false)
+        )
       },
     }
     const runtimeCommandName = binding("command", /^async function ([\w$]+)\(/)
@@ -180,9 +176,8 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
     await run("low")
     expect(persisted).toBe(true)
     expect(state.sessionEffort.value).toBe("low")
-    // The native 2.1.325 constructor also records where an effort adjustment began.
-    // Verify the real command forwards that context while predecessor targets keep their one-argument contract.
-    const steppedFrom = gte(version, "2.1.325") ? "xhigh" : undefined
+    // The native constructor also records where an effort adjustment began.
+    const steppedFrom = "xhigh"
     expect(nativeEffortCalls.at(-1)).toEqual({ value: "low", steppedFrom })
     expect(state.sessionEffort.steppedFrom).toBe(steppedFrom)
     expect(state.effortRevision).toBe(2)

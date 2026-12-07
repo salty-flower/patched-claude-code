@@ -16,7 +16,6 @@ Capabilities 测试从当前平台 graph 的唯一 locator 定位原生函数，
 | `/later`、effort 和 capabilities 的行为、边界输入、状态优先级 | 当前 active-entry TypeScript tests |
 | 原生 helper 的语义和实际调用链 | rendered bundle + localhost API stub／PTY；snippet tests 不能替代此层 |
 | Statusline permission mode | `statusline-permission-mode.test.ts`: JSON serialization fixture using the active transform plus rendered PTY; full bundle rendering has a separate setup budget, and PTY interactions retain their 65-second watchdog; `api-stub-smoke` also exercises mode changes |
-| 历史 scheduler API | `tools/test/historic/later-command-legacy.test.ts`；不作为当前版本的证据 |
 | 跨版本 prompt review | 历史 catalog 使用其记录的 ruleset；当前 catalog 必须使用当前 ruleset |
 
 一个 static test 同时声明 `assert_contains` 和 `assert_not_contains` 时，两条都必须通过。

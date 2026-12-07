@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { gte, valid } from "semver"
+import { valid } from "semver"
 import { createCommand, runCli } from "../lib/cli"
 import { type ClaudeApiRequest, startClaudeApiStub } from "./helpers/claude-api-stub"
 import { recordOracleCheck } from "./helpers/oracle-evidence"
@@ -142,10 +142,6 @@ function hasToolResult(request: ClaudeApiRequest): boolean {
 
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2))
-  if (!gte(args.version, "2.1.260")) {
-    console.log(`skip: six-question AskUserQuestion PTY requires target >=2.1.260 (got ${args.version})`)
-    return 0
-  }
   if (!existsSync(args.bundle)) {
     console.error(`bundle missing: ${args.bundle}`)
     return 2

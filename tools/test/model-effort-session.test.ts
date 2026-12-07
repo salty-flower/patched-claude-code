@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test"
 import { join, resolve } from "node:path"
-import { gte } from "semver"
 import { loadPatchEntriesFromFile } from "../lib/patch-files"
 import { targetVersion } from "../lib/target"
 import { activePatch, captureIdentifier } from "./helpers/patch-contract"
@@ -56,10 +55,8 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
       (value: string) => value,
     ) as (model: string, fallback?: string, turn?: string, resolved?: string | null) => string
     expect(suffix("custom-model", "high", "low")).toBe(" with medium effort (this session for custom-model)")
-    if (gte(version, "2.1.318")) {
-      expect(suffix("custom-model", "high", "low", "xhigh")).toBe(" with xhigh effort (this session for custom-model)")
-      expect(suffix("custom-model", "high", "low", null)).toBe(" with medium effort (this session for custom-model)")
-    }
+    expect(suffix("custom-model", "high", "low", "xhigh")).toBe(" with xhigh effort (this session for custom-model)")
+    expect(suffix("custom-model", "high", "low", null)).toBe(" with medium effort (this session for custom-model)")
     selected = undefined
     expect(suffix("custom-model")).toBe("")
   }, 120_000)
@@ -132,15 +129,11 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
       [binding("hook normalizer", /\?([\w$]+)\([\w$]+\):[\w$]+;return/)]: normalizeNumeric,
       process: { env: environment },
     }
-    if (gte(targetVersion(), "2.1.325")) {
-      bindings[binding("native model normalization", /e=([\w$]+)\(e\);let __acc_numeric/)] = normalize
-    }
-    if (gte(targetVersion(), "2.1.332")) {
-      bindings[binding("organization effort", /const configured=([\w$]+)\(\)\?\.effort/)] = () => undefined
-      bindings[binding("organization restriction", /else if\(([\w$]+)\(modelName\)\)\{chosen=[\w$]+\("medium"/)] = (
-        model: string,
-      ) => organizationRestrictedModels.has(normalize(model))
-    }
+    bindings[binding("native model normalization", /e=([\w$]+)\(e\);let __acc_numeric/)] = normalize
+    bindings[binding("organization effort", /const configured=([\w$]+)\(\)\?\.effort/)] = () => undefined
+    bindings[binding("organization restriction", /else if\(([\w$]+)\(modelName\)\)\{chosen=[\w$]+\("medium"/)] = (
+      model: string,
+    ) => organizationRestrictedModels.has(normalize(model))
     // Execute both the active replacement and its public wrapper, not a reimplementation.
     const { read, turn } = new Function(
       ...Object.keys(bindings),
@@ -188,13 +181,11 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
     expect(read("sonnet").value).toBe("high")
     expect(read("sonnet", "clear").value).toBe("max")
     expect(read("gpt-6-astra").value).toBe("low")
-    if (gte(targetVersion(), "2.1.332")) {
-      organizationRestrictedModels.add("gpt-6-astra")
-      expect(read("gpt-6-astra")).toMatchObject({ value: "medium", source: "limited by organization" })
-      expect(turn("gpt-6-astra", "low")).toBe("medium")
-      expect(turn("gpt-6-astra", "low", { hookEffortValue: "high" })).toBe("high")
-      organizationRestrictedModels.clear()
-    }
+    organizationRestrictedModels.add("gpt-6-astra")
+    expect(read("gpt-6-astra")).toMatchObject({ value: "medium", source: "limited by organization" })
+    expect(turn("gpt-6-astra", "low")).toBe("medium")
+    expect(turn("gpt-6-astra", "low", { hookEffortValue: "high" })).toBe("high")
+    organizationRestrictedModels.clear()
     const firstSession = owner
     owner = { mainLoopEffortState: () => state }
     expect(read("sonnet").value).toBe("max")

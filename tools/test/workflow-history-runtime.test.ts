@@ -10,287 +10,46 @@ import { hostGraphPlatform, renderRunnableBundle } from "./helpers/render-runnab
 import type { ClassifierProbeResult } from "./helpers/workflow-history-classifier-probe"
 
 const root = resolve(process.env.PATCHED_CC_ROOT ?? join(import.meta.dir, "../.."))
-const supportedVersions = ["2.1.285", "2.1.289", "2.1.290", "2.1.293", "2.1.296", "2.1.301", "2.1.304", "2.1.310", "2.1.318", "2.1.325", "2.1.332"] as const
 const check = "native classifier preserves genuine answers and coordinator assignment provenance"
-const nativeFilesByVersion = {
-  "2.1.285": {
-    "darwin-arm64": {
-      runner: "chunk-nt0myt9g.js",
-      framing: "chunk-w4y5w0x0.js",
-      provenanceGate: "lcr",
-      classifierGate: "nn",
-      historyMessage: /\{content:Tn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:Te,origin:\{kind:"coordinator"\}\}/g,
-    },
-    "linux-x64": {
-      runner: "chunk-n7eej4er.js",
-      framing: "chunk-f5hg8144.js",
-      provenanceGate: "Flr",
-      classifierGate: "nn",
-      historyMessage: /\{content:_n,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:Te,origin:\{kind:"coordinator"\}\}/g,
-    },
+type NativeFiles = {
+  runner: string
+  framing: string
+  provenanceGate: string
+  classifierGate: string
+  classifierCallCount: number
+  historyMessage: RegExp
+  taskMessage: RegExp
+  runnerCoordinatorOrigins: number
+  assignmentWorker: string
+  assignmentWorkerContent: string
+  assignmentSynthesis: string
+}
+const nativeFiles: Record<"darwin-arm64" | "linux-x64", NativeFiles> = {
+  "darwin-arm64": {
+    runner: "chunk-hshdy4e8.js",
+    framing: "chunk-8n2r0ts9.js",
+    provenanceGate: "cfo",
+    classifierGate: "Xo",
+    classifierCallCount: 4,
+    historyMessage: /\{rowSource:"recorded",content:nn,origin:\{kind:"human"\}\}/g,
+    taskMessage: /\{rowSource:"recorded",content:_e,origin:\{kind:"coordinator"\}\}/g,
+    runnerCoordinatorOrigins: 1,
+    assignmentWorker: "chunk-kjp5fnw6.js",
+    assignmentWorkerContent: "rowSource:\"recorded\",content:Ee",
+    assignmentSynthesis: "Ee=mRo({from:u??Wd,text:A,summary:d})",
   },
-  "2.1.289": {
-    "darwin-arm64": {
-      runner: "chunk-2jg0m5tp.js",
-      framing: "chunk-h4ra3ktk.js",
-      provenanceGate: "bwr",
-      classifierGate: "Jn",
-      historyMessage: /\{content:_n,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:be,origin:\{kind:"coordinator"\}\}/g,
-    },
-    "linux-x64": {
-      runner: "chunk-2vxcnpr6.js",
-      framing: "chunk-fvaws7yy.js",
-      provenanceGate: "pwr",
-      classifierGate: "Jn",
-      historyMessage: /\{content:Tn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:Se,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-jmx90t48.js",
-      assignmentWorkerContent: "Se",
-      assignmentSynthesis: "Se=VBt({from:P??$i,text:w,summary:l})",
-    },
-  },
-  "2.1.290": {
-    "darwin-arm64": {
-      runner: "chunk-w15m8pka.js",
-      framing: "chunk-3bjc01qv.js",
-      provenanceGate: "EPr",
-      classifierGate: "Hn",
-      historyMessage: /\{content:_n,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:be,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-3c9mxksk.js",
-      assignmentWorkerContent: "Ee",
-      assignmentSynthesis: "Ee=A6t({from:g??Gi,text:b,summary:a})",
-      classifierProvenanceModule: "chunk-s46qgfx7.js",
-      classifierProvenanceGate: "zto",
-    },
-    "linux-x64": {
-      runner: "chunk-dfvst3cn.js",
-      framing: "chunk-yynvdsv0.js",
-      provenanceGate: "Kxr",
-      classifierGate: "Hn",
-      historyMessage: /\{content:_n,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:be,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-8we9d3vk.js",
-      assignmentWorkerContent: "Ne",
-      assignmentSynthesis: "Ne=u2t({from:g??zi,text:v,summary:a})",
-      classifierProvenanceModule: "chunk-m0sj7y8g.js",
-      classifierProvenanceGate: "yto",
-    },
-  },
-  "2.1.293": {
-    "darwin-arm64": {
-      runner: "chunk-hhn4s5rk.js",
-      framing: "chunk-c572c17w.js",
-      provenanceGate: "zLr",
-      classifierGate: "Qn",
-      historyMessage: /\{content:Rn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:be,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-1whmnhz7.js",
-      assignmentWorkerContent: "ke",
-      assignmentSynthesis: "ke=OKt({from:g??Yi,text:b,summary:a})",
-    },
-    "linux-x64": {
-      runner: "chunk-t2s0vkxx.js",
-      framing: "chunk-y4ansndm.js",
-      provenanceGate: "yLr",
-      classifierGate: "Qn",
-      historyMessage: /\{content:Rn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:be,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-nd333mk9.js",
-      assignmentWorkerContent: "Ne",
-      assignmentSynthesis: "Ne=y4t({from:g??Yi,text:v,summary:a})",
-    },
-  },
-  "2.1.296": {
-    "darwin-arm64": {
-      runner: "chunk-hedqf2m1.js",
-      framing: "chunk-6f3cp7aa.js",
-      provenanceGate: "Pjr",
-      classifierGate: "Qn",
-      historyMessage: /\{content:Rn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:Te,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-kwdhpnes.js",
-      assignmentWorkerContent: "ke",
-      assignmentSynthesis: "ke=u8t({from:T??ca,text:b,summary:a})",
-    },
-    "linux-x64": {
-      runner: "chunk-y10by25k.js",
-      framing: "chunk-jpx2djwq.js",
-      provenanceGate: "Y1r",
-      classifierGate: "Qn",
-      historyMessage: /\{content:Rn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:Te,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-ww605x2k.js",
-      assignmentWorkerContent: "Se",
-      assignmentSynthesis: "Se=o8t({from:T??ca,text:v,summary:a})",
-    },
-  },
-  "2.1.301": {
-    "darwin-arm64": {
-      runner: "chunk-mhnsvpzs.js",
-      framing: "chunk-56q2wccr.js",
-      provenanceGate: "E8r",
-      classifierGate: "mn",
-      // Native 2.1.301 checks original and hook-rewritten prompts on both launch paths.
-      classifierCallCount: 4,
-      historyMessage: /\{content:Un,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:Ee,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-t9tg0q42.js",
-      assignmentWorkerContent: "Ne",
-      assignmentSynthesis: "Ne=_tn({from:T??Ta,text:b,summary:a})",
-    },
-    "linux-x64": {
-      runner: "chunk-8d3pjczs.js",
-      framing: "chunk-1t32ne4j.js",
-      provenanceGate: "i8r",
-      classifierGate: "mn",
-      // Native 2.1.301 checks original and hook-rewritten prompts on both launch paths.
-      classifierCallCount: 4,
-      historyMessage: /\{content:jn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:_e,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-1kxetdpa.js",
-      assignmentWorkerContent: "Ne",
-      assignmentSynthesis: "Ne=rtn({from:T??Ca,text:v,summary:a})",
-    },
-  },
-  "2.1.304": {
-    "darwin-arm64": {
-      runner: "chunk-0secbt3e.js",
-      framing: "chunk-tf0fp0n0.js",
-      provenanceGate: "meo",
-      classifierGate: "kn",
-      // Native 2.1.304 checks original and hook-rewritten prompts on both launch paths.
-      classifierCallCount: 4,
-      historyMessage: /\{content:Jn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:ve,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-tag5hhzx.js",
-      assignmentWorkerContent: "Ne",
-      assignmentSynthesis: "Ne=tsn({from:T??Ua,text:b,summary:a})",
-    },
-    "linux-x64": {
-      runner: "chunk-5dxr0hnv.js",
-      framing: "chunk-a7rcfxs3.js",
-      provenanceGate: "GZr",
-      classifierGate: "kn",
-      // Native 2.1.304 checks original and hook-rewritten prompts on both launch paths.
-      classifierCallCount: 4,
-      historyMessage: /\{content:Jn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:ve,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-ddrvdgq3.js",
-      assignmentWorkerContent: "Ce",
-      assignmentSynthesis: "Ce=Kon({from:T??Ua,text:v,summary:a})",
-    },
-  },
-  "2.1.310": {
-    "darwin-arm64": {
-      runner: "chunk-6tba9dwk.js",
-      framing: "chunk-15ezny5j.js",
-      provenanceGate: "Auo",
-      classifierGate: "Sn",
-      // Native 2.1.310 checks original and hook-rewritten prompts on both launch paths.
-      classifierCallCount: 4,
-      historyMessage: /\{content:zn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:Ae,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-byn6r3tk.js",
-      assignmentWorkerContent: "ke",
-      assignmentSynthesis: "ke=aun({from:T??Xa,text:b,summary:i})",
-    },
-    "linux-x64": {
-      runner: "chunk-2pjf4p7s.js",
-      framing: "chunk-svcn34tw.js",
-      provenanceGate: "ruo",
-      classifierGate: "Sn",
-      // Native 2.1.310 checks original and hook-rewritten prompts on both launch paths.
-      classifierCallCount: 4,
-      historyMessage: /\{content:zn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:Ae,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-wj6mgys4.js",
-      assignmentWorkerContent: "ke",
-      assignmentSynthesis: "ke=Kcn({from:T??Ya,text:v,summary:i})",
-    },
-  },
-  "2.1.318": {
-    "darwin-arm64": {
-      runner: "chunk-3cnnhsh9.js",
-      framing: "chunk-v6j2hww6.js",
-      provenanceGate: "NBo",
-      classifierGate: "Co",
-      classifierCallCount: 4,
-      historyMessage: /\{content:en,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:he,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-nyc0s6f6.js",
-      assignmentWorkerContent: "Ee",
-      assignmentSynthesis: "Ee=WPn({from:T??ul,text:A,summary:d})",
-    },
-    "linux-x64": {
-      runner: "chunk-kd2wbncj.js",
-      framing: "chunk-satymdat.js",
-      provenanceGate: "a1o",
-      classifierGate: "Co",
-      classifierCallCount: 4,
-      historyMessage: /\{content:en,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:he,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-gjfaq3rj.js",
-      assignmentWorkerContent: "Ne",
-      assignmentSynthesis: "Ne=RPn({from:T??ul,text:A,summary:d})",
-    },
-  },
-  "2.1.325": {
-    "darwin-arm64": {
-      runner: "chunk-89jzvf0e.js",
-      framing: "chunk-k4sqn9tk.js",
-      provenanceGate: "ods",
-      classifierGate: "Do",
-      classifierCallCount: 4,
-      historyMessage: /\{content:cn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:ye,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-33583shs.js",
-      assignmentWorkerContent: "Ne",
-      assignmentSynthesis: "Ne=P6n({from:E??dl,text:v,summary:i})",
-    },
-    "linux-x64": {
-      runner: "chunk-ntsmwqdt.js",
-      framing: "chunk-t8wydkwh.js",
-      provenanceGate: "Ils",
-      classifierGate: "Do",
-      classifierCallCount: 4,
-      historyMessage: /\{content:cn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{content:ke,origin:\{kind:"coordinator"\}\}/g,
-      assignmentWorker: "chunk-e7d2dx5z.js",
-      assignmentWorkerContent: "ke",
-      assignmentSynthesis: "ke=lGn({from:E??dl,text:v,summary:i})",
-    },
-  },
-  "2.1.332": {
-    "darwin-arm64": {
-      runner: "chunk-hshdy4e8.js",
-      framing: "chunk-8n2r0ts9.js",
-      provenanceGate: "cfo",
-      classifierGate: "Xo",
-      classifierCallCount: 4,
-      historyMessage: /\{rowSource:"recorded",content:nn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{rowSource:"recorded",content:_e,origin:\{kind:"coordinator"\}\}/g,
-      runnerCoordinatorOrigins: 1,
-      assignmentWorker: "chunk-kjp5fnw6.js",
-      assignmentWorkerContent: 'rowSource:"recorded",content:Ee',
-      assignmentSynthesis: "Ee=mRo({from:u??Wd,text:A,summary:d})",
-    },
-    "linux-x64": {
-      runner: "chunk-tdj3adwd.js",
-      framing: "chunk-tr5vavyy.js",
-      provenanceGate: "wur",
-      classifierGate: "qo",
-      classifierCallCount: 4,
-      historyMessage: /\{rowSource:"recorded",content:tn,origin:\{kind:"human"\}\}/g,
-      taskMessage: /\{rowSource:"recorded",content:_e,origin:\{kind:"coordinator"\}\}/g,
-      runnerCoordinatorOrigins: 1,
-      assignmentWorker: "chunk-v0bphpr7.js",
-      assignmentWorkerContent: 'rowSource:"recorded",content:Ee',
-      assignmentSynthesis: "Ee=ECr({from:u??Bd,text:A,summary:d})",
-    },
+  "linux-x64": {
+    runner: "chunk-tdj3adwd.js",
+    framing: "chunk-tr5vavyy.js",
+    provenanceGate: "wur",
+    classifierGate: "qo",
+    classifierCallCount: 4,
+    historyMessage: /\{rowSource:"recorded",content:tn,origin:\{kind:"human"\}\}/g,
+    taskMessage: /\{rowSource:"recorded",content:_e,origin:\{kind:"coordinator"\}\}/g,
+    runnerCoordinatorOrigins: 1,
+    assignmentWorker: "chunk-v0bphpr7.js",
+    assignmentWorkerContent: "rowSource:\"recorded\",content:Ee",
+    assignmentSynthesis: "Ee=ECr({from:u??Bd,text:A,summary:d})",
   },
 } as const
 
@@ -353,9 +112,6 @@ function serializedUsers(serialized: string): string[] {
 
 test(check, async () => {
   const version = targetVersion()
-  if (!supportedVersions.some((supported) => supported === version)) {
-    throw new Error(`Workflow classifier fixture does not support target ${version}; expected ${supportedVersions.join(" or ")}`)
-  }
   const evidenceMode =
     process.env.PCC_ORACLE_RESULTS_FILE !== undefined || process.env.PCC_VERIFY_PLATFORM !== undefined
   const platform = hostGraphPlatform()
@@ -391,25 +147,15 @@ test(check, async () => {
     }
     const graphDirectory = join(rendered, "graph.patched", platform)
     const originalDirectory = join(root, "staging", version, "graph", platform)
-    const names = nativeFilesByVersion[version as keyof typeof nativeFilesByVersion][platform]
-    const [originalRunner, patchedRunner, originalFraming, patchedFraming, support, originalAssignmentWorker, patchedAssignmentWorker, originalClassifierProvenance, patchedClassifierProvenance] = await Promise.all([
+    const names = nativeFiles[platform]
+    const [originalRunner, patchedRunner, originalFraming, patchedFraming, support, originalAssignmentWorker, patchedAssignmentWorker] = await Promise.all([
       Bun.file(join(originalDirectory, names.runner)).text(),
       Bun.file(join(graphDirectory, names.runner)).text(),
       Bun.file(join(originalDirectory, names.framing)).text(),
       Bun.file(join(graphDirectory, names.framing)).text(),
       Bun.file(join(graphDirectory, "patched-workflow-history.js")).text(),
-      "assignmentWorker" in names
-        ? Bun.file(join(originalDirectory, names.assignmentWorker)).text()
-        : Promise.resolve(""),
-      "assignmentWorker" in names
-        ? Bun.file(join(graphDirectory, names.assignmentWorker)).text()
-        : Promise.resolve(""),
-      "classifierProvenanceModule" in names
-        ? Bun.file(join(originalDirectory, names.classifierProvenanceModule)).text()
-        : Promise.resolve(""),
-      "classifierProvenanceModule" in names
-        ? Bun.file(join(graphDirectory, names.classifierProvenanceModule)).text()
-        : Promise.resolve(""),
+      Bun.file(join(originalDirectory, names.assignmentWorker)).text(),
+      Bun.file(join(graphDirectory, names.assignmentWorker)).text(),
     ])
 
     // Compare the entire native gate and every invocation, including auto-mode,
@@ -419,18 +165,13 @@ test(check, async () => {
     expect(gates).toHaveLength(1)
     expect(functions(patchedRunner, names.classifierGate)).toEqual(gates)
     const calls = classifierCalls(originalRunner, names.classifierGate)
-    expect(calls).toHaveLength("classifierCallCount" in names ? names.classifierCallCount : 2)
+    expect(calls).toHaveLength(names.classifierCallCount)
     expect(classifierCalls(patchedRunner, names.classifierGate)).toEqual(calls)
     const provenanceGate = functions(originalFraming, names.provenanceGate)
     expect(provenanceGate).toHaveLength(1)
     expect(functions(patchedFraming, names.provenanceGate)).toEqual(provenanceGate)
-    if ("classifierProvenanceModule" in names) {
-      const nativeProvenanceGate = functions(originalClassifierProvenance, names.classifierProvenanceGate)
-      expect(nativeProvenanceGate).toHaveLength(1)
-      expect(functions(patchedClassifierProvenance, names.classifierProvenanceGate)).toEqual(nativeProvenanceGate)
-    }
     expect(patchedRunner.match(names.historyMessage)).toHaveLength(1)
-    const expectedRunnerOrigins = "runnerCoordinatorOrigins" in names ? names.runnerCoordinatorOrigins : 2
+    const expectedRunnerOrigins = names.runnerCoordinatorOrigins
     expect(patchedRunner.match(names.taskMessage)).toHaveLength(expectedRunnerOrigins)
     const originalHumanOrigins = objectPropertySources(originalRunner, "origin").filter((source) =>
       source.includes('kind:"human"'),
@@ -447,10 +188,8 @@ test(check, async () => {
     ).length
     expect(patchedCoordinatorOrigins - originalCoordinatorOrigins).toBe(expectedRunnerOrigins)
     let workerCoordinatorOriginDelta = 0
-    if ("assignmentWorker" in names) {
-      const assignment = "runnerCoordinatorOrigins" in names
-        ? names.assignmentWorkerContent
-        : `content:${names.assignmentWorkerContent}`
+    {
+      const assignment = names.assignmentWorkerContent
       const plainAssignment = new RegExp(`\\{${assignment}\\}`, "g")
       const coordinatorAssignment = new RegExp(`\\{${assignment},origin:\\{kind:"coordinator"\\}\\}`, "g")
       expect(originalAssignmentWorker).toContain(names.assignmentSynthesis)

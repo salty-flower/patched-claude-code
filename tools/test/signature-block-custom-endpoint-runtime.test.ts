@@ -71,25 +71,6 @@ function writeSignedThinkingTranscript(dir: string): string {
   return transcript
 }
 
-function compareVersions(left: string, right: string): number {
-  const parts = (value: string) => value.split(".").map((part) => Number.parseInt(part, 10))
-  const leftParts = parts(left)
-  const rightParts = parts(right)
-
-  for (let index = 0; index < Math.max(leftParts.length, rightParts.length); index += 1) {
-    const leftPart = leftParts[index] ?? 0
-    const rightPart = rightParts[index] ?? 0
-    if (leftPart > rightPart) return 1
-    if (leftPart < rightPart) return -1
-  }
-
-  return 0
-}
-
-function isVersionBefore(version: string, ceiling: string): boolean {
-  return compareVersions(version, ceiling) < 0
-}
-
 function hasSignedThinkingBlocks(body: RequestBody): boolean {
   return (body.messages ?? []).some((message) => {
     if (!Array.isArray(message.content)) return false
@@ -117,13 +98,10 @@ async function runClaudeUntilMessageRequest(
   home: string,
 ): Promise<RequestBody> {
   mkdirSync(home, { recursive: true })
-  let resumeArg = transcriptPath
-  if (!isVersionBefore(TARGET_VERSION, "2.1.234")) {
-    const projectDir = join(home, ".claude", "projects", TEST_PROJECT_DIR_NAME)
-    mkdirSync(projectDir, { recursive: true })
-    writeFileSync(join(projectDir, `${TEST_SESSION_ID}.jsonl`), readFileSync(transcriptPath))
-    resumeArg = TEST_SESSION_ID
-  }
+  const projectDir = join(home, ".claude", "projects", TEST_PROJECT_DIR_NAME)
+  mkdirSync(projectDir, { recursive: true })
+  writeFileSync(join(projectDir, `${TEST_SESSION_ID}.jsonl`), readFileSync(transcriptPath))
+  const resumeArg = TEST_SESSION_ID
   const proc = Bun.spawn({
     cmd: [
       process.execPath,
@@ -197,6 +175,7 @@ test("patched custom base URL requests strip stale signed thinking from resumed 
   const transcript = writeSignedThinkingTranscript(dir)
 
   const unpatchedStub = await startClaudeApiStub()
+  let unpatchedHasSignatures: boolean
   try {
     const request = await runClaudeUntilMessageRequest(
       join(ROOT, "staging", TARGET_VERSION, "cli.js"),
@@ -204,9 +183,7 @@ test("patched custom base URL requests strip stale signed thinking from resumed 
       transcript,
       join(dir, "home-unpatched"),
     )
-    if (isVersionBefore(TARGET_VERSION, "2.1.197")) {
-      expect(hasSignedThinkingBlocks(request)).toBe(true)
-    }
+    unpatchedHasSignatures = hasSignedThinkingBlocks(request)
   } finally {
     unpatchedStub.stop()
   }
@@ -221,6 +198,13 @@ test("patched custom base URL requests strip stale signed thinking from resumed 
     )
     expect(hasAssistantText(request)).toBe(true)
     expect(hasSignedThinkingBlocks(request)).toBe(false)
+    // Scope note: upstream already drops foreign thinking when
+    // keepForeignThinking is "none", and a non-first-party base URL selects
+    // that default. The unpatched bundle therefore strips the same blocks, so
+    // this suite cannot distinguish the patch from native behavior on this
+    // target. Asserting equality makes that limit visible instead of letting
+    // the patched assertion above imply a difference that is not there.
+    expect(unpatchedHasSignatures).toBe(hasSignedThinkingBlocks(request))
   } finally {
     patchedStub.stop()
   }

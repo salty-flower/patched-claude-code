@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test"
 import { join, resolve } from "node:path"
 import { parseSync } from "oxc-parser"
-import { gte } from "semver"
 import { loadPatchEntriesFromFile } from "../lib/patch-files"
 import { targetVersion } from "../lib/target"
 import { activePatch, captureIdentifier } from "./helpers/patch-contract"
@@ -9,7 +8,6 @@ import { patchedEntryFunction } from "./helpers/patched-function"
 
 const entries = loadPatchEntriesFromFile(resolve(import.meta.dir, "../../patches/subagent-model-effort.toml"))
 const version = targetVersion()
-const resolvesModelFacts = gte(version, "2.1.332")
 
 type Definition = { effort?: string }
 type Result = {
@@ -57,7 +55,7 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
         source.slice(statement.start, statement.end).includes('"inherit"') &&
         source.slice(statement.start, statement.end).includes("spawnedByWorkflowRunId"),
     )
-    if (gte(version, "2.1.325")) expect(policyDeclaration).toBeDefined()
+    expect(policyDeclaration).toBeDefined()
     const tail = source.slice(effortStart).match(/;([\w$]+)=[\w$]+\?\.agentDefinition\?\?\1;/)
     if (effortStart < 0 || !tail || tail.index === undefined) {
       throw new Error("shipped Agent effort calculation boundaries changed")
@@ -66,27 +64,14 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
     const definition = tail[1]
     if (!definition) throw new Error("shipped Agent definition binding missing")
     const forkSelection = calculation.match(/let ([\w$]+)=([\w$]+)\?"inherit":([\w$]+),/)
-    const selection = calculation.match(
-      /(?:let |,)([\w$]+)=([\w$]+)\(([\w$]+)\(([\w$]+),([\w$]+)\),\5,([\w$]+),([\w$]+)(,\{agentDef:\4\})?\);/,
-    )
     const modelFacts = calculation.match(
       /await ([\w$]+)\(\{agentDefinition:([\w$]+),model:([\w$]+),toolUseContext:([\w$]+),run:"spawn",detached:([\w$]+)/,
     )
-    if (
-      !forkSelection ||
-      (resolvesModelFacts
-        ? modelFacts?.[2] !== definition
-        : !selection || selection[4] !== definition || selection[6] !== forkSelection[1])
-    ) {
+    if (!forkSelection || modelFacts?.[2] !== definition) {
       throw new Error("shipped Agent model selection changed")
     }
-    const [, , modelResolver, definitionReader, , parentModel, , permissionMode, definitionOption] = selection ?? []
     const [, , fork, modelAlias] = forkSelection
-    if (
-      !fork ||
-      !modelAlias ||
-      (!resolvesModelFacts && (!modelResolver || !definitionReader || !parentModel || !permissionMode))
-    ) {
+    if (!fork || !modelAlias) {
       throw new Error("shipped Agent model selection bindings missing")
     }
     const requestEffort = captureIdentifier(calculation, "request effort", /,([\w$]+)=[\w$]+\?void 0:[\w$]+\?\?[\w$]+;/)
@@ -152,42 +137,24 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
         [definition]: { effort: "medium" },
         [remote]: false,
       }
-      if (modelFacts?.[1] && modelFacts[5]) {
-        bindings[modelFacts[1]] = async (options: {
-          agentDefinition: Definition
-          model?: string
-          toolUseContext: unknown
-          run: string
-        }) => {
-          expect(options.toolUseContext).toBe(context)
-          expect(options.run).toBe("spawn")
-          resolutionEfforts.push(options.agentDefinition.effort)
-          return { model: options.model && options.model !== "inherit" ? options.model : context.loopModel }
-        }
-        bindings[modelFacts[5]] = false
-        bindings[
-          captureIdentifier(calculation, "usage-credit guard", /if\(![\w$]+&&([\w$]+)\([\w$]+,[\w$]+\.rootToolSurface/)
-        ] = () => false
-      } else if (modelResolver && definitionReader && parentModel && permissionMode) {
-        bindings[modelResolver] = (
-          selectedDefinition: Definition,
-          parent: string,
-          selected: string | undefined,
-          mode: string,
-          options?: { agentDef: Definition },
-        ) => {
-          expect(parent).toBe("parent-model")
-          expect(mode).toBe("default")
-          expect(options).toEqual(definitionOption ? { agentDef: selectedDefinition } : undefined)
-          return selected ?? "parent-model"
-        }
-        bindings[definitionReader] = (definition: Definition) => {
-          resolutionEfforts.push(definition.effort)
-          return definition
-        }
-        bindings[parentModel] = "parent-model"
-        bindings[permissionMode] = "default"
+      if (!modelFacts?.[1] || !modelFacts[5]) {
+        throw new Error("shipped Agent model-facts resolution missing")
       }
+      bindings[modelFacts[1]] = async (options: {
+        agentDefinition: Definition
+        model?: string
+        toolUseContext: unknown
+        run: string
+      }) => {
+        expect(options.toolUseContext).toBe(context)
+        expect(options.run).toBe("spawn")
+        resolutionEfforts.push(options.agentDefinition.effort)
+        return { model: options.model && options.model !== "inherit" ? options.model : context.loopModel }
+      }
+      bindings[modelFacts[5]] = false
+      bindings[
+        captureIdentifier(calculation, "usage-credit guard", /if\(![\w$]+&&([\w$]+)\([\w$]+,[\w$]+\.rootToolSurface/)
+      ] = () => false
       if (definitionPolicy?.[1] && definitionPolicy[3]) {
         bindings[definitionPolicy[1]] = (
           definition: Definition,
@@ -291,46 +258,44 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
   }, 120_000)
 }
 
-if (resolvesModelFacts) {
-  for (const platform of ["darwin-arm64", "linux-x64"]) {
-    test(`${platform}: native teammate process emits one effort flag with explicit precedence`, async () => {
-      const graph = join(import.meta.dir, "../../staging", version, "graph", platform)
-      const launchers: string[] = []
-      for await (const file of new Bun.Glob("*.js").scan(graph)) {
-        const source = await Bun.file(join(graph, file)).text()
-        if (source.includes("tmux_pane_id") && source.includes('"--agent-id"')) launchers.push(source)
-      }
-      expect(launchers).toHaveLength(1)
-      const source = launchers[0] ?? ""
-      const forwarded = [
-        ...source.matchAll(
-          /([\w$]+)\(\{planModeRequired:[\w$]+,permissionMode:[^,]+,proactivityLevel:[^,]+,autoPickedByLevel:[^,]+,sessionEffort:[\w$]+\([^;]+?\)\.sessionEffort,effort:[\w$]+\.effort,permissionRules:/g,
-        ),
-      ]
-      expect(forwarded).toHaveLength(1)
-      const serializer = forwarded[0]?.[1]
-      const helper = parseSync("teammate-launcher.js", source).program.body.find(
-        (node) => node.type === "FunctionDeclaration" && node.id?.name === serializer,
+for (const platform of ["darwin-arm64", "linux-x64"]) {
+  test(`${platform}: native teammate process emits one effort flag with explicit precedence`, async () => {
+    const graph = join(import.meta.dir, "../../staging", version, "graph", platform)
+    const launchers: string[] = []
+    for await (const file of new Bun.Glob("*.js").scan(graph)) {
+      const source = await Bun.file(join(graph, file)).text()
+      if (source.includes("tmux_pane_id") && source.includes('"--agent-id"')) launchers.push(source)
+    }
+    expect(launchers).toHaveLength(1)
+    const source = launchers[0] ?? ""
+    const forwarded = [
+      ...source.matchAll(
+        /([\w$]+)\(\{planModeRequired:[\w$]+,permissionMode:[^,]+,proactivityLevel:[^,]+,autoPickedByLevel:[^,]+,sessionEffort:[\w$]+\([^;]+?\)\.sessionEffort,effort:[\w$]+\.effort,permissionRules:/g,
+      ),
+    ]
+    expect(forwarded).toHaveLength(1)
+    const serializer = forwarded[0]?.[1]
+    const helper = parseSync("teammate-launcher.js", source).program.body.find(
+      (node) => node.type === "FunctionDeclaration" && node.id?.name === serializer,
+    )
+    if (!helper) throw new Error("native teammate argument serializer missing")
+    const body = source.slice(helper.start, helper.end)
+    expect([...body.matchAll(/"--effort"/g)]).toHaveLength(1)
+    const choice = body.match(
+      /let ([\w$]+)=([\w$]+)\?\?\(([\w$]+)&&([\w$]+)\(\3\)\);if\(\1!==void 0\)([\w$]+)\.push\(([\w$]+)\("--effort",\1\)\);/,
+    )
+    if (!choice) throw new Error("native teammate effort serialization changed")
+    const [expression, , explicit, inherited, level, flags, format] = choice
+    const run = (override?: string, sessionEffort?: { value: string }) =>
+      new Function(explicit!, inherited!, level!, flags!, format!, `${expression}return ${flags}`)(
+        override,
+        sessionEffort,
+        (session: { value: string }) => session.value,
+        [],
+        (flag: string, value: string) => [flag, value],
       )
-      if (!helper) throw new Error("native teammate argument serializer missing")
-      const body = source.slice(helper.start, helper.end)
-      expect([...body.matchAll(/"--effort"/g)]).toHaveLength(1)
-      const choice = body.match(
-        /let ([\w$]+)=([\w$]+)\?\?\(([\w$]+)&&([\w$]+)\(\3\)\);if\(\1!==void 0\)([\w$]+)\.push\(([\w$]+)\("--effort",\1\)\);/,
-      )
-      if (!choice) throw new Error("native teammate effort serialization changed")
-      const [expression, , explicit, inherited, level, flags, format] = choice
-      const run = (override?: string, sessionEffort?: { value: string }) =>
-        new Function(explicit!, inherited!, level!, flags!, format!, `${expression}return ${flags}`)(
-          override,
-          sessionEffort,
-          (session: { value: string }) => session.value,
-          [],
-          (flag: string, value: string) => [flag, value],
-        )
-      expect(run("high", { value: "low" })).toEqual([["--effort", "high"]])
-      expect(run(undefined, { value: "low" })).toEqual([["--effort", "low"]])
-      expect(run()).toEqual([])
-    }, 120_000)
-  }
+    expect(run("high", { value: "low" })).toEqual([["--effort", "high"]])
+    expect(run(undefined, { value: "low" })).toEqual([["--effort", "low"]])
+    expect(run()).toEqual([])
+  }, 120_000)
 }

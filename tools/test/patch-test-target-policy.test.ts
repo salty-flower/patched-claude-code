@@ -11,14 +11,14 @@ import type { VersionDispatchFinding } from "../lib/test-version-dispatch"
 // version to pick a minified symbol, a chunk name, or a fixture entry. This
 // audit measures those sites so the remaining ones can be reviewed.
 //
-// It asserts the audit itself: the detector runs over every test source, the
-// baseline is non-empty, and fingerprint counts are real. It does NOT reject
-// new dispatch. Enforcement was considered and deliberately deferred: a finding
-// counts a recognized version predicate or lookup, while the regression that
-// matters is a test that must change when the bundle's symbols change. Those
-// are not the same set, so gating this count as "no new symbol coupling" would
-// overstate what it checks. The bump review in docs/guides/Bumping-Target.md
-// carries that judgement instead.
+// It asserts the audit itself: the detector runs over every test source and
+// fingerprint counts are real. It does NOT reject new dispatch. Enforcement was
+// considered and deliberately deferred: a finding counts a recognized version
+// predicate or lookup, while the regression that matters is a test that must
+// change when the bundle's symbols change. Those are not the same set, so
+// gating this count as "no new symbol coupling" would overstate what it checks.
+// The bump review in docs/guides/Bumping-Target.md carries that judgement
+// instead.
 //
 // Known limitation, accepted for this stage: the version predicate itself is
 // reported, but reusing an already-detected boolean to pick a new symbol is
@@ -27,10 +27,6 @@ import type { VersionDispatchFinding } from "../lib/test-version-dispatch"
 
 const ROOT = join(import.meta.dir, "..", "..")
 const TEST_ROOT = join(ROOT, "tools", "test")
-
-// Frozen replay of historical targets. These select old symbols on purpose and
-// are excluded from the migration, not from the report.
-const HISTORIC_PREFIX = "tools/test/historic/"
 
 function collectTestSources(directory: string): string[] {
   const files: string[] = []
@@ -61,25 +57,18 @@ test("the audit reads every test source without a parse failure", () => {
 
 test("current dispatch baseline is measured, not assumed", () => {
   const findings = scanTree()
-  const live = findings.filter((finding) => !finding.file.startsWith(HISTORIC_PREFIX))
-  const kinds = new Set(findings.map((finding) => finding.kind))
 
-  // Every dispatch form the guard knows about is exercised by the tree today.
-  // If a form disappears entirely, the detector or its fixtures regressed.
-  expect(kinds).toEqual(new Set(["equality", "range", "membership", "table"]))
-
-  // The two files that absorbed most of the last bump must keep reporting.
-  const liveFiles = new Set(live.map((finding) => finding.file))
-  expect(liveFiles.has("tools/test/statusline-hide-builtin-footer-cli.test.ts")).toBe(true)
-  expect(liveFiles.has("tools/test/thinking-display-patch.test.ts")).toBe(true)
+  // Detector shape coverage is asserted in test-version-dispatch.test.ts against
+  // synthetic sources. The tree itself only has to be measured here: a shrinking
+  // baseline is the goal, so this test must not require any form to remain.
 
   // Fingerprints separate sites rather than collapsing to a handful of keys.
-  // Count live and historic separately: mixing them makes a total look like a
-  // live count, which is how a trimmed file can appear not to have shrunk.
+  // A fully migrated tree has zero sites; the ratio only has to hold while
+  // sites remain, so this is not a floor that rewards keeping debt around.
   const keyCount = (subset: typeof findings) => new Set(subset.map(findingFingerprint)).size
-  expect(keyCount(live)).toBeGreaterThan(live.length / 2)
+  if (findings.length > 0) expect(keyCount(findings)).toBeGreaterThan(findings.length / 2)
 
-  const summary = [...live.reduce((counts, finding) => {
+  const summary = [...findings.reduce((counts, finding) => {
     counts.set(finding.file, (counts.get(finding.file) ?? 0) + 1)
     return counts
   }, new Map<string, number>())]
@@ -87,8 +76,7 @@ test("current dispatch baseline is measured, not assumed", () => {
     .map(([file, count]) => `  ${String(count).padStart(4)}  ${file}`)
     .join("\n")
   console.log(
-    `version dispatch, live: ${live.length} sites, ${keyCount(live)} keys, ${liveFiles.size} files\n${summary}\n` +
-      `version dispatch, historic (frozen replay, no allowance): ${findings.length - live.length} sites, ` +
-      `${keyCount(findings.filter((finding) => finding.file.startsWith(HISTORIC_PREFIX)))} keys`,
+    `version dispatch, live: ${findings.length} sites, ${keyCount(findings)} keys, ` +
+      `${new Set(findings.map((finding) => finding.file)).size} files\n${summary}`,
   )
 })

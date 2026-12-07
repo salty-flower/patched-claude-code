@@ -47,6 +47,9 @@ api-stub-smoke version=target source=source resume_timeout=resume_transcript_tim
   (_api-stub-smoke-rendered version resume_timeout)
 
 _api-stub-smoke-rendered version=target resume_timeout=resume_transcript_timeout:
+  # The feature gates below matter when this recipe is given an explicit older
+  # version for diagnosis. They are constant true for the default target, so
+  # they do not cost anything on a normal run.
   bun run tools/test/oauth-fable-tui-smoke.ts --bundle "staging/{{version}}/cli.patched.js"
   bun run tools/test/custom-model-slots-tui-smoke.ts --bundle "staging/{{version}}/cli.patched.js"
   bun run tools/test/model-effort-session-tui-smoke.ts --bundle "staging/{{version}}/cli.patched.js"

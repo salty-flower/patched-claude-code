@@ -1,6 +1,7 @@
 import { join } from "node:path"
+import { valid } from "semver"
 import type { WorkflowRelay, WorkflowSelection } from "../../runtime/workflow-history"
-import { targetVersion } from "../../lib/target"
+import type { WorkflowClassifierExports } from "../adapters/workflow-history"
 
 export interface ClassifierProbeResult {
   networkAttempts: number
@@ -13,34 +14,12 @@ export interface ClassifierProbeResult {
   authoring: { reference: string; fullDescription: string; skillDescription: string }
 }
 
-// Current-target exports: the probe imports the shipped native normalizer and
-// serializer, including memory redaction, rather than emulating them.
-const exports = {
-  "darwin-arm64": {
-    classifier: "chunk-yc52gktf.js",
-    serialize: "qll",
-    user: "Ne",
-    framing: "chunk-8n2r0ts9.js",
-    select: "ffo",
-    history: "upi",
-    task: "iLn",
-    authoring: "chunk-eeastwew.js",
-    reference: "_ci",
-    description: "yci",
-  },
-  "linux-x64": {
-    classifier: "chunk-bqhgd24a.js",
-    serialize: "Fil",
-    user: "Ne",
-    framing: "chunk-tr5vavyy.js",
-    select: "kur",
-    history: "$ui",
-    task: "DLn",
-    authoring: "chunk-3m17hedw.js",
-    reference: "Xli",
-    description: "Jli",
-  },
-} as const
+type ProbeSpec = {
+  classifierFile: string
+  framingFile: string
+  authoringFile: string
+  exports: WorkflowClassifierExports
+}
 
 function nativeFunction<Args extends unknown[], Result>(
   module: Record<string, unknown>,
@@ -58,17 +37,21 @@ async function main(): Promise<void> {
     throw new Error("Classifier fixture attempted network access")
   }
   globalThis.fetch = Object.assign(rejectNetwork, { preconnect: rejectNetwork })
-  const [graphDirectory, version, platform] = process.argv.slice(2)
-  if (!graphDirectory || (platform !== "darwin-arm64" && platform !== "linux-x64")) {
-    throw new Error("Expected rendered graph directory, target version and native platform")
+  const [graphDirectory, version, platform, specJson] = process.argv.slice(2)
+  if (!graphDirectory || !version || !valid(version) || (platform !== "darwin-arm64" && platform !== "linux-x64")) {
+    throw new Error("Expected rendered graph directory, valid semver target version and native platform")
   }
-  if (version !== targetVersion()) {
-    throw new Error(`probe was asked for ${version} but the staged export table belongs to ${targetVersion()}`)
+  if (process.env.TARGET_VERSION !== undefined && version !== process.env.TARGET_VERSION) {
+    throw new Error(`probe was asked for ${version} but TARGET_VERSION is ${process.env.TARGET_VERSION}`)
   }
-  const names = exports[platform]
-  const native = await import(join(graphDirectory, names.classifier))
-  const framing = await import(join(graphDirectory, names.framing))
-  const authoring = await import(join(graphDirectory, names.authoring))
+  if (!specJson) {
+    throw new Error("Expected adapter-resolved probe specification JSON as fourth argument")
+  }
+  const spec = JSON.parse(specJson) as ProbeSpec
+  const names = spec.exports
+  const native = await import(join(graphDirectory, spec.classifierFile))
+  const framing = await import(join(graphDirectory, spec.framingFile))
+  const authoring = await import(join(graphDirectory, spec.authoringFile))
   const support = await import(join(graphDirectory, "patched-workflow-history.js"))
   const user = nativeFunction<[Record<string, unknown>], unknown>(native, names.user)
   const serialize = nativeFunction<[unknown[], unknown[], { includeToolCalls: boolean }], string>(

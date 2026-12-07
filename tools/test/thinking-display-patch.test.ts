@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parseSync } from "oxc-parser"
 import { patchApplies } from "../lib/apply-patches"
+import { patchOwnerFile, readGraph } from "./helpers/native-symbols"
 import { loadPatchEntriesFromFile } from "../lib/patch-files"
 import { targetVersion } from "../lib/target"
 import { renderRunnableBundle } from "./helpers/render-runnable-bundle"
@@ -191,9 +192,22 @@ test("interrupt replaces live thinking with one preserved message", () => {
 })
 
 test("completed summaries preserve native narration and render every nonblank body", () => {
+  // The renderer's file comes from the patch that edits it. The symbols beside
+  // it are still literal; deriving those needs more than a locator, and this
+  // test is left as a partial migration rather than presented as complete.
+  const rendererFile = (platform: "darwin-arm64" | "linux-x64"): string => {
+    const entries = loadPatchEntriesFromFile(join(ROOT, "patches", "thinking-display.toml")).filter(
+      (entry) =>
+        entry.name.startsWith("thinking-render-expanded-") &&
+        patchApplies(entry, TARGET_VERSION) &&
+        (!entry.platforms || entry.platforms.includes(platform)),
+    )
+    if (entries.length !== 1) throw new Error(`${platform}: expected one renderer patch, found ${entries.length}`)
+    return patchOwnerFile(readGraph(join(ROOT, "staging", TARGET_VERSION, "graph", platform)), entries[0]!).name
+  }
   const fixtures = [
-    [patched, "darwin-arm64", "chunk-rknre3pa.js", "Cy", "unusedRendererSentinel", "jc", "$Zn", "if(!N&&!b){return null}", "JOi(ze)||Ze!==void 0"],
-    [linuxPatched, "linux-x64", "chunk-bjbzb3zh.js", "vy", "unusedRendererSentinel", "Uc", "QQn", "if(!N&&!b){return null}", "sxi(ze)||Ze!==void 0"],
+    [patched, "darwin-arm64", rendererFile("darwin-arm64"), "Cy", "unusedRendererSentinel", "jc", "$Zn", "if(!N&&!b){return null}", "JOi(ze)||Ze!==void 0"],
+    [linuxPatched, "linux-x64", rendererFile("linux-x64"), "vy", "unusedRendererSentinel", "Uc", "QQn", "if(!N&&!b){return null}", "sxi(ze)||Ze!==void 0"],
   ] as const
   for (const [body, platform, chunk, unwrap, sentinel, markdown, glyph, gate, boundary] of fixtures) {
     const narration = "zd"
@@ -259,4 +273,4 @@ test("completed summaries preserve native narration and render every nonblank bo
       expect(JSON.stringify(output)).toContain('"type":"markdown"')
     }
   }
-})
+}, 180_000)

@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { parseSync } from "oxc-parser"
 import { loadPatchEntriesFromFile } from "../lib/patch-files"
 import { targetVersion } from "../lib/target"
 import { activePatch } from "./helpers/patch-contract"
+import { fileWithAnchors, patchOwnerFile, readGraph } from "./helpers/native-symbols"
 import { patchedFunction } from "./helpers/patched-function"
 import { recordThinkingRequestRuntimeOracle } from "./helpers/runtime-oracle-checks"
 
@@ -14,27 +14,23 @@ const prefix = "thinking-display-interactive-default-"
 const entries = loadPatchEntriesFromFile(join(root, "patches/thinking-display.toml"))
 
 // Exact versioned owners: this is a native-function unit contract, not an HTTP request oracle.
-// Exact versioned owners: this is a native-function unit contract, not an HTTP request oracle.
+// Native symbols per platform. The owner file is derived from the patch locator
+// and the two neighbour files from anchors; only the symbols themselves are
+// listed here.
 const owners = {
   "darwin-arm64": {
-    file: "chunk-0sar3p2s.js",
     resolver: "rda",
     settings: "Rt",
     summarySetting: "f1o",
     noninteractive: "R2s",
-    caller: "chunk-pjgxxaxb.js",
-    request: "chunk-yc52gktf.js",
     capability: "Scn",
     displayGate: "Scn",
   },
   "linux-x64": {
-    file: "chunk-6bm6jz2w.js",
     resolver: "maa",
     settings: "Rt",
     summarySetting: "yUr",
     noninteractive: "sWs",
-    caller: "chunk-w9tzxq2j.js",
-    request: "chunk-bqhgd24a.js",
     capability: "Vdn",
     displayGate: "Vdn",
   },
@@ -95,9 +91,10 @@ for (const platform of Object.keys(owners) as (keyof typeof owners)[]) {
   const owner = owners[platform]
   describe(platform, () => {
       const graph = join(root, "staging", version, "graph", platform)
-      const source = readFileSync(join(graph, owner.file), "utf8")
-      const parsed = nodes(source)
       const patch = activePatch(entries, version, platform, prefix)
+      // The owner file comes from the patch's own locator, not a chunk hash.
+      const source = patchOwnerFile(readGraph(graph), patch).text
+      const parsed = nodes(source)
       const functions = patchedFunction(source, patch)
       const settingFunction = declaration(source, parsed, owner.summarySetting)
       const noninteractiveFunction = declaration(source, parsed, owner.noninteractive)
@@ -175,7 +172,13 @@ for (const platform of Object.keys(owners) as (keyof typeof owners)[]) {
       })
 
       test("native CLI caller keeps disabled thinking disabled and bypasses the display resolver", () => {
-        const caller = readFileSync(join(graph, owner.caller), "utf8")
+        // The caller both invokes the resolver and reads the thinkingDisplay
+        // option; the owner file only declares the resolver.
+        const caller = fileWithAnchors(
+          readGraph(graph),
+          ["thinkingDisplay", `${owner.resolver}({explicitDisplay:`],
+          "thinking caller",
+        ).text
         const guard = unique(
           caller,
           nodes(caller),
@@ -224,7 +227,13 @@ for (const platform of Object.keys(owners) as (keyof typeof owners)[]) {
       })
 
       test("native provider and capability display gates remain restrictive (separate from resolver)", () => {
-        const request = readFileSync(join(graph, owner.request), "utf8")
+        // The request builder is the only file carrying both the retry-state
+        // literal and the highlight suppression path.
+        const request = fileWithAnchors(
+          readGraph(graph),
+          ["withoutUpdates", '.display==="highlights"'],
+          "thinking request builder",
+        ).text
         const parsedRequest = nodes(request)
         {
           const gate = declaration(request, parsedRequest, owner.displayGate)

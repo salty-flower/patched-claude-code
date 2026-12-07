@@ -1,9 +1,10 @@
 import { parseSync } from "oxc-parser"
 import { patchApplies } from "../../lib/apply-patches"
-import { applyAstTransformPatches, prepareAstTransformPatches } from "../../lib/ast-transform-patches"
 import type { AstTransformPatch } from "../../lib/ast-transform-patches"
+import { applyAstTransformPatches, prepareAstTransformPatches } from "../../lib/ast-transform-patches"
 import { applyPatchEntriesToGraphBundle, loadGraphBundle } from "../../lib/graph-bundle"
 import type { PatchEntry } from "../../lib/patch-files"
+import { candidateFilesForPatches } from "../adapters/graph-cache"
 
 type Range = { start: number; end: number; name?: string; kind: string; attachedEnd?: number }
 type MatchRange = { matches: number; start?: number; end?: number }
@@ -72,23 +73,29 @@ export function patchedEntryFunction(options: {
   let contract = cache.get(key)
   if (!contract) {
     const bundle = loadGraphBundle(graph, platform)
-    const outcome = applyPatchEntriesToGraphBundle(bundle, entries, version)
+    const candidateFiles = candidateFilesForPatches(bundle.files, active)
+    const candidateBundle = { ...bundle, files: candidateFiles }
+    const outcome = applyPatchEntriesToGraphBundle(candidateBundle, entries, version)
     const anchors = new Map(active.map((entry) => [entry, [] as LocatedRange[]]))
     const astEntries = active.filter((entry) => entry.locator_kind === "ast_transform")
     const batch = astEntries.map(astPatch)
-    for (const { path, text } of bundle.files) {
-      const prepared = prepareAstTransformPatches(text, batch, { collectMatches: true, independent: true })
-      for (let i = 0; i < astEntries.length; i++) {
-        const result = prepared.results[i]!
-        if (!result.ok) throw new Error(`${astEntries[i]!.name}: ${path}: ${result.message}`)
-        rememberAnchor(anchors, astEntries[i]!, path, result)
+    for (const { path, text } of candidateFiles) {
+      if (batch.length > 0) {
+        const prepared = prepareAstTransformPatches(text, batch, { collectMatches: true, independent: true })
+        for (let i = 0; i < astEntries.length; i++) {
+          const result = prepared.results[i]
+          const astEntry = astEntries[i]
+          if (!astEntry || !result) continue
+          if (!result.ok) throw new Error(`${astEntry.name}: ${path}: ${result.message}`)
+          rememberAnchor(anchors, astEntry, path, result)
+        }
       }
       for (const entry of active) {
         if (entry.locator_kind !== "ast_transform") rememberAnchor(anchors, entry, path, nativeMatchRange(text, entry))
       }
     }
     contract = {
-      originals: new Map(bundle.files.map(({ path, text }) => [path, text])),
+      originals: new Map(candidateFiles.map(({ path, text }) => [path, text])),
       patched: outcome.texts,
       anchors,
       functions: new Map(),
@@ -97,12 +104,15 @@ export function patchedEntryFunction(options: {
   }
   const located = contract.anchors.get(patch) ?? []
   const total = located.reduce((sum, anchor) => sum + anchor.matches, 0)
-  if (located.length !== 1 || total !== (patch.expected_matches ?? 1)) {
+  const anchor = located[0]
+  if (located.length !== 1 || !anchor || total !== (patch.expected_matches ?? 1)) {
     throw new Error(`${patch.name}: expected one native graph target, found ${located.length} files / ${total} matches`)
   }
-  const anchor = located[0]!
-  const original = contract.originals.get(anchor.file)!
-  const patched = contract.patched.get(anchor.file)!
+  const original = contract.originals.get(anchor.file)
+  const patched = contract.patched.get(anchor.file)
+  if (original === undefined || patched === undefined) {
+    throw new Error(`${patch.name}: missing contract source for ${anchor.file}`)
+  }
   const ranges = (text: string, stage: string): Range[] => {
     const rangeKey = `${stage}:${anchor.file}`
     let found = contract.functions.get(rangeKey)
@@ -119,6 +129,21 @@ export function patchedEntryFunction(options: {
   }
 }
 
+export function extractEnclosingPatchedFunction(
+  original: string,
+  patched: string,
+  anchorStart: number,
+  anchorEnd: number,
+  name: string,
+): { original: string; patched: string } {
+  const nativeRanges = functionRanges(original, name)
+  const boundary = enclosingFunction(nativeRanges, anchorStart, anchorEnd, name)
+  return {
+    original: original.slice(boundary.start, boundary.end),
+    patched: extractPatchedFunction(patched, functionRanges(patched, name), boundary, name),
+  }
+}
+
 function rememberAnchor(
   anchors: Map<PatchEntry, LocatedRange[]>,
   entry: PatchEntry,
@@ -128,7 +153,7 @@ function rememberAnchor(
   if (!result.matches) return
   if (result.start === undefined || result.end === undefined)
     throw new Error(`${entry.name}: missing native match range`)
-  anchors.get(entry)!.push({ file, matches: result.matches, start: result.start, end: result.end })
+  anchors.get(entry)?.push({ file, matches: result.matches, start: result.start, end: result.end })
 }
 
 function astPatch(patch: PatchEntry): AstTransformPatch {
@@ -145,8 +170,8 @@ export function anchorOffset(source: string, patch: PatchEntry): number | undefi
 function nativeMatchRange(source: string, patch: PatchEntry): MatchRange {
   if (patch.locator_kind === "ast_transform") {
     const result = prepareAstTransformPatches(source, [astPatch(patch)], { collectMatches: true, independent: true })
-      .results[0]!
-    if (!result.ok) throw new Error(`${patch.name}: ${result.message}`)
+      .results[0]
+    if (!result?.ok) throw new Error(`${patch.name}: ${result?.message ?? "missing AST result"}`)
     return result
   }
   const locator = patch.locator_pattern
@@ -163,9 +188,9 @@ function nativeMatchRange(source: string, patch: PatchEntry): MatchRange {
 function extractPatchedFunction(source: string, ranges: Range[], native: Range, name: string): string {
   if (!native.name) throw new Error(`${name}: native target has no function name`)
   const matches = ranges.filter((range) => range.name === native.name && range.kind === native.kind)
-  if (matches.length !== 1)
+  const boundary = matches[0]
+  if (matches.length !== 1 || !boundary)
     throw new Error(`${name}: expected one patched function ${native.name}, found ${matches.length}`)
-  const boundary = matches[0]!
   return source.slice(boundary.start, boundary.attachedEnd ?? boundary.end)
 }
 

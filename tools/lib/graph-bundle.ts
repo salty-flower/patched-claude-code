@@ -3,7 +3,12 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { parseSync } from "oxc-parser"
 import { patchSkipReason } from "./apply-patches"
-import { type AstTransformOptions, type AstTransformPatch, prepareAstTransformPatches } from "./ast-transform-patches"
+import {
+  type AstTransformOptions,
+  type AstTransformPatch,
+  type AstTransformVerifyResult,
+  prepareAstTransformPatches,
+} from "./ast-transform-patches"
 import type { PatchEntry } from "./patch-files"
 
 // Dual-graph target layout support.
@@ -279,11 +284,16 @@ function replaceInText(text: string, patch: PatchEntry): string {
 // pipeline (flushed before the next regex patch); their expected counts are
 // validated as bundle totals before committing prepared per-file output.
 // Preparation retains output bytes only, never a graph-wide collection of ASTs.
+export type GraphPatchOptions = AstTransformOptions & {
+  validateIndividually?: boolean
+  onAstFileResults?: (path: string, batch: PatchEntry[], results: AstTransformVerifyResult[]) => void
+}
+
 export function applyPatchEntriesToGraphBundle(
   bundle: LoadedGraphBundle,
   patches: PatchEntry[],
   version: string,
-  options: AstTransformOptions = {},
+  options: GraphPatchOptions = {},
 ): GraphPatchOutcome {
   const current: MutableBundle = new Map(bundle.files.map((file) => [file.path, file.text]))
   const changedFiles = new Set<string>()
@@ -303,9 +313,10 @@ export function applyPatchEntriesToGraphBundle(
       const prepared = prepareAstTransformPatches(text, batch, {
         ...options,
         collectMatches: true,
-        validateIndividually: true,
+        validateIndividually: options.validateIndividually ?? true,
       })
       const results = prepared.results
+      options.onAstFileResults?.(path, pendingAst, results)
       for (let i = 0; i < batch.length; i++) {
         const count = results[i].matches
         if (!results[i].ok) {

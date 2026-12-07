@@ -22,6 +22,12 @@ render version=target source=source: (verify version source)
 symbol-verify version=target platform="":
   tools/patch/resource-guard.sh bun run tools/patch/verify-rendered-symbols.ts --version "{{version}}" {{ if platform == "" { "" } else { "--platform " + platform } }}
 
+# Load every Layer-2 adapter and report the roles that no longer resolve in the
+# staged target. Run this before tool-test on a bump: it names the broken
+# (feature, platform, role) instead of leaving a stack trace per test file.
+adapter-check version=target platform="":
+  TARGET_VERSION="{{version}}" bun run tools/test/check-adapters.ts {{ if platform == "" { "" } else { "--platform " + platform } }}
+
 tool-test version=target source=source: (stage version source)
   TARGET_VERSION="{{version}}" bun run --cwd tools test
 

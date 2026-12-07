@@ -2,100 +2,18 @@ import { expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { parseSync } from "oxc-parser"
 import { targetVersion } from "../lib/target"
 import type { WorkflowInteraction, WorkflowSelection } from "../runtime/workflow-history"
+import { inspectWorkflowHistoryGraph, resolveWorkflowRenderedGraph } from "./adapters/workflow-history"
 import { recordOracleCheck } from "./helpers/oracle-evidence"
 import { hostGraphPlatform, renderRunnableBundle } from "./helpers/render-runnable-bundle"
 import type { ClassifierProbeResult } from "./helpers/workflow-history-classifier-probe"
 
 const root = resolve(process.env.PATCHED_CC_ROOT ?? join(import.meta.dir, "../.."))
 const check = "native classifier preserves genuine answers and coordinator assignment provenance"
-type NativeFiles = {
-  runner: string
-  framing: string
-  provenanceGate: string
-  classifierGate: string
-  classifierCallCount: number
-  historyMessage: RegExp
-  taskMessage: RegExp
-  runnerCoordinatorOrigins: number
-  assignmentWorker: string
-  assignmentWorkerContent: string
-  assignmentSynthesis: string
-}
-const nativeFiles: Record<"darwin-arm64" | "linux-x64", NativeFiles> = {
-  "darwin-arm64": {
-    runner: "chunk-hshdy4e8.js",
-    framing: "chunk-8n2r0ts9.js",
-    provenanceGate: "cfo",
-    classifierGate: "Xo",
-    classifierCallCount: 4,
-    historyMessage: /\{rowSource:"recorded",content:nn,origin:\{kind:"human"\}\}/g,
-    taskMessage: /\{rowSource:"recorded",content:_e,origin:\{kind:"coordinator"\}\}/g,
-    runnerCoordinatorOrigins: 1,
-    assignmentWorker: "chunk-kjp5fnw6.js",
-    assignmentWorkerContent: "rowSource:\"recorded\",content:Ee",
-    assignmentSynthesis: "Ee=mRo({from:u??Wd,text:A,summary:d})",
-  },
-  "linux-x64": {
-    runner: "chunk-tdj3adwd.js",
-    framing: "chunk-tr5vavyy.js",
-    provenanceGate: "wur",
-    classifierGate: "qo",
-    classifierCallCount: 4,
-    historyMessage: /\{rowSource:"recorded",content:tn,origin:\{kind:"human"\}\}/g,
-    taskMessage: /\{rowSource:"recorded",content:_e,origin:\{kind:"coordinator"\}\}/g,
-    runnerCoordinatorOrigins: 1,
-    assignmentWorker: "chunk-v0bphpr7.js",
-    assignmentWorkerContent: "rowSource:\"recorded\",content:Ee",
-    assignmentSynthesis: "Ee=ECr({from:u??Bd,text:A,summary:d})",
-  },
-} as const
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
-}
-
-function sourceNodes(source: string, predicate: (node: Record<string, unknown>) => boolean): string[] {
-  const parsed = parseSync("native.js", source)
-  expect(parsed.errors).toEqual([])
-  const matches: string[] = []
-  const visit = (value: unknown) => {
-    if (Array.isArray(value)) {
-      for (const child of value) visit(child)
-    } else if (record(value)) {
-      if (predicate(value) && typeof value.start === "number" && typeof value.end === "number") {
-        matches.push(source.slice(value.start, value.end))
-      }
-      for (const child of Object.values(value)) visit(child)
-    }
-  }
-  visit(parsed.program)
-  return matches
-}
-
-function functions(source: string, name: string): string[] {
-  return sourceNodes(source, (node) => node.type === "FunctionDeclaration" && record(node.id) && node.id.name === name)
-}
-
-function objectPropertySources(source: string, propertyName: string): string[] {
-  return sourceNodes(
-    source,
-    (node) =>
-      node.type === "ObjectExpression" &&
-      Array.isArray(node.properties) &&
-      node.properties.some(
-        (property) => record(property) && record(property.key) && property.key.name === propertyName,
-      ),
-  )
-}
-
-function classifierCalls(source: string, functionName: string): string[] {
-  return sourceNodes(
-    source,
-    (node) => node.type === "CallExpression" && record(node.callee) && node.callee.name === functionName,
-  )
 }
 
 function serializedUsers(serialized: string): string[] {
@@ -133,10 +51,7 @@ test(check, async () => {
     // Evidence must inspect the same all-patches graph that the runner binds
     // into its receipt. Ordinary unit runs retain an isolated selective render.
     const rendered = evidenceMode ? join(root, "staging", version) : join(fixture, "rendered")
-    if (evidenceMode) {
-      expect(await Bun.file(join(rendered, "cli.patched.js")).exists()).toBeTrue()
-      expect(await Bun.file(join(rendered, "graph.patched", platform, "cli.js")).exists()).toBeTrue()
-    } else {
+    if (!evidenceMode) {
       await renderRunnableBundle({
         root,
         version,
@@ -145,69 +60,30 @@ test(check, async () => {
         platforms: "host",
       })
     }
-    const graphDirectory = join(rendered, "graph.patched", platform)
-    const originalDirectory = join(root, "staging", version, "graph", platform)
-    const names = nativeFiles[platform]
-    const [originalRunner, patchedRunner, originalFraming, patchedFraming, support, originalAssignmentWorker, patchedAssignmentWorker] = await Promise.all([
-      Bun.file(join(originalDirectory, names.runner)).text(),
-      Bun.file(join(graphDirectory, names.runner)).text(),
-      Bun.file(join(originalDirectory, names.framing)).text(),
-      Bun.file(join(graphDirectory, names.framing)).text(),
-      Bun.file(join(graphDirectory, "patched-workflow-history.js")).text(),
-      Bun.file(join(originalDirectory, names.assignmentWorker)).text(),
-      Bun.file(join(graphDirectory, names.assignmentWorker)).text(),
-    ])
+    const graphDirectory = resolveWorkflowRenderedGraph(rendered, platform, evidenceMode)
+    const inspection = inspectWorkflowHistoryGraph(platform, graphDirectory, version)
 
     // Compare the entire native gate and every invocation, including auto-mode,
     // provenance, schema-size and fail-closed handling. These are source proofs,
     // not a claim that this fixture runs the model-backed permission decision.
-    const gates = functions(originalRunner, names.classifierGate)
-    expect(gates).toHaveLength(1)
-    expect(functions(patchedRunner, names.classifierGate)).toEqual(gates)
-    const calls = classifierCalls(originalRunner, names.classifierGate)
-    expect(calls).toHaveLength(names.classifierCallCount)
-    expect(classifierCalls(patchedRunner, names.classifierGate)).toEqual(calls)
-    const provenanceGate = functions(originalFraming, names.provenanceGate)
-    expect(provenanceGate).toHaveLength(1)
-    expect(functions(patchedFraming, names.provenanceGate)).toEqual(provenanceGate)
-    expect(patchedRunner.match(names.historyMessage)).toHaveLength(1)
-    const expectedRunnerOrigins = names.runnerCoordinatorOrigins
-    expect(patchedRunner.match(names.taskMessage)).toHaveLength(expectedRunnerOrigins)
-    const originalHumanOrigins = objectPropertySources(originalRunner, "origin").filter((source) =>
-      source.includes('kind:"human"'),
-    ).length
-    const patchedHumanOrigins = objectPropertySources(patchedRunner, "origin").filter((source) =>
-      source.includes('kind:"human"'),
-    ).length
-    expect(patchedHumanOrigins - originalHumanOrigins).toBe(1)
-    const originalCoordinatorOrigins = objectPropertySources(originalRunner, "origin").filter((source) =>
-      source.includes('kind:"coordinator"'),
-    ).length
-    const patchedCoordinatorOrigins = objectPropertySources(patchedRunner, "origin").filter((source) =>
-      source.includes('kind:"coordinator"'),
-    ).length
-    expect(patchedCoordinatorOrigins - originalCoordinatorOrigins).toBe(expectedRunnerOrigins)
-    let workerCoordinatorOriginDelta = 0
-    {
-      const assignment = names.assignmentWorkerContent
-      const plainAssignment = new RegExp(`\\{${assignment}\\}`, "g")
-      const coordinatorAssignment = new RegExp(`\\{${assignment},origin:\\{kind:"coordinator"\\}\\}`, "g")
-      expect(originalAssignmentWorker).toContain(names.assignmentSynthesis)
-      expect(originalAssignmentWorker.match(plainAssignment)).toHaveLength(1)
-      expect(patchedAssignmentWorker.match(coordinatorAssignment)).toHaveLength(1)
-      const originalWorkerOrigins = objectPropertySources(originalAssignmentWorker, "origin").filter((source) =>
-        source.includes('kind:"coordinator"'),
-      ).length
-      const patchedWorkerOrigins = objectPropertySources(patchedAssignmentWorker, "origin").filter((source) =>
-        source.includes('kind:"coordinator"'),
-      ).length
-      workerCoordinatorOriginDelta = patchedWorkerOrigins - originalWorkerOrigins
-      expect(workerCoordinatorOriginDelta).toBe(1)
-    }
-    expect(patchedCoordinatorOrigins - originalCoordinatorOrigins + workerCoordinatorOriginDelta).toBe(
-      expectedRunnerOrigins + ("assignmentWorker" in names ? 1 : 0),
+    expect(inspection.classifierGateOriginal).toHaveLength(1)
+    expect(inspection.classifierGatePatched).toEqual(inspection.classifierGateOriginal)
+    expect(inspection.classifierCallsOriginal).toHaveLength(inspection.expectedClassifierCallCount)
+    expect(inspection.classifierCallsPatched).toEqual(inspection.classifierCallsOriginal)
+    expect(inspection.provenanceGateOriginal).toHaveLength(1)
+    expect(inspection.provenanceGatePatched).toEqual(inspection.provenanceGateOriginal)
+    expect(inspection.runnerHistoryMessageMatches).toBe(1)
+    expect(inspection.runnerTaskMessageMatches).toBe(inspection.expectedRunnerCoordinatorOrigins)
+    expect(inspection.runnerHumanOriginDelta).toBe(1)
+    expect(inspection.runnerCoordinatorOriginDelta).toBe(inspection.expectedRunnerCoordinatorOrigins)
+    expect(inspection.workerHasSynthesis).toBe(true)
+    expect(inspection.workerPlainAssignmentMatches).toBe(1)
+    expect(inspection.workerCoordinatorAssignmentMatches).toBe(1)
+    expect(inspection.workerCoordinatorOriginDelta).toBe(1)
+    expect(inspection.runnerCoordinatorOriginDelta + inspection.workerCoordinatorOriginDelta).toBe(
+      inspection.expectedRunnerCoordinatorOrigins + 1,
     )
-    expect(sourceNodes(support, (node) => node.type === "ImportDeclaration")).toEqual([])
+    expect(inspection.supportImports).toEqual([])
 
     const isolatedHome = join(fixture, "home")
     const configDirectory = join(isolatedHome, ".claude")
@@ -219,6 +95,7 @@ test(check, async () => {
         graphDirectory,
         version,
         platform,
+        JSON.stringify(inspection.probeSpec),
       ],
       {
         cwd: isolatedHome,
@@ -232,6 +109,7 @@ test(check, async () => {
           CLAUDE_CONFIG_DIR: configDirectory,
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
           DISABLE_GROWTHBOOK: "1",
+          TARGET_VERSION: version,
         },
         timeout: 30_000,
       },

@@ -232,7 +232,8 @@ export function prepareAstTransformPatches(
       )
       const edits = matches.map((target, index) => editForTransform(source, target, materialized[index]))
       rejectOverlappingEdits(edits)
-      if ((options.independent || options.validateIndividually) && edits.length > 0) {
+      const shouldValidateIndividually = options.validateIndividually ?? Boolean(options.independent)
+      if (shouldValidateIndividually && edits.length > 0) {
         validateFinalProgram(applyEdits(source, edits), options)
         individuallyValidated++
       }
@@ -349,27 +350,29 @@ function parseProgram(
 ): ReturnType<typeof parser.parse> {
   options.onParse?.(phase)
   // Graph-era chunk files are ESM modules with import/export statements,
-  // which script-mode parsing rejects. Legacy single-file bundles are
-  // script-shaped. Try script first to keep legacy behavior identical, then
-  // fall back to module parsing.
-  const scriptResult = parser.parse(source, {
+  // whereas legacy single-file bundles are script-shaped. Pick the matching
+  // sourceType first to avoid double-parsing multi-megabyte ESM chunks.
+  const preferModule = /(?:^|[;\n])\s*(?:import|export)[\s{*]/.test(source)
+  const firstType = preferModule ? "module" : "script"
+  const secondType = preferModule ? "script" : "module"
+  const firstResult = parser.parse(source, {
     allowReturnOutsideFunction: true,
     errorRecovery: true,
     plugins: ["jsx", "typescript"],
-    sourceType: "script",
+    sourceType: firstType,
   })
-  if ((scriptResult.errors?.length ?? 0) > 0) {
-    const moduleResult = parser.parse(source, {
+  if ((firstResult.errors?.length ?? 0) > 0) {
+    const secondResult = parser.parse(source, {
       allowReturnOutsideFunction: true,
       errorRecovery: true,
       plugins: ["jsx", "typescript"],
-      sourceType: "module",
+      sourceType: secondType,
     })
-    if ((moduleResult.errors?.length ?? 0) === 0) return moduleResult
-    const errorCount = scriptResult.errors?.length ?? 0
+    if ((secondResult.errors?.length ?? 0) === 0) return secondResult
+    const errorCount = firstResult.errors?.length ?? 0
     throw new Error(`JavaScript parse failed with ${errorCount} error(s)`)
   }
-  return scriptResult
+  return firstResult
 }
 
 function rangeForEdits(edits: SourceEdit[]): { start: number; end: number } {

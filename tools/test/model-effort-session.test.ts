@@ -1,59 +1,18 @@
 import { expect, test } from "bun:test"
-import { join, resolve } from "node:path"
-import { loadPatchEntriesFromFile } from "../lib/patch-files"
-import { targetVersion } from "../lib/target"
-import { activePatch, captureIdentifier } from "./helpers/patch-contract"
-import { patchedEntryFunction } from "./helpers/patched-function"
+import {
+  createEffortSessionHandles,
+  createSuffixRunner,
+  type EffortSessionOwner,
+  type EffortTable,
+  type EffortValue,
+} from "./adapters/model-effort-session"
 
-type EffortValue = string | number
-type EffortResult = {
-  slug: string
-  value: EffortValue | undefined
-  source: string
-  cli: boolean
-  effortByModel: Map<string, EffortValue>
-}
-type Resolver = (
-  model: string,
-  operation?: "set" | "clear",
-  value?: EffortValue,
-  fallback?: EffortValue,
-  honorLaunchPin?: boolean,
-  agentOverride?: EffortValue,
-  carriedEffort?: EffortValue | null,
-  withHold?: boolean,
-) => EffortResult
-type EffortTable = { default?: string; byModel: Record<string, string> }
-type Owner = {
-  effortByModel?: Map<string, EffortValue>
-  effortLaunchValue?: EffortValue
-  mainLoopEffortState: () => { settingsEffortTable?: EffortTable }
-}
-
-const patches = loadPatchEntriesFromFile(resolve(import.meta.dir, "../../patches/model-effort-session.toml"))
-const root = join(import.meta.dir, "..", "..")
-
-for (const platform of ["darwin-arm64", "linux-x64"]) {
+for (const platform of ["darwin-arm64", "linux-x64"] as const) {
   test(`${platform}: effective suffix reports resolved effort without losing its model-scoped source`, () => {
-    const version = targetVersion()
-    const patch = activePatch(patches, version, platform, "effort-effective-suffix-")
-    const { patched: source } = patchedEntryFunction({
-      graph: join(root, "staging", version, "graph", platform),
-      entries: patches,
-      version,
-      platform,
-      patch,
-    })
-    const name = captureIdentifier(source, "suffix function", /^function ([\w$]+)\(/)
-    const resolver = captureIdentifier(source, "suffix resolver", /const actual=([\w$]+)\.session\(/)
-    const label = captureIdentifier(source, "effort label", /" with "\+([\w$]+)\(/)
-    const normalize = captureIdentifier(source, "effort normalization", /" with "\+[\w$]+\(([\w$]+)\(/)
     let selected: string | undefined = "medium"
-    const suffix = new Function(resolver, label, normalize, `${source};return ${name};`)(
-      { session: () => ({ value: selected, source: "this session", slug: "custom-model" }) },
-      (value: string) => value,
-      (value: string) => value,
-    ) as (model: string, fallback?: string, turn?: string, resolved?: string | null) => string
+    const suffix = createSuffixRunner(platform, {
+      session: () => ({ value: selected, source: "this session", slug: "custom-model" }),
+    })
     expect(suffix("custom-model", "high", "low")).toBe(" with medium effort (this session for custom-model)")
     expect(suffix("custom-model", "high", "low", "xhigh")).toBe(" with xhigh effort (this session for custom-model)")
     expect(suffix("custom-model", "high", "low", null)).toBe(" with medium effort (this session for custom-model)")
@@ -62,18 +21,6 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
   }, 120_000)
 
   test(`${platform}: shipped resolver enforces model/session precedence and truthful unsupported state`, () => {
-    const patch = activePatch(patches, targetVersion(), platform, "effort-session-resolver-")
-    // AST entries have no replacement text; read the patched function from the
-    // staged graph so the test sees the shipped resolver, not the authored value.
-    const { patched: source } = patchedEntryFunction({
-      graph: join(root, "staging", targetVersion(), "graph", platform),
-      entries: patches,
-      version: targetVersion(),
-      platform,
-      patch,
-    })
-    const binding = (role: string, pattern: RegExp) => captureIdentifier(source, role, pattern)
-    const resolverName = binding("resolver", /^function ([\w$]+)\(/).concat(".session")
     const environment: Record<string, string> = {
       ANTHROPIC_CUSTOM_MODEL_OPTION: " gpt-5.6-luna[1m] ",
       ANTHROPIC_CUSTOM_MODEL_OPTION_EFFORT_LEVEL: "max",
@@ -84,7 +31,7 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
       mainLoopModelForSession?: string
       mainLoopModel?: string
     } = {}
-    let owner: Owner = { mainLoopEffortState: () => state }
+    let owner: EffortSessionOwner = { mainLoopEffortState: () => state }
     const unsupported = new Set<string>()
     let environmentEffort: EffortValue | null | undefined
     let modelDefault: EffortValue | undefined = "medium"
@@ -100,57 +47,27 @@ for (const platform of ["darwin-arm64", "linux-x64"]) {
             .trim()
             .toLowerCase()
             .replace(/\[1m\]$/, "")
-    const bindings: Record<string, unknown> = {
-      [binding("session owner", /const owner=([\w$]+)\(Symbol\.for/)]: () => owner,
-      [binding("model normalization", /slug=([\w$]+)\(modelName\)/)]: normalize,
-      [binding("default model", /modelName=model\?\?[^;]*\?\?([\w$]+)\(\)/)]: () => "gpt-5.6-luna",
-      [binding("environment effort", /const configured=(?:[\w$]+\(\)\?\.effort\?\?)?([\w$]+)\(\)/)]: () =>
-        environmentEffort,
-      [binding("model effort default", /chosen=([\w$]+)\(modelName,carriedEffort\);source="model default"/)]: (
-        _model: string,
-        carried: EffortValue | null | undefined,
-      ) => carried ?? modelDefault,
-      [binding("capability", /if\(!([\w$]+)\(modelName\)\)\{chosen=/)]: (model: string) =>
-        !unsupported.has(normalize(model)),
-      [binding("organization normalization", /const normalized=([\w$]+)\(chosen,modelName\)/)]: (value: EffortValue) =>
-        value,
-      [binding("per-model table predicate", /if\(([\w$]+)\(table\)&&!hasCarried\)nativeTable=table\.default/)]: (
-        table: EffortTable,
-      ) => Object.keys(table.byModel).length === 0,
-      [binding("table lookup", /nativeTable=([\w$]+)\(table,slug\)/)]: (table: EffortTable, slug: string) =>
-        table.byModel[slug] ?? table.default,
-      [binding("carried effort default", /carriedEffort===void 0\?([\w$]+)\(\):carriedEffort!==null/)]: () =>
-        carriedEffortValue,
-      [binding("wrapper carried default", /carriedEffort:[\w$]+=([\w$]+)\((?:[\w$]+\()?e\)/)]: () => carriedEffortValue,
-      [binding("with-hold predicate", /&&([\w$]+)\(modelName\)!==void 0\)nativeTable=void 0/)]: (model: string) =>
-        heldModels.has(normalize(model)) ? "low" : undefined,
-      [binding("numeric capability", /let __acc_numeric=([\w$]+)\(e\)!==null/)]: (model: string) =>
-        numericModels.has(normalize(model)) ? { numeric: true } : null,
-      [binding("hook normalizer", /\?([\w$]+)\([\w$]+\):[\w$]+;return/)]: normalizeNumeric,
-      process: { env: environment },
-    }
-    bindings[binding("native model normalization", /e=([\w$]+)\(e\);let __acc_numeric/)] = normalize
-    bindings[binding("organization effort", /const configured=([\w$]+)\(\)\?\.effort/)] = () => undefined
-    bindings[binding("organization restriction", /else if\(([\w$]+)\(modelName\)\)\{chosen=[\w$]+\("medium"/)] = (
-      model: string,
-    ) => organizationRestrictedModels.has(normalize(model))
+
     // Execute both the active replacement and its public wrapper, not a reimplementation.
-    const { read, turn } = new Function(
-      ...Object.keys(bindings),
-      `${source}return {read:${resolverName},turn:${resolverName.split(".")[0]}};`,
-    )(...Object.values(bindings)) as {
-      read: Resolver
-      turn: (
-        model: string,
-        fallback?: EffortValue,
-        options?: {
-          turnEffort?: EffortValue
-          hookEffortValue?: EffortValue
-          agentOverride?: EffortValue
-          carriedEffort?: EffortValue | null
-        },
-      ) => EffortValue | undefined
-    }
+    const { read, turn } = createEffortSessionHandles(platform, {
+      environment,
+      sessionOwner: () => owner,
+      normalizeModel: normalize,
+      defaultModel: () => "gpt-5.6-luna",
+      environmentEffort: () => environmentEffort,
+      modelEffortDefault: (_model, carried) => carried ?? modelDefault,
+      supportsEffort: (model) => !unsupported.has(normalize(model)),
+      organizationNormalize: (value) => value,
+      isEmptyPerModelTable: (table) => Object.keys(table.byModel).length === 0,
+      lookupTable: (table, slug) => table.byModel[slug] ?? table.default,
+      carriedEffortDefault: () => carriedEffortValue,
+      withHoldPredicate: (model) => (heldModels.has(normalize(model)) ? "low" : undefined),
+      numericCapability: (model) => (numericModels.has(normalize(model)) ? { numeric: true } : null),
+      hookNormalizer: normalizeNumeric,
+      organizationEffort: () => undefined,
+      organizationRestricted: (model) => organizationRestrictedModels.has(normalize(model)),
+    })
+
     expect(read("sonnet")).toMatchObject({ slug: "gpt-5.6-luna", value: "max", source: "configured default" })
     for (let slot = 2; slot <= 10; slot += 1) {
       const key = `ANTHROPIC_CUSTOM_MODEL_OPTION_${slot}`

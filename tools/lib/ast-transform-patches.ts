@@ -86,6 +86,16 @@ export type AstTransformVerifyResult = {
   message: string
   start?: number
   end?: number
+  // One entry per matched node, in source order. Callers that need to know
+  // where a patch landed (the rendered-symbol verifier) read these; the
+  // verifier path is the only producer, so they are optional.
+  matchRanges?: Array<{ start: number; end: number }>
+  // Capture name to resolved minified identifier, one map per matched node.
+  captureValues?: Array<Record<string, string>>
+  // Where each replacement lands in the final source, one entry per match in
+  // source order. Only meaningful when the patch is prepared on its own: a
+  // batch shifts later sites by edits the other patches make.
+  editRanges?: Array<{ start: number; end: number }>
 }
 
 export type AstTransformParsePhase = "initial" | "final"
@@ -217,9 +227,10 @@ export function prepareAstTransformPatches(
     }
 
     try {
-      const edits = matches.map((target) =>
-        editForTransform(source, target, materializeTransform(source, target, patch.ast.captures, patch.transform)),
+      const materialized = matches.map((target) =>
+        materializeTransform(source, target, patch.ast.captures, patch.transform),
       )
+      const edits = matches.map((target, index) => editForTransform(source, target, materialized[index]))
       rejectOverlappingEdits(edits)
       if ((options.independent || options.validateIndividually) && edits.length > 0) {
         validateFinalProgram(applyEdits(source, edits), options)
@@ -232,6 +243,12 @@ export function prepareAstTransformPatches(
         matches: matches.length,
         message: `AST locator matches ${matches.length} node(s)`,
         ...rangeForMatches(matches),
+        matchRanges: matches.map((match) => ({ start: match.start, end: match.end })),
+        editRanges: finalEditRanges(edits),
+        captureValues: matches.map((target) => {
+          const captures = resolveCaptures(source, target, patch.ast.captures)
+          return Object.fromEntries(captures)
+        }),
       })
     } catch (error) {
       results.push({
@@ -256,7 +273,17 @@ export function prepareAstTransformPatches(
     return {
       source,
       reports: [],
-      results: results.map((result) => (result.ok ? { ...result, ok: false, message } : result)),
+      results: results.map((result) =>
+        result.ok
+          ? {
+              ok: false,
+              matches: result.matches,
+              message,
+              ...(result.start !== undefined ? { start: result.start } : {}),
+              ...(result.end !== undefined ? { end: result.end } : {}),
+            }
+          : result,
+      ),
     }
   }
 }
@@ -359,6 +386,28 @@ function rangeForMatches(matches: AstNode[]): { start?: number; end?: number } {
     start: Math.min(...matches.map((match) => match.start)),
     end: Math.max(...matches.map((match) => match.end)),
   }
+}
+
+// Where each replacement ends up in the source produced by applyEdits. Edits
+// are applied back to front, so an edit's final start is its own start plus the
+// net length change of every edit before it. Callers use these to resolve
+// injected names in the scope the replacement actually occupies.
+function finalEditRanges(edits: SourceEdit[]): Array<{ start: number; end: number }> {
+  const ordered = edits.slice().sort((a, b) => a.start - b.start || a.end - b.end)
+  const shifts: number[] = []
+  let cumulative = 0
+  for (const edit of ordered) {
+    shifts.push(cumulative)
+    cumulative += edit.replacement.length - (edit.end - edit.start)
+  }
+  // Report in source order, which is what callers index against matchRanges.
+  const bySourceOrder = edits.map((edit) => {
+    const index = ordered.indexOf(edit)
+    const shift = shifts[index] ?? 0
+    const start = edit.start + shift
+    return { start, end: start + edit.replacement.length }
+  })
+  return bySourceOrder
 }
 
 function findMatches(

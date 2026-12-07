@@ -16,6 +16,12 @@ verify version=target source=source: (stage version source)
 render version=target source=source: (verify version source)
   tools/patch/resource-guard.sh bun run tools/patch/render-patched.ts "{{version}}" --skip-verify
 
+# Check that every injected identifier resolves in the staged target. Runs
+# against staging/<ver>/graph/, so it needs a staged graph, not a rendered one.
+# Pass a platform as the second argument to check only that one.
+symbol-verify version=target platform="":
+  tools/patch/resource-guard.sh bun run tools/patch/verify-rendered-symbols.ts --version "{{version}}" {{ if platform == "" { "" } else { "--platform " + platform } }}
+
 tool-test version=target source=source: (stage version source)
   TARGET_VERSION="{{version}}" bun run --cwd tools test
 

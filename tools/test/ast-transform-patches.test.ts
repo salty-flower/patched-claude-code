@@ -527,13 +527,17 @@ test("verifyAstTransformPatch reports locator count and transform preconditions 
     transform: { op: "append_call_arg", arg: "Z" },
   })
 
-  expect(report).toEqual({
+  expect(report).toMatchObject({
     ok: true,
     matches: 1,
     message: "AST locator matches 1 node(s)",
     start: 10,
     end: source.length,
   })
+  // The verifier reports where each match landed so the rendered-symbol
+  // checker can resolve injected names in the matched node's scope.
+  expect(report.matchRanges).toEqual([{ start: 10, end: source.length }])
+  expect(report.captureValues).toEqual([{}])
 })
 
 test("verifies an AST transform batch with one initial parse and one final parse", () => {

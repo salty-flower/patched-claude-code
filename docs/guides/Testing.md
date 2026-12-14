@@ -13,6 +13,8 @@ Capabilities 测试从当前平台 graph 的唯一 locator 定位原生函数，
 | 验证内容 | 执行位置 |
 | --- | --- |
 | 当前 replacement 是否完整写入、旧符号是否移除 | `just patch-test <version>`，逐 entry、逐 platform 执行 TOML 断言 |
+| 注入标识符在 edit 后作用域是否绑定、新增 `import` 导出是否存在 | `just symbol-verify <version> [platform]`（CI `linux-release-audit` 自动执行）；substring／literal／regex 记为 unchecked，见 [rendered-symbol-verifier](../records/2026-12-07-rendered-symbol-verifier.md) |
+| Layer-2 测试 adapter 的目标文件与原生符号绑定 | `just adapter-check <version> [platform]`（CI `linux-release-audit` 与 `just bump-prepare` 自动执行），逐 `(feature, platform, role)` 报告失效绑定；所有 16 个原生特征测试均已迁入 Layer-2 adapter，Layer-1 边界由 `tools/test/adapter-boundary.test.ts` 强制拦截，见 [adapter-migration](../records/2026-12-14-adapter-migration.md) |
 | `/later`、effort 和 capabilities 的行为、边界输入、状态优先级 | 当前 active-entry TypeScript tests |
 | 原生 helper 的语义和实际调用链 | rendered bundle + localhost API stub／PTY；snippet tests 不能替代此层 |
 | Statusline permission mode | `statusline-permission-mode.test.ts`: JSON serialization fixture using the active transform plus rendered PTY; full bundle rendering has a separate setup budget, and PTY interactions retain their 65-second watchdog; `api-stub-smoke` also exercises mode changes |

@@ -15,6 +15,7 @@ test("target bump preparation defines one ordered deterministic lane", () => {
     "patch-obligations",
     "verify-patches",
     "verify-native-contract",
+    "adapter-check",
     "tool-tests",
     "render",
     "smoke",
@@ -30,6 +31,7 @@ test("target bump preparation defines one ordered deterministic lane", () => {
     "--source",
     "direct",
   ])
+  expect(steps.find(({ id }) => id === "adapter-check")?.env).toEqual({ TARGET_VERSION: "2.1.218" })
   expect(steps.find(({ id }) => id === "tool-tests")?.env).toEqual({ TARGET_VERSION: "2.1.218" })
   expect(steps.find(({ id }) => id === "patch-carryover")?.command).toEqual([
     "bun",
@@ -83,6 +85,7 @@ test("target bump preparation stops dependent work after the first failure", () 
     "passed",
     "passed",
     "failed",
+    "skipped",
     "skipped",
     "skipped",
     "skipped",

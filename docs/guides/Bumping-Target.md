@@ -79,6 +79,19 @@ The *target* is the Claude Code version we patch and ship. The *reference*
      assertion for the previous stale symbol.
    - Prefer `ast_transform` locators when the semantic node survives but
      local identifier names drift.
+   - Run `just symbol-verify <ver>` (also enforced in CI `linux-release-audit`)
+     to prove standalone AST-injected identifiers resolve in post-edit scope and
+     added imports match real exports.
+     Ops counted as unchecked (`replace_substring`, `literal`, `regex`, etc.)
+     still require manual scope inspection; see
+     [`../records/2026-12-07-rendered-symbol-verifier.md`](../records/2026-12-07-rendered-symbol-verifier.md).
+   - Run `just adapter-check <ver>` (also enforced in CI `linux-release-audit`
+     and `just bump-prepare`) before running the full test suite to list broken
+     Layer-2 `(feature, platform, role)` bindings directly across all 16
+     adapters.
+     Layer-1 behavior tests are guarded against direct graph reads and inline
+     AST parsing by `tools/test/adapter-boundary.test.ts`; see
+     [`../records/2026-12-14-adapter-migration.md`](../records/2026-12-14-adapter-migration.md).
 
    **Account for every executable-test edit.** `bump-prepare` runs the tool suite
    with `TARGET_VERSION` set to the candidate. A test that only passes after its
@@ -91,9 +104,9 @@ The *target* is the Claude Code version we patch and ship. The *reference*
    | Behavior expectation changed because upstream changed | Keep it, state the upstream change, and gate it on the version range that introduced it. |
    | Test deleted or its assertion weakened | Justify it in the commit body; a bump is not a reason to lower coverage. |
 
-   `just tool-test` also reports the current version-dispatch inventory in
-   `tools/test/patch-test-target-policy.test.ts`, live and frozen-replay counts
-   separated. It measures recognized version predicates, which is narrower than
+   `just tool-test` also reports the live version-dispatch inventory in
+   `tools/test/patch-test-target-policy.test.ts`.
+   It measures recognized version predicates, which is narrower than
    "tests that carry bundle symbols" — a hard-coded symbol with no version
    predicate around it never appears there. Treat the count as a trend, not as
    proof that no symbol coupling was added.

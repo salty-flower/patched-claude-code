@@ -139,6 +139,12 @@ export function buildTargetBumpSteps(
       command: ["bun", "run", "tools/patch/check-native-extraction-contract.ts"],
     },
     {
+      id: "adapter-check",
+      label: "verify Layer-2 test adapters against staged target",
+      command: ["bun", "run", "tools/test/check-adapters.ts"],
+      env: { TARGET_VERSION: version },
+    },
+    {
       id: "tool-tests",
       label: "run target-aware tool tests",
       command: ["bun", "run", "--cwd", "tools", "test"],

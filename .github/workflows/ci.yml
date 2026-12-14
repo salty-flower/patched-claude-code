@@ -593,6 +593,12 @@ jobs:
           sudo swapon /mnt/pcc-audit.swap
           free -h
 
+      - name: Check Layer-2 test adapters
+        run: just adapter-check "$TARGET_VERSION"
+
+      - name: Verify rendered patch symbols
+        run: just symbol-verify "$TARGET_VERSION"
+
       - name: Run Linux runtime audit
         run: just ci-runtime-audit "$TARGET_VERSION"
 

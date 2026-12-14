@@ -7,6 +7,7 @@ import { patchApplies } from "../lib/apply-patches"
 import { loadPatchEntriesFromFile } from "../lib/patch-files"
 import { runtimePreloadArguments } from "../lib/runtime-support"
 import { targetVersion } from "../lib/target"
+import { hasDarwinStagedGraph } from "./adapters/macos-keychain"
 import { type CapturedCommand, captureCommand } from "./helpers/captured-command"
 import { startClaudeApiStub } from "./helpers/claude-api-stub"
 import { writeGraphCredentialHarness } from "./helpers/keychain-graph-harness"
@@ -23,7 +24,7 @@ import { renderRunnableBundle } from "./helpers/render-runnable-bundle"
 const ROOT = join(import.meta.dir, "..", "..")
 const tempDirs: string[] = []
 const RENDER_DIR = realpathSync(mkdtempSync(join(tmpdir(), "patched-cc-keychain-render-")))
-const GRAPH_TARGET = existsSync(join(ROOT, "staging", targetVersion(), "graph", "darwin-arm64", "cli.js"))
+const GRAPH_TARGET = hasDarwinStagedGraph(ROOT, targetVersion())
 const BUNDLE = await renderRunnableBundle({
   root: ROOT,
   version: targetVersion(),

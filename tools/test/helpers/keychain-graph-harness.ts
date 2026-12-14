@@ -1,24 +1,12 @@
 import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { join, relative } from "node:path"
-import { parseSync } from "oxc-parser"
-import { type AstMatch, prepareAstTransformPatches } from "../../lib/ast-transform-patches"
-import { loadPatchEntriesFromFile } from "../../lib/patch-files"
-import { activePatch, captureIdentifier } from "./patch-contract"
+import {
+  type KeychainBinding,
+  type KeychainRoleName,
+  resolveKeychainBindingsFromTexts,
+} from "../adapters/macos-keychain"
 
-type Node = { type: string; start: number; end: number; [key: string]: unknown }
-type Binding = { file: string; name: string; source: string }
-const cache = new Map<string, Record<string, Binding>>()
-
-function walk(value: unknown, visit: (node: Node) => void): void {
-  if (!value || typeof value !== "object") return
-  if (Array.isArray(value)) {
-    for (const item of value) walk(item, visit)
-    return
-  }
-  const node = value as Node
-  if (typeof node.type === "string") visit(node)
-  for (const child of Object.values(value)) if (typeof child === "object") walk(child, visit)
-}
+const cache = new Map<string, Record<KeychainRoleName, KeychainBinding>>()
 
 // Only the private rendered fixture is instrumented. Alias exports retain the
 // native function body, lexical dependencies, and normal graph initialization.
@@ -35,137 +23,7 @@ export function writeGraphCredentialHarness(options: {
   if (!bindings) {
     const files = readdirSync(graph).filter((file) => file.endsWith(".js") && file !== "cli.js")
     const texts = new Map(files.map((file) => [file, readFileSync(join(graph, file), "utf8")]))
-    const parsed = new Map<string, Node[]>()
-    const nodes = (file: string): Node[] => {
-      let result = parsed.get(file)
-      if (!result) {
-        const text = texts.get(file)
-        if (text === undefined) throw new Error(`Missing Keychain graph owner ${file}`)
-        const ast = parseSync(file, text, { lang: "js", sourceType: "module" })
-        if (ast.errors.length) throw new Error(`Cannot parse Keychain graph owner ${file}`)
-        const collected: Node[] = []
-        walk(ast.program, (node) => collected.push(node))
-        result = collected
-        parsed.set(file, result)
-      }
-      return result
-    }
-    const findFunction = (
-      role: string,
-      markers: string[],
-      name?: string,
-      owner?: string,
-      match?: AstMatch,
-    ): Binding => {
-      const found: Binding[] = []
-      let matchCount = 0
-      for (const [file, text] of texts) {
-        if ((owner && file !== owner) || !markers.every((marker) => text.includes(marker))) continue
-        // Resolve patch-owned functions with the production matcher. Structural
-        // locators can omit a minified name and still distinguish async/sync
-        // readers using source_regex or any other semantic match constraint.
-        const result = match
-          ? prepareAstTransformPatches(
-              text,
-              [{ name: role, ast: { schema: 1, match }, transform: { op: "prepend_function_body", code: "" } }],
-              { collectMatches: true },
-            ).results[0]
-          : undefined
-        if (match && (!result || !result.ok)) {
-          throw new Error(`Cannot resolve native ${role} in ${file}: ${result?.message ?? "missing AST result"}`)
-        }
-        if (result) {
-          matchCount += result.matches
-          if (result.matches !== 1) continue
-        }
-        for (const node of nodes(file)) {
-          if (node.type !== "FunctionDeclaration") continue
-          if (result && (node.start !== result.start || node.end !== result.end)) continue
-          const id = node.id as { name?: string } | undefined
-          const source = text.slice(node.start, node.end)
-          if (id?.name && (!name || id.name === name) && markers.every((marker) => source.includes(marker))) {
-            found.push({ file, name: id.name, source })
-            if (!result) matchCount++
-          }
-        }
-      }
-      const binding = found[0]
-      if (matchCount !== 1 || !binding) throw new Error(`Expected one native ${role}, found ${matchCount}`)
-      return binding
-    }
-    const entries = loadPatchEntriesFromFile(join(options.root, "patches", "explicit-macos-keychain.toml"))
-    const fromPatch = (role: string): Binding => {
-      const patch = activePatch(entries, options.version, "darwin-arm64", `explicit-macos-keychain-${role}-`)
-      const match = patch.ast?.match
-      if (!match || match.node !== "FunctionDeclaration") {
-        throw new Error(`${patch.name}: expected native function locator`)
-      }
-      return findFunction(
-        role,
-        [...(match.strings ?? []), ...(match.string ? [match.string] : [])],
-        match.function_name,
-        undefined,
-        match,
-      )
-    }
-    const namedExport = (name: string): Binding => {
-      const found: Binding[] = []
-      for (const [file, text] of texts) {
-        if (!text.includes(name)) continue
-        for (const node of nodes(file)) {
-          if (node.type !== "ExportSpecifier") continue
-          if ((node.exported as { name?: string }).name === name) {
-            found.push({ file, name, source: "" })
-          }
-        }
-      }
-      const binding = found[0]
-      if (found.length !== 1 || !binding) throw new Error(`Expected one native ${name} export, found ${found.length}`)
-      return binding
-    }
-    bindings = {
-      oauthSaver: fromPatch("propagate-write-failures"),
-      accessor: fromPatch("storage-bridge"),
-      legacyWrite: fromPatch("legacy-api-key-write"),
-      legacyReadSync: fromPatch("legacy-api-key-sync-read"),
-      legacyReadAsync: fromPatch("legacy-api-key-async-read"),
-      legacyDelete: fromPatch("legacy-api-key-delete"),
-      legacyDeleteOuter: fromPatch("propagate-legacy-delete-failures"),
-      resume: fromPatch("session-store-resume"),
-      doctor: fromPatch("doctor-probe"),
-      pluginEval: fromPatch("plugin-eval"),
-      prefetch: fromPatch("disable-default-prefetch"),
-      enableConfigs: namedExport("enableConfigs"),
-      initSinks: namedExport("initSinks"),
-    }
-    // The public readers own the memoization and, since 2.1.285, the --bare
-    // guard. Calling only the patch-owned inner readers bypasses that guard.
-    for (const [role, field] of [
-      ["legacyReadSync", ".value"],
-      ["legacyReadAsync", ".promise"],
-    ] as const) {
-      const reader = bindings[role]
-      if (!reader) throw new Error(`Missing ${role} binding`)
-      bindings[`${role}Public`] = findFunction(
-        `${role} public wrapper`,
-        [`=${reader.name}();`, field],
-        undefined,
-        reader.file,
-      )
-    }
-    const resume = bindings.resume
-    if (!resume) throw new Error("Missing resume binding")
-    const cleanupName = captureIdentifier(resume.source, "resume cleanup", /throw await ([\w$]+)\(/)
-    bindings.cleanup = findFunction("resume cleanup", [], cleanupName, resume.file)
-    const prefetch = bindings.prefetch
-    if (!prefetch) throw new Error("Missing prefetch binding")
-    const pending = captureIdentifier(prefetch.source, "prefetch promise", /([\w$]+)=Promise\.all\(/)
-    bindings.prefetchDone = findFunction(
-      "prefetch completion",
-      [`if(!${pending})return;await`],
-      undefined,
-      prefetch.file,
-    )
+    bindings = resolveKeychainBindingsFromTexts(texts, options.root, options.version)
     for (const [role, binding] of Object.entries(bindings)) {
       if (role === "enableConfigs" || role === "initSinks") continue
       const path = join(graph, binding.file)
@@ -173,7 +31,7 @@ export function writeGraphCredentialHarness(options: {
     }
     cache.set(graph, bindings)
   }
-  const importBinding = ([role, binding]: [string, Binding]) => {
+  const importBinding = ([role, binding]: [string, KeychainBinding]) => {
     const exported = role === "enableConfigs" || role === "initSinks" ? role : `__pcc_${role}`
     return `const {${exported}:${role}}=await import(${JSON.stringify(join(graph, binding.file))});`
   }

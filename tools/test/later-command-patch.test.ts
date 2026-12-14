@@ -1,23 +1,8 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { patchApplies } from "../lib/apply-patches"
-import { loadPatchEntriesFromFile } from "../lib/patch-files"
-import { targetVersion } from "../lib/target"
 import { createLaterCommandHarness, laterSubmitHookPlatforms } from "./helpers/later-command-harness"
 import { recordOracleCheck } from "./helpers/oracle-evidence"
 
-const version = targetVersion()
-const entries = loadPatchEntriesFromFile(join(import.meta.dir, "../../patches/later-command.toml"))
-const current = entries.filter((entry) => patchApplies(entry, version))
-const usesDirectSubmit = current.some((entry) => {
-  if (!entry.name.startsWith("later-command-submit-hook-") || !entry.transform) return false
-  const snippet =
-    "code" in entry.transform ? entry.transform.code : "value" in entry.transform ? entry.transform.value : ""
-  return snippet.includes("pastedContentsOverride:")
-})
-if (!usesDirectSubmit) {
-  throw new Error("the current target has no /later submit hook; the historical replay was removed with tools/test/historic/")
-}
 const timezoneFixture = join(import.meta.dir, "fixtures/later-timezone.ts")
 const timezoneFixtureTimeoutMs = 10_000
 

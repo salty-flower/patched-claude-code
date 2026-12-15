@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { extractStandalone } from "../lib/extract-bun-standalone"
 import { captureChecked } from "../lib/process"
 import { parseStageManifest } from "../lib/stage-manifest"
 import { DEFAULT_TARGET_VERSION, parseTargetSource, targetVersion } from "../lib/target"
@@ -10,6 +11,26 @@ test("active target coordinates share one default and validate source names", ()
   expect(parseTargetSource("canonical")).toBe("canonical")
   expect(parseTargetSource("direct")).toBe("direct")
   expect(() => parseTargetSource("mirror")).toThrow("expected one of: canonical, npm, direct")
+})
+
+test("standalone extraction requires source even when the module table is valid", () => {
+  const name = Buffer.from("/$bunfs/root/cli")
+  const source = Buffer.from("main()")
+  const payload = Buffer.concat([Buffer.from("BUNAOT01"), name, source])
+  const record = Buffer.alloc(52)
+  record.writeUInt32LE(8, 0)
+  record.writeUInt32LE(name.length, 4)
+  record.writeUInt32LE(payload.length - source.length, 8)
+  record[49] = 1
+  const offsets = Buffer.alloc(32)
+  offsets.writeBigUInt64LE(BigInt(payload.length + record.length))
+  offsets.writeUInt32LE(payload.length, 8)
+  offsets.writeUInt32LE(record.length, 12)
+  const binary = () => Buffer.concat([payload, record, offsets, Buffer.from("\n---- Bun! ----\n")])
+
+  expect(() => extractStandalone(binary())).toThrow("no JavaScript entrypoint source (BUNAOT01)")
+  record.writeUInt32LE(source.length, 12)
+  expect(extractStandalone(binary()).files[0].contents).toEqual(source)
 })
 
 test("stage manifest decoder validates cross-process fields", () => {
@@ -58,7 +79,12 @@ test("stage manifest decoder validates cross-process fields", () => {
 test("checked process runner preserves argv boundaries and explicit environment", () => {
   expect(
     captureChecked(
-      [process.execPath, "-e", "process.stdout.write(`${process.argv[1]}:${process.env.PATCHED_CC_TEST_VALUE}`)", "a b"],
+      [
+        process.execPath,
+        "-e",
+        "process.stdout.write(process.argv[1] + ':' + process.env.PATCHED_CC_TEST_VALUE)",
+        "a b",
+      ],
       { env: { PATCHED_CC_TEST_VALUE: "ok" } },
     ),
   ).toBe("a b:ok")

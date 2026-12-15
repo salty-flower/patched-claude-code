@@ -116,6 +116,16 @@ test("stage-target rejects cached graphs predating text-loader and worker URL pr
   expect(stageManifestMatchesArgs(args, manifest)).toBe(false)
   manifest.dualGraph.mergePolicy = "canonical-dual-graph-worker-urls-v3"
   expect(stageManifestMatchesArgs(args, manifest)).toBe(true)
+  const platform = { binaryUrl: "url", binarySha256: "binary", entrypointSha256: "entry" }
+  expect(
+    stageManifestMatchesArgs(args, {
+      ...manifest,
+      platforms: [
+        { ...platform, platform: "darwin-arm64", entrypointBytes: 42 },
+        { ...platform, platform: "linux-x64", entrypointBytes: 0 },
+      ],
+    }),
+  ).toBe(false)
 })
 
 test("prepare-target-bump parses a source and report output", () => {

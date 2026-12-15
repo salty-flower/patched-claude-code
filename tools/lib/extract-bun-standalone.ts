@@ -25,6 +25,7 @@ export const BUN_STANDALONE_LAYOUT_CONTRACT = {
     "scan for valid trailer/offset pairs instead of assuming EOF",
     "require module table length to be a multiple of moduleRecordSize",
     "require entrypointId to point inside the module table",
+    "require nonempty entrypoint source for JavaScript patching",
     "normalize and reject unsafe embedded paths before writing files",
   ],
 } as const
@@ -155,6 +156,13 @@ export function extractStandalone(binary: Uint8Array): ExtractedStandalone {
     const name = readPointer(view, moduleOffset)
     const contents = readPointer(view, moduleOffset + 8)
     const rawPath = decodeString(slicePointer(binary, offsets.payloadStart, name))
+    if (i === offsets.entrypointId && contents.length === 0) {
+      const payload = binary.subarray(offsets.payloadStart, offsets.payloadStart + offsets.byteCount)
+      const aot = Buffer.from(payload.buffer, payload.byteOffset, payload.byteLength).includes("BUNAOT01")
+      throw new Error(
+        `Unsupported Bun standalone layout: ${rawPath} has no JavaScript entrypoint source${aot ? " (BUNAOT01)" : ""}`,
+      )
+    }
 
     files.push({
       path: normalizeEmbeddedPath(rawPath),

@@ -28,8 +28,13 @@ The extractor must fail closed when it cannot prove the layout:
 | Trailer placement | Scan for valid trailer/offset pairs; do not assume EOF. |
 | Offsets size | Require the 32-byte `Offsets` structure. |
 | Module record size | Require 52-byte module records. |
-| Entrypoint | Require `entrypointId` to point inside the module table. |
+| Entrypoint | Require `entrypointId` to point inside the module table and its contents to be nonempty. |
 | Embedded paths | Normalize Bun root prefixes and reject empty, absolute, parent-relative, or NUL-containing paths. |
+
+Reject cached stages with an empty CLI or a zero-byte platform entrypoint.
+The 2.1.347 Darwin arm64 and Linux x64 payloads contain `BUNAOT01` and no JavaScript source in any loader-1 record.
+The npm platform binaries match the direct downloads by SHA-256.
+A generated dispatcher cannot supply the missing patch input.
 
 ## Materialization Contract
 

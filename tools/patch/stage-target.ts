@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Dispatch target staging across canonical, direct native downloads, and npm sources.
 
-import { existsSync } from "node:fs"
+import { existsSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { createCommand, runCli } from "../lib/cli"
 import { DUAL_GRAPH_POLICY } from "../lib/graph-bundle"
@@ -44,7 +44,9 @@ export function parseArgs(argv: string[], env: Record<string, string | undefined
 
 function hasCurrentStage(args: Args): boolean {
   const version = args.version
-  if (!version || !existsSync(join(ROOT, "staging", version, "cli.js"))) return false
+  if (!version) return false
+  const cli = join(ROOT, "staging", version, "cli.js")
+  if (!existsSync(cli) || statSync(cli).size === 0) return false
   const manifest = loadStageManifest(ROOT, version)
   if (!manifest) return false
   return stageManifestMatchesArgs(args, manifest)
@@ -58,6 +60,8 @@ function isLegacyLayoutFallback(error: unknown): boolean {
 }
 
 export function stageManifestMatchesArgs(args: Args, manifest: StageManifest): boolean {
+  // A nonempty dispatcher can still point to empty platform entrypoints.
+  if (manifest.platforms?.some((platform) => platform.entrypointBytes === 0)) return false
   if (args.source === "npm") {
     return (manifest.channel ?? "npm") === "npm" && (manifest.platformPackage ?? "") === args.platformPackage
   }

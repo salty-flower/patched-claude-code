@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "source": {
-    "upstreamVersion": "2.1.332",
+    "upstreamVersion": "2.1.337",
     "platform": "linux-x64",
     "bunVersion": "1.4.6",
-    "nativeBinarySha256": "a2df1f41bb00250992926420d0063f89b127cb81abdd284dbefb80c50ff1d026",
+    "nativeBinarySha256": "e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282",
     "captureTool": "tools/debug/capture-bun-ant-cell-segmenter.ts"
   },
   "introspection": {
@@ -47,7 +47,9 @@
       "withThreadWorkingDirectory",
       "isVmContextGlobal",
       "disableCrashReportUpload",
-      "enableCrashReportUpload"
+      "enableCrashReportUpload",
+      "readAheadStartupPages",
+      "typeCheck"
     ],
     "constructorLength": 0,
     "prototypeNames": [

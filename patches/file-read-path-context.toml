@@ -38,7 +38,7 @@ assert_contains = '''arguments[2]?.input?.file_path'''
 
 [[patches]]
 name = "read-result-path-context-2-1-281"
-target_version = "2.1.332"
+target_version = "2.1.337"
 applies_to = ">=2.1.281 <2.2.0"
 
 rationale = """
@@ -6122,3 +6122,201 @@ locator_kind = "ast_transform"
   kind = "static"
   name = "Removes the unsuffixed text summary on linux-x64"
   assert_not_contains = 'children:["Read ",e(n,{bold:!0,children:r})," ",r===1?"line":"lines"]'
+
+[[patches]]
+name = "read-result-path-image-2-1-337"
+lineage = "read-result-path-image"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+rationale = "Append the basename suffix Z declared by the path-context patch before the switch in h(t), the FileRead result renderer in Darwin chunk-4jeesqsp.js and Linux chunk-g1sfyk61.js. Preserve the native image summary. Remove when Read results include their path natively."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L80-L88"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "Read image ("
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Appends the path to the current image summary"
+  assert_contains = '([...["Read image (",r,")"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed image summary"
+  assert_not_contains = 'children:["Read image (",r,")"]'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Excludes the 2.1.332 shared summary"
+  assert_not_contains = '([...["Read image (",i,")"],Z])'
+
+[[patches]]
+name = "read-result-path-pdf-2-1-337"
+lineage = "read-result-path-pdf"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+rationale = "Append the basename suffix Z declared by the path-context patch before the switch in h(t), the FileRead result renderer in Darwin chunk-4jeesqsp.js and Linux chunk-g1sfyk61.js. Preserve the native pdf summary. Remove when Read results include their path natively."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L104-L112"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "Read PDF ("
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Appends the path to the current pdf summary"
+  assert_contains = '([...["Read PDF (",r,")"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed pdf summary"
+  assert_not_contains = 'children:["Read PDF (",r,")"]'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Excludes the 2.1.332 shared summary"
+  assert_not_contains = '([...["Read PDF (",i,")"],Z])'
+
+[[patches]]
+name = "read-result-path-notebook-2-1-337"
+lineage = "read-result-path-notebook"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+rationale = "Append the basename suffix Z declared by the path-context patch before the switch in h(t), the FileRead result renderer in Darwin chunk-4jeesqsp.js and Linux chunk-g1sfyk61.js. Preserve the native notebook summary, including the new cell count pluralization helper. Remove when Read results include their path natively."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L90-L102"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "cell"
+    strings = [ "\"Read \"", "bold:!0", ".length" ]
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Appends the path to the current notebook summary"
+  assert_contains = '([...["Read ",e(o,{bold:!0,children:n.length})," ",O(n.length,"cell")],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed notebook summary"
+  assert_not_contains = 'children:["Read ",e(o,{bold:!0,children:n.length})," ",O(n.length,"cell")]'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Excludes the 2.1.332 darwin-arm64 summary"
+  assert_not_contains = '([...["Read ",e(n,{bold:!0,children:t.length})," cells"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Excludes the 2.1.332 linux-x64 summary"
+  assert_not_contains = '([...["Read ",e(n,{bold:!0,children:r.length})," cells"],Z])'
+
+[[patches]]
+name = "read-result-path-parts-2-1-337"
+lineage = "read-result-path-parts"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+rationale = "Append the basename suffix Z declared by the path-context patch before the switch in h(t), the FileRead result renderer in Darwin chunk-4jeesqsp.js and Linux chunk-g1sfyk61.js. Preserve the native parts summary. Remove when Read results include their path natively."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L104-L116"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "pages"
+    strings = [ "\"Read \"", ".file.originalSize", ".file.count" ]
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Appends the path to the current parts summary"
+  assert_contains = '([...["Read ",e(o,{bold:!0,children:t.file.count})," ",t.file.count===1?"page":"pages"," (",Sn(t.file.originalSize),")"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed parts summary"
+  assert_not_contains = 'children:["Read ",e(o,{bold:!0,children:t.file.count})," ",t.file.count===1?"page":"pages"," (",Sn(t.file.originalSize),")"]'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Excludes the 2.1.332 darwin-arm64 summary"
+  assert_not_contains = '([...["Read ",e(n,{bold:!0,children:o.file.count})," ",o.file.count===1?"page":"pages"," (",pn(o.file.originalSize),")"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Excludes the 2.1.332 linux-x64 summary"
+  assert_not_contains = '([...["Read ",e(n,{bold:!0,children:t.file.count})," ",t.file.count===1?"page":"pages"," (",pn(t.file.originalSize),")"],Z])'
+
+[[patches]]
+name = "read-result-path-text-2-1-337"
+lineage = "read-result-path-text"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+rationale = "Append the basename suffix Z declared by the path-context patch before the switch in h(t), the FileRead result renderer in Darwin chunk-4jeesqsp.js and Linux chunk-g1sfyk61.js. Preserve the native text summary. Remove when Read results include their path natively."
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L118-L127"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ArrayExpression"
+    string_literal = "lines"
+    strings = [ "\"Read \"", "bold:!0", "\"line\"" ]
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "([...%%EXPR%%,Z])"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Appends the path to the current text summary"
+  assert_contains = '([...["Read ",e(o,{bold:!0,children:n})," ",n===1?"line":"lines"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Removes the unsuffixed text summary"
+  assert_not_contains = 'children:["Read ",e(o,{bold:!0,children:n})," ",n===1?"line":"lines"]'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Excludes the 2.1.332 darwin-arm64 summary"
+  assert_not_contains = '([...["Read ",e(n,{bold:!0,children:t})," ",t===1?"line":"lines"],Z])'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Excludes the 2.1.332 linux-x64 summary"
+  assert_not_contains = '([...["Read ",e(n,{bold:!0,children:r})," ",r===1?"line":"lines"],Z])'

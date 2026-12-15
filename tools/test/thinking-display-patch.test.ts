@@ -18,8 +18,8 @@ test("thinking deltas update the stream handler's live thinking callback", () =>
 test("main-screen thinking display uses the same live state as transcript rendering", () => {
   for (const platform of platforms) {
     const h = createThinkingDisplayHandles(platform)
-    const { stream, reader, children } = h.mainStreamExpectation
-    expect(h.mainOwnerSource).toContain(`${reader}(${stream},gD)??fs`)
+    const { stream, reader, children, toolRead } = h.mainStreamExpectation
+    expect(h.mainOwnerSource).toContain(toolRead)
     expect(h.mainOwnerSource).toContain(`__acc_streamingThinking=${reader}(${stream},(state)=>state.streamingThinking)`)
     expect(h.mainOwnerSource).toContain(`children:[${children},__acc_streamingThinking?.thinking?.trim()`)
     expect(h.mainOwnerSource).not.toContain("Fe((V?H:null)?.stream,(state)=>state.streamingThinking)")
@@ -74,7 +74,7 @@ test("completed summaries preserve native narration and render every nonblank bo
     )
     expect(h.boundaryPresent).toBe(true)
     expect(h.boundaryUnchained).toBe(true)
-    expect(h.rendererSource).toContain("let Z=!0;")
+    expect(h.rendererSource).toContain(h.expandedBranch)
 
     for (const text of ["", " \n\t"]) {
       expect(

@@ -2,9 +2,19 @@ import { expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { gte } from "semver"
 import { targetVersion } from "../lib/target"
-import type { WorkflowInteraction, WorkflowSelection } from "../runtime/workflow-history"
-import { inspectWorkflowHistoryGraph, resolveWorkflowRenderedGraph } from "./adapters/workflow-history"
+import {
+  bindWorkflowHistoryOptions,
+  type WorkflowInteraction,
+  type WorkflowSelection,
+} from "../runtime/workflow-history"
+import { PLATFORMS } from "./adapters/core"
+import {
+  inspectWorkflowHistoryGraph,
+  resolveWorkflowRenderedGraph,
+  workflowOptionValidators,
+} from "./adapters/workflow-history"
 import { recordOracleCheck } from "./helpers/oracle-evidence"
 import { hostGraphPlatform, renderRunnableBundle } from "./helpers/render-runnable-bundle"
 import type { ClassifierProbeResult } from "./helpers/workflow-history-classifier-probe"
@@ -26,6 +36,31 @@ function serializedUsers(serialized: string): string[] {
       if (!record(value) || typeof value.user !== "string") throw new Error("Expected native serialized user framing")
       return value.user
     })
+}
+
+if (gte(targetVersion(), "2.1.337")) {
+  for (const platform of PLATFORMS) {
+    test(`${platform} native options keep the selected history window and host digest only`, () => {
+      const validate = workflowOptionValidators(platform, targetVersion())
+      for (const userHistoryTurns of [1, 3]) {
+        const options = bindWorkflowHistoryOptions(
+          { label: "agent", userHistoryTurns, __pccWorkflowHistorySnapshot: "forged", unrelated: true },
+          [{ type: "user", uuid: "at-launch" }],
+        )
+        const native = validate.original(options)
+        expect(native).not.toHaveProperty("userHistoryTurns")
+        expect(native).not.toHaveProperty("__pccWorkflowHistorySnapshot")
+        expect(options.__pccWorkflowHistorySnapshot).toMatch(/^[a-f0-9]{64}$/)
+        const worker = validate.patched(options)
+        expect(worker).toEqual({
+          ...native,
+          userHistoryTurns,
+          __pccWorkflowHistorySnapshot: options.__pccWorkflowHistorySnapshot,
+        })
+        expect(worker).not.toHaveProperty("unrelated")
+      }
+    }, 120_000)
+  }
 }
 
 test(check, async () => {
@@ -170,7 +205,16 @@ test(check, async () => {
     // authoring reference. A malformed return-token boundary throws here;
     // the full-description branch also exercises nested append idempotence.
     expect(result.authoring.reference).toStartWith("# Workflow authoring reference")
-    expect(result.authoring.fullDescription).toContain(result.authoring.reference)
+    if (gte(version, "2.1.337")) {
+      // The exported reference now reports the host cap while inline help
+      // explains the default formula. All other reference text must match.
+      const hostCap = /at (?:[2-9]|1[0-6]) at a time per workflow/
+      const defaultCap = "per workflow at min(16, max(2, available CPUs - 2)) at a time by default"
+      expect(result.authoring.reference).toMatch(hostCap)
+      expect(result.authoring.fullDescription).toContain(result.authoring.reference.replace(hostCap, defaultCap))
+    } else {
+      expect(result.authoring.fullDescription).toContain(result.authoring.reference)
+    }
     expect(result.authoring.skillDescription).toContain("Before writing a script, load the")
     expect(result.authoring.skillDescription).not.toContain("# Workflow authoring reference")
     for (const text of Object.values(result.authoring)) {

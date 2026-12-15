@@ -381,3 +381,113 @@ replacement = 'let J=w("tengu_plum_vx3",!1);return{useHaiku:J,model:process.env.
   kind = "static"
   name = "2.1.332 excludes predecessor insertion"
   assert_not_contains = "H=process.env.CLAUDE_CODE_WEB_SEARCH_MODEL?patchedWebSearchModel(process.env.CLAUDE_CODE_WEB_SEARCH_MODEL):F?uE():y.mainLoopModel()"
+
+[[patches]]
+name = "web-search-model-parser-linux-x64-2-1-337"
+lineage = "web-search-model-parser"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Import the current public model parser for the independent WebSearch model. This 2.1.337 variant targets linux-x64/chunk-2gftnqfx.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/model/model.ts#L438-L481"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{rbt,OB,CNt,HOs,Ys,ue}from"./chunk-2am632e4.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{nn as patchedWebSearchModel}from"./chunk-v1kyay09.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Import the public model parser"
+  assert_contains = 'import{nn as patchedWebSearchModel}from"./chunk-v1kyay09.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 insertion"
+  assert_not_contains = 'import{Jt as patchedWebSearchModel}from"./chunk-6bm6jz2w.js";'
+
+[[patches]]
+name = "web-search-model-parser-darwin-arm64-2-1-337"
+lineage = "web-search-model-parser"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Import the current public model parser for the independent WebSearch model. This 2.1.337 variant targets darwin-arm64/chunk-c6f2pky4.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/model/model.ts#L438-L481"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ImportDeclaration"
+    source = 'import{cbt,PU,FNt,kIs,Ys,ue}from"./chunk-5yjcdzn6.js";'
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'import{nn as patchedWebSearchModel}from"./chunk-zcwbv349.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Import the public model parser"
+  assert_contains = 'import{nn as patchedWebSearchModel}from"./chunk-zcwbv349.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 insertion"
+  assert_not_contains = 'import{Jt as patchedWebSearchModel}from"./chunk-0sar3p2s.js";'
+
+[[patches]]
+name = "web-search-model-select-darwin-arm64-2-1-337"
+lineage = "web-search-model-select"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Choose an explicit WebSearch model in the shared native selector while preserving the Haiku flag and fallback. This 2.1.337 variant targets darwin-arm64/chunk-c6f2pky4.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/WebSearchTool/WebSearchTool.ts#L262-L287"
+locator_kind = "literal"
+locator_pattern = 'let G=S("tengu_plum_vx3",!1);return{useHaiku:G,model:G?nO():I.loopModel()}'
+replacement = 'let G=S("tengu_plum_vx3",!1);return{useHaiku:G,model:process.env.CLAUDE_CODE_WEB_SEARCH_MODEL?patchedWebSearchModel(process.env.CLAUDE_CODE_WEB_SEARCH_MODEL):G?nO():I.loopModel()}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Apply the WebSearch override to the shared selector"
+  assert_contains = 'let G=S("tengu_plum_vx3",!1);return{useHaiku:G,model:process.env.CLAUDE_CODE_WEB_SEARCH_MODEL?patchedWebSearchModel(process.env.CLAUDE_CODE_WEB_SEARCH_MODEL):G?nO():I.loopModel()}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 insertion"
+  assert_not_contains = 'let J=w("tengu_plum_vx3",!1);return{useHaiku:J,model:process.env.CLAUDE_CODE_WEB_SEARCH_MODEL?patchedWebSearchModel(process.env.CLAUDE_CODE_WEB_SEARCH_MODEL):J?bx():C.loopModel()}'
+
+[[patches]]
+name = "web-search-model-select-linux-x64-2-1-337"
+lineage = "web-search-model-select"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Choose an explicit WebSearch model in the shared native selector while preserving the Haiku flag and fallback. This 2.1.337 variant targets linux-x64/chunk-2gftnqfx.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/tools/WebSearchTool/WebSearchTool.ts#L262-L287"
+locator_kind = "literal"
+locator_pattern = 'let q=S("tengu_plum_vx3",!1);return{useHaiku:q,model:q?QP():E.loopModel()}'
+replacement = 'let q=S("tengu_plum_vx3",!1);return{useHaiku:q,model:process.env.CLAUDE_CODE_WEB_SEARCH_MODEL?patchedWebSearchModel(process.env.CLAUDE_CODE_WEB_SEARCH_MODEL):q?QP():E.loopModel()}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Apply the WebSearch override to the shared selector"
+  assert_contains = 'let q=S("tengu_plum_vx3",!1);return{useHaiku:q,model:process.env.CLAUDE_CODE_WEB_SEARCH_MODEL?patchedWebSearchModel(process.env.CLAUDE_CODE_WEB_SEARCH_MODEL):q?QP():E.loopModel()}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 insertion"
+  assert_not_contains = 'let J=w("tengu_plum_vx3",!1);return{useHaiku:J,model:process.env.CLAUDE_CODE_WEB_SEARCH_MODEL?patchedWebSearchModel(process.env.CLAUDE_CODE_WEB_SEARCH_MODEL):J?gx():C.loopModel()}'

@@ -1575,7 +1575,7 @@ assert_not_contains = '''__acc_streamingThinking?.thinking&&!y'''
 
 [[patches]]
 name = "thinking-render-live-complete"
-target_version = "2.1.310"
+target_version = "2.1.337"
 applies_to = ">=2.1.133 <2.2.0"
 
 rationale = """
@@ -12123,3 +12123,630 @@ expected_matches = 1
   kind = "static"
   name = "2.1.332 linux-x64 current rendered neighborhood"
   assert_contains = "else if(sxi(ze)||Ze!==void 0)He(),H.push(ze);else if(Ze!"
+
+[[patches]]
+name = "thinking-render-live-output-2-1-337-darwin"
+lineage = "thinking-render-live-output"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Subscribe to the focused main turn stream with the same reader used for streaming tool uses. Keep hook order stable when the main turn loses focus."
+rationale_ref = "reference/v2.1.88/sources/src/components/Messages.tsx#L714-L718"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Llt"
+    strings = [ "streamingToolUses", "hidePlaceholder" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "Y=Pe((U?E:null)?.stream,fV)??Fl,"
+  value = "Y=Pe((U?E:null)?.stream,fV)??Fl,__acc_streamingThinking=Pe((U?E:null)?.stream,(state)=>state.streamingThinking),"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-live-output uses the current bindings"
+  assert_contains = "Y=Pe((U?E:null)?.stream,fV)??Fl,__acc_streamingThinking=Pe((U?E:null)?.stream,(state)=>state.streamingThinking),"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-live-output excludes the 2.1.332 bindings"
+  assert_not_contains = "X=Le((B?L:null)?.stream,gD)??fs,__acc_streamingThinking=Le((B?L:null)?.stream,(state)=>state.streamingThinking),J=z?L:null,"
+
+[[patches]]
+name = "thinking-render-live-row-cache-allocation-2-1-337-darwin"
+lineage = "thinking-render-live-row-cache-allocation"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Reserve one additional memo slot for the live summary snapshot so the provider moves to slot 93."
+rationale_ref = "reference/v2.1.88/sources/src/components/Messages.tsx#L714-L718"
+locator_kind = "literal"
+locator_pattern = "function Llt(a){let u=A(93),"
+expected_matches = 1
+replacement = "function Llt(a){let u=A(94),"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-live-row-cache-allocation uses the current bindings"
+  assert_contains = "function Llt(a){let u=A(94),"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-live-row-cache-allocation excludes the 2.1.332 bindings"
+  assert_not_contains = "function _9e(m){let h=k(90),"
+
+[[patches]]
+name = "thinking-render-live-row-2-1-337-darwin"
+lineage = "thinking-render-live-row"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Preserve all five native provider children and their memo dependencies. Render a nonblank streamed summary through the current JSX and Text imports, caching the snapshot at slot 92 and the provider at slot 93."
+rationale_ref = "reference/v2.1.88/sources/src/components/Messages.tsx#L714-L718"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Llt"
+    strings = [
+  "streamingToolUses",
+  "hidePlaceholder",
+  "children:[Ir,Ro,rs,Xt,Ge]"
+]
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = "let ([\\w$]+);if\\(([^)]+)\\)\\1=([\\w$]+)\\(([\\w$]+)\\.Provider,\\{value:([\\w$]+),children:\\[([^\\]]+)\\]\\}\\),([^;]+),u\\[92\\]=\\1;else \\1=u\\[92\\];return \\1\\}$"
+  value = 'let $1;if($2||u[92]!==__acc_streamingThinking)$1=$3($4.Provider,{value:$5,children:[$6,__acc_streamingThinking?.thinking?.trim()&&e(o,{dimColor:!0,children:"\u2234 Summary\n"+__acc_streamingThinking.thinking})]}),$7,u[92]=__acc_streamingThinking,u[93]=$1;else $1=u[93];return $1}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-live-row uses the current bindings"
+  assert_contains = '||u[92]!==__acc_streamingThinking)Yt=s(dCn.Provider,{value:At,children:[Ir,Ro,rs,Xt,Ge,__acc_streamingThinking?.thinking?.trim()&&e(o,{dimColor:!0,children:"\u2234 Summary\n"+__acc_streamingThinking.thinking})]}),u[86]=Xt,u[87]=At,u[88]=Ir,u[89]=Ro,u[90]=rs,u[91]=Ge,u[92]=__acc_streamingThinking,u[93]=Yt;else Yt=u[93'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-live-row excludes the 2.1.332 bindings"
+  assert_not_contains = '||h[88]!==__acc_streamingThinking)rt=r(Qen.Provider,{value:vt,children:[fe,je,Be,St,et,__acc_streamingThinking?.thinking?.trim()&&e(n,{dimColor:!0,children:"\u2234 Summary\n"+__acc_streamingThinking.thinking})]}),h[82]=St,h[83]=vt,h[84]=fe,h[85]=je,h[86]=Be,h[87]=et,h[88]=__acc_streamingThinking,h[89]=rt;else rt=h[89'
+
+[[patches]]
+name = "thinking-render-live-delta-2-1-337-darwin"
+lineage = "thinking-render-live-delta"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Append each nonempty thinking delta through the current stream callback and preserve native server-provided and estimated progress metrics."
+rationale_ref = "reference/v2.1.88/sources/src/utils/messages.ts#L2995-L3077"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Jsi"
+    strings = [ "thinking_delta", "onStreamingText", "onApiMetrics" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = 'case"thinking_delta":{let{delta:te}=e.event;if("estimated_tokens"in te&&typeof te.estimated_tokens==="number")h?.({type:"thinking_progress",estimatedTokensDelta:te.estimated_tokens});else if("thinking"in te&&typeof te.thinking==="string"&&te.thinking.length>0)h?.({type:"thinking_progress",estimatedTokensDelta:pxa(te.thinking)});return}'
+  value = 'case"thinking_delta":{let{delta:te}=e.event,thinking=typeof te.thinking==="string"?te.thinking:"";if(thinking)o.onStreamingThinking?.((j)=>({thinking:(j?.thinking??"")+thinking,isStreaming:!0}));if("estimated_tokens"in te&&typeof te.estimated_tokens==="number")h?.({type:"thinking_progress",estimatedTokensDelta:te.estimated_tokens});else if(thinking.length>0)h?.({type:"thinking_progress",estimatedTokensDelta:pxa(thinking)});return}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-live-delta uses the current bindings"
+  assert_contains = 'case"thinking_delta":{let{delta:te}=e.event,thinking=typeof te.thinking==="string"?te.thinking:"";if(thinking)o.onStreamingThinking?.((j)=>({thinking:(j?.thinking??"")+thinking,isStreaming:!0}));if("estimated_tokens"in te&&typeof te.estimated_tokens==="number")h?.({type:"thinking_progress",estimatedTokensDelta:te.estimated_tokens});else if(thinking.length>0)h?.({type:"thinking_progress",estimatedTokensDelta:pxa(thinking)});return}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-live-delta excludes the 2.1.332 bindings"
+  assert_not_contains = 'case"thinking_delta":{let{delta:Q}=e.event,thinking=typeof Q.thinking==="string"?Q.thinking:"";if(thinking)n.onStreamingThinking?.((j)=>({thinking:(j?.thinking??"")+thinking,isStreaming:!0}));if("estimated_tokens"in Q&&typeof Q.estimated_tokens==="number")h?.({type:"thinking_progress",estimatedTokensDelta:Q.estimated_tokens});else if(thinking.length>0)h?.({type:"thinking_progress",estimatedTokensDelta:KLi(thinking)});return}'
+
+[[patches]]
+name = "thinking-clear-live-on-interrupt-2-1-337-darwin-arm64"
+lineage = "thinking-clear-live-on-interrupt"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Clear the live summary after preserving the interrupted thinking as a virtual transcript message."
+rationale_ref = "reference/v2.1.88/sources/src/screens/REPL.tsx#L2106-L2130"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "IfStatement"
+    strings = [ "thinkingStartedAt!==null", "isVirtual:!0", "signature:\"\"" ]
+    parent_node = "BlockStatement"
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = "this.stream.setStreamingThinking(null);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-clear-live-on-interrupt uses the current bindings"
+  assert_contains = "this.stream.setStreamingThinking(null);"
+
+[[patches]]
+name = "thinking-display-interactive-default-2-1-337-darwin-arm64"
+lineage = "thinking-display-interactive-default"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Read the same settings object as the native summary helper. Default interactive requests to summaries unless explicitly disabled, preserving CLI precedence and noninteractive behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/betas.ts#L264-L276"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Pol"
+    strings = [
+  "explicitDisplay",
+  "isNonInteractive",
+  "outputFormat",
+  "verbose"
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = 'if(!o)return mpr()?"summarized":void 0'
+  value = 'if(!o)return vt().showThinkingSummaries===!1?void 0:"summarized"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-display-interactive-default uses the current bindings"
+  assert_contains = 'if(!o)return vt().showThinkingSummaries===!1?void 0:"summarized"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-display-interactive-default excludes the 2.1.332 bindings"
+  assert_not_contains = 'if(!n)return Rt().showThinkingSummaries===!1?void 0:"summarized"'
+
+[[patches]]
+name = "thinking-render-blocks-2-1-337-darwin-arm64"
+lineage = "thinking-render-blocks"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Keep the narration branch intact and pass nonblank thinking to the completed-summary renderer in ordinary chat."
+rationale_ref = "reference/v2.1.88/sources/src/components/Message.tsx#L539-L558"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "SwitchCase"
+    strings = [
+  "case\"thinking\":{if(Nme(a))",
+  "if(!B&&!C){return null}",
+  "param:a,isTranscriptMode:"
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "if(!B&&!C){return null}"
+  value = "if(!a.thinking.trim()){return null}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-blocks uses the current bindings"
+  assert_contains = "if(!a.thinking.trim()){return null}"
+
+[[patches]]
+name = "thinking-render-expanded-2-1-337-darwin-arm64"
+lineage = "thinking-render-expanded"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Suppress blank unwrapped summaries and choose the native expanded Markdown branch independently of transcript mode or verbosity."
+rationale_ref = "reference/v2.1.88/sources/src/components/messages/AssistantThinkingMessage.tsx#L33-L77"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "sn"
+    strings = [
+  "\"aria-label\":",
+  "capProseWidth",
+  "verbose",
+  "=\"thinking:\""
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "if(!W){N=null;break H}let ne=c||h;"
+  value = "if(!W?.trim()){N=null;break H}let ne=!0;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-expanded uses the current bindings"
+  assert_contains = "if(!W?.trim()){N=null;break H}let ne=!0;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-render-expanded excludes the 2.1.332 bindings"
+  assert_not_contains = "if(!O?.trim()){U=null;break G}let Z=!0;"
+
+[[patches]]
+name = "thinking-preserve-summary-boundaries-2-1-337-darwin-arm64"
+lineage = "thinking-preserve-summary-boundaries"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Keep each thinking message outside collapsed tool groups in the separate transcript folding module so each completed summary remains visible."
+rationale_ref = "reference/v2.1.88/sources/src/utils/collapseReadSearch.ts#L918-L944"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Bla"
+    strings = [ "latestThinkingSummary", "transcriptV2" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "eKs(m)||P!==void 0&&txn(P.message)"
+  value = "eKs(m)||P!==void 0"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-preserve-summary-boundaries uses the current bindings"
+  assert_contains = "eKs(m)||P!==void 0"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 thinking-preserve-summary-boundaries excludes the 2.1.332 bindings"
+  assert_not_contains = "JOi(ze)||Ze!==void 0"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 suppresses the native summary folding predicate"
+  assert_not_contains = "eKs(m)||P!==void 0&&txn(P.message)"
+
+[[patches]]
+name = "thinking-clear-live-on-interrupt-2-1-337-linux-x64"
+lineage = "thinking-clear-live-on-interrupt"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Clear the live summary after preserving the interrupted thinking as a virtual transcript message."
+rationale_ref = "reference/v2.1.88/sources/src/screens/REPL.tsx#L2106-L2130"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "IfStatement"
+    strings = [ "thinkingStartedAt!==null", "isVirtual:!0", "signature:\"\"" ]
+    parent_node = "BlockStatement"
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = "this.stream.setStreamingThinking(null);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-clear-live-on-interrupt uses the current bindings"
+  assert_contains = "this.stream.setStreamingThinking(null);"
+
+[[patches]]
+name = "thinking-render-live-output-2-1-337-linux"
+lineage = "thinking-render-live-output"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Subscribe to the focused main turn stream with the same reader used for streaming tool uses. Keep hook order stable when the main turn loses focus."
+rationale_ref = "reference/v2.1.88/sources/src/components/Messages.tsx#L714-L718"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "ylt"
+    strings = [ "streamingToolUses", "hidePlaceholder" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "Y=Me((U?P:null)?.stream,fV)??Fl,"
+  value = "Y=Me((U?P:null)?.stream,fV)??Fl,__acc_streamingThinking=Me((U?P:null)?.stream,(state)=>state.streamingThinking),"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-live-output uses the current bindings"
+  assert_contains = "Y=Me((U?P:null)?.stream,fV)??Fl,__acc_streamingThinking=Me((U?P:null)?.stream,(state)=>state.streamingThinking),"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-live-output excludes the 2.1.332 bindings"
+  assert_not_contains = "X=He((H?B:null)?.stream,gD)??fs,__acc_streamingThinking=He((H?B:null)?.stream,(state)=>state.streamingThinking),J=j?B:null,"
+
+[[patches]]
+name = "thinking-render-live-row-cache-allocation-2-1-337-linux"
+lineage = "thinking-render-live-row-cache-allocation"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Reserve one additional memo slot for the live summary snapshot so the provider moves to slot 93."
+rationale_ref = "reference/v2.1.88/sources/src/components/Messages.tsx#L714-L718"
+locator_kind = "literal"
+locator_pattern = "function ylt(a){let u=E(93),"
+expected_matches = 1
+replacement = "function ylt(a){let u=E(94),"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-live-row-cache-allocation uses the current bindings"
+  assert_contains = "function ylt(a){let u=E(94),"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-live-row-cache-allocation excludes the 2.1.332 bindings"
+  assert_not_contains = "function rYe(m){let h=k(90),"
+
+[[patches]]
+name = "thinking-render-live-row-2-1-337-linux"
+lineage = "thinking-render-live-row"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Preserve all five native provider children and their memo dependencies. Render a nonblank streamed summary through the current JSX and Text imports, caching the snapshot at slot 92 and the provider at slot 93."
+rationale_ref = "reference/v2.1.88/sources/src/components/Messages.tsx#L714-L718"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "ylt"
+    strings = [
+  "streamingToolUses",
+  "hidePlaceholder",
+  "children:[Ir,wo,rs,Xt,Ge]"
+]
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = "let ([\\w$]+);if\\(([^)]+)\\)\\1=([\\w$]+)\\(([\\w$]+)\\.Provider,\\{value:([\\w$]+),children:\\[([^\\]]+)\\]\\}\\),([^;]+),u\\[92\\]=\\1;else \\1=u\\[92\\];return \\1\\}$"
+  value = 'let $1;if($2||u[92]!==__acc_streamingThinking)$1=$3($4.Provider,{value:$5,children:[$6,__acc_streamingThinking?.thinking?.trim()&&e(o,{dimColor:!0,children:"\u2234 Summary\n"+__acc_streamingThinking.thinking})]}),$7,u[92]=__acc_streamingThinking,u[93]=$1;else $1=u[93];return $1}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-live-row uses the current bindings"
+  assert_contains = '||u[92]!==__acc_streamingThinking)Yt=s(Ivn.Provider,{value:Pt,children:[Ir,wo,rs,Xt,Ge,__acc_streamingThinking?.thinking?.trim()&&e(o,{dimColor:!0,children:"\u2234 Summary\n"+__acc_streamingThinking.thinking})]}),u[86]=Xt,u[87]=Pt,u[88]=Ir,u[89]=wo,u[90]=rs,u[91]=Ge,u[92]=__acc_streamingThinking,u[93]=Yt;else Yt=u[93'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-live-row excludes the 2.1.332 bindings"
+  assert_not_contains = '||h[88]!==__acc_streamingThinking)rt=o(Hen.Provider,{value:vt,children:[ge,We,Be,St,et,__acc_streamingThinking?.thinking?.trim()&&e(n,{dimColor:!0,children:"\u2234 Summary\n"+__acc_streamingThinking.thinking})]}),h[82]=St,h[83]=vt,h[84]=ge,h[85]=We,h[86]=Be,h[87]=et,h[88]=__acc_streamingThinking,h[89]=rt;else rt=h[89'
+
+[[patches]]
+name = "thinking-render-live-delta-2-1-337-linux"
+lineage = "thinking-render-live-delta"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Append each nonempty thinking delta through the current stream callback and preserve native server-provided and estimated progress metrics."
+rationale_ref = "reference/v2.1.88/sources/src/utils/messages.ts#L2995-L3077"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Voi"
+    strings = [ "thinking_delta", "onStreamingText", "onApiMetrics" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = 'case"thinking_delta":{let{delta:te}=e.event;if("estimated_tokens"in te&&typeof te.estimated_tokens==="number")h?.({type:"thinking_progress",estimatedTokensDelta:te.estimated_tokens});else if("thinking"in te&&typeof te.thinking==="string"&&te.thinking.length>0)h?.({type:"thinking_progress",estimatedTokensDelta:OCa(te.thinking)});return}'
+  value = 'case"thinking_delta":{let{delta:te}=e.event,thinking=typeof te.thinking==="string"?te.thinking:"";if(thinking)o.onStreamingThinking?.((j)=>({thinking:(j?.thinking??"")+thinking,isStreaming:!0}));if("estimated_tokens"in te&&typeof te.estimated_tokens==="number")h?.({type:"thinking_progress",estimatedTokensDelta:te.estimated_tokens});else if(thinking.length>0)h?.({type:"thinking_progress",estimatedTokensDelta:OCa(thinking)});return}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-live-delta uses the current bindings"
+  assert_contains = 'case"thinking_delta":{let{delta:te}=e.event,thinking=typeof te.thinking==="string"?te.thinking:"";if(thinking)o.onStreamingThinking?.((j)=>({thinking:(j?.thinking??"")+thinking,isStreaming:!0}));if("estimated_tokens"in te&&typeof te.estimated_tokens==="number")h?.({type:"thinking_progress",estimatedTokensDelta:te.estimated_tokens});else if(thinking.length>0)h?.({type:"thinking_progress",estimatedTokensDelta:OCa(thinking)});return}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-live-delta excludes the 2.1.332 bindings"
+  assert_not_contains = 'case"thinking_delta":{let{delta:Q}=e.event,thinking=typeof Q.thinking==="string"?Q.thinking:"";if(thinking)n.onStreamingThinking?.((j)=>({thinking:(j?.thinking??"")+thinking,isStreaming:!0}));if("estimated_tokens"in Q&&typeof Q.estimated_tokens==="number")h?.({type:"thinking_progress",estimatedTokensDelta:Q.estimated_tokens});else if(thinking.length>0)h?.({type:"thinking_progress",estimatedTokensDelta:nLi(thinking)});return}'
+
+[[patches]]
+name = "thinking-display-interactive-default-2-1-337-linux-x64"
+lineage = "thinking-display-interactive-default"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Read the same settings object as the native summary helper. Default interactive requests to summaries unless explicitly disabled, preserving CLI precedence and noninteractive behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/betas.ts#L264-L276"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "ltl"
+    strings = [
+  "explicitDisplay",
+  "isNonInteractive",
+  "outputFormat",
+  "verbose"
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = 'if(!o)return nfr()?"summarized":void 0'
+  value = 'if(!o)return Ct().showThinkingSummaries===!1?void 0:"summarized"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-display-interactive-default uses the current bindings"
+  assert_contains = 'if(!o)return Ct().showThinkingSummaries===!1?void 0:"summarized"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-display-interactive-default excludes the 2.1.332 bindings"
+  assert_not_contains = 'if(!n)return Rt().showThinkingSummaries===!1?void 0:"summarized"'
+
+[[patches]]
+name = "thinking-render-blocks-2-1-337-linux-x64"
+lineage = "thinking-render-blocks"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Keep the narration branch intact and pass nonblank thinking to the completed-summary renderer in ordinary chat."
+rationale_ref = "reference/v2.1.88/sources/src/components/Message.tsx#L539-L558"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "SwitchCase"
+    strings = [
+  "case\"thinking\":{if(Ame(a))",
+  "if(!B&&!k){return null}",
+  "param:a,isTranscriptMode:"
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "if(!B&&!k){return null}"
+  value = "if(!a.thinking.trim()){return null}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-blocks uses the current bindings"
+  assert_contains = "if(!a.thinking.trim()){return null}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-blocks excludes the 2.1.332 bindings"
+  assert_not_contains = "if(!l.thinking.trim()){return null}"
+
+[[patches]]
+name = "thinking-render-expanded-2-1-337-linux-x64"
+lineage = "thinking-render-expanded"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Suppress blank unwrapped summaries and choose the native expanded Markdown branch independently of transcript mode or verbosity."
+rationale_ref = "reference/v2.1.88/sources/src/components/messages/AssistantThinkingMessage.tsx#L33-L77"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "sn"
+    strings = [
+  "\"aria-label\":",
+  "capProseWidth",
+  "verbose",
+  "=\"thinking:\""
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "if(!W){U=null;break H}let ne=c||h;"
+  value = "if(!W?.trim()){U=null;break H}let ne=!0;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-expanded uses the current bindings"
+  assert_contains = "if(!W?.trim()){U=null;break H}let ne=!0;"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-render-expanded excludes the 2.1.332 bindings"
+  assert_not_contains = "if(!B?.trim()){P=null;break G}let Z=!0;"
+
+[[patches]]
+name = "thinking-preserve-summary-boundaries-2-1-337-linux-x64"
+lineage = "thinking-preserve-summary-boundaries"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Keep each thinking message outside collapsed tool groups in the separate transcript folding module so each completed summary remains visible."
+rationale_ref = "reference/v2.1.88/sources/src/utils/collapseReadSearch.ts#L918-L944"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "eaa"
+    strings = [ "latestThinkingSummary", "transcriptV2" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "Cqs(m)||P!==void 0&&Axn(P.message)"
+  value = "Cqs(m)||P!==void 0"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-preserve-summary-boundaries uses the current bindings"
+  assert_contains = "Cqs(m)||P!==void 0"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 thinking-preserve-summary-boundaries excludes the 2.1.332 bindings"
+  assert_not_contains = "sxi(ze)||Ze!==void 0"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 suppresses the native summary folding predicate"
+  assert_not_contains = "Cqs(m)||P!==void 0&&Axn(P.message)"

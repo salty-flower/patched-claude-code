@@ -21,7 +21,7 @@ const FEATURE = "per-model-context-window"
 const PATCH_FILE = "per-model-context-window.toml"
 
 const RESOLVER_PATTERN =
-  /function ([A-Za-z_$][\w$]*)\([A-Za-z_$][\w$]*,[A-Za-z_$][\w$]*(?:,[A-Za-z_$][\w$]*=\{context1mBeta:[^{}]+\})?\)\{let __acc_model_context_key=/
+  /function ([A-Za-z_$][\w$]*)\([A-Za-z_$][\w$]*,[A-Za-z_$][\w$]*(?:,[A-Za-z_$][\w$]*(?:=\{context1mBeta:[^{}]+\})?)?\)\{let __acc_model_context_key=/
 
 export type PerModelContextWindowBindings = {
   ownerFile: Resolved<string>

@@ -62,6 +62,8 @@ export type SubagentModelEffortBindings = {
   permissionEffortResolver: Resolved<string>
   nativeRelativeAdjustment: Resolved<string>
   usageCreditGuard: Resolved<string>
+  restrictionNotice: Resolved<{ factory: string; progress: string } | null>
+  modelUsageGuard: Resolved<string | null>
   teammateSerializer: Resolved<string>
   teammateChoiceExpression: Resolved<string>
   teammateExplicit: Resolved<string>
@@ -129,6 +131,17 @@ function load(platform: Platform): SubagentModelEffortBindings {
     )
   }
   const toolContext = requireCapture(source, FEATURE, platform, "tool context", /effortState:([\w$]+)\.getAppState/)
+  const notice = calculation.match(/onModelRestricted:([\w$]+)\(([\w$]+)\.agentType,([\w$]+)\)/)
+  const usage = calculation.match(/=([\w$]+)\.model;if\(!([\w$]+)\(([\w$]+)\)\)[\w$]+\([\w$]+\);/)
+  if (!policyDeclaration && (notice?.[2] !== definition || usage?.[3] !== definition)) {
+    throw new AdapterResolutionError(
+      "LAYOUT_CHANGED",
+      FEATURE,
+      platform,
+      "model resolution",
+      "expected the direct launcher to use the selected definition for restriction notices and usage tracking",
+    )
+  }
   const pickedEffortModel = calculation.match(/pickedEffortModel:([\w$]+)\(([\w$]+)\)/)
   if (pickedEffortModel && pickedEffortModel[2] !== toolContext) {
     throw new AdapterResolutionError(
@@ -261,6 +274,12 @@ function load(platform: Platform): SubagentModelEffortBindings {
       /\?([\w$]+)\([\w$]+,[\w$]+\.subagentEffort,[\w$]+===/,
     ),
     usageCreditGuard: cap(calculation, "usage-credit guard", /if\(![\w$]+&&([\w$]+)\([\w$]+,[\w$]+\.rootToolSurface/),
+    restrictionNotice: resolved(
+      notice ? { factory: notice[1], progress: notice[3] } : null,
+      file,
+      "model restriction notification",
+    ),
+    modelUsageGuard: resolved(usage?.[2] ?? null, file, "model usage guard"),
     teammateSerializer: resolved(serializer, teammateFile.path, "teammate serializer"),
     teammateChoiceExpression: resolved(choice[0], teammateFile.path, "teammate choice expression"),
     teammateExplicit: resolved(choice[2], teammateFile.path, "teammate explicit effort"),
@@ -334,6 +353,11 @@ export function createAgentLauncherRunner(platform: Platform): {
       [b.modelFactsDetached.value]: false,
       [b.usageCreditGuard.value]: () => false,
     }
+    if (b.restrictionNotice.value) {
+      bindings[b.restrictionNotice.value.factory] = () => undefined
+      bindings[b.restrictionNotice.value.progress] = undefined
+    }
+    if (b.modelUsageGuard.value) bindings[b.modelUsageGuard.value] = () => true
     if (b.definitionPolicyHelper.value) {
       bindings[b.definitionPolicyHelper.value] = (
         definition: AgentDefinition,

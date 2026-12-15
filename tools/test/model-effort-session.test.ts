@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test"
+import { gte } from "semver"
+import { targetVersion } from "../lib/target"
 import {
   createEffortSessionHandles,
   createSuffixRunner,
@@ -7,15 +9,23 @@ import {
   type EffortValue,
 } from "./adapters/model-effort-session"
 
+const supportsModelMixLocks = gte(targetVersion(), "2.1.337")
+
 for (const platform of ["darwin-arm64", "linux-x64"] as const) {
   test(`${platform}: effective suffix reports resolved effort without losing its model-scoped source`, () => {
     let selected: string | undefined = "medium"
+    let locked = false
     const suffix = createSuffixRunner(platform, {
-      session: () => ({ value: selected, source: "this session", slug: "custom-model" }),
+      session: () => ({ value: selected, source: "this session", slug: "custom-model", locked }),
     })
     expect(suffix("custom-model", "high", "low")).toBe(" with medium effort (this session for custom-model)")
     expect(suffix("custom-model", "high", "low", "xhigh")).toBe(" with xhigh effort (this session for custom-model)")
     expect(suffix("custom-model", "high", "low", null)).toBe(" with medium effort (this session for custom-model)")
+    if (supportsModelMixLocks) {
+      locked = true
+      expect(suffix("custom-model", "high", "low", "xhigh")).toBe("")
+      locked = false
+    }
     selected = undefined
     expect(suffix("custom-model")).toBe("")
   }, 120_000)
@@ -39,6 +49,7 @@ for (const platform of ["darwin-arm64", "linux-x64"] as const) {
     const numericModels = new Set<string>()
     const heldModels = new Set<string>()
     const organizationRestrictedModels = new Set<string>()
+    let modelMixLock: EffortValue | undefined
     const normalizeNumeric = (value: EffortValue) => (typeof value === "number" ? "high" : value)
     const normalize = (model: string) =>
       model.trim().toLowerCase() === "sonnet"
@@ -59,9 +70,11 @@ for (const platform of ["darwin-arm64", "linux-x64"] as const) {
       supportsEffort: (model) => !unsupported.has(normalize(model)),
       organizationNormalize: (value) => value,
       isEmptyPerModelTable: (table) => Object.keys(table.byModel).length === 0,
-      lookupTable: (table, slug) => table.byModel[slug] ?? table.default,
+      lookupTable: (table, model) => table.byModel[normalize(model)] ?? table.default,
       carriedEffortDefault: () => carriedEffortValue,
-      withHoldPredicate: (model) => (heldModels.has(normalize(model)) ? "low" : undefined),
+      withHoldPredicate: (model, carried) =>
+        carried ? carried(model) : heldModels.has(normalize(model)) ? "low" : undefined,
+      effortLock: (model) => (organizationRestrictedModels.has(normalize(model)) ? "medium" : modelMixLock),
       numericCapability: (model) => (numericModels.has(normalize(model)) ? { numeric: true } : null),
       hookNormalizer: normalizeNumeric,
       organizationEffort: () => undefined,
@@ -103,6 +116,14 @@ for (const platform of ["darwin-arm64", "linux-x64"] as const) {
     expect(turn("gpt-6-astra", "low")).toBe("medium")
     expect(turn("gpt-6-astra", "low", { hookEffortValue: "high" })).toBe("high")
     organizationRestrictedModels.clear()
+    if (supportsModelMixLocks) {
+      modelMixLock = "xhigh"
+      expect(read("gpt-6-astra", "set", "high")).toMatchObject({ value: "xhigh", source: "locked by model mix" })
+      expect(turn("gpt-6-astra", "low", { agentOverride: "max" })).toBe("xhigh")
+      expect(turn("gpt-6-astra", "low", { hookEffortValue: "high" })).toBe("high")
+      modelMixLock = undefined
+      expect(read("gpt-6-astra").value).toBe("low")
+    }
     const firstSession = owner
     owner = { mainLoopEffortState: () => state }
     expect(read("sonnet").value).toBe("max")
@@ -160,6 +181,11 @@ for (const platform of ["darwin-arm64", "linux-x64"] as const) {
     // explicitly opts out of the hold or clears carried effort with null.
     state.settingsEffortTable = { default: "high", byModel: { "held-model": "xhigh" } }
     heldModels.add("held-model")
+    if (supportsModelMixLocks) {
+      expect(read("held-model", undefined, undefined, undefined, true, undefined, "low", () => undefined).value).toBe(
+        "xhigh",
+      )
+    }
     expect(read("held-model", undefined, undefined, undefined, true, undefined, "low", true)).toMatchObject({
       value: "low",
       source: "session fallback",

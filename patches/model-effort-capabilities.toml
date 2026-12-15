@@ -4257,3 +4257,350 @@ locator_kind = "ast_transform"
   kind = "static"
   name = "2.1.332 excludes predecessor insertion"
   assert_not_contains = 'function*qLt(){if(o0o.__acc_notice!==void 0){const __acc_notice=o0o.__acc_notice;delete o0o.__acc_notice;yield Bs({content:__acc_notice,error:"warning"})}'
+
+[[patches]]
+name = "custom-model-slot-capabilities-2-1-337-darwin-arm64"
+lineage = "custom-model-slot-capabilities"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Apply configured custom-slot effort and capability declarations before the native provider gate. This 2.1.337 variant targets darwin-arm64/chunk-zcwbv349.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/model/modelSupportOverrides.ts#L11-L50"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.model]
+kind = "identifier"
+path = "params.0"
+
+[patches.ast.captures.capability]
+kind = "identifier"
+path = "params.1"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "t0"
+    source_regex = "^function t0\\(e,o\\)\\{if\\(Wm\\(\\)\\)return;for\\(let s of e0\\)"
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'const __acc_norm=(g)=>g.trim().replace(/\[1m\]/gi,"").toLowerCase();for(let __acc_slot=1;__acc_slot<=10;__acc_slot++){const __acc_key="ANTHROPIC_CUSTOM_MODEL_OPTION"+(__acc_slot===1?"":"_"+__acc_slot),__acc_model=process.env[__acc_key];if(!__acc_model?.trim()||__acc_norm(__acc_model)!==__acc_norm(%%CAPTURE:model%%))continue;const __acc_effort=process.env[__acc_key+"_EFFORT_LEVEL"]?.trim().toLowerCase();if(["low","medium","high","xhigh","max"].includes(__acc_effort??"")&&(%%CAPTURE:capability%%==="effort"||%%CAPTURE:capability%%==="max_effort"&&__acc_effort==="max"||%%CAPTURE:capability%%==="xhigh_effort"&&__acc_effort==="xhigh"))return true;const __acc_caps=process.env[__acc_key+"_SUPPORTED_CAPABILITIES"];if(__acc_caps!==undefined)return __acc_caps.toLowerCase().split(",").some((g)=>g.trim()===%%CAPTURE:capability%%)}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 Darwin custom slots use the current capability resolver"
+  assert_contains = 'function t0(e,o){const __acc_norm=(g)=>g.trim().replace(/\[1m\]/gi,"").toLowerCase();for(let __acc_slot=1;__acc_slot<=10;__acc_slot++)'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'function mG(e,n){const __acc_norm=(g)=>g.trim().replace(/\[1m\]/gi,"").toLowerCase();for(let __acc_slot=1;__acc_slot<=10;__acc_slot++)'
+
+[[patches]]
+name = "explicit-capabilities-first-party-2-1-337-darwin-arm64"
+lineage = "explicit-capabilities-first-party"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Respect explicitly configured model capabilities on first-party providers while preserving the native fallback. This 2.1.337 variant targets darwin-arm64/chunk-zcwbv349.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/model/modelSupportOverrides.ts#L11-L50"
+locator_kind = "literal"
+locator_pattern = "if(Wm())return;for(let s of e0)"
+replacement = 'const __acc_fp_norm=(g)=>g.trim().replace(/\[1m\]/gi,"").toLowerCase();for(const {modelEnvVar,capabilitiesEnvVar} of e0){if(modelEnvVar==="ANTHROPIC_CUSTOM_MODEL_OPTION")continue;const __acc_model=process.env[modelEnvVar],__acc_caps=process.env[capabilitiesEnvVar];if(__acc_model?.trim()&&__acc_caps!==void 0&&__acc_fp_norm(__acc_model)===__acc_fp_norm(e))return __acc_caps.toLowerCase().split(",").some((g)=>g.trim()===o)}if(Wm())return;for(let s of e0)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 Darwin explicit capabilities use the current first-party table"
+  assert_contains = 'for(const {modelEnvVar,capabilitiesEnvVar} of e0){if(modelEnvVar==="ANTHROPIC_CUSTOM_MODEL_OPTION")continue;'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'for(const {modelEnvVar,capabilitiesEnvVar} of pG){if(modelEnvVar==="ANTHROPIC_CUSTOM_MODEL_OPTION")continue;'
+
+[[patches]]
+name = "effort-reactive-capability-2-1-337-darwin-arm64"
+lineage = "effort-reactive-capability"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Consult current configured model capabilities where native effort settings are computed. This 2.1.337 variant targets darwin-arm64/chunk-e6tajm8b.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L169"
+locator_kind = "literal"
+locator_pattern = 'if(s==="max"&&!aGe(o))s="high";if(s==="xhigh"&&!jPt(o))s="high";'
+replacement = "/* effort capability is learned from backend refusal */"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 Darwin effort resolver preserves selected high levels"
+  assert_contains = 'function k6n(e,o){let s=e;if(typeof s==="string"&&KA(s))s=QHe(s,o);/* effort capability is learned from backend refusal */return s}'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'function Cwn(e,n){let r=e;if(typeof r==="string"&&oE(r))r=zTe(r,n);/* effort capability is learned from backend refusal */return r}'
+
+[[patches]]
+name = "effort-retry-notice-queue-2-1-337-darwin-arm64"
+lineage = "effort-retry-notice-queue"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Queue a warning only when the native retry proceeds after its organization effort guard. Describe whether the native retry changes only this request or disables effort for the model. This 2.1.337 variant targets darwin-arm64/chunk-872997pb.js. Remove when upstream supplies the same user-visible warning."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L180"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "IfStatement"
+    source = "if(ZHe()?.effort!==void 0)return null;"
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'Zir.__acc_notice="Model "+le.model+" rejected the effort parameter. Retrying without effort; the backend default is unknown. "+(le.leavesEffortSupportAlone?"Other requests to this model keep their effort setting.":"Effort stays disabled for this model in this session.");'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 queues the notice only after the native organization guard"
+  assert_contains = 'if(ZHe()?.effort!==void 0)return null;Zir.__acc_notice="Model "+le.model+" rejected the effort parameter. Retrying without effort; the backend default is unknown. "+(le.leavesEffortSupportAlone?"Other requests to this model keep their effort setting.":"Effort stays disabled for this model in this session.");'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 never queues before the organization effort guard"
+  assert_not_contains = "if(!USe(no))return Jir(no);Zir.__acc_notice="
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'if(_1e()?.effort!==void 0)return null;X7o.__acc_notice="Model "+ie.model+" rejected the effort parameter. Retrying without effort; the backend default is unknown. "+(ie.leavesEffortSupportAlone?"Other requests to this model keep their effort setting.":"Effort stays disabled for this model in this session.");'
+
+[[patches]]
+name = "effort-retry-notice-drain-2-1-337-darwin-arm64"
+lineage = "effort-retry-notice-drain"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Drain the queued effort-retry notice at the native notification boundary. This 2.1.337 variant targets darwin-arm64/chunk-872997pb.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L172-L180"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "QXt"
+    body_statement_count = 1
+    source_regex = "^function\\*QXt\\(\\)\\{if\\(KXt!==void 0\\)"
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'if(Zir.__acc_notice!==void 0){const __acc_notice=Zir.__acc_notice;delete Zir.__acc_notice;yield Pi({content:__acc_notice,error:"warning"})}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 Darwin pending-message generator drains the retry notice"
+  assert_contains = 'function*QXt(){if(Zir.__acc_notice!==void 0){const __acc_notice=Zir.__acc_notice;delete Zir.__acc_notice;yield Pi({content:__acc_notice,error:"warning"})}'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'function*Y5t(){if(X7o.__acc_notice!==void 0){const __acc_notice=X7o.__acc_notice;delete X7o.__acc_notice;yield yi({content:__acc_notice,error:"warning"})}'
+
+[[patches]]
+name = "custom-model-slot-capabilities-2-1-337-linux-x64"
+lineage = "custom-model-slot-capabilities"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Apply configured custom-slot effort and capability declarations before the native provider gate. This 2.1.337 variant targets linux-x64/chunk-v1kyay09.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/model/modelSupportOverrides.ts#L11-L50"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.model]
+kind = "identifier"
+path = "params.0"
+
+[patches.ast.captures.capability]
+kind = "identifier"
+path = "params.1"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "XU"
+    source_regex = "^function XU\\(e,o\\)\\{if\\(Um\\(\\)\\)return;for\\(let s of qU\\)"
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'const __acc_norm=(g)=>g.trim().replace(/\[1m\]/gi,"").toLowerCase();for(let __acc_slot=1;__acc_slot<=10;__acc_slot++){const __acc_key="ANTHROPIC_CUSTOM_MODEL_OPTION"+(__acc_slot===1?"":"_"+__acc_slot),__acc_model=process.env[__acc_key];if(!__acc_model?.trim()||__acc_norm(__acc_model)!==__acc_norm(%%CAPTURE:model%%))continue;const __acc_effort=process.env[__acc_key+"_EFFORT_LEVEL"]?.trim().toLowerCase();if(["low","medium","high","xhigh","max"].includes(__acc_effort??"")&&(%%CAPTURE:capability%%==="effort"||%%CAPTURE:capability%%==="max_effort"&&__acc_effort==="max"||%%CAPTURE:capability%%==="xhigh_effort"&&__acc_effort==="xhigh"))return true;const __acc_caps=process.env[__acc_key+"_SUPPORTED_CAPABILITIES"];if(__acc_caps!==undefined)return __acc_caps.toLowerCase().split(",").some((g)=>g.trim()===%%CAPTURE:capability%%)}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 Linux custom slots use the current capability resolver"
+  assert_contains = 'function XU(e,o){const __acc_norm=(g)=>g.trim().replace(/\[1m\]/gi,"").toLowerCase();for(let __acc_slot=1;__acc_slot<=10;__acc_slot++)'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'function mG(e,n){const __acc_norm=(g)=>g.trim().replace(/\[1m\]/gi,"").toLowerCase();for(let __acc_slot=1;__acc_slot<=10;__acc_slot++)'
+
+[[patches]]
+name = "explicit-capabilities-first-party-2-1-337-linux-x64"
+lineage = "explicit-capabilities-first-party"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Respect explicitly configured model capabilities on first-party providers while preserving the native fallback. This 2.1.337 variant targets linux-x64/chunk-v1kyay09.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/model/modelSupportOverrides.ts#L11-L50"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.model]
+kind = "identifier"
+path = "params.0"
+
+[patches.ast.captures.capability]
+kind = "identifier"
+path = "params.1"
+
+[patches.ast.captures.table]
+kind = "identifier"
+path = "body.body.1.right"
+
+[patches.ast.captures.gate]
+kind = "identifier"
+path = "body.body.0.test.callee"
+
+[patches.ast.captures.row]
+kind = "identifier"
+path = "body.body.1.left.declarations.0.id"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "XU"
+    strings = [ "if(Um())return;for(let s of qU)" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "if(Um())return;for(let s of qU)"
+  value = 'const __acc_fp_norm=(g)=>g.trim().replace(/\[1m\]/gi,"").toLowerCase();for(const {modelEnvVar,capabilitiesEnvVar} of %%CAPTURE:table%%){if(modelEnvVar==="ANTHROPIC_CUSTOM_MODEL_OPTION")continue;const __acc_model=process.env[modelEnvVar],__acc_caps=process.env[capabilitiesEnvVar];if(__acc_model?.trim()&&__acc_caps!==void 0&&__acc_fp_norm(__acc_model)===__acc_fp_norm(%%CAPTURE:model%%))return __acc_caps.toLowerCase().split(",").some((g)=>g.trim()===%%CAPTURE:capability%%)}if(%%CAPTURE:gate%%())return;for(let %%CAPTURE:row%% of %%CAPTURE:table%%)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 Linux explicit capabilities use the current first-party table"
+  assert_contains = 'for(const {modelEnvVar,capabilitiesEnvVar} of qU){if(modelEnvVar==="ANTHROPIC_CUSTOM_MODEL_OPTION")continue;'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'for(const {modelEnvVar,capabilitiesEnvVar} of pG){if(modelEnvVar==="ANTHROPIC_CUSTOM_MODEL_OPTION")continue;'
+
+[[patches]]
+name = "effort-reactive-capability-2-1-337-linux-x64"
+lineage = "effort-reactive-capability"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Consult current configured model capabilities where native effort settings are computed. This 2.1.337 variant targets linux-x64/chunk-2dje7dvs.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L169"
+locator_kind = "literal"
+locator_pattern = 'if(s==="max"&&!WGe(o))s="high";if(s==="xhigh"&&!iMt(o))s="high";'
+replacement = "/* effort capability is learned from backend refusal */"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 Linux effort resolver preserves selected high levels"
+  assert_contains = 'function yzn(e,o){let s=e;if(typeof s==="string"&&KE(s))s=Lxe(s,o);/* effort capability is learned from backend refusal */return s}'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'function ZSn(e,n){let o=e;if(typeof o==="string"&&nE(o))o=OTe(o,n);/* effort capability is learned from backend refusal */return o}'
+
+[[patches]]
+name = "effort-retry-notice-queue-2-1-337-linux-x64"
+lineage = "effort-retry-notice-queue"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Queue a warning only when the native retry proceeds after its organization effort guard. Describe whether the native retry changes only this request or disables effort for the model. This 2.1.337 variant targets linux-x64/chunk-e7v5b1rc.js. Remove when upstream supplies the same user-visible warning."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L180"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "IfStatement"
+    source = "if(Hxe()?.effort!==void 0)return null;"
+
+  [patches.transform]
+  op = "insert_after_node"
+  code = 'aar.__acc_notice="Model "+le.model+" rejected the effort parameter. Retrying without effort; the backend default is unknown. "+(le.leavesEffortSupportAlone?"Other requests to this model keep their effort setting.":"Effort stays disabled for this model in this session.");'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 queues the notice only after the native organization guard"
+  assert_contains = 'if(Hxe()?.effort!==void 0)return null;aar.__acc_notice="Model "+le.model+" rejected the effort parameter. Retrying without effort; the backend default is unknown. "+(le.leavesEffortSupportAlone?"Other requests to this model keep their effort setting.":"Effort stays disabled for this model in this session.");'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 never queues before the organization effort guard"
+  assert_not_contains = "if(!$Se(no))return iar(no);aar.__acc_notice="
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'if(iBe()?.effort!==void 0)return null;Otr.__acc_notice="Model "+ie.model+" rejected the effort parameter. Retrying without effort; the backend default is unknown. "+(ie.leavesEffortSupportAlone?"Other requests to this model keep their effort setting.":"Effort stays disabled for this model in this session.");'
+
+[[patches]]
+name = "effort-retry-notice-drain-2-1-337-linux-x64"
+lineage = "effort-retry-notice-drain"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Drain the queued effort-retry notice at the native notification boundary. This 2.1.337 variant targets linux-x64/chunk-e7v5b1rc.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L172-L180"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "ZXt"
+    body_statement_count = 1
+    source_regex = "^function\\*ZXt\\(\\)\\{if\\(YXt!==void 0\\)"
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'if(aar.__acc_notice!==void 0){const __acc_notice=aar.__acc_notice;delete aar.__acc_notice;yield Oi({content:__acc_notice,error:"warning"})}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 Linux pending-message generator drains the retry notice"
+  assert_contains = 'function*ZXt(){if(aar.__acc_notice!==void 0){const __acc_notice=aar.__acc_notice;delete aar.__acc_notice;yield Oi({content:__acc_notice,error:"warning"})}'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'function*l3t(){if(Otr.__acc_notice!==void 0){const __acc_notice=Otr.__acc_notice;delete Otr.__acc_notice;yield _i({content:__acc_notice,error:"warning"})}'

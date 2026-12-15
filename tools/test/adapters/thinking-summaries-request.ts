@@ -35,34 +35,6 @@ export type ThinkingDisplayInput = {
 }
 export type ThinkingDisplayResolver = (input: ThinkingDisplayInput) => ThinkingDisplay | undefined
 
-type OwnerSymbols = {
-  resolver: string
-  settings: string
-  summarySetting: string
-  noninteractive: string
-  capability: string
-  displayGate: string
-}
-
-const OWNERS: Record<Platform, OwnerSymbols> = {
-  "darwin-arm64": {
-    resolver: "rda",
-    settings: "Rt",
-    summarySetting: "f1o",
-    noninteractive: "R2s",
-    capability: "Scn",
-    displayGate: "Scn",
-  },
-  "linux-x64": {
-    resolver: "maa",
-    settings: "Rt",
-    summarySetting: "yUr",
-    noninteractive: "sWs",
-    capability: "Vdn",
-    displayGate: "Vdn",
-  },
-}
-
 export type ThinkingSummariesRequestBindings = {
   ownerFile: Resolved<string>
   callerFile: Resolved<string>
@@ -109,13 +81,18 @@ export type ThinkingSummariesRequestBindings = {
 
 function load(platform: Platform): ThinkingSummariesRequestBindings {
   const version = adapterTargetVersion()
-  const owner = OWNERS[platform]
   const ctx = patchFeatureGraph(ROOT, version, platform, PATCH_FILE)
   const patch = requireActivePatch(ctx.entries, version, FEATURE, platform, PATCH_PREFIX)
   const ownerEntry = anchoredOwnerFile(ctx, patch)
   const fns = extractPatchedFunction(ctx, patch)
 
-  requireSymbol(owner.settings, ownerEntry.original, FEATURE, platform, "settings reader")
+  const [resolver, summarySetting, noninteractive] = requireMatchGroups(
+    fns.original,
+    FEATURE,
+    platform,
+    "display resolver helpers",
+    /^function ([\w$]+)\(\{explicitDisplay:[^}]+\}\)\{if\([\w$]+\)return [\w$]+;if\(![\w$]+\)return ([\w$]+)\(\)\?"summarized":void 0;if\(([\w$]+)\(\{isNonInteractive:/,
+  )
   const ownerNodes = parseModuleNodes(
     ownerEntry.original,
     FEATURE,
@@ -126,7 +103,7 @@ function load(platform: Platform): ThinkingSummariesRequestBindings {
   const resolverDecl = requireFunctionDeclaration(
     ownerEntry.original,
     ownerNodes,
-    owner.resolver,
+    resolver,
     FEATURE,
     platform,
     "resolver",
@@ -137,21 +114,29 @@ function load(platform: Platform): ThinkingSummariesRequestBindings {
       FEATURE,
       platform,
       "resolver declaration",
-      `patchedFunction original does not match function ${owner.resolver}`,
+      `patchedFunction original does not match function ${resolver}`,
     )
   }
   const settingFunction = requireFunctionDeclaration(
     ownerEntry.original,
     ownerNodes,
-    owner.summarySetting,
+    summarySetting,
     FEATURE,
     platform,
     "summary setting helper",
   )
+  const [settings] = requireMatchGroups(
+    settingFunction,
+    FEATURE,
+    platform,
+    "settings reader",
+    /return ([\w$]+)\(\)\.showThinkingSummaries/,
+  )
+  requireSymbol(settings, ownerEntry.original, FEATURE, platform, "settings reader")
   const noninteractiveFunction = requireFunctionDeclaration(
     ownerEntry.original,
     ownerNodes,
-    owner.noninteractive,
+    noninteractive,
     FEATURE,
     platform,
     "noninteractive predicate",
@@ -159,7 +144,7 @@ function load(platform: Platform): ThinkingSummariesRequestBindings {
 
   const callerEntry = requireAnchorFile(
     ctx.bundle.files,
-    ["thinkingDisplay", `${owner.resolver}({explicitDisplay:`],
+    ["thinkingDisplay", `${resolver}({explicitDisplay:`],
     FEATURE,
     platform,
     "thinking caller",
@@ -169,7 +154,7 @@ function load(platform: Platform): ThinkingSummariesRequestBindings {
     callerEntry.text,
     callerNodes,
     "IfStatement",
-    (text) => /^if\([\w$]+\.type!=="disabled"\)/.test(text) && text.includes(`${owner.resolver}({explicitDisplay:`),
+    (text) => /^if\([\w$]+\.type!=="disabled"\)/.test(text) && text.includes(`${resolver}({explicitDisplay:`),
     FEATURE,
     platform,
     "disabled-thinking caller guard",
@@ -211,27 +196,11 @@ function load(platform: Platform): ThinkingSummariesRequestBindings {
     "request builder",
     "thinking-request-builder.js",
   )
-  const displayGateSource = requireFunctionDeclaration(
-    requestEntry.text,
-    requestNodes,
-    owner.displayGate,
-    FEATURE,
-    platform,
-    "display gate",
-  )
-  const [gateBlocked, gateSupports, gateDirect, gateAlternate] = requireMatchGroups(
-    displayGateSource,
-    FEATURE,
-    platform,
-    "display gate predicates",
-    /return!([\w$]+)\(\)&&([\w$]+)\(e\)&&\(([\w$]+)\(\)\|\|([\w$]+)\(e\)\)/,
-  )
   const eligibilitySource = requireUniqueAstNode(
     requestEntry.text,
     requestNodes,
     "VariableDeclarator",
-    (text) =>
-      /^[\w$]+=[\w$]+&&/.test(text) && text.includes(`&&${owner.displayGate}(`) && text.includes('==="withoutUpdates"'),
+    (text) => /^[\w$]+=[\w$]+&&/.test(text) && text.includes('==="withoutUpdates"'),
     FEATURE,
     platform,
     "display eligibility",
@@ -251,6 +220,21 @@ function load(platform: Platform): ThinkingSummariesRequestBindings {
     platform,
     "display eligibility bindings",
     /^([\w$]+)=([\w$]+)&&([\w$]+)\(([\w$]+)\)&&!([\w$]+)\(([\w$]+),([\w$]+)\)&&\(([\w$]+)==="idle"\|\|\8==="withoutUpdates"\)$/,
+  )
+  const displayGateSource = requireFunctionDeclaration(
+    requestEntry.text,
+    requestNodes,
+    gateBinding,
+    FEATURE,
+    platform,
+    "display gate",
+  )
+  const [gateBlocked, gateSupports, gateDirect, gateAlternate] = requireMatchGroups(
+    displayGateSource,
+    FEATURE,
+    platform,
+    "display gate predicates",
+    /return!([\w$]+)\(\)&&([\w$]+)\(e\)&&\(([\w$]+)\(\)\|\|([\w$]+)\(e\)\)/,
   )
   const displaySource = requireUniqueAstNode(
     requestEntry.text,
@@ -301,11 +285,11 @@ function load(platform: Platform): ThinkingSummariesRequestBindings {
     ownerFile: resolved(ownerEntry.file, ownerEntry.file, "owner file"),
     callerFile: resolved(callerEntry.path, callerEntry.path, "caller file"),
     requestFile: resolved(requestEntry.path, requestEntry.path, "request builder file"),
-    resolver: resolved(owner.resolver, ownerEntry.file, "resolver"),
-    settings: resolved(owner.settings, ownerEntry.file, "settings"),
-    summarySetting: resolved(owner.summarySetting, ownerEntry.file, "summary setting"),
-    noninteractive: resolved(owner.noninteractive, ownerEntry.file, "noninteractive"),
-    displayGate: resolved(owner.displayGate, requestEntry.path, "display gate"),
+    resolver: resolved(resolver, ownerEntry.file, "resolver"),
+    settings: resolved(settings, ownerEntry.file, "settings"),
+    summarySetting: resolved(summarySetting, ownerEntry.file, "summary setting"),
+    noninteractive: resolved(noninteractive, ownerEntry.file, "noninteractive"),
+    displayGate: resolved(gateBinding, requestEntry.path, "display gate"),
     resolverOriginal: resolved(fns.original, ownerEntry.file, "original resolver"),
     resolverPatched: resolved(fns.patched, ownerEntry.file, "patched resolver"),
     settingFunction: resolved(settingFunction, ownerEntry.file, "setting helper source"),

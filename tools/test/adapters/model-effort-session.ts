@@ -8,6 +8,7 @@
 // The test still supplies the dependency behavior — a fake session store, a fake
 // capability check. Only the naming and function instantiation are the adapter's job.
 
+import { gte } from "semver"
 import {
   type Adapter,
   adapterTargetVersion,
@@ -39,7 +40,7 @@ export type EffortSessionResolver = (
   honorLaunchPin?: boolean,
   agentOverride?: EffortValue,
   carriedEffort?: EffortValue | null,
-  withHold?: boolean,
+  withHold?: boolean | ((model: string) => EffortValue | undefined),
 ) => EffortResult
 export type EffortTurnResolver = (
   model: string,
@@ -67,15 +68,21 @@ const RESOLVER_ROLES = [
   ["capability", /if\(!([\w$]+)\(modelName\)\)\{chosen=/],
   ["organization normalization", /const normalized=([\w$]+)\(chosen,modelName\)/],
   ["per-model table predicate", /if\(([\w$]+)\(table\)&&!hasCarried\)nativeTable=table\.default/],
-  ["table lookup", /nativeTable=([\w$]+)\(table,slug\)/],
+  ["table lookup", /nativeTable=([\w$]+)\(table,(?:slug|modelName)\)/],
   ["carried effort default", /carriedEffort===void 0\?([\w$]+)\(\):carriedEffort!==null/],
   ["wrapper carried default", /carriedEffort:[\w$]+=([\w$]+)\((?:[\w$]+\()?e\)/],
-  ["with-hold predicate", /&&([\w$]+)\(modelName\)!==void 0\)nativeTable=void 0/],
+  [
+    "with-hold predicate",
+    /&&([\w$]+)\(modelName(?:,typeof withHold==="function"\?withHold:void 0)?\)!==void 0\)nativeTable=void 0/,
+  ],
   ["numeric capability", /let __acc_numeric=([\w$]+)\(e\)!==null/],
   ["hook normalizer", /\?([\w$]+)\([\w$]+\):[\w$]+;return/],
   ["native model normalization", /e=([\w$]+)\(e\);let __acc_numeric/],
   ["organization effort", /const configured=([\w$]+)\(\)\?\.effort/],
-  ["organization restriction", /else if\(([\w$]+)\(modelName\)\)\{chosen=[\w$]+\("medium"/],
+  [
+    "organization restriction",
+    /(?:else if\(|source=)([\w$]+)\(modelName\)(?:\)\{chosen=[\w$]+\("medium"|\?"limited by organization")/,
+  ],
 ] as const
 
 export type ResolverRole = (typeof RESOLVER_ROLES)[number][0]
@@ -88,6 +95,7 @@ export type ModelEffortSessionBindings = {
   normalize: Resolved<string>
   resolverSource: Resolved<string>
   resolver: Resolved<string>
+  effortLock: Resolved<string | null>
 } & Record<ResolverRole, Resolved<string>>
 
 function load(platform: Platform): ModelEffortSessionBindings {
@@ -113,6 +121,13 @@ function load(platform: Platform): ModelEffortSessionBindings {
   }
 
   return {
+    effortLock: resolved(
+      gte(version, "2.1.337")
+        ? requireCapture(resolverPatched, FEATURE, platform, "effort lock", /,locked=([\w$]+)\(modelName\)/)
+        : null,
+      resolverPatch.name,
+      "effort lock",
+    ),
     suffixSource: resolved(suffixPatched, suffixPatch.name, "suffix source"),
     name: capSuffix("suffix name", /^function ([\w$]+)\(/),
     suffixResolver: capSuffix("suffix resolver", /const actual=([\w$]+)\.session\(/),
@@ -129,7 +144,7 @@ export type SuffixRunner = (model: string, fallback?: string, turn?: string, res
 export function createSuffixRunner(
   platform: Platform,
   deps: {
-    session: (model: string) => { value: string | undefined; source: string; slug: string }
+    session: (model: string) => { value: string | undefined; source: string; slug: string; locked?: boolean }
     label?: (value: string) => string
     normalize?: (value: string) => string
   },
@@ -159,7 +174,8 @@ export type EffortSessionDeps = {
   isEmptyPerModelTable: (table: EffortTable) => boolean
   lookupTable: (table: EffortTable, slug: string) => string | undefined
   carriedEffortDefault: () => EffortValue | null | undefined
-  withHoldPredicate: (model: string) => string | undefined
+  withHoldPredicate: (model: string, carried?: (model: string) => EffortValue | undefined) => EffortValue | undefined
+  effortLock: (model: string) => EffortValue | undefined
   numericCapability: (model: string) => { numeric: true } | null
   hookNormalizer: (value: EffortValue) => EffortValue
   organizationEffort: () => { effort?: EffortValue } | undefined
@@ -192,6 +208,7 @@ export function createEffortSessionHandles(
     process: { env: deps.environment },
   }
   const resolverName = b.resolver.value
+  if (b.effortLock.value) bindings[b.effortLock.value] = deps.effortLock
   return new Function(
     ...Object.keys(bindings),
     `${b.resolverSource.value}return {read:${resolverName},turn:${resolverName.split(".")[0]}};`,

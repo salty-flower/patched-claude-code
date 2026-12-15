@@ -14,74 +14,14 @@ import {
   ROOT,
   requireActivePatch,
   requireAnchorFile,
+  requireMatchGroups,
   requireSymbol,
   resolved,
 } from "./core"
-import { anchoredOwnerFile, patchedFileText, patchFeatureGraph } from "./graph-cache"
+import { anchoredOwnerFile, extractPatchedFunction, patchedFileText, patchFeatureGraph } from "./graph-cache"
 
 const FEATURE = "thinking-display"
 const PATCH_FILE = "thinking-display.toml"
-
-type PlatformDisplaySymbols = {
-  mainSignature: string
-  reader: string
-  focus: string
-  turn: string
-  children: string
-  unwrap: string
-  markdown: string
-  glyph: string
-  gate: string
-  boundary: string
-  narration: string
-  rendererName: string
-  continuation: string
-  componentParam: string
-  thinkingParam: string
-  extraHook: string
-}
-
-const SYMBOLS: Record<Platform, PlatformDisplaySymbols> = {
-  "darwin-arm64": {
-    mainSignature: "function _9e(m)",
-    reader: "Le",
-    focus: "B",
-    turn: "L",
-    children: "fe,je,Be,St,et",
-    unwrap: "Cy",
-    markdown: "jc",
-    glyph: "$Zn",
-    gate: "if(!N&&!b){return null}",
-    boundary: "JOi(ze)||Ze!==void 0",
-    narration: "zd",
-    rendererName: "Ar",
-    continuation: "Jn",
-    componentParam: "d",
-    thinkingParam: "a",
-    extraHook: "Li",
-  },
-  "linux-x64": {
-    mainSignature: "function rYe(m)",
-    reader: "He",
-    focus: "H",
-    turn: "B",
-    children: "ge,We,Be,St,et",
-    unwrap: "vy",
-    markdown: "Uc",
-    glyph: "QQn",
-    gate: "if(!N&&!b){return null}",
-    boundary: "sxi(ze)||Ze!==void 0",
-    narration: "zd",
-    rendererName: "Ir",
-    continuation: "Jn",
-    componentParam: "d",
-    thinkingParam: "l",
-    extraHook: "Hi",
-  },
-}
-
-const LIVE_THINKING_MARKER =
-  '__acc_streamingThinking?.thinking?.trim()&&e(n,{dimColor:!0,children:"\\u2234 Summary\\n"+__acc_streamingThinking.thinking})'
 
 function functionUntilNextDeclaration(body: string, signature: string, platform: Platform, role: string): string {
   const start = body.indexOf(signature)
@@ -148,6 +88,9 @@ export type ThinkingDisplayBindings = {
   completedSection: Resolved<string>
   rendererSource: Resolved<string>
   rendererName: Resolved<string>
+  rendererMemo: Resolved<string>
+  textComponent: Resolved<string>
+  expandedBranch: Resolved<string>
   unwrap: Resolved<string>
   continuation: Resolved<string>
   markdown: Resolved<string>
@@ -157,7 +100,7 @@ export type ThinkingDisplayBindings = {
   gate: Resolved<string>
   boundaryPresent: Resolved<boolean>
   boundaryUnchained: Resolved<boolean>
-  mainStreamExpectation: Resolved<{ stream: string; reader: string; children: string }>
+  mainStreamExpectation: Resolved<{ stream: string; reader: string; children: string; toolRead: string }>
 }
 
 const cache = new Map<string, ThinkingDisplayBindings>()
@@ -169,7 +112,6 @@ function load(platform: Platform): ThinkingDisplayBindings {
   if (hit) return hit
 
   const ctx = patchFeatureGraph(ROOT, version, platform, PATCH_FILE)
-  const sym = SYMBOLS[platform]
 
   const allocPatch = requireActivePatch(
     ctx.entries,
@@ -225,13 +167,42 @@ function load(platform: Platform): ThinkingDisplayBindings {
   }
 
   const liveRowOwner = anchoredOwnerFile(ctx, allocPatch)
+
+  const groups = (source: string, role: string, pattern: RegExp) =>
+    requireMatchGroups(source, FEATURE, platform, role, pattern)
+  // Read the expected subscription from native tool-use state, independently of the inserted thinking hook.
+  const [signature] = groups(allocPatch.locator_pattern ?? "", "live owner", /^(function [\w$]+\([\w$]+\))/)
+  const nativeLive = functionUntilNextDeclaration(liveRowOwner.original, signature, platform, "native live pane")
+  const [toolRead, reader, stream, selector] = groups(
+    nativeLive,
+    "native stream reader",
+    /(([\w$]+)\((\([\w$]+\?[\w$]+:null\)\?\.stream),([\w$]+)\)\?\?[\w$]+)/,
+  )
+  const [selectorSource] = groups(
+    liveRowOwner.original,
+    "streaming tool uses",
+    /(function [\w$]+\(([\w$]+)\)\{return \2\.streamingToolUses\})/,
+  )
+  if (!selectorSource.startsWith(`function ${selector}(`))
+    throw new AdapterResolutionError(
+      "SYMBOL_MISSING",
+      FEATURE,
+      platform,
+      "streaming tool uses",
+      "selector does not return streamingToolUses",
+    )
+  const [children] = groups(
+    nativeLive,
+    "native provider children",
+    /\.Provider,\{value:[\w$]+,children:\[([\w$,]+)\]\}\),[^;]+;else [\w$]+=[\w$]+\[\d+\];return [\w$]+\}$/,
+  )
   const mainOwnerSource = functionUntilNextDeclaration(
     liveRowOwner.patched,
-    sym.mainSignature,
+    signature,
     platform,
     "main-screen thinking",
   )
-  const markerIndex = liveRowOwner.patched.indexOf("__acc_streamingThinking?.thinking?.trim()&&e(n,")
+  const markerIndex = liveRowOwner.patched.indexOf("__acc_streamingThinking?.thinking?.trim()&&e(")
   if (markerIndex < 0) {
     throw new AdapterResolutionError("LAYOUT_CHANGED", FEATURE, platform, "live thinking marker", "marker missing")
   }
@@ -241,7 +212,12 @@ function load(platform: Platform): ThinkingDisplayBindings {
     throw new AdapterResolutionError("LAYOUT_CHANGED", FEATURE, platform, "live thinking wrapper", "bounds missing")
   }
   const liveWrapperSource = liveRowOwner.patched.slice(wrapperStart, wrapperEnd)
-  if (!liveWrapperSource.includes(LIVE_THINKING_MARKER)) {
+  const [textComponent] = groups(liveRowOwner.original, "native dim text", /e\(([\w$]+),\{dimColor:!0,children:/)
+  const marker =
+    "__acc_streamingThinking?.thinking?.trim()&&e(" +
+    textComponent +
+    ',{dimColor:!0,children:"\\u2234 Summary\\n"+__acc_streamingThinking.thinking})'
+  if (!liveWrapperSource.includes(marker)) {
     throw new AdapterResolutionError(
       "LAYOUT_CHANGED",
       FEATURE,
@@ -302,25 +278,59 @@ function load(platform: Platform): ThinkingDisplayBindings {
     "completed thinking switch",
   )
   const completedText = patchedFileText(ctx, completedAnchor.path)
-  const boundaryAnchor = requireAnchorFile(ctx.bundle.files, [sym.boundary], FEATURE, platform, "thinking boundary")
+  const active = (prefix: string) => requireActivePatch(ctx.entries, version, FEATURE, platform, prefix)
+  const boundaryPatch = active("thinking-preserve-summary-boundaries-")
+  const boundaryTransform = boundaryPatch.transform
+  if (boundaryTransform?.op !== "replace_substring")
+    throw new AdapterResolutionError(
+      "LAYOUT_CHANGED",
+      FEATURE,
+      platform,
+      "summary boundary",
+      "expected a fold predicate",
+    )
+  const [boundary] = groups(boundaryTransform.find, "native boundary", /^([\w$]+\([\w$]+\)\|\|[\w$]+!==void 0)&&/)
+  const nativeCase = anchoredOwnerFile(ctx, active("thinking-render-blocks-")).original
+  const [thinkingParam, narration, gate] = groups(
+    nativeCase,
+    "native thinking case",
+    /case"thinking":\{if\([\w$]+\(([\w$]+)\)\)\{[^{}]*?=e\(([\w$]+),\{param:\1,model:[^;]+;[^{}]+\}(if\(![\w$]+&&![\w$]+\)\{return null\})/,
+  )
+  const nativeRenderer = extractPatchedFunction(ctx, rendererPatch).original
+  const [rendererName, componentParam, rendererMemo] = groups(
+    nativeRenderer,
+    "renderer",
+    /^function ([\w$]+)\(([\w$]+)\)\{let [\w$]+=([\w$]+)\(/,
+  )
+  const [continuation, unwrap] = groups(
+    nativeRenderer,
+    "summary unwrap",
+    /\{[\w$]+=([\w$]+);[\w$]+:\{let [\w$]+=([\w$]+)\(/,
+  )
+  const [expanded, extraHook, glyph, markdown] = groups(
+    nativeRenderer,
+    "expanded markdown branch",
+    /let ([\w$]+)=[\w$]+\|\|[\w$]+;[\w$]+=([\w$]+);[\w$]+=[\w$]+;[\w$]+=([\w$]+);[\w$]+=!0;[\w$]+="thinking:";[^?]+?=\1\?e\(([\w$]+),\{dimColor:!0,capProseWidth:!0/,
+  )
+  const boundaryAnchor = requireAnchorFile(ctx.bundle.files, [boundary], FEATURE, platform, "thinking boundary")
   const boundaryText = patchedFileText(ctx, boundaryAnchor.path)
 
   const check = (value: string, text: string, role: string) => requireSymbol(value, text, FEATURE, platform, role)
-  check(sym.unwrap, rendererOwner.patched, "thinking unwrap")
-  check(sym.markdown, rendererOwner.patched, "thinking markdown")
-  check(sym.glyph, rendererOwner.patched, "thinking glyph")
-  check(sym.continuation, rendererOwner.patched, "thinking continuation")
-  check(sym.extraHook, rendererOwner.patched, "thinking extra hook")
+  check(unwrap, rendererOwner.patched, "thinking unwrap")
+  check(markdown, rendererOwner.patched, "thinking markdown")
+  check(glyph, rendererOwner.patched, "thinking glyph")
+  check(continuation, rendererOwner.patched, "thinking continuation")
+  check(extraHook, rendererOwner.patched, "thinking extra hook")
 
   const narrationPatched = functionUntilNextDeclaration(
     rendererOwner.patched,
-    `function ${sym.narration}(${sym.componentParam})`,
+    `function ${narration}(${componentParam})`,
     platform,
     "narration patched",
   )
   const narrationNative = functionUntilNextDeclaration(
     rendererOwner.original,
-    `function ${sym.narration}(${sym.componentParam})`,
+    `function ${narration}(${componentParam})`,
     platform,
     "narration native",
   )
@@ -340,7 +350,7 @@ function load(platform: Platform): ThinkingDisplayBindings {
 
   const rendererRegion = functionUntilNextDeclaration(
     rendererOwner.patched,
-    `function ${sym.rendererName}(${sym.componentParam})`,
+    `function ${rendererName}(${componentParam})`,
     platform,
     "completed summary renderer",
   )
@@ -387,18 +397,21 @@ function load(platform: Platform): ThinkingDisplayBindings {
     narrationUnchanged: resolved(narrationPatched === narrationNative, rendererOwner.file, "narration unchanged"),
     completedSection: resolved(completedSection, completedAnchor.path, "completed thinking switch"),
     rendererSource: resolved(rendererSource, rendererOwner.file, "completed summary renderer source"),
-    rendererName: resolved(sym.rendererName, rendererOwner.file, "completed summary renderer"),
-    unwrap: resolved(sym.unwrap, rendererOwner.file, "unwrap helper"),
-    continuation: resolved(sym.continuation, rendererOwner.file, "continuation symbol"),
-    markdown: resolved(sym.markdown, rendererOwner.file, "markdown component"),
-    glyph: resolved(sym.glyph, rendererOwner.file, "thinking glyph"),
-    extraHook: resolved(sym.extraHook, rendererOwner.file, "extra hook"),
-    thinkingParam: resolved(sym.thinkingParam, completedAnchor.path, "thinking param"),
-    gate: resolved(sym.gate, completedAnchor.path, "collapsed gate"),
-    boundaryPresent: resolved(boundaryText.includes(`${sym.boundary})`), boundaryAnchor.path, "boundary present"),
-    boundaryUnchained: resolved(!boundaryText.includes(`${sym.boundary}&&`), boundaryAnchor.path, "boundary unchained"),
+    rendererName: resolved(rendererName, rendererOwner.file, "completed summary renderer"),
+    rendererMemo: resolved(rendererMemo, rendererOwner.file, "memo allocator"),
+    textComponent: resolved(textComponent, liveRowOwner.file, "live Text component"),
+    expandedBranch: resolved(`let ${expanded}=!0;`, rendererOwner.file, "expanded branch"),
+    unwrap: resolved(unwrap, rendererOwner.file, "unwrap helper"),
+    continuation: resolved(continuation, rendererOwner.file, "continuation symbol"),
+    markdown: resolved(markdown, rendererOwner.file, "markdown component"),
+    glyph: resolved(glyph, rendererOwner.file, "thinking glyph"),
+    extraHook: resolved(extraHook, rendererOwner.file, "extra hook"),
+    thinkingParam: resolved(thinkingParam, completedAnchor.path, "thinking param"),
+    gate: resolved(gate, completedAnchor.path, "collapsed gate"),
+    boundaryPresent: resolved(boundaryText.includes(`${boundary})`), boundaryAnchor.path, "boundary present"),
+    boundaryUnchained: resolved(!boundaryText.includes(`${boundary}&&`), boundaryAnchor.path, "boundary unchained"),
     mainStreamExpectation: resolved(
-      { stream: `(${sym.focus}?${sym.turn}:null)?.stream`, reader: sym.reader, children: sym.children },
+      { stream, reader, children, toolRead },
       liveRowOwner.file,
       "main-screen stream expectation",
     ),
@@ -414,7 +427,7 @@ export type ThinkingDisplayHandles = {
   thinkingDelta: string
   callbackDelta: string
   mainOwnerSource: string
-  mainStreamExpectation: { stream: string; reader: string; children: string }
+  mainStreamExpectation: { stream: string; reader: string; children: string; toolRead: string }
   liveWrapperSource: string
   liveMemoInputCount: number
   liveMemoAllocatedSlots: number
@@ -430,6 +443,7 @@ export type ThinkingDisplayHandles = {
   collapsedGate: string
   boundaryPresent: boolean
   boundaryUnchained: boolean
+  expandedBranch: string
   rendererSource: string
   renderCompletedSummary: (props: {
     param: { thinking: string }
@@ -451,7 +465,7 @@ export function createThinkingDisplayHandles(platform: Platform): ThinkingDispla
       b.liveMemoProviderCtx.value,
       b.liveMemoProviderFn.value,
       "e",
-      "n",
+      b.textComponent.value,
       b.liveMemoRowSource.value,
     ) as (...args: unknown[]) => LiveThinkingElement
     const memoCache = Array<unknown>(b.liveMemoAllocatedSlots.value)
@@ -465,14 +479,13 @@ export function createThinkingDisplayHandles(platform: Platform): ThinkingDispla
   const empty = Symbol("empty memo")
   const jsx = (type: string, props: Record<string, unknown>) => ({ type, ...props })
   const completedRenderer = new Function(
-    "k",
+    b.rendererMemo.value,
     b.unwrap.value,
     b.continuation.value,
     "unusedRendererSentinel",
     "e",
-    "r",
     "g",
-    "n",
+    b.textComponent.value,
     b.markdown.value,
     b.glyph.value,
     b.extraHook.value,
@@ -482,7 +495,6 @@ export function createThinkingDisplayHandles(platform: Platform): ThinkingDispla
     (text: string) => text,
     Symbol("continue"),
     empty,
-    jsx,
     jsx,
     "box",
     "text",
@@ -509,6 +521,7 @@ export function createThinkingDisplayHandles(platform: Platform): ThinkingDispla
     collapsedGate: b.gate.value,
     boundaryPresent: b.boundaryPresent.value,
     boundaryUnchained: b.boundaryUnchained.value,
+    expandedBranch: b.expandedBranch.value,
     rendererSource: b.rendererSource.value,
     renderCompletedSummary: completedRenderer,
   }

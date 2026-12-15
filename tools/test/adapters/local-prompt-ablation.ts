@@ -39,6 +39,8 @@ export type LocalPromptAblationBindings = {
   configSource: Resolved<string>
   rewriteSource: Resolved<string>
   emitSource: Resolved<string>
+  nativeEmitSignature: Resolved<string>
+  rewriteContext: Resolved<string>
   parserName: Resolved<string>
   environmentName: Resolved<string>
   warningName: Resolved<string>
@@ -175,12 +177,12 @@ function load(platform: Platform): LocalPromptAblationBindings {
     "remote cache",
     /([\w$]+)\(\)\?\.\[([\w$]+)\]/,
   )
-  const [skipName, sentinelName] = requireMatchGroups(
+  const [rewriteContext, skipName, sentinelName] = requireMatchGroups(
     rewrite.source,
     FEATURE,
     platform,
     "skip gate/sentinel",
-    /if\(([\w$]+)\(n\)\|\|e===([\w$]+)\)return e;/,
+    /^function [\w$]+\(e,([\w$]+)\)\{if\(([\w$]+)\(\1\)\|\|e===([\w$]+)\)return e;/,
   )
   const [stateName] = requireMatchGroups(
     rewrite.source,
@@ -209,6 +211,12 @@ function load(platform: Platform): LocalPromptAblationBindings {
     configSource: resolved(config.source, owner.path, "config source"),
     rewriteSource: resolved(rewrite.source, owner.path, "rewrite source"),
     emitSource: resolved(emit.source, owner.path, "emit source"),
+    nativeEmitSignature: resolved(
+      nativeEmit.source.slice(0, nativeEmit.source.indexOf(")") + 1),
+      owner.path,
+      "native emit signature",
+    ),
+    rewriteContext: resolved(rewriteContext, owner.path, "rewrite context parameter"),
     parserName: resolved(parserName, owner.path, "parser"),
     environmentName: resolved(environmentName, owner.path, "environment"),
     warningName: resolved(warningName, owner.path, "warning logger"),
@@ -312,13 +320,13 @@ export function createLocalPromptAblationHandles(platform: Platform): LocalPromp
 
   return {
     hasNativeModeGate: b.rewriteSource.value.includes(
-      `if(${b.skipName.value}(n)||e===${b.sentinelName.value})return e;`,
+      `if(${b.skipName.value}(${b.rewriteContext.value})||e===${b.sentinelName.value})return e;`,
     ),
     hasModelMix: b.modelMixStateName.value !== null,
     rewritePreservesReplaceAll: /([\w$]+)=\1\.replaceAll\([\w$]+,""\)/.test(b.rewriteSource.value),
     rewriteTracksMatched:
       b.rewriteSource.value.includes(".matched.has(") || b.rewriteSource.value.includes(".matched.add("),
-    emitIsNoop: b.emitSource.value === `function ${b.emitName.value}({strings:e,matched:n}){}`,
+    emitIsNoop: b.emitSource.value === `${b.nativeEmitSignature.value}{}`,
     emitMentionsTelemetry: b.emitSource.value.includes("tengu_remove_prompt_strings_applied"),
     instantiate,
   }

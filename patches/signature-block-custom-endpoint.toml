@@ -1800,3 +1800,71 @@ locator_kind = "ast_transform"
   kind = "static"
   name = "2.1.332 excludes predecessor insertion"
   assert_not_contains = 'v=Ee()==="firstParty"&&Hi()?dKn(e,y,k):(()=>{let __pccChanged=!1'
+
+[[patches]]
+name = "strip-signatures-for-custom-base-url-2-1-337-darwin-arm64"
+lineage = "strip-signatures-for-custom-base-url"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Keep native foreign-thinking handling on official endpoints and omit signed or redacted thinking on custom endpoints. This 2.1.337 variant targets darwin-arm64/chunk-872997pb.js. Remove when upstream supplies the same behavior. The provider and first-party base URL predicates are Ae and ea from chunk-n9rrw51h.js."
+rationale_ref = "reference/v2.1.88/sources/src/utils/messages.ts#L5061-L5065"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    source_regex = "^function [\\w$]+\\(e,o,s\\)\\{let g=o\\.bodyModel"
+    strings = [ "messagesPreNormalize:", "o.keepForeignThinking??\"none\"" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "A=H1o(e,y,R),"
+  value = 'A=Ae()==="firstParty"&&ea()?H1o(e,y,R):(()=>{let __pccChanged=!1,__pccMessages=e.map((__pccMessage)=>{if(__pccMessage.type!=="assistant"||!Array.isArray(__pccMessage.message.content))return __pccMessage;let __pccContent=__pccMessage.message.content.filter((__pccBlock)=>!(__pccBlock.type==="redacted_thinking"||__pccBlock.type==="thinking"&&"signature"in __pccBlock&&__pccBlock.signature));if(__pccContent.length===__pccMessage.message.content.length)return __pccMessage;__pccChanged=!0;return{...__pccMessage,message:{...__pccMessage.message,content:__pccContent}}});return __pccChanged?__pccMessages:e})(),'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 official endpoint retains native foreign-thinking policy"
+  assert_contains = 'A=Ae()==="firstParty"&&ea()?H1o(e,y,R):(()=>{let __pccChanged=!1'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — official endpoint retains native foreign-thinking policy"
+  assert_not_contains = 'A=be()==="firstParty"&&ha()?Wno(e,y,k):(()=>{let __pccChanged=!1'
+
+[[patches]]
+name = "strip-signatures-for-custom-base-url-2-1-337-linux-x64"
+lineage = "strip-signatures-for-custom-base-url"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Keep native foreign-thinking handling on official endpoints and omit signed or redacted thinking on custom endpoints. This 2.1.337 variant targets linux-x64/chunk-e7v5b1rc.js. Remove when upstream supplies the same behavior. The provider and first-party base URL predicates are Ee and Zi from chunk-n4mqz0z6.js."
+rationale_ref = "reference/v2.1.88/sources/src/utils/messages.ts#L5061-L5065"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    source_regex = "^function [\\w$]+\\(e,o,s\\)\\{let g=o\\.bodyModel"
+    strings = [ "messagesPreNormalize:", "o.keepForeignThinking??\"none\"" ]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "R=L1o(e,y,E),"
+  value = 'R=Ee()==="firstParty"&&Zi()?L1o(e,y,E):(()=>{let __pccChanged=!1,__pccMessages=e.map((__pccMessage)=>{if(__pccMessage.type!=="assistant"||!Array.isArray(__pccMessage.message.content))return __pccMessage;let __pccContent=__pccMessage.message.content.filter((__pccBlock)=>!(__pccBlock.type==="redacted_thinking"||__pccBlock.type==="thinking"&&"signature"in __pccBlock&&__pccBlock.signature));if(__pccContent.length===__pccMessage.message.content.length)return __pccMessage;__pccChanged=!0;return{...__pccMessage,message:{...__pccMessage.message,content:__pccContent}}});return __pccChanged?__pccMessages:e})(),'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 official endpoint retains native foreign-thinking policy"
+  assert_contains = 'R=Ee()==="firstParty"&&Zi()?L1o(e,y,E):(()=>{let __pccChanged=!1'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — official endpoint retains native foreign-thinking policy"
+  assert_not_contains = 'C=be()==="firstParty"&&ha()?pno(e,y,k):(()=>{let __pccChanged=!1'

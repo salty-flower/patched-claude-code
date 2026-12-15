@@ -22,10 +22,21 @@ import {
   requireSymbol,
   resolved,
 } from "./core"
-import { anchoredOwnerFile, patchFeatureGraph } from "./graph-cache"
+import { anchoredOwnerFile, extractPatchedFunction, patchFeatureGraph } from "./graph-cache"
 
 const FEATURE = "workflow-history"
 const PATCH_FILE = "workflow-history.toml"
+
+// Exercise the actual allowlist, including native option filtering, on the
+// plain-data path that needs no tool-name or command-rule dependencies.
+export function workflowOptionValidators(platform: Platform, version: string) {
+  const ctx = patchFeatureGraph(ROOT, version, platform, PATCH_FILE)
+  const entry = requireActivePatch(ctx.entries, version, FEATURE, platform, "workflow-history-options-allowlist-")
+  const { original, patched } = extractPatchedFunction(ctx, entry)
+  type Validate = (options: Record<string, unknown>) => Record<string, unknown>
+  const compile = (source: string): Validate => new Function(`return (${source})`)() as Validate
+  return { original: compile(original), patched: compile(patched) }
+}
 
 export type WorkflowClassifierExports = {
   serialize: string
@@ -39,22 +50,22 @@ export type WorkflowClassifierExports = {
 
 const EXPORTS: Record<Platform, WorkflowClassifierExports> = {
   "darwin-arm64": {
-    serialize: "qll",
-    user: "Ne",
-    select: "ffo",
-    history: "upi",
-    task: "iLn",
-    reference: "_ci",
-    description: "yci",
+    serialize: "Yfd",
+    user: "$e",
+    select: "jWo",
+    history: "Ora",
+    task: "UVs",
+    reference: "nKl",
+    description: "tna",
   },
   "linux-x64": {
-    serialize: "Fil",
-    user: "Ne",
-    select: "kur",
-    history: "$ui",
-    task: "DLn",
-    reference: "Xli",
-    description: "Jli",
+    serialize: "Wdd",
+    user: "$e",
+    select: "B1o",
+    history: "Gna",
+    task: "fKs",
+    reference: "pVl",
+    description: "rea",
   },
 }
 
@@ -71,24 +82,24 @@ type GateSpec = {
 
 const GATES: Record<Platform, GateSpec> = {
   "darwin-arm64": {
-    provenanceGate: "cfo",
-    classifierGate: "Xo",
+    provenanceGate: "BWo",
+    classifierGate: "Go",
     classifierCallCount: 4,
-    historyMessage: /\{rowSource:"recorded",content:nn,origin:\{kind:"human"\}\}/g,
-    taskMessage: /\{rowSource:"recorded",content:_e,origin:\{kind:"coordinator"\}\}/g,
+    historyMessage: /\{rowSource:"recorded",content:Ko,origin:\{kind:"human"\}\}/g,
+    taskMessage: /\{rowSource:"recorded",content:pe,origin:\{kind:"coordinator"\}\}/g,
     runnerCoordinatorOrigins: 1,
-    assignmentWorkerContent: 'rowSource:"recorded",content:Ee',
-    assignmentSynthesis: "Ee=mRo({from:u??Wd,text:A,summary:d})",
+    assignmentWorkerContent: 'rowSource:"recorded",content:De',
+    assignmentSynthesis: "De=wQo({from:z??_c,text:h,summary:u})",
   },
   "linux-x64": {
-    provenanceGate: "wur",
-    classifierGate: "qo",
+    provenanceGate: "$1o",
+    classifierGate: "Go",
     classifierCallCount: 4,
-    historyMessage: /\{rowSource:"recorded",content:tn,origin:\{kind:"human"\}\}/g,
-    taskMessage: /\{rowSource:"recorded",content:_e,origin:\{kind:"coordinator"\}\}/g,
+    historyMessage: /\{rowSource:"recorded",content:Ko,origin:\{kind:"human"\}\}/g,
+    taskMessage: /\{rowSource:"recorded",content:pe,origin:\{kind:"coordinator"\}\}/g,
     runnerCoordinatorOrigins: 1,
-    assignmentWorkerContent: 'rowSource:"recorded",content:Ee',
-    assignmentSynthesis: "Ee=ECr({from:u??Bd,text:A,summary:d})",
+    assignmentWorkerContent: 'rowSource:"recorded",content:De',
+    assignmentSynthesis: "De=aJo({from:Y??_c,text:h,summary:u})",
   },
 }
 

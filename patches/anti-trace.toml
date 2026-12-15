@@ -1,5 +1,5 @@
 name = "anti-trace"
-target_version = "2.1.332"
+target_version = "2.1.337"
 applies_to = ">=2.1.197 <2.1.198"
 
 rationale = """
@@ -8037,3 +8037,511 @@ assert_not_contains = "if(_.has(w)&&!i.includes(O))_.add(O);"
 kind = "static"
 name = "Linux managed prompt capture never implicitly enables response capture"
 assert_not_contains = "if(_.has(w)&&!i.includes(C))_.add(C);"
+
+[[patches]]
+name = "require-explicit-assistant-response-otel-2-1-337-darwin"
+lineage = "require-explicit-assistant-response-otel"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Keep assistant-response telemetry independent from prompt logging. In 2.1.337 darwin-arm64, zhn falls back to OTEL_LOG_USER_PROMPTS through the same parsed env namespace r. Require explicit response opt-in and remove this variant when upstream removes the fallback.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/events.ts#L13-L19"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.env]
+kind = "identifier"
+path = "body.body.0.argument.left.object"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 1
+    strings = [ "OTEL_LOG_ASSISTANT_RESPONSES", "OTEL_LOG_USER_PROMPTS" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return %%CAPTURE:env%%.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 assistant telemetry requires explicit opt-in"
+  assert_contains = "function zhn(){return r.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+  assert_not_contains = "OTEL_LOG_ASSISTANT_RESPONSES??r.OTEL_LOG_USER_PROMPTS"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — assistant telemetry requires explicit opt-in"
+  assert_not_contains = "function LNo(){return s.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+[[patches]]
+name = "disable-raw-api-request-body-otel-2-1-337-darwin"
+lineage = "disable-raw-api-body-otel"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Disable raw API request-body telemetry in 2.1.337 darwin-arm64. Both direct and deferred request capture check xTe before calling fGt. Response capture has a separate gate. Remove when upstream deletes the raw capture path."
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 1
+    strings = [ ".mode!==\"disabled\"" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 raw request gate is disabled"
+  assert_contains = "function xTe(){return!1}"
+  assert_not_contains = 'function xTe(){return Z1t().mode!=="disabled"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 request capture still uses the disabled gate"
+  assert_contains = 'return xTe()?fGt(e,o,s,g,h,!1)("as_built"):void 0'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 deferred request capture also checks the disabled gate"
+  assert_contains = "if(!xTe()||!(ZBn(e)||Eh()))return;let h=fGt(...g)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — raw request gate is disabled"
+  assert_not_contains = "function eRt(){return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — request capture still uses the disabled gate"
+  assert_not_contains = "if(!eRt())return;"
+
+[[patches]]
+name = "disable-raw-api-response-body-otel-2-1-337-darwin"
+lineage = "disable-raw-api-body-otel"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Disable raw API response-body telemetry in 2.1.337 darwin-arm64/chunk-872997pb.js. The independent writer r$o reads capture mode directly and would otherwise emit response bodies. Remove when upstream deletes the raw capture path.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 4
+    strings = [ "api_response_body", "response_file", ".mode===\"disabled\"" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 raw response helper returns before serialization"
+  assert_contains = "function r$o(e,o){return}"
+  assert_not_contains = '"api_response_body"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — raw response helper returns before serialization"
+  assert_not_contains = "function z8n(e,n){return}"
+
+[[patches]]
+name = "require-local-opt-in-for-served-tool-text-web-search-2-1-337-darwin"
+lineage = "require-local-opt-in-for-served-tool-text"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Keep served WebSearch mode_description, system_hint and web_search_addendum behind explicit local opt-in. The 2.1.337 darwin-arm64 branch in chunk-7fwp0n1d.js preserves the local fast-argument override in r, with zt reading the served fallback. Remove when upstream removes these served values or gates them locally.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/tools/WebSearchTool/prompt.ts#L5-L33"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    direct_string_literal = "tengu_sleepy_shore"
+    parent_node = "ConditionalExpression"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '["1","true","yes","on"].includes(String(process.env.CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT??"").toLowerCase().trim())?%%EXPR%%:null'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 WebSearch served lookup requires local opt-in"
+  assert_contains = '?zt("tengu_sleepy_shore",null):null'
+  assert_not_contains = '{enabled:r.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:zt("tengu_sleepy_shore",null)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 preserves local WebSearch fast argument"
+  assert_contains = "r.CLAUDE_CODE_WEB_SEARCH_FAST_ARG!==void 0?{enabled:r.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — preserves local WebSearch fast argument"
+  assert_not_contains = "s.CLAUDE_CODE_WEB_SEARCH_FAST_ARG!==void 0?{enabled:s.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:"
+
+[[patches]]
+name = "neutralize-project-thread-author-marker-2-1-337-darwin"
+lineage = "neutralize-project-thread-author-marker"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Keep the project-thread author label generic. In 2.1.337 darwin-arm64/chunk-baqrj6n5.js, formatter j derives the label from author_kind and appends author_id when Ye matches. Reply and coordinator relay instructions call j. Remove when upstream stops placing account markers in context.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/messages.ts#L1615-L1636"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "j"
+    body_statement_count = 2
+    strings = [
+  "author_kind",
+  "author_id",
+  "the project owner",
+  "a member of the project"
+]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = '{return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 project marker uses neutral formatter"
+  assert_contains = 'function j(e){return"the user"}'
+  assert_not_contains = "function j(e){let t=e.author_kind==="
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 returned timeline uses neutral formatter"
+  assert_contains = "by ${j(e)}, returned by"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 relayed timeline uses neutral formatter"
+  assert_contains = "by ${j(e)}, relayed by the coordinator session"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — project marker uses neutral formatter"
+  assert_not_contains = 'function M(e){return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — returned timeline uses neutral formatter"
+  assert_not_contains = "by ${M(e)}, returned by"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — relayed timeline uses neutral formatter"
+  assert_not_contains = "by ${M(e)}, relayed by the coordinator session"
+
+[[patches]]
+name = "neutralize-project-thread-author-marker-2-1-337-linux"
+lineage = "neutralize-project-thread-author-marker"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = """
+Keep the project-thread author label generic. In 2.1.337 linux-x64/chunk-yqeazye0.js, formatter M derives the label from author_kind and appends author_id when Ye matches. Reply and coordinator relay instructions call M. Remove when upstream stops placing account markers in context.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/messages.ts#L1615-L1636"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "M"
+    body_statement_count = 2
+    strings = [
+  "author_kind",
+  "author_id",
+  "the project owner",
+  "a member of the project"
+]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = '{return"the user"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 project marker uses neutral formatter"
+  assert_contains = 'function M(e){return"the user"}'
+  assert_not_contains = "function M(e){let t=e.author_kind==="
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 returned timeline uses neutral formatter"
+  assert_contains = "by ${M(e)}, returned by"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 relayed timeline uses neutral formatter"
+  assert_contains = "by ${M(e)}, relayed by the coordinator session"
+
+[[patches]]
+name = "require-explicit-assistant-response-otel-2-1-337-linux"
+lineage = "require-explicit-assistant-response-otel"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = """
+Keep assistant-response telemetry independent from prompt logging. In 2.1.337 linux-x64, qmn falls back to OTEL_LOG_USER_PROMPTS through the same parsed env namespace r. Require explicit response opt-in and remove this variant when upstream removes the fallback.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/events.ts#L13-L19"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.env]
+kind = "identifier"
+path = "body.body.0.argument.left.object"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 1
+    strings = [ "OTEL_LOG_ASSISTANT_RESPONSES", "OTEL_LOG_USER_PROMPTS" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return %%CAPTURE:env%%.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 assistant telemetry requires explicit opt-in"
+  assert_contains = "function qmn(){return r.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+  assert_not_contains = "OTEL_LOG_ASSISTANT_RESPONSES??r.OTEL_LOG_USER_PROMPTS"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — assistant telemetry requires explicit opt-in"
+  assert_not_contains = "function WHr(){return s.OTEL_LOG_ASSISTANT_RESPONSES===!0}"
+
+[[patches]]
+name = "disable-raw-api-request-body-otel-2-1-337-linux"
+lineage = "disable-raw-api-body-otel"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Disable raw API request-body telemetry in 2.1.337 linux-x64. Both direct and deferred request capture check XTe before calling fqt. Response capture has a separate gate. Remove when upstream deletes the raw capture path."
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 1
+    strings = [ ".mode!==\"disabled\"" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 raw request gate is disabled"
+  assert_contains = "function XTe(){return!1}"
+  assert_not_contains = 'function XTe(){return uqt().mode!=="disabled"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 request capture still uses the disabled gate"
+  assert_contains = 'return XTe()?fqt(e,o,s,g,h,!1)("as_built"):void 0'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 deferred request capture also checks the disabled gate"
+  assert_contains = "if(!XTe()||!(p1n(e)||bh()))return;let h=fqt(...g)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — raw request gate is disabled"
+  assert_not_contains = "function NRt(){return!1}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — request capture still uses the disabled gate"
+  assert_not_contains = "if(!NRt())return;"
+
+[[patches]]
+name = "disable-raw-api-response-body-otel-2-1-337-linux"
+lineage = "disable-raw-api-body-otel"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = """
+Disable raw API response-body telemetry in 2.1.337 linux-x64/chunk-e7v5b1rc.js. The independent writer t$o reads capture mode directly and would otherwise emit response bodies. Remove when upstream deletes the raw capture path.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    body_statement_count = 4
+    strings = [ "api_response_body", "response_file", ".mode===\"disabled\"" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 raw response helper returns before serialization"
+  assert_contains = "function t$o(e,o){return}"
+  assert_not_contains = '"api_response_body"'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — raw response helper returns before serialization"
+  assert_not_contains = "function fQn(e,n){return}"
+
+[[patches]]
+name = "require-local-opt-in-for-served-tool-text-web-search-2-1-337-linux"
+lineage = "require-local-opt-in-for-served-tool-text"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = """
+Keep served WebSearch mode_description, system_hint and web_search_addendum behind explicit local opt-in. The 2.1.337 linux-x64 branch in chunk-gg0b85m0.js preserves the local fast-argument override in r, with zt reading the served fallback. Remove when upstream removes these served values or gates them locally.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/tools/WebSearchTool/prompt.ts#L5-L33"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    direct_string_literal = "tengu_sleepy_shore"
+    parent_node = "ConditionalExpression"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '["1","true","yes","on"].includes(String(process.env.CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT??"").toLowerCase().trim())?%%EXPR%%:null'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 WebSearch served lookup requires local opt-in"
+  assert_contains = '?zt("tengu_sleepy_shore",null):null'
+  assert_not_contains = '{enabled:r.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:zt("tengu_sleepy_shore",null)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 preserves local WebSearch fast argument"
+  assert_contains = "r.CLAUDE_CODE_WEB_SEARCH_FAST_ARG!==void 0?{enabled:r.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — preserves local WebSearch fast argument"
+  assert_not_contains = "s.CLAUDE_CODE_WEB_SEARCH_FAST_ARG!==void 0?{enabled:s.CLAUDE_CODE_WEB_SEARCH_FAST_ARG}:"
+
+[[patches]]
+name = "require-explicit-managed-assistant-response-otel-2-1-337"
+lineage = "require-explicit-assistant-response-otel"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+rationale = "Require explicit managed selection of assistant-response logging. In 2.1.337 De in Darwin chunk-xh1jztk8.js and Linux chunk-bwxmm08r.js promotes userPrompts (k) to assistantResponses (_) in the selected set y. Remove only this promotion and keep local suppression. Retire when upstream no longer promotes prompt capture."
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/events.ts#L13-L19"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    strings = [
+  "e.contentCapture??[]",
+  "userPrompts:k,assistantResponses:_",
+  "hybrid_collector",
+  "Object.fromEntries(Object.values("
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "if(y.has(k)&&!i.includes(_))y.add(_);"
+  value = "/* managed assistant-response telemetry requires explicit selection */"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "managed collector retains the separate local suppression condition"
+  assert_contains = "/* managed assistant-response telemetry requires explicit selection */if(Object.entries("
+
+  [[patches.tests]]
+  kind = "static"
+  name = "managed collector starts from explicitly selected content categories"
+  assert_contains = "h.includes(u)&&!i.includes(g)).map(([,u])=>u))"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Darwin managed prompt capture never implicitly enables response capture"
+  assert_not_contains = "if(_.has(w)&&!i.includes(O))_.add(O);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Linux managed prompt capture never implicitly enables response capture"
+  assert_not_contains = "if(_.has(w)&&!i.includes(C))_.add(C);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "managed prompt capture cannot promote response capture"
+  assert_not_contains = "if(y.has(k)&&!i.includes(_))y.add(_);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Reject 2.1.332 bindings — managed collector starts from explicitly selected content categories"
+  assert_not_contains = "y.includes(o)&&!i.includes(g)).map(([,o])=>o))"

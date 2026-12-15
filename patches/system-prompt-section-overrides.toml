@@ -1,6 +1,6 @@
 name = "system-prompt-section-overrides"
 enabled = true
-target_version = "2.1.332"
+target_version = "2.1.337"
 applies_to = ">=2.1.217 <2.2.0"
 
 [[patches]]
@@ -1082,3 +1082,137 @@ locator_kind = "ast_transform"
   kind = "static"
   name = "2.1.332 excludes predecessor bytes for 332 diagnostic observes final body after native bookkeeping"
   assert_not_contains = "?.(body,ke.querySource),body))((iM=hy.effort??null,rW=hy.now,Yp))"
+
+[[patches]]
+name = "system-prompt-section-override-bridge-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Wrap the 2.1.337 darwin-arm64 structured prompt renderer in chunk-872997pb.js. The async constructor H5 awaits logical sections g and returns elr(g,JM,dfe()).map((h)=>TBe(h)). Its third argument s holds analysisOnly, teammate and isDetached. preserve those bypasses and the native renderer. Remove when upstream exposes section-level overrides.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/constants/prompts.ts#L444-L576"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    callee_property = "map"
+    source_regex = "^elr\\(g,JM,dfe\\(\\)\\)\\.map\\(\\(h\\)=>TBe\\(h\\)\\)$"
+    parent_node = "ReturnStatement"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '((render)=>s?.analysisOnly||s?.teammate||s?.isDetached?render(g):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:g,render})??((orderedSections)=>globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v1")]?.({orderedSections})?.effectiveSections??orderedSections)(render(g)))((g)=>%%EXPR%%)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 bridge preserves current section renderer"
+  assert_contains = "elr(g,JM,dfe()).map((h)=>TBe(h))"
+  assert_not_contains = "TZo(g,aoe()?R0:null).map((h)=>Ylt(h))"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 structured bridge retains options bypass and sections binding"
+  assert_contains = 's?.analysisOnly||s?.teammate||s?.isDetached?render(g):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:g,render})'
+  assert_not_contains = 'r?.analysisOnly||r?.teammate||r?.isDetached?render(g):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:g,render})'
+
+[[patches]]
+name = "system-prompt-final-request-diagnostic-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = """
+Observe the final 2.1.337 darwin-arm64 request in chunk-872997pb.js. The return sequence Wh=w8.effort??null,PR=w8.now,GS follows native request normalization and surrogate sanitization. The same builder reads normalized options le.querySource for thinking normalization. preserve the sequence and returned body.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/services/api/claude.ts#L1699-L1729"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "SequenceExpression"
+    source = "Wh=w8.effort??null,PR=w8.now,GS"
+    parent_node = "ReturnStatement"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '((body)=>(globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.request.v2")]?.(body,le.querySource),body))((%%EXPR%%))'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 diagnostic observes final body after native bookkeeping"
+  assert_contains = "?.(body,le.querySource),body))((Wh=w8.effort??null,PR=w8.now,GS))"
+  assert_not_contains = "?.(body,ie.querySource),body))((wP=W9.effort??null,hj=W9.now,eT))"
+
+[[patches]]
+name = "system-prompt-section-override-bridge-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = """
+Wrap the 2.1.337 linux-x64 structured prompt renderer in chunk-e7v5b1rc.js. The async constructor wY awaits logical sections g and returns klr(g,YL,Que()).map((h)=>c1e(h)). Its third argument s holds analysisOnly, teammate and isDetached. preserve those bypasses and the native renderer. Remove when upstream exposes section-level overrides.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/constants/prompts.ts#L444-L576"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    callee_property = "map"
+    source_regex = "^klr\\(g,YL,Que\\(\\)\\)\\.map\\(\\(h\\)=>c1e\\(h\\)\\)$"
+    parent_node = "ReturnStatement"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '((render)=>s?.analysisOnly||s?.teammate||s?.isDetached?render(g):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:g,render})??((orderedSections)=>globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v1")]?.({orderedSections})?.effectiveSections??orderedSections)(render(g)))((g)=>%%EXPR%%)'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 bridge preserves current section renderer"
+  assert_contains = "klr(g,YL,Que()).map((h)=>c1e(h))"
+  assert_not_contains = "cor(g,qne()?AH:null).map((h)=>Plt(h))"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 structured bridge retains options bypass and sections binding"
+  assert_contains = 's?.analysisOnly||s?.teammate||s?.isDetached?render(g):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:g,render})'
+  assert_not_contains = 'o?.analysisOnly||o?.teammate||o?.isDetached?render(g):globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.v2")]?.({sections:g,render})'
+
+[[patches]]
+name = "system-prompt-final-request-diagnostic-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = """
+Observe the final 2.1.337 linux-x64 request in chunk-e7v5b1rc.js. The return sequence Kh=y8.effort??null,AR=y8.now,WS follows native request normalization and surrogate sanitization. The same builder reads normalized options le.querySource for thinking normalization. preserve the sequence and returned body.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/services/api/claude.ts#L1699-L1729"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "SequenceExpression"
+    source = "Kh=y8.effort??null,AR=y8.now,WS"
+    parent_node = "ReturnStatement"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = '((body)=>(globalThis[Symbol.for("patched-claude-code.system-prompt-overrides.request.v2")]?.(body,le.querySource),body))((%%EXPR%%))'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "337 diagnostic observes final body after native bookkeeping"
+  assert_contains = "?.(body,le.querySource),body))((Kh=y8.effort??null,AR=y8.now,WS))"
+  assert_not_contains = "?.(body,ie.querySource),body))((rO=F9.effort??null,Fj=F9.now,eT))"

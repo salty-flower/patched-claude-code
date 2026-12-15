@@ -3097,3 +3097,223 @@ expected_matches = 1
   kind = "static"
   name = "2.1.332 excludes 2.1.318 inserted scope 8"
   assert_not_contains = 'if(ms||Fe&&os){let __hadForegroundAgent=!1;for(let[__agentId,__agent]of Object.entries(It.getState().tasks))if(__agent.type==="local_agent"&&!__agent.isBackgrounded)__hadForegroundAgent=__pccBackgroundForegroundAgent(__agentId,eo)||__hadForegroundAgent;return Lo.current=Date.now(),l("tengu_cancel",wr),__hadForegroundAgent?setTimeout(()=>{FA.of(Jt).stopRunning(),I()},0):(FA.of(Jt).stopRunning(),I()),!0}'
+
+[[patches]]
+name = "global-interrupt-cancel-only-2-1-337-darwin-arm64"
+lineage = "global-interrupt-cancel-only"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "The current global interrupt dispatches a named stop-background-work action. Let Ctrl+C continue its native fallback without killing background agents. Keep Escape and the explicit kill chord on their existing action paths."
+rationale_ref = "reference/v2.1.88/sources/src/hooks/useCancelRequest.ts#L156-L217"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "MCe"
+    strings = [
+  "case\"stop-background-work\":",
+  "\"ctrl_c\"",
+  "makeTranscriptOnly"
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = 'case"stop-background-work":{'
+  value = 'case"stop-background-work":{if(Us==="ctrl_c")return !1;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 global-interrupt-cancel-only uses the current bindings"
+  assert_contains = 'case"stop-background-work":{if(Us==="ctrl_c")return !1;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 global-interrupt-cancel-only excludes the 2.1.332 bindings"
+  assert_not_contains = 'case"stop-background-work":{if(hs==="ctrl_c")return !1;'
+
+[[patches]]
+name = "foreground-agent-handoff-helper-import-2-1-337-darwin-arm64"
+lineage = "foreground-agent-handoff-helper-import"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "The native MBe task-registry update in chunk-872997pb.js backgrounds the selected local task and resolves its detach signal. Import that current helper at the cancellation dispatcher."
+rationale_ref = "reference/v2.1.88/sources/src/hooks/useCancelRequest.ts#L156-L217"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "MCe"
+    string = "tengu_cancel"
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = 'import {MBe as __pccBackgroundForegroundAgent} from "./chunk-872997pb.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 foreground-agent-handoff-helper-import uses the current bindings"
+  assert_contains = 'import {MBe as __pccBackgroundForegroundAgent} from "./chunk-872997pb.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 foreground-agent-handoff-helper-import excludes the 2.1.332 bindings"
+  assert_not_contains = 'import {COe as __pccBackgroundForegroundAgent} from "./chunk-yc52gktf.js";'
+
+[[patches]]
+name = "foreground-agent-handoff-before-cancel-2-1-337-darwin-arm64"
+lineage = "foreground-agent-handoff-before-cancel"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Background each foreground local Agent through the current task registry and allow its detach signal to settle before stopping the parent. Preserve the native stop sequence including cancellation of moved commands."
+rationale_ref = "reference/v2.1.88/sources/src/hooks/useCancelRequest.ts#L156-L217"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "MCe"
+    strings = [
+  "case\"stop-turn\":",
+  "\"tengu_cancel\"",
+  "viewingAgentTaskId"
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = 'case"take-back-message":return l("tengu_cancel",gi),GI.of(So).stopRunning(),qdt(lo,"user"),U(),!0;'
+  value = 'case"take-back-message":{let __hadForegroundAgent=!1;for(let[__agentId,__agent]of Object.entries(fs))if(__agent.type==="local_agent"&&!__agent.isBackgrounded)__hadForegroundAgent=__pccBackgroundForegroundAgent(__agentId,lo)||__hadForegroundAgent;l("tengu_cancel",gi);if(__hadForegroundAgent)setTimeout(()=>{GI.of(So).stopRunning(),qdt(lo,"user"),U()},0);else GI.of(So).stopRunning(),qdt(lo,"user"),U();return !0}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 foreground-agent-handoff-before-cancel uses the current bindings"
+  assert_contains = 'case"take-back-message":{let __hadForegroundAgent=!1;for(let[__agentId,__agent]of Object.entries(fs))if(__agent.type==="local_agent"&&!__agent.isBackgrounded)__hadForegroundAgent=__pccBackgroundForegroundAgent(__agentId,lo)||__hadForegroundAgent;l("tengu_cancel",gi);if(__hadForegroundAgent)setTimeout(()=>{GI.of(So).stopRunning(),qdt(lo,"user"),U()},0);else GI.of(So).stopRunning(),qdt(lo,"user"),U();return !0}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "darwin-arm64 foreground-agent-handoff-before-cancel excludes the 2.1.332 bindings"
+  assert_not_contains = 'case"take-back-message":{let __hadForegroundAgent=!1;for(let[__agentId,__agent]of Object.entries(ri))if(__agent.type==="local_agent"&&!__agent.isBackgrounded)__hadForegroundAgent=__pccBackgroundForegroundAgent(__agentId,Qt)||__hadForegroundAgent;l("tengu_cancel",Ss);if(__hadForegroundAgent)setTimeout(()=>{ox.of(ro).stopRunning(),L()},0);else ox.of(ro).stopRunning(),L();return !0}'
+
+[[patches]]
+name = "global-interrupt-cancel-only-2-1-337-linux-x64"
+lineage = "global-interrupt-cancel-only"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "The current global interrupt dispatches a named stop-background-work action. Let Ctrl+C continue its native fallback without killing background agents. Keep Escape and the explicit kill chord on their existing action paths."
+rationale_ref = "reference/v2.1.88/sources/src/hooks/useCancelRequest.ts#L156-L217"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "ECe"
+    strings = [
+  "case\"stop-background-work\":",
+  "\"ctrl_c\"",
+  "makeTranscriptOnly"
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = 'case"stop-background-work":{'
+  value = 'case"stop-background-work":{if(Bs==="ctrl_c")return !1;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 global-interrupt-cancel-only uses the current bindings"
+  assert_contains = 'case"stop-background-work":{if(Bs==="ctrl_c")return !1;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 global-interrupt-cancel-only excludes the 2.1.332 bindings"
+  assert_not_contains = 'case"stop-background-work":{if(ys==="ctrl_c")return !1;'
+
+[[patches]]
+name = "foreground-agent-handoff-helper-import-2-1-337-linux-x64"
+lineage = "foreground-agent-handoff-helper-import"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "The native S1e task-registry update in chunk-e7v5b1rc.js backgrounds the selected local task and resolves its detach signal. Import that current helper at the cancellation dispatcher."
+rationale_ref = "reference/v2.1.88/sources/src/hooks/useCancelRequest.ts#L156-L217"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "ECe"
+    string = "tengu_cancel"
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = 'import {S1e as __pccBackgroundForegroundAgent} from "./chunk-e7v5b1rc.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 foreground-agent-handoff-helper-import uses the current bindings"
+  assert_contains = 'import {S1e as __pccBackgroundForegroundAgent} from "./chunk-e7v5b1rc.js";'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 foreground-agent-handoff-helper-import excludes the 2.1.332 bindings"
+  assert_not_contains = 'import {mPe as __pccBackgroundForegroundAgent} from "./chunk-bqhgd24a.js";'
+
+[[patches]]
+name = "foreground-agent-handoff-before-cancel-2-1-337-linux-x64"
+lineage = "foreground-agent-handoff-before-cancel"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Background each foreground local Agent through the current task registry and allow its detach signal to settle before stopping the parent. Preserve the native stop sequence including cancellation of moved commands."
+rationale_ref = "reference/v2.1.88/sources/src/hooks/useCancelRequest.ts#L156-L217"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "ECe"
+    strings = [
+  "case\"stop-turn\":",
+  "\"tengu_cancel\"",
+  "viewingAgentTaskId"
+]
+
+  [patches.transform]
+  op = "replace_substring"
+  find = 'case"take-back-message":return l("tengu_cancel",yi),BI.of(yo).stopRunning(),Ddt(lo,"user"),U(),!0;'
+  value = 'case"take-back-message":{let __hadForegroundAgent=!1;for(let[__agentId,__agent]of Object.entries(fs))if(__agent.type==="local_agent"&&!__agent.isBackgrounded)__hadForegroundAgent=__pccBackgroundForegroundAgent(__agentId,lo)||__hadForegroundAgent;l("tengu_cancel",yi);if(__hadForegroundAgent)setTimeout(()=>{BI.of(yo).stopRunning(),Ddt(lo,"user"),U()},0);else BI.of(yo).stopRunning(),Ddt(lo,"user"),U();return !0}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 foreground-agent-handoff-before-cancel uses the current bindings"
+  assert_contains = 'case"take-back-message":{let __hadForegroundAgent=!1;for(let[__agentId,__agent]of Object.entries(fs))if(__agent.type==="local_agent"&&!__agent.isBackgrounded)__hadForegroundAgent=__pccBackgroundForegroundAgent(__agentId,lo)||__hadForegroundAgent;l("tengu_cancel",yi);if(__hadForegroundAgent)setTimeout(()=>{BI.of(yo).stopRunning(),Ddt(lo,"user"),U()},0);else BI.of(yo).stopRunning(),Ddt(lo,"user"),U();return !0}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "linux-x64 foreground-agent-handoff-before-cancel excludes the 2.1.332 bindings"
+  assert_not_contains = 'case"take-back-message":{let __hadForegroundAgent=!1;for(let[__agentId,__agent]of Object.entries(oi))if(__agent.type==="local_agent"&&!__agent.isBackgrounded)__hadForegroundAgent=__pccBackgroundForegroundAgent(__agentId,Qt)||__hadForegroundAgent;a("tengu_cancel",Ss);if(__hadForegroundAgent)setTimeout(()=>{QR.of(ro).stopRunning(),H()},0);else QR.of(ro).stopRunning(),H();return !0}'

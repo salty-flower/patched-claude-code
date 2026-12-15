@@ -1,10 +1,13 @@
 import { expect, test } from "bun:test"
+import { lt } from "semver"
+import { targetVersion } from "../lib/target"
 import { createAgentLauncherRunner, createTeammateEffortSerializer } from "./adapters/subagent-model-effort"
 
 for (const platform of ["darwin-arm64", "linux-x64"] as const) {
   test(`${platform}: shipped Agent launcher separates relative effort from absolute overrides`, async () => {
     const { hasPolicyDeclaration, run } = createAgentLauncherRunner(platform)
-    expect(hasPolicyDeclaration).toBe(true)
+    // 2.1.337 passes the selected definition directly to model-facts resolution.
+    expect(hasPolicyDeclaration).toBe(lt(targetVersion(), "2.1.337"))
 
     for (const [relative, direction, expected] of [
       ["lower", -1, "low"],
@@ -48,6 +51,11 @@ for (const platform of ["darwin-arm64", "linux-x64"] as const) {
       expect(await run(undefined, false, true, false, "low")).toMatchObject({
         definition: { effort: "low" },
         resolutionEfforts: ["low"],
+      })
+    } else {
+      expect(await run(undefined, false, true, false, "low")).toMatchObject({
+        definition: { effort: "medium" },
+        resolutionEfforts: ["medium"],
       })
     }
     for (const effort of ["lower", "higher", "xhigh"]) {

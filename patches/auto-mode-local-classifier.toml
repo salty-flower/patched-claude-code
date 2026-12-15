@@ -529,3 +529,357 @@ kind = "static"
 name = "deny-when-local-fallback-has-no-verdict uses the current darwin-arm64 bindings"
 assert_contains = '''if(pccMissingServerVerdict&&Ki===ESe)return{behavior:"deny"'''
 assert_not_contains = '''Gi==="missing_server_verdict"&&Ma?.unavailable'''
+
+[[patches]]
+name = "keep-server-review-after-missing-response-2-1-337-linux-x64"
+lineage = "keep-server-review-after-missing-response"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["linux-x64"]
+rationale = "Keep server review eligible after the settled response explicitly reports a missing or unsupported verdict."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=&&!l0\(\)&&!J1n\(\)&&!cKa\(un===Uo\(\)\)\)\{if\(u8n\(\),no\.why!=="server_no_result"\)sMs\(\))'''
+replacement = '''&&!(no.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(no.why))'''
+
+[[patches.tests]]
+kind = "static"
+name = "keep-server-review-after-missing-response uses the current linux-x64 bindings"
+assert_contains = '''&&!(no.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(no.why))&&!l0()&&!J1n()&&!cKa(un===Uo()))'''
+assert_not_contains = '''&&!(Wn.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(Wn.why))&&!u2()&&!EPo()&&!o5i(en===oo())'''
+
+[[patches]]
+name = "keep-server-review-after-missing-call-2-1-337-linux-x64"
+lineage = "keep-server-review-after-missing-call"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["linux-x64"]
+rationale = "Use the settled result in the per-call arbiter latch and retain the original provider and session guards."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=&&!Ji&&!Vc&&!r\.CLAUDE_CODE_USER_DELEGATED_SESSION_DIRECT_API&&!_E\(\)&&!l0\(\)\)u8n\(\),l\("tengu_server_classifier_no_result_latched")'''
+replacement = '''&&!(Wu.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(Wu.why))'''
+
+[[patches.tests]]
+kind = "static"
+name = "keep-server-review-after-missing-call uses the current linux-x64 bindings"
+assert_contains = '''&&!(Wu.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(Wu.why))&&!Ji&&!Vc'''
+assert_not_contains = '''&&!(Tu.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(Tu.why))&&!ps&&!tr'''
+
+[[patches]]
+name = "queue-missing-verdict-fallback-2-1-337-linux-x64"
+lineage = "queue-missing-verdict-fallback"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["linux-x64"]
+rationale = "Use the existing per-call local classifier queue after an absent server verdict in ordinary auto mode. Retain native handback, rewrite, delegated-session, approval and interruption guards."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=rw=\(Gm\)=>\$Vr\()'''
+replacement = '''
+pccReview=async(Gm)=>{if(Pt.mode==="auto"&&ea&&!Ji&&!Qi&&!Ya&&!Zn&&!Al&&!_E()&&!r.CLAUDE_CODE_USER_DELEGATED_SESSION_DIRECT_API){
+  const reason=HQ(await Ss(),h);
+  if(["server_no_result","server_unsupported","server_thread_unsupported"].includes(reason)){
+    const held=await qy();
+    if(held!==void 0)return held;
+    pccMissingServerVerdict=!0;
+    t("[server-classifier] "+e.name+": checking locally after "+reason);
+    try{
+      if(te.abortController.signal.aborted)return SVt;
+      const result=await Tg(Gm);
+      if(te.abortController.signal.aborted)return SVt;
+      if(result&&typeof result.shouldBlock==="boolean"&&TVt(result))return result;
+    }catch{
+      if(te.abortController.signal.aborted)return SVt;
+      t("[server-classifier] "+e.name+": local classifier failed during fallback",{level:"warn"});
+    }
+    return AEe;
+  }
+}
+return vg(Gm);},
+'''
+
+[[patches.tests]]
+kind = "static"
+name = "queue-missing-verdict-fallback uses the current linux-x64 bindings"
+assert_contains = '''const reason=HQ(await Ss(),h)'''
+assert_not_contains = '''const reason=Bue(await Ko(),h)'''
+
+[[patches.tests]]
+kind = "static"
+name = "fallback retains the linux-x64 permission guards"
+assert_contains = '''Pt.mode==="auto"&&ea&&!Ji&&!Qi&&!Ya&&!Zn&&!Al&&!_E()&&!r.CLAUDE_CODE_USER_DELEGATED_SESSION_DIRECT_API'''
+assert_not_contains = '''ht.mode==="auto"&&Cs&&!ps&&!Ui&&!qs&&!Ao&&!yd&&!WT()'''
+
+[[patches.tests]]
+kind = "static"
+name = "fallback requires a verified local result on linux-x64"
+assert_contains = '''if(result&&typeof result.shouldBlock==="boolean"&&TVt(result))return result;'''
+assert_not_contains = '''const result=await Jm('''
+
+[[patches]]
+name = "use-missing-verdict-queue-adapter-2-1-337-linux-x64"
+lineage = "use-missing-verdict-queue-adapter"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["linux-x64"]
+rationale = "Run the adapter in the existing per-call queue while retaining the held-turn branch."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''vg(?=,\(Ug\)=>\{KT=Ug,sC\.restartDeadline\(\))'''
+replacement = '''pccReview'''
+
+[[patches.tests]]
+kind = "static"
+name = "use-missing-verdict-queue-adapter uses the current linux-x64 bindings"
+assert_contains = '''pccReview,(Ug)=>{KT=Ug,sC.restartDeadline()'''
+assert_not_contains = '''pccReview,(Lg)=>{xu=Lg,zy.restartDeadline()'''
+
+[[patches]]
+name = "mark-local-classifier-fallback-2-1-337-linux-x64"
+lineage = "mark-local-classifier-fallback"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["linux-x64"]
+rationale = "Pass this call's missing-verdict marker to the classifier options beside the native handback and mode options."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=marksFallback:Ug,judgesHandback:Al,outsideAutoMode:!Di)'''
+replacement = '''pccMissingServerVerdict,'''
+
+[[patches.tests]]
+kind = "static"
+name = "mark-local-classifier-fallback uses the current linux-x64 bindings"
+assert_contains = '''localClassifierSite:"gate",pccMissingServerVerdict,marksFallback:Ug,judgesHandback:Al,outsideAutoMode:!Di'''
+assert_not_contains = '''localClassifierSite:"gate",pccMissingServerVerdict,judgesHandback:yd,outsideAutoMode:!ys'''
+
+[[patches]]
+name = "permit-local-classifier-for-missing-verdict-2-1-337-linux-x64"
+lineage = "permit-local-classifier-for-missing-verdict"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["linux-x64"]
+rationale = "Allow the built-in classifier to run for the explicitly marked invocation only."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=unt\(\{handoffReview:U==="handoff"\|\|y\.judgesHandback===!0)'''
+replacement = '''!y.pccMissingServerVerdict&&'''
+
+[[patches.tests]]
+kind = "static"
+name = "permit-local-classifier-for-missing-verdict uses the current linux-x64 bindings"
+assert_contains = '''!y.pccMissingServerVerdict&&unt({handoffReview:U==="handoff"||y.judgesHandback===!0'''
+assert_not_contains = '''!y.pccMissingServerVerdict&&GVe({handoffReview:H'''
+
+[[patches]]
+name = "initialize-missing-verdict-fallback-2-1-337-linux-x64"
+lineage = "initialize-missing-verdict-fallback"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["linux-x64"]
+rationale = "Keep the marker scoped to the entire gate so a failed fallback can be denied after queue cleanup."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=using YT=new _Vo)'''
+replacement = '''let pccMissingServerVerdict=!1;'''
+
+[[patches.tests]]
+kind = "static"
+name = "initialize-missing-verdict-fallback uses the current linux-x64 bindings"
+assert_contains = '''let pccMissingServerVerdict=!1;using YT=new _Vo'''
+assert_not_contains = '''let pccMissingServerVerdict=!1;using Oa=new Uco'''
+
+[[patches]]
+name = "deny-when-local-fallback-has-no-verdict-2-1-337-linux-x64"
+lineage = "deny-when-local-fallback-has-no-verdict"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["linux-x64"]
+rationale = "Refuse a tool call when the selected local classifier cannot produce a verified verdict."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L843-L868"
+locator_kind = "regex"
+locator_pattern = '''(?=if\(Ed===AEe&&Ui\))'''
+replacement = '''if(pccMissingServerVerdict&&Ed===AEe)return{behavior:"deny",message:e.name+" was not run because auto mode's local classifier gave no verdict.",decisionReason:{type:"classifier",classifier:"auto-mode",reason:"Classifier unavailable",noVerdict:!0}};'''
+
+[[patches.tests]]
+kind = "static"
+name = "deny-when-local-fallback-has-no-verdict uses the current linux-x64 bindings"
+assert_contains = '''if(pccMissingServerVerdict&&Ed===AEe)return{behavior:"deny"'''
+assert_not_contains = '''if(pccMissingServerVerdict&&Ki===ASe)return{behavior:"deny"'''
+
+[[patches]]
+name = "keep-server-review-after-missing-response-2-1-337-darwin-arm64"
+lineage = "keep-server-review-after-missing-response"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["darwin-arm64"]
+rationale = "Keep server review eligible after the settled response explicitly reports a missing or unsupported verdict."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=&&!cD\(\)&&!GWn\(\)&&!P4a\(cn===Uo\(\)\)\)\{if\(Z8n\(\),no\.why!=="server_no_result"\)MLs\(\))'''
+replacement = '''&&!(no.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(no.why))'''
+
+[[patches.tests]]
+kind = "static"
+name = "keep-server-review-after-missing-response uses the current darwin-arm64 bindings"
+assert_contains = '''&&!(no.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(no.why))&&!cD()&&!GWn()&&!P4a(cn===Uo()))'''
+assert_not_contains = '''&&!(jn.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(jn.why))&&!yz()&&!OPr()&&!K5i(en===sr())'''
+
+[[patches]]
+name = "keep-server-review-after-missing-call-2-1-337-darwin-arm64"
+lineage = "keep-server-review-after-missing-call"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["darwin-arm64"]
+rationale = "Use the settled result in the per-call arbiter latch and retain the original provider and session guards."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=&&!Zi&&!Zc&&!r\.CLAUDE_CODE_USER_DELEGATED_SESSION_DIRECT_API&&!SA\(\)&&!cD\(\)\)Z8n\(\),l\("tengu_server_classifier_no_result_latched")'''
+replacement = '''&&!(Gu.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(Gu.why))'''
+
+[[patches.tests]]
+kind = "static"
+name = "keep-server-review-after-missing-call uses the current darwin-arm64 bindings"
+assert_contains = '''&&!(Gu.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(Gu.why))&&!Zi&&!Zc'''
+assert_not_contains = '''&&!(mu.kind==="none"&&["server_no_result","server_unsupported","server_thread_unsupported"].includes(mu.why))&&!ps&&!Nr'''
+
+[[patches]]
+name = "queue-missing-verdict-fallback-2-1-337-darwin-arm64"
+lineage = "queue-missing-verdict-fallback"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["darwin-arm64"]
+rationale = "Use the existing per-call local classifier queue after an absent server verdict in ordinary auto mode. Retain native handback, rewrite, delegated-session, approval and interruption guards."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=rw=\(jm\)=>b4r\()'''
+replacement = '''
+pccReview=async(jm)=>{if(xt.mode==="auto"&&ta&&!Zi&&!Ji&&!Xa&&!Zn&&!Ol&&!SA()&&!r.CLAUDE_CODE_USER_DELEGATED_SESSION_DIRECT_API){
+  const reason=GQ(await Ss(),h);
+  if(["server_no_result","server_unsupported","server_thread_unsupported"].includes(reason)){
+    const held=await Qy();
+    if(held!==void 0)return held;
+    pccMissingServerVerdict=!0;
+    t("[server-classifier] "+e.name+": checking locally after "+reason);
+    try{
+      if(te.abortController.signal.aborted)return KKt;
+      const result=await _g(jm);
+      if(te.abortController.signal.aborted)return KKt;
+      if(result&&typeof result.shouldBlock==="boolean"&&nVt(result))return result;
+    }catch{
+      if(te.abortController.signal.aborted)return KKt;
+      t("[server-classifier] "+e.name+": local classifier failed during fallback",{level:"warn"});
+    }
+    return VTe;
+  }
+}
+return Rg(jm);},
+'''
+
+[[patches.tests]]
+kind = "static"
+name = "queue-missing-verdict-fallback uses the current darwin-arm64 bindings"
+assert_contains = '''const reason=GQ(await Ss(),h)'''
+assert_not_contains = '''const reason=ofe(await Tr(),h)'''
+
+[[patches.tests]]
+kind = "static"
+name = "fallback retains the darwin-arm64 permission guards"
+assert_contains = '''xt.mode==="auto"&&ta&&!Zi&&!Ji&&!Xa&&!Zn&&!Ol&&!SA()&&!r.CLAUDE_CODE_USER_DELEGATED_SESSION_DIRECT_API'''
+assert_not_contains = '''ht.mode==="auto"&&Rs&&!ps&&!Ui&&!zs&&!Ko&&!Sd&&!jT()'''
+
+[[patches.tests]]
+kind = "static"
+name = "fallback requires a verified local result on darwin-arm64"
+assert_contains = '''if(result&&typeof result.shouldBlock==="boolean"&&nVt(result))return result;'''
+assert_not_contains = '''const result=await Jm('''
+
+[[patches]]
+name = "use-missing-verdict-queue-adapter-2-1-337-darwin-arm64"
+lineage = "use-missing-verdict-queue-adapter"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["darwin-arm64"]
+rationale = "Run the adapter in the existing per-call queue while retaining the held-turn branch."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''Rg(?=,\(jg\)=>\{GT=jg,Gv\.restartDeadline\(\))'''
+replacement = '''pccReview'''
+
+[[patches.tests]]
+kind = "static"
+name = "use-missing-verdict-queue-adapter uses the current darwin-arm64 bindings"
+assert_contains = '''pccReview,(jg)=>{GT=jg,Gv.restartDeadline()'''
+assert_not_contains = '''pccReview,(Cg)=>{xu=Cg,Ly.restartDeadline()'''
+
+[[patches]]
+name = "mark-local-classifier-fallback-2-1-337-darwin-arm64"
+lineage = "mark-local-classifier-fallback"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["darwin-arm64"]
+rationale = "Pass this call's missing-verdict marker to the classifier options beside the native handback and mode options."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=marksFallback:jg,judgesHandback:Ol,outsideAutoMode:!Li)'''
+replacement = '''pccMissingServerVerdict,'''
+
+[[patches.tests]]
+kind = "static"
+name = "mark-local-classifier-fallback uses the current darwin-arm64 bindings"
+assert_contains = '''localClassifierSite:"gate",pccMissingServerVerdict,marksFallback:jg,judgesHandback:Ol,outsideAutoMode:!Li'''
+assert_not_contains = '''localClassifierSite:"gate",pccMissingServerVerdict,judgesHandback:Sd,outsideAutoMode:!hs'''
+
+[[patches]]
+name = "permit-local-classifier-for-missing-verdict-2-1-337-darwin-arm64"
+lineage = "permit-local-classifier-for-missing-verdict"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["darwin-arm64"]
+rationale = "Allow the built-in classifier to run for the explicitly marked invocation only."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=Cnt\(\{handoffReview:U==="handoff"\|\|y\.judgesHandback===!0)'''
+replacement = '''!y.pccMissingServerVerdict&&'''
+
+[[patches.tests]]
+kind = "static"
+name = "permit-local-classifier-for-missing-verdict uses the current darwin-arm64 bindings"
+assert_contains = '''!y.pccMissingServerVerdict&&Cnt({handoffReview:U==="handoff"||y.judgesHandback===!0'''
+assert_not_contains = '''!y.pccMissingServerVerdict&&nKe({handoffReview:L'''
+
+[[patches]]
+name = "initialize-missing-verdict-fallback-2-1-337-darwin-arm64"
+lineage = "initialize-missing-verdict-fallback"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["darwin-arm64"]
+rationale = "Keep the marker scoped to the entire gate so a failed fallback can be denied after queue cleanup."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L688-L704"
+locator_kind = "regex"
+locator_pattern = '''(?=using zT=new I3o)'''
+replacement = '''let pccMissingServerVerdict=!1;'''
+
+[[patches.tests]]
+kind = "static"
+name = "initialize-missing-verdict-fallback uses the current darwin-arm64 bindings"
+assert_contains = '''let pccMissingServerVerdict=!1;using zT=new I3o'''
+assert_not_contains = '''let pccMissingServerVerdict=!1;using Oa=new Kur'''
+
+[[patches]]
+name = "deny-when-local-fallback-has-no-verdict-2-1-337-darwin-arm64"
+lineage = "deny-when-local-fallback-has-no-verdict"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = ["darwin-arm64"]
+rationale = "Refuse a tool call when the selected local classifier cannot produce a verified verdict."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/permissions.ts#L843-L868"
+locator_kind = "regex"
+locator_pattern = '''(?=if\(Cd===VTe&&\$i\))'''
+replacement = '''if(pccMissingServerVerdict&&Cd===VTe)return{behavior:"deny",message:e.name+" was not run because auto mode's local classifier gave no verdict.",decisionReason:{type:"classifier",classifier:"auto-mode",reason:"Classifier unavailable",noVerdict:!0}};'''
+
+[[patches.tests]]
+kind = "static"
+name = "deny-when-local-fallback-has-no-verdict uses the current darwin-arm64 bindings"
+assert_contains = '''if(pccMissingServerVerdict&&Cd===VTe)return{behavior:"deny"'''
+assert_not_contains = '''if(pccMissingServerVerdict&&Ki===ESe)return{behavior:"deny"'''

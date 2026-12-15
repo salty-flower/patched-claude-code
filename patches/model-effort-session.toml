@@ -6328,3 +6328,547 @@ path = "params.2.left.properties.2.value.right.arguments.0.callee"
   kind = "static"
   name = "2.1.332 preserves native organization policy before resolving session effort"
   assert_contains = 'if(UT(e))return ZSn("medium",e);return ry.session'
+
+[[patches]]
+name = "effort-session-owner-2-1-337-linux-x64"
+lineage = "effort-session-owner"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Keep model-local effort state on the current session owner. This 2.1.337 variant targets linux-x64/chunk-jrabtc4a.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L169"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.argument]
+kind = "identifier"
+path = "params.0"
+
+[patches.ast.captures.owner]
+kind = "identifier"
+path = "body.body.0.expression.callee.object.object.callee"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    source = "function Kkr(e){n().modelSelection.replaceMainLoopEffortState(e)}"
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'if(%%CAPTURE:argument%%===Symbol.for("patched-cc.effort-session"))return %%CAPTURE:owner%%().modelSelection;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 owner resolves effort state from the current model selection store"
+  assert_contains = 'function Kkr(e){if(e===Symbol.for("patched-cc.effort-session"))return n().modelSelection;'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'function vVr(e){if(e===Symbol.for("patched-cc.effort-session"))return n().modelSelection;'
+
+[[patches]]
+name = "effort-session-owner-2-1-337-darwin-arm64"
+lineage = "effort-session-owner"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Keep model-local effort state on the current session owner. This 2.1.337 variant targets darwin-arm64/chunk-fq96j556.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L169"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.argument]
+kind = "identifier"
+path = "params.0"
+
+[patches.ast.captures.owner]
+kind = "identifier"
+path = "body.body.0.expression.callee.object.object.callee"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    source = "function iEr(e){n().modelSelection.replaceMainLoopEffortState(e)}"
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = 'if(%%CAPTURE:argument%%===Symbol.for("patched-cc.effort-session"))return %%CAPTURE:owner%%().modelSelection;'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 owner resolves effort state from the current model selection store"
+  assert_contains = 'function iEr(e){if(e===Symbol.for("patched-cc.effort-session"))return n().modelSelection;'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'function SKo(e){if(e===Symbol.for("patched-cc.effort-session"))return n().modelSelection;'
+
+[[patches]]
+name = "effort-launch-pin-2-1-337-darwin-arm64"
+lineage = "effort-launch-pin"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Record an explicit launch effort on the current session without changing native preset precedence. This 2.1.337 variant targets darwin-arm64/chunk-e6tajm8b.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L169"
+locator_kind = "literal"
+locator_pattern = "function A6n(e,o){let s={sessionEffort:Ve(o??fvi(e)),settingsEffortTable:wKt()};return iEr(s),s}"
+replacement = 'function A6n(e,o){const launchEffort=fvi(e);let s={sessionEffort:Ve(o??launchEffort),settingsEffortTable:wKt()};if(launchEffort!==void 0)iEr(Symbol.for("patched-cc.effort-session")).effortLaunchValue=launchEffort;return iEr(s),s}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 CLI effort pin preserves the native preset fallback and current mutator"
+  assert_contains = 'function A6n(e,o){const launchEffort=fvi(e);let s={sessionEffort:Ve(o??launchEffort),settingsEffortTable:wKt()};if(launchEffort!==void 0)iEr(Symbol.for("patched-cc.effort-session")).effortLaunchValue=launchEffort;return iEr(s),s}'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'function Awn(e,n){const launchEffort=KFs(e);let r={sessionEffort:Ye(n??launchEffort),settingsEffortTable:pIt()};if(launchEffort!==void 0)SKo(Symbol.for("patched-cc.effort-session")).effortLaunchValue=launchEffort;return SKo(r),r}'
+
+[[patches]]
+name = "effort-model-state-selector-2-1-337-darwin-arm64"
+lineage = "effort-model-state-selector"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Use the model-local effort state when resolving the current model selection. This 2.1.337 variant targets darwin-arm64/chunk-e6tajm8b.js. Preserve the caller's carried-effort callback when checking the settings table. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L169"
+locator_kind = "literal"
+locator_pattern = 'function Qc(e,o,s=pAo){let a=e.sessionEffort??O_s;switch(a.kind){case"level":return a.value;case"default":return;case"inherit":{if(e.settingsEffortTable===void 0)return;if(Ge(e.settingsEffortTable)&&!ie())return e.settingsEffortTable.default;let d=o??nn(e.mainLoopModelForSession??e.mainLoopModel??Uc());return T6n(d,s)!==void 0?void 0:b6n(e.settingsEffortTable,d)}}}'
+replacement = "function Qc(e,o,s=pAo){return Hk.session(o??nn(e.mainLoopModelForSession??e.mainLoopModel??Uc()),void 0,void 0,void 0,!0,void 0,void 0,s).value;}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 selector forwards the native carried-effort callback"
+  assert_contains = "function Qc(e,o,s=pAo){return Hk.session(o??nn(e.mainLoopModelForSession??e.mainLoopModel??Uc()),void 0,void 0,void 0,!0,void 0,void 0,s).value;}"
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = "function xc(e,n,{withHold:r=!0}={}){return sy.session(n??Jt(e.mainLoopModelForSession??e.mainLoopModel??ic()),void 0,void 0,void 0,!0,void 0,void 0,r).value;}"
+
+[[patches]]
+name = "effort-effective-suffix-2-1-337-darwin-arm64"
+lineage = "effort-effective-suffix"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Report the resolved model-local effort and its origin in the native selection confirmation. This 2.1.337 variant targets darwin-arm64/chunk-e6tajm8b.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L185-L200"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.resolver]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.resolver.select]
+  node = "CallExpression"
+  source_regex = "^Hk\\(e,o,\\{turnEffort:s\\}\\)$"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "E6n"
+    source_regex = '^function E6n\(e,o,s,a\)\{if\(o===void 0&&s===void 0\|\|Due\(e\)!==void 0\)return"";'
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = '{const actual=%%CAPTURE:resolver%%.session(e,void 0,void 0,o,!0,s),value=a??actual.value;return actual.locked||value===void 0?"":" with "+Mge(A1(value))+" effort ("+actual.source+" for "+actual.slug+")"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 suffix preserves the native resolved-effort override"
+  assert_contains = "function E6n(e,o,s,a){const actual=Hk.session(e,void 0,void 0,o,!0,s),value=a??actual.value;"
+
+  [[patches.tests]]
+  name = "2.1.337 suppresses suffix for a native effort lock"
+  kind = "static"
+  assert_contains = 'return actual.locked||value===void 0?"":" with "+'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = "function Rwn(e,n,r,a){const actual=sy.session(e,void 0,void 0,n,!0,r),value=a??actual.value;"
+
+[[patches]]
+name = "effort-session-resolver-2-1-337-darwin-arm64"
+lineage = "effort-session-resolver"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Resolve model-local effort and preserve the native hook and organization policy branches. This 2.1.337 variant targets darwin-arm64/chunk-e6tajm8b.js. Preserve hook priority over the native organization and model mix locks. Forward the native callback to the carried-effort guard and pass the original model to the settings table lookup. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L169"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.resolver]
+kind = "identifier"
+path = "id"
+
+[patches.ast.captures.model]
+kind = "identifier"
+path = "params.0"
+
+[patches.ast.captures.fallback]
+kind = "identifier"
+path = "params.1"
+
+[patches.ast.captures.turn]
+kind = "identifier"
+path = "params.2.left.properties.0.value"
+
+[patches.ast.captures.hook]
+kind = "identifier"
+path = "params.2.left.properties.1.value"
+
+[patches.ast.captures.carried]
+kind = "identifier"
+path = "params.2.left.properties.2.value.left"
+
+[patches.ast.captures.carried_helper]
+kind = "identifier"
+path = "params.2.left.properties.2.value.right.callee"
+
+[patches.ast.captures.support]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.support.select]
+  node = "CallExpression"
+  source_regex = "^RC\\(e\\)$"
+
+[patches.ast.captures.capability]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.capability.select]
+  node = "CallExpression"
+  source_regex = "^ue\\(u\\)$"
+
+[patches.ast.captures.hook_normalizer]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.hook_normalizer.select]
+  node = "CallExpression"
+  source_regex = "^A1\\(a\\)$"
+
+[patches.ast.captures.environment]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.environment.select]
+  node = "CallExpression"
+  source_regex = "^qA\\(\\)$"
+
+[patches.ast.captures.model_default]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.model_default.select]
+  node = "CallExpression"
+  source_regex = "^C6n\\(e,d\\)$"
+
+[patches.ast.captures.normalize]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.normalize.select]
+  node = "CallExpression"
+  source_regex = "^k6n\\(p,u\\)$"
+
+[patches.ast.captures.model_normalizer]
+kind = "identifier"
+path = "params.2.left.properties.2.value.right.arguments.0.callee"
+
+[patches.ast.captures.lock]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.lock.select]
+  node = "CallExpression"
+  source_regex = "^Due\\(u\\)$"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Hk"
+    strings = [
+  "turnEffort:s,hookEffortValue:a",
+  "carriedEffort:d=pAo(QV(e))",
+  "return k6n("
+]
+
+  [patches.transform]
+  op = "replace_node"
+  value = 'function %%CAPTURE:resolver%%(%%CAPTURE:model%%,%%CAPTURE:fallback%%,{turnEffort:%%CAPTURE:turn%%,hookEffortValue:%%CAPTURE:hook%%,carriedEffort:%%CAPTURE:carried%%=%%CAPTURE:carried_helper%%(%%CAPTURE:model_normalizer%%(%%CAPTURE:model%%)),agentOverride:__acc_agentOverride}={}){if(!%%CAPTURE:support%%(%%CAPTURE:model%%))return;%%CAPTURE:model%%=%%CAPTURE:model_normalizer%%(%%CAPTURE:model%%);let __acc_numeric=%%CAPTURE:capability%%(%%CAPTURE:model%%)!==null;if(%%CAPTURE:hook%%!==void 0){let __acc_hook=typeof %%CAPTURE:hook%%==="number"&&__acc_numeric?%%CAPTURE:hook_normalizer%%(%%CAPTURE:hook%%):%%CAPTURE:hook%%;return %%CAPTURE:normalize%%(__acc_hook,%%CAPTURE:model%%)}const __acc_locked=%%CAPTURE:lock%%(%%CAPTURE:model%%);if(__acc_locked!==void 0)return %%CAPTURE:normalize%%(__acc_locked,%%CAPTURE:model%%);return %%CAPTURE:resolver%%.session(%%CAPTURE:model%%,void 0,void 0,%%CAPTURE:fallback%%,!0,__acc_agentOverride??%%CAPTURE:turn%%,%%CAPTURE:carried%%).value}%%CAPTURE:resolver%%.session=function(model,operation,value,fallback,honorLaunchPin=!0,agentOverride,carriedEffort,withHold=!0){const owner=iEr(Symbol.for("patched-cc.effort-session")),state=owner.mainLoopEffortState()??{},modelName=model??nn(state.mainLoopModelForSession??state.mainLoopModel??Uc()),slug=Qx(modelName);owner.effortByModel??=new Map();const __acc_session_numeric=%%CAPTURE:capability%%(modelName)!==null;const cli=owner.effortLaunchValue!==void 0,locked=%%CAPTURE:lock%%(modelName);if(!cli&&locked===void 0&&(operation==="set"||operation==="clear")){const next=new Map(owner.effortByModel);if(operation==="clear")next.delete(slug);else next.set(slug,value);owner.effortByModel=next}const own=owner.effortByModel.get(slug);let slot;for(let slotIndex=1;slotIndex<=10;slotIndex++){const key="ANTHROPIC_CUSTOM_MODEL_OPTION"+(slotIndex===1?"":"_"+slotIndex),configuredModel=process.env[key]?.trim();if(configuredModel&&Qx(configuredModel)===slug){const configuredEffort=process.env[key+"_EFFORT_LEVEL"]?.trim().toLowerCase();if(["low","medium","high","xhigh","max"].includes(configuredEffort??"")){slot=configuredEffort;break}}}const session=state.sessionEffort??{kind:"inherit"};let nativeLevel,nativeTable;if(session.kind==="level")nativeLevel=session.value;else if(session.kind==="inherit"&&state.settingsEffortTable!==void 0){const table=state.settingsEffortTable,hasCarried=carriedEffort===void 0?ie():carriedEffort!==null;if(Ge(table)&&!hasCarried)nativeTable=table.default;else if(withHold&&(carriedEffort===void 0||carriedEffort!==null)&&T6n(modelName,typeof withHold==="function"?withHold:void 0)!==void 0)nativeTable=void 0;else nativeTable=b6n(table,modelName)}let chosen,source;if(cli){chosen=owner.effortLaunchValue;source="CLI --effort"}else if(agentOverride!==void 0){chosen=agentOverride;source="agent override"}else if(own!==void 0){chosen=own;source="this session"}else if(session.kind==="level"&&nativeLevel!==void 0){chosen=nativeLevel;source="session effort"}else if(slot!==void 0){chosen=slot;source="configured default"}else{const configured=ZHe()?.effort??%%CAPTURE:environment%%();if(configured!==void 0){if(configured===null){if(__acc_session_numeric){chosen=%%CAPTURE:model_default%%(modelName,carriedEffort);source="model default"}else{chosen=void 0;source="effort omitted by environment"}}else{chosen=configured;source="environment default"}}else if(fallback!==void 0){chosen=fallback;source="session fallback"}else if(nativeTable!==void 0){chosen=nativeTable;source=Object.hasOwn(state.settingsEffortTable.byModel??{},slug)?"configured model default":"configured default"}else{chosen=%%CAPTURE:model_default%%(modelName,carriedEffort);source=carriedEffort!==void 0&&carriedEffort!==null?"session fallback":"model default"}}if(!%%CAPTURE:support%%(modelName)){chosen=void 0;source="backend default (effort not supported)"}else if(locked!==void 0){chosen=%%CAPTURE:normalize%%(locked,modelName);source=cE(modelName)?"limited by organization":"locked by model mix"}else if(chosen!==void 0){if(typeof chosen==="number"&&__acc_session_numeric)chosen=%%CAPTURE:hook_normalizer%%(chosen);const normalized=%%CAPTURE:normalize%%(chosen,modelName);if(normalized!==chosen)source+="; limited by organization";chosen=normalized}return{slug,value:chosen,source,cli,locked:locked!==void 0,effortByModel:owner.effortByModel,configuredDefault:slot}};'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 resolver binds current request scope and override inputs"
+  assert_contains = "function Hk(e,o,{turnEffort:s,hookEffortValue:a,carriedEffort:d=pAo(QV(e)),agentOverride:__acc_agentOverride}={})"
+
+  [[patches.tests]]
+  name = "2.1.337 preserves the native effort lock after hook precedence"
+  kind = "static"
+  assert_contains = "const __acc_locked=Due(e);if(__acc_locked!==void 0)return k6n(__acc_locked,e);return Hk.session"
+
+  [[patches.tests]]
+  name = "2.1.337 reports organization restrictions separately from model mix locks"
+  kind = "static"
+  assert_contains = 'source=cE(modelName)?"limited by organization":"locked by model mix"'
+
+  [[patches.tests]]
+  name = "2.1.337 honors native carried-effort callbacks"
+  kind = "static"
+  assert_contains = 'T6n(modelName,typeof withHold==="function"?withHold:void 0)'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = "function sy(e,n,{turnEffort:r,hookEffortValue:a,carriedEffort:f=F(dZ(e)),agentOverride:__acc_agentOverride}={})"
+
+[[patches]]
+name = "effort-launch-pin-2-1-337-linux-x64"
+lineage = "effort-launch-pin"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Record an explicit launch effort on the current session without changing native preset precedence. This 2.1.337 variant targets linux-x64/chunk-2dje7dvs.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L169"
+locator_kind = "literal"
+locator_pattern = "function Szn(e,o){let s={sessionEffort:Ve(o??fvi(e)),settingsEffortTable:L4t()};return Kkr(s),s}"
+replacement = 'function Szn(e,o){const launchEffort=fvi(e);let s={sessionEffort:Ve(o??launchEffort),settingsEffortTable:L4t()};if(launchEffort!==void 0)Kkr(Symbol.for("patched-cc.effort-session")).effortLaunchValue=launchEffort;return Kkr(s),s}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 CLI effort pin preserves the native preset fallback and current mutator"
+  assert_contains = 'function Szn(e,o){const launchEffort=fvi(e);let s={sessionEffort:Ve(o??launchEffort),settingsEffortTable:L4t()};if(launchEffort!==void 0)Kkr(Symbol.for("patched-cc.effort-session")).effortLaunchValue=launchEffort;return Kkr(s),s}'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = 'function ewn(e,n){const launchEffort=vNs(e);let o={sessionEffort:Ye(n??launchEffort),settingsEffortTable:jOt()};if(launchEffort!==void 0)vVr(Symbol.for("patched-cc.effort-session")).effortLaunchValue=launchEffort;return vVr(o),o}'
+
+[[patches]]
+name = "effort-model-state-selector-2-1-337-linux-x64"
+lineage = "effort-model-state-selector"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Use the model-local effort state when resolving the current model selection. This 2.1.337 variant targets linux-x64/chunk-2dje7dvs.js. Preserve the caller's carried-effort callback when checking the settings table. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L169"
+locator_kind = "literal"
+locator_pattern = 'function Jc(e,o,s=qbo){let a=e.sessionEffort??Ahs;switch(a.kind){case"level":return a.value;case"default":return;case"inherit":{if(e.settingsEffortTable===void 0)return;if(Ge(e.settingsEffortTable)&&!ie())return e.settingsEffortTable.default;let d=o??nn(e.mainLoopModelForSession??e.mainLoopModel??Uc());return kzn(d,s)!==void 0?void 0:_zn(e.settingsEffortTable,d)}}}'
+replacement = "function Jc(e,o,s=qbo){return Ak.session(o??nn(e.mainLoopModelForSession??e.mainLoopModel??Uc()),void 0,void 0,void 0,!0,void 0,void 0,s).value;}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 selector forwards the native carried-effort callback"
+  assert_contains = "function Jc(e,o,s=qbo){return Ak.session(o??nn(e.mainLoopModelForSession??e.mainLoopModel??Uc()),void 0,void 0,void 0,!0,void 0,void 0,s).value;}"
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = "function Ac(e,n,{withHold:o=!0}={}){return ry.session(n??Jt(e.mainLoopModelForSession??e.mainLoopModel??sc()),void 0,void 0,void 0,!0,void 0,void 0,o).value;}"
+
+[[patches]]
+name = "effort-effective-suffix-2-1-337-linux-x64"
+lineage = "effort-effective-suffix"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Report the resolved model-local effort and its origin in the native selection confirmation. This 2.1.337 variant targets linux-x64/chunk-2dje7dvs.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L185-L200"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.resolver]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.resolver.select]
+  node = "CallExpression"
+  source_regex = "^Ak\\(e,o,\\{turnEffort:s\\}\\)$"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "wzn"
+    source_regex = '^function wzn\(e,o,s,a\)\{if\(o===void 0&&s===void 0\|\|kue\(e\)!==void 0\)return"";'
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = '{const actual=%%CAPTURE:resolver%%.session(e,void 0,void 0,o,!0,s),value=a??actual.value;return actual.locked||value===void 0?"":" with "+Tge(S$(value))+" effort ("+actual.source+" for "+actual.slug+")"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 suffix preserves the native resolved-effort override"
+  assert_contains = "function wzn(e,o,s,a){const actual=Ak.session(e,void 0,void 0,o,!0,s),value=a??actual.value;"
+
+  [[patches.tests]]
+  name = "2.1.337 suppresses suffix for a native effort lock"
+  kind = "static"
+  assert_contains = 'return actual.locked||value===void 0?"":" with "+'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = "function twn(e,n,o,f){const actual=ry.session(e,void 0,void 0,n,!0,o),value=f??actual.value;"
+
+[[patches]]
+name = "effort-session-resolver-2-1-337-linux-x64"
+lineage = "effort-session-resolver"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Resolve model-local effort and preserve the native hook and organization policy branches. This 2.1.337 variant targets linux-x64/chunk-2dje7dvs.js. Preserve hook priority over the native organization and model mix locks. Forward the native callback to the carried-effort guard and pass the original model to the settings table lookup. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L147-L169"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.resolver]
+kind = "identifier"
+path = "id"
+
+[patches.ast.captures.model]
+kind = "identifier"
+path = "params.0"
+
+[patches.ast.captures.fallback]
+kind = "identifier"
+path = "params.1"
+
+[patches.ast.captures.turn]
+kind = "identifier"
+path = "params.2.left.properties.0.value"
+
+[patches.ast.captures.hook]
+kind = "identifier"
+path = "params.2.left.properties.1.value"
+
+[patches.ast.captures.carried]
+kind = "identifier"
+path = "params.2.left.properties.2.value.left"
+
+[patches.ast.captures.carried_helper]
+kind = "identifier"
+path = "params.2.left.properties.2.value.right.callee"
+
+[patches.ast.captures.support]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.support.select]
+  node = "CallExpression"
+  source_regex = "^AT\\(e\\)$"
+
+[patches.ast.captures.capability]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.capability.select]
+  node = "CallExpression"
+  source_regex = "^ue\\(u\\)$"
+
+[patches.ast.captures.hook_normalizer]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.hook_normalizer.select]
+  node = "CallExpression"
+  source_regex = "^S\\$\\(a\\)$"
+
+[patches.ast.captures.environment]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.environment.select]
+  node = "CallExpression"
+  source_regex = "^VE\\(\\)$"
+
+[patches.ast.captures.model_default]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.model_default.select]
+  node = "CallExpression"
+  source_regex = "^bzn\\(e,d\\)$"
+
+[patches.ast.captures.normalize]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.normalize.select]
+  node = "CallExpression"
+  source_regex = "^yzn\\(p,u\\)$"
+
+[patches.ast.captures.model_normalizer]
+kind = "identifier"
+path = "params.2.left.properties.2.value.right.arguments.0.callee"
+
+[patches.ast.captures.lock]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.lock.select]
+  node = "CallExpression"
+  source_regex = "^kue\\(u\\)$"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Ak"
+    strings = [
+  "turnEffort:s,hookEffortValue:a",
+  "carriedEffort:d=qbo(GV(e))",
+  "return yzn("
+]
+
+  [patches.transform]
+  op = "replace_node"
+  value = 'function %%CAPTURE:resolver%%(%%CAPTURE:model%%,%%CAPTURE:fallback%%,{turnEffort:%%CAPTURE:turn%%,hookEffortValue:%%CAPTURE:hook%%,carriedEffort:%%CAPTURE:carried%%=%%CAPTURE:carried_helper%%(%%CAPTURE:model_normalizer%%(%%CAPTURE:model%%)),agentOverride:__acc_agentOverride}={}){if(!%%CAPTURE:support%%(%%CAPTURE:model%%))return;%%CAPTURE:model%%=%%CAPTURE:model_normalizer%%(%%CAPTURE:model%%);let __acc_numeric=%%CAPTURE:capability%%(%%CAPTURE:model%%)!==null;if(%%CAPTURE:hook%%!==void 0){let __acc_hook=typeof %%CAPTURE:hook%%==="number"&&__acc_numeric?%%CAPTURE:hook_normalizer%%(%%CAPTURE:hook%%):%%CAPTURE:hook%%;return %%CAPTURE:normalize%%(__acc_hook,%%CAPTURE:model%%)}const __acc_locked=%%CAPTURE:lock%%(%%CAPTURE:model%%);if(__acc_locked!==void 0)return %%CAPTURE:normalize%%(__acc_locked,%%CAPTURE:model%%);return %%CAPTURE:resolver%%.session(%%CAPTURE:model%%,void 0,void 0,%%CAPTURE:fallback%%,!0,__acc_agentOverride??%%CAPTURE:turn%%,%%CAPTURE:carried%%).value}%%CAPTURE:resolver%%.session=function(model,operation,value,fallback,honorLaunchPin=!0,agentOverride,carriedEffort,withHold=!0){const owner=Kkr(Symbol.for("patched-cc.effort-session")),state=owner.mainLoopEffortState()??{},modelName=model??nn(state.mainLoopModelForSession??state.mainLoopModel??Uc()),slug=qP(modelName);owner.effortByModel??=new Map();const __acc_session_numeric=%%CAPTURE:capability%%(modelName)!==null;const cli=owner.effortLaunchValue!==void 0,locked=%%CAPTURE:lock%%(modelName);if(!cli&&locked===void 0&&(operation==="set"||operation==="clear")){const next=new Map(owner.effortByModel);if(operation==="clear")next.delete(slug);else next.set(slug,value);owner.effortByModel=next}const own=owner.effortByModel.get(slug);let slot;for(let slotIndex=1;slotIndex<=10;slotIndex++){const key="ANTHROPIC_CUSTOM_MODEL_OPTION"+(slotIndex===1?"":"_"+slotIndex),configuredModel=process.env[key]?.trim();if(configuredModel&&qP(configuredModel)===slug){const configuredEffort=process.env[key+"_EFFORT_LEVEL"]?.trim().toLowerCase();if(["low","medium","high","xhigh","max"].includes(configuredEffort??"")){slot=configuredEffort;break}}}const session=state.sessionEffort??{kind:"inherit"};let nativeLevel,nativeTable;if(session.kind==="level")nativeLevel=session.value;else if(session.kind==="inherit"&&state.settingsEffortTable!==void 0){const table=state.settingsEffortTable,hasCarried=carriedEffort===void 0?ie():carriedEffort!==null;if(Ge(table)&&!hasCarried)nativeTable=table.default;else if(withHold&&(carriedEffort===void 0||carriedEffort!==null)&&kzn(modelName,typeof withHold==="function"?withHold:void 0)!==void 0)nativeTable=void 0;else nativeTable=_zn(table,modelName)}let chosen,source;if(cli){chosen=owner.effortLaunchValue;source="CLI --effort"}else if(agentOverride!==void 0){chosen=agentOverride;source="agent override"}else if(own!==void 0){chosen=own;source="this session"}else if(session.kind==="level"&&nativeLevel!==void 0){chosen=nativeLevel;source="session effort"}else if(slot!==void 0){chosen=slot;source="configured default"}else{const configured=Hxe()?.effort??%%CAPTURE:environment%%();if(configured!==void 0){if(configured===null){if(__acc_session_numeric){chosen=%%CAPTURE:model_default%%(modelName,carriedEffort);source="model default"}else{chosen=void 0;source="effort omitted by environment"}}else{chosen=configured;source="environment default"}}else if(fallback!==void 0){chosen=fallback;source="session fallback"}else if(nativeTable!==void 0){chosen=nativeTable;source=Object.hasOwn(state.settingsEffortTable.byModel??{},slug)?"configured model default":"configured default"}else{chosen=%%CAPTURE:model_default%%(modelName,carriedEffort);source=carriedEffort!==void 0&&carriedEffort!==null?"session fallback":"model default"}}if(!%%CAPTURE:support%%(modelName)){chosen=void 0;source="backend default (effort not supported)"}else if(locked!==void 0){chosen=%%CAPTURE:normalize%%(locked,modelName);source=dv(modelName)?"limited by organization":"locked by model mix"}else if(chosen!==void 0){if(typeof chosen==="number"&&__acc_session_numeric)chosen=%%CAPTURE:hook_normalizer%%(chosen);const normalized=%%CAPTURE:normalize%%(chosen,modelName);if(normalized!==chosen)source+="; limited by organization";chosen=normalized}return{slug,value:chosen,source,cli,locked:locked!==void 0,effortByModel:owner.effortByModel,configuredDefault:slot}};'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 resolver binds current request scope and override inputs"
+  assert_contains = "function Ak(e,o,{turnEffort:s,hookEffortValue:a,carriedEffort:d=qbo(GV(e)),agentOverride:__acc_agentOverride}={})"
+
+  [[patches.tests]]
+  name = "2.1.337 preserves the native effort lock after hook precedence"
+  kind = "static"
+  assert_contains = "const __acc_locked=kue(e);if(__acc_locked!==void 0)return yzn(__acc_locked,e);return Ak.session"
+
+  [[patches.tests]]
+  name = "2.1.337 reports organization restrictions separately from model mix locks"
+  kind = "static"
+  assert_contains = 'source=dv(modelName)?"limited by organization":"locked by model mix"'
+
+  [[patches.tests]]
+  name = "2.1.337 honors native carried-effort callbacks"
+  kind = "static"
+  assert_contains = 'kzn(modelName,typeof withHold==="function"?withHold:void 0)'
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = "function ry(e,n,{turnEffort:o,hookEffortValue:f,carriedEffort:d=F(QQ(e)),agentOverride:__acc_agentOverride}={})"

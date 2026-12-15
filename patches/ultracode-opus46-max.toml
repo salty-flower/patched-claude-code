@@ -10574,3 +10574,69 @@ locator_kind = "ast_transform"
   kind = "static"
   name = "2.1.332 excludes predecessor insertion"
   assert_not_contains = "function _U(e){return th()&&(e===void 0||Ve(e)||Oge(e)&&imn(e)===null)}"
+
+[[patches]]
+name = "ultracode-capability-max-fallback-2-1-337-darwin"
+lineage = "ultracode-capability-max-fallback"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Retain the model-specific Ultracode max-effort fallback with the current capability helpers. This 2.1.337 variant targets darwin-arm64/chunk-e6tajm8b.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L152-L167"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "PK"
+    source = "function PK(e){return hS()&&(e===void 0||Ne(e))}"
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return hS()&&(e===void 0||Ne(e)||aGe(e)&&_Kt(e)===null)}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 Darwin ultracode uses current max helpers"
+  assert_contains = "function PK(e){return hS()&&(e===void 0||Ne(e)||aGe(e)&&_Kt(e)===null)}"
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = "function Z6(e){return iy()&&(e===void 0||Ve(e)||EMe(e)&&M5n(e)===null)}"
+
+[[patches]]
+name = "ultracode-capability-max-fallback-2-1-337-linux"
+lineage = "ultracode-capability-max-fallback"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Retain the model-specific Ultracode max-effort fallback with the current capability helpers. This 2.1.337 variant targets linux-x64/chunk-2dje7dvs.js. Remove when upstream supplies the same behavior."
+rationale_ref = "reference/v2.1.88/sources/src/utils/effort.ts#L152-L167"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "k6"
+    source = "function k6(e){return pS()&&(e===void 0||Ue(e))}"
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return pS()&&(e===void 0||Ue(e)||WGe(e)&&I4t(e)===null)}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "2.1.337 Linux ultracode uses current max helpers"
+  assert_contains = "function k6(e){return pS()&&(e===void 0||Ue(e)||WGe(e)&&I4t(e)===null)}"
+
+  [[patches.tests]]
+  name = "2.1.337 excludes predecessor insertion"
+  kind = "static"
+  assert_not_contains = "function zK(e){return oy()&&(e===void 0||Be(e)||fMe(e)&&K5n(e)===null)}"

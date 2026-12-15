@@ -207,6 +207,20 @@ async function smoke(bundle: string, customEndpoint: boolean): Promise<void> {
     if (exitTranscriptOffset === undefined) events.fail(new Error(`PTY exited ${code}`))
   })
   const input = {
+    // A differential repaint can reuse cells in the middle of a completion marker.
+    shows(marker: string) {
+      const buffer = terminal.buffer.active
+      for (let row = 0; row < terminal.rows; row++) {
+        if (
+          buffer
+            .getLine(buffer.viewportY + row)
+            ?.translateToString(true)
+            .includes(marker)
+        )
+          return true
+      }
+      return false
+    },
     line() {
       const buffer = terminal.buffer.active
       return (
@@ -229,11 +243,10 @@ async function smoke(bundle: string, customEndpoint: boolean): Promise<void> {
     for (const next of cases) {
       scenario = next
       sentTool = false
-      const offset = transcript.length
       const debugOffset = readDebug().length
       await submitPtyText(input, `pcc-case-${scenario}`)
       await events.waitFor(
-        () => transcript.includes(`finished-${next}`, offset) && emptyPrompt(input.line()),
+        () => input.shows(`finished-${next}`) && emptyPrompt(input.line()),
         `turn ${next} did not finish`,
       )
       const logs = readDebug().slice(debugOffset)

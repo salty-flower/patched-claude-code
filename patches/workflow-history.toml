@@ -15587,3 +15587,1349 @@ ${Gis()}`)"""
   kind = "static"
   name = "325 Linux rejects stale 301 scope for tool-description"
   assert_not_contains = "function v5r(){return __pccAppendWorkflowPreflight("
+
+[[patches]]
+name = "workflow-history-framing-import-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Import the graph-local selector, renderers and display helper at the strict-human selection function. The 2.1.337 darwin-arm64 owner is chunk-fjxv4ckt.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "jWo"
+    string = "strictHuman"
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = """
+import {selectWorkflowHistory as __pccSelectWorkflowHistory,renderWorkflowHistory as __pccRenderWorkflowHistory,renderWorkflowTask as __pccRenderWorkflowTask,unwrapWorkflowTask as __pccUnwrapWorkflowTask} from "./patched-workflow-history.js";
+"""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 framing-import binding"
+  assert_contains = """
+import {selectWorkflowHistory as __pccSelectWorkflowHistory,renderWorkflowHistory as __pccRenderWorkflowHistory,renderWorkflowTask as __pccRenderWorkflowTask,unwrapWorkflowTask as __pccUnwrapWorkflowTask} from "./patched-workflow-history.js";
+function jWo("""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 framing-import binding"
+  assert_not_contains = """
+import {selectWorkflowHistory as __pccSelectWorkflowHistory,renderWorkflowHistory as __pccRenderWorkflowHistory,renderWorkflowTask as __pccRenderWorkflowTask,unwrapWorkflowTask as __pccUnwrapWorkflowTask} from "./patched-workflow-history.js";
+function ffo("""
+
+[[patches]]
+name = "workflow-history-select-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Keep native child and provenance checks while selecting a bounded suffix of user turns and linked answers. The 2.1.337 darwin-arm64 owner is chunk-fjxv4ckt.js."
+rationale_ref = "reference/v2.1.88/sources/src/services/tools/toolExecution.ts#L1456-L1466"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.messages]
+kind = "identifier"
+path = "params.0"
+
+[patches.ast.captures.agentId]
+kind = "identifier"
+path = "params.1"
+
+[patches.ast.captures.analyze]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.analyze.select]
+  node = "CallExpression"
+  callee_property = "xb"
+
+[patches.ast.captures.child]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.child.select]
+  node = "CallExpression"
+  callee_property = "C6"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "jWo"
+    string = "strictHuman"
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return __pccSelectWorkflowHistory(%%CAPTURE:messages%%,arguments[2],%%CAPTURE:analyze%%,%%CAPTURE:child%%(%%CAPTURE:agentId%%));}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 select binding"
+  assert_contains = "function jWo(e,t){return __pccSelectWorkflowHistory(e,arguments[2],xb,C6(t));"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 select binding"
+  assert_not_contains = "function ffo(e,t){return __pccSelectWorkflowHistory(e,arguments[2],CT,PV(t));"
+
+[[patches]]
+name = "workflow-history-render-history-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Render bounded user history with explicit speaker attribution in the relay envelope. The 2.1.337 darwin-arm64 owner is chunk-fjxv4ckt.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.value]
+kind = "identifier"
+path = "params.0"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Ora"
+    string = "referentTail"
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return __pccRenderWorkflowHistory(%%CAPTURE:value%%);}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 render-history binding"
+  assert_contains = "function Ora(e){return __pccRenderWorkflowHistory(e);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 render-history binding"
+  assert_not_contains = "function upi(e){return __pccRenderWorkflowHistory(e);"
+
+[[patches]]
+name = "workflow-history-render-task-2-1-337-darwin-arm64"
+lineage = "workflow-history-render-task"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Frame the coordinator assignment independently of relayed history. The 2.1.337 darwin-arm64 owner is chunk-fjxv4ckt.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.value]
+kind = "identifier"
+path = "params.0"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "UVs"
+    strings = [ "return o+", "yrr(e)" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return __pccRenderWorkflowTask(%%CAPTURE:value%%);}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 render-task binding"
+  assert_contains = "function UVs(e){return __pccRenderWorkflowTask(e);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 render-task binding"
+  assert_not_contains = "function iLn(e){return __pccRenderWorkflowTask(e);"
+
+[[patches]]
+name = "workflow-history-display-task-2-1-337-darwin-arm64"
+lineage = "workflow-history-display-task"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Unwrap only the current automation and assignment headers for display. The 2.1.337 darwin-arm64 owner is chunk-fjxv4ckt.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.value]
+kind = "identifier"
+path = "params.0"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "u5l"
+    strings = [ "t.slice(o.length+1)", "i.length+1" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return __pccUnwrapWorkflowTask(%%CAPTURE:value%%,i,o);}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 display-task binding"
+  assert_contains = "function u5l(e){return __pccUnwrapWorkflowTask(e,i,o);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 display-task binding"
+  assert_not_contains = "function d3a(e){return __pccUnwrapWorkflowTask(e,i,o);"
+
+[[patches]]
+name = "workflow-history-runner-import-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Load snapshot and option helpers in the common local and remote agent runner. The 2.1.337 darwin-arm64 owner is chunk-kk3yaa57.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "dn"
+    strings = [ "provenanceOn", "workflow_agent_" ]
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = """
+import {captureWorkflowHistory as __pccCaptureWorkflowHistory,bindWorkflowHistoryOptions as __pccBindWorkflowHistoryOptions} from "./patched-workflow-history.js";
+"""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 runner-import binding"
+  assert_contains = """
+import {captureWorkflowHistory as __pccCaptureWorkflowHistory,bindWorkflowHistoryOptions as __pccBindWorkflowHistoryOptions} from "./patched-workflow-history.js";
+function dn("""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 runner-import binding"
+  assert_not_contains = """
+import {captureWorkflowHistory as __pccCaptureWorkflowHistory,bindWorkflowHistoryOptions as __pccBindWorkflowHistoryOptions} from "./patched-workflow-history.js";
+function Sr("""
+
+[[patches]]
+name = "workflow-history-snapshot-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Capture the workflow caller’s messages before any asynchronous agent work begins. The 2.1.337 darwin-arm64 owner is chunk-kk3yaa57.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "dn"
+    strings = [ "provenanceOn", "workflow_agent_" ]
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = "const __pccWorkflowSnapshot=__pccCaptureWorkflowHistory(e.messages);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 snapshot binding"
+  assert_contains = "function dn(e,o,g,s,h,y,A,R,I,Z,ge,Re,ee,Ne,_e){const __pccWorkflowSnapshot=__pccCaptureWorkflowHistory(e.messages);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 snapshot binding"
+  assert_not_contains = "function Sr(e,n,r,g,k,h,y,A,O,ie,Y,le,q,Ce){const __pccWorkflowSnapshot=__pccCaptureWorkflowHistory(e.messages);"
+
+[[patches]]
+name = "workflow-history-options-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Bind the history limit and snapshot digest to the normalized options before schema processing. The 2.1.337 darwin-arm64 owner is chunk-kk3yaa57.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    source = "co(Pt(B))"
+    parent_node = "VariableDeclarator"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "__pccBindWorkflowHistoryOptions(%%EXPR%%,__pccWorkflowSnapshot)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 options binding"
+  assert_contains = "__pccBindWorkflowHistoryOptions(co(Pt(B)),__pccWorkflowSnapshot"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 options binding"
+  assert_not_contains = "__pccBindWorkflowHistoryOptions(Se(dt(j)),__pccWorkflowSnapshot"
+
+[[patches]]
+name = "workflow-history-select-local-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Use the local agent’s options and captured caller history when provenance is enabled. The 2.1.337 darwin-arm64 owner is chunk-kk3yaa57.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ConditionalExpression"
+    source = "Xe?jWo(e.messages,e.agentId):null"
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "Xe?jWo(e.messages,e.agentId):null"
+  value = "Xe?jWo(__pccWorkflowSnapshot,e.agentId,ie?.userHistoryTurns):null"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 select-local binding"
+  assert_contains = "Xe?jWo(__pccWorkflowSnapshot,e.agentId,ie?.userHistoryTurns):null"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 select-local binding"
+  assert_not_contains = "Qe?ffo(__pccWorkflowSnapshot,e.agentId,I?.userHistoryTurns):null"
+
+[[patches]]
+name = "workflow-history-select-remote-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Use the remote agent’s options and captured caller history when provenance is enabled. The 2.1.337 darwin-arm64 owner is chunk-kk3yaa57.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ConditionalExpression"
+    source = "ve?jWo(e.messages,e.agentId):null"
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "ve?jWo(e.messages,e.agentId):null"
+  value = "ve?jWo(__pccWorkflowSnapshot,e.agentId,ce?.userHistoryTurns):null"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 select-remote binding"
+  assert_contains = "ve?jWo(__pccWorkflowSnapshot,e.agentId,ce?.userHistoryTurns):null"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 select-remote binding"
+  assert_not_contains = "Ae?ffo(__pccWorkflowSnapshot,e.agentId,he?.userHistoryTurns):null"
+
+[[patches]]
+name = "workflow-history-human-origin-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Tag the recorded human relay in the current local workflow runner. Keep the optional shared-head block and coordinator assignment independent. The 2.1.337 darwin-arm64 owner is chunk-kk3yaa57.js."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/yoloClassifier.ts#L297-L359"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    source = '{rowSource:"recorded",content:Ko}'
+    parent_node = "CallExpression"
+
+  [patches.transform]
+  op = "append_object_property"
+  code = 'origin:{kind:"human"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 human-origin binding"
+  assert_contains = '{rowSource:"recorded",content:Ko,origin:{kind:"human"}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 human-origin binding"
+  assert_not_contains = '{rowSource:"recorded",content:nn,origin:{kind:"human"}}'
+
+[[patches]]
+name = "workflow-history-assignment-origin-runner-initial-2-1-337-darwin-arm64"
+lineage = "workflow-history-assignment-origin"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "The current workflow runner builds its prompt array with optional relay and shared-head rows before a single coordinator assignment. Tag the unified recorded assignment for both history and standalone calls. The 2.1.337 darwin-arm64 owner is chunk-kk3yaa57.js."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/yoloClassifier.ts#L297-L359"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Pn"
+    string = "promptMessages:[..."
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = '\{rowSource:"recorded",content:pe\}(?=\)\],toolUseContext:)'
+  value = '{rowSource:"recorded",content:pe,origin:{kind:"coordinator"}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 assignment-origin-runner-initial binding"
+  assert_contains = '{rowSource:"recorded",content:pe,origin:{kind:"coordinator"}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 assignment-origin-runner-initial binding"
+  assert_not_contains = '{rowSource:"recorded",content:_e,origin:{kind:"coordinator"}}'
+
+[[patches]]
+name = "workflow-history-assignment-origin-teammate-transcript-2-1-337-darwin-arm64"
+lineage = "workflow-history-assignment-origin"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Tag the current coordinator prompt as the synchronous teammate records it before running. The selector leaves subsequent transcript updates untouched. The 2.1.337 darwin-arm64 owner is chunk-35ayxpvf.js."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/yoloClassifier.ts#L297-L359"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "dt"
+    string = "updateTranscript(s"
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = '\{rowSource:"recorded",content:De\}(?=\)\)\}\})'
+  value = '{rowSource:"recorded",content:De,origin:{kind:"coordinator"}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 assignment-origin-teammate-transcript binding"
+  assert_contains = '{rowSource:"recorded",content:De,origin:{kind:"coordinator"}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 assignment-origin-teammate-transcript binding"
+  assert_not_contains = '{rowSource:"recorded",content:Ee,origin:{kind:"coordinator"}}'
+
+[[patches]]
+name = "workflow-history-classifier-import-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Load the linked question and answer renderer at the classifier’s message normalization boundary. The 2.1.337 darwin-arm64 owner is chunk-872997pb.js."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/yoloClassifier.ts#L297-L359"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "vKt"
+    string = "harnessMarked"
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = """
+import {renderWorkflowQuestionAnswer as __pccRenderWorkflowQuestionAnswer} from "./patched-workflow-history.js";
+"""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 classifier-import binding"
+  assert_contains = """
+import {renderWorkflowQuestionAnswer as __pccRenderWorkflowQuestionAnswer} from "./patched-workflow-history.js";
+function vKt("""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 classifier-import binding"
+  assert_not_contains = """
+import {renderWorkflowQuestionAnswer as __pccRenderWorkflowQuestionAnswer} from "./patched-workflow-history.js";
+function qPt("""
+
+[[patches]]
+name = "workflow-history-classifier-answer-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Keep the native rewritten-result branch. Only a validated tool-use link may supply a user answer to the classifier. The 2.1.337 darwin-arm64 owner is chunk-872997pb.js."
+rationale_ref = "reference/v2.1.88/sources/src/services/tools/toolExecution.ts#L1456-L1466"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "BlockStatement"
+    source_regex = "^\\{let [\\w$]+=typeof [\\w$]+\\.content"
+    string = ".startsWith(ohn)"
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = 'else if\([\w$]+\)[\w$]+\.push\(\{type:"text",text:`\[User answered [^\n]+?,harnessMarked:!0\}\)'
+  value = 'else{const __pccAnswer=__pccRenderWorkflowQuestionAnswer(e,Wr,Zi.tool_use_id);if(__pccAnswer!==null)ii.push({type:"text",text:__pccAnswer,harnessMarked:!0});}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 classifier-answer binding"
+  assert_contains = 'Wr.toolResultRewritten&&mAe())Zn(ta);else{const __pccAnswer=__pccRenderWorkflowQuestionAnswer(e,Wr,Zi.tool_use_id);if(__pccAnswer!==null)ii.push({type:"text",text:__pccAnswer,harnessMarked:!0});}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 classifier-answer binding"
+  assert_not_contains = 'const __pccAnswer=__pccRenderWorkflowQuestionAnswer(e,qr,Ui.tool_use_id);if(__pccAnswer!==null)di.push({type:"text",text:__pccAnswer,harnessMarked:!0});'
+
+[[patches]]
+name = "workflow-history-authoring-import-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Load the preflight helper where the shared authoring template is defined. The 2.1.337 darwin-arm64 owner is chunk-t87bbs1q.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "o"
+    string = "# Workflow authoring reference"
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = """
+import {appendWorkflowPreflight as __pccAppendWorkflowPreflight} from "./patched-workflow-history.js";
+"""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 authoring-import binding"
+  assert_contains = """
+import {appendWorkflowPreflight as __pccAppendWorkflowPreflight} from "./patched-workflow-history.js";
+function o("""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 authoring-import binding"
+  assert_not_contains = """
+import {appendWorkflowPreflight as __pccAppendWorkflowPreflight} from "./patched-workflow-history.js";
+function _ci("""
+
+[[patches]]
+name = "workflow-history-authoring-reference-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Apply preflight guidance to the shared authoring template used by the exported reference and inline description. The 2.1.337 darwin-arm64 owner is chunk-t87bbs1q.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "TemplateLiteral"
+    string = "# Workflow authoring reference"
+    parent_node = "ReturnStatement"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = " __pccAppendWorkflowPreflight(%%EXPR%%)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 authoring-reference binding"
+  assert_contains = "return __pccAppendWorkflowPreflight(`# Workflow authoring reference"
+
+[[patches]]
+name = "workflow-history-tool-description-2-1-337-darwin-arm64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64" ]
+rationale = "Apply preflight guidance in both the skill and inline tool descriptions. The 2.1.337 darwin-arm64 owner is chunk-t87bbs1q.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ConditionalExpression"
+    source = """
+e?`${t}
+
+${h}`:`${t}
+
+${o("per workflow at min(16, max(2, available CPUs - 2)) at a time by default")}`"""
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = " __pccAppendWorkflowPreflight(%%EXPR%%)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 tool-description binding"
+  assert_contains = """
+ __pccAppendWorkflowPreflight(e?`${t}
+
+${h}`:`${t}
+
+${o("per workflow at min(16, max(2, available CPUs - 2)) at a time by default")}`)"""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 tool-description binding"
+  assert_not_contains = """
+ __pccAppendWorkflowPreflight(e?`${t}
+
+${l}`:`${t}
+
+${_ci()}`)"""
+
+[[patches]]
+name = "workflow-history-framing-import-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Import the graph-local selector, renderers and display helper at the strict-human selection function. The 2.1.337 linux-x64 owner is chunk-tcz6gy73.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "B1o"
+    string = "strictHuman"
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = """
+import {selectWorkflowHistory as __pccSelectWorkflowHistory,renderWorkflowHistory as __pccRenderWorkflowHistory,renderWorkflowTask as __pccRenderWorkflowTask,unwrapWorkflowTask as __pccUnwrapWorkflowTask} from "./patched-workflow-history.js";
+"""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 framing-import binding"
+  assert_contains = """
+import {selectWorkflowHistory as __pccSelectWorkflowHistory,renderWorkflowHistory as __pccRenderWorkflowHistory,renderWorkflowTask as __pccRenderWorkflowTask,unwrapWorkflowTask as __pccUnwrapWorkflowTask} from "./patched-workflow-history.js";
+function B1o("""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 framing-import binding"
+  assert_not_contains = """
+import {selectWorkflowHistory as __pccSelectWorkflowHistory,renderWorkflowHistory as __pccRenderWorkflowHistory,renderWorkflowTask as __pccRenderWorkflowTask,unwrapWorkflowTask as __pccUnwrapWorkflowTask} from "./patched-workflow-history.js";
+function kur("""
+
+[[patches]]
+name = "workflow-history-select-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Keep native child and provenance checks while selecting a bounded suffix of user turns and linked answers. The 2.1.337 linux-x64 owner is chunk-tcz6gy73.js."
+rationale_ref = "reference/v2.1.88/sources/src/services/tools/toolExecution.ts#L1456-L1466"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.messages]
+kind = "identifier"
+path = "params.0"
+
+[patches.ast.captures.agentId]
+kind = "identifier"
+path = "params.1"
+
+[patches.ast.captures.analyze]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.analyze.select]
+  node = "CallExpression"
+  callee_property = "Rb"
+
+[patches.ast.captures.child]
+kind = "identifier"
+path = "callee"
+
+  [patches.ast.captures.child.select]
+  node = "CallExpression"
+  callee_property = "S2"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "B1o"
+    string = "strictHuman"
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return __pccSelectWorkflowHistory(%%CAPTURE:messages%%,arguments[2],%%CAPTURE:analyze%%,%%CAPTURE:child%%(%%CAPTURE:agentId%%));}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 select binding"
+  assert_contains = "function B1o(e,t){return __pccSelectWorkflowHistory(e,arguments[2],Rb,S2(t));"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 select binding"
+  assert_not_contains = "function kur(e,t){return __pccSelectWorkflowHistory(e,arguments[2],TT,EV(t));"
+
+[[patches]]
+name = "workflow-history-render-history-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Render bounded user history with explicit speaker attribution in the relay envelope. The 2.1.337 linux-x64 owner is chunk-tcz6gy73.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.value]
+kind = "identifier"
+path = "params.0"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Gna"
+    string = "referentTail"
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return __pccRenderWorkflowHistory(%%CAPTURE:value%%);}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 render-history binding"
+  assert_contains = "function Gna(e){return __pccRenderWorkflowHistory(e);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 render-history binding"
+  assert_not_contains = "function $ui(e){return __pccRenderWorkflowHistory(e);"
+
+[[patches]]
+name = "workflow-history-render-task-2-1-337-linux-x64"
+lineage = "workflow-history-render-task"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Frame the coordinator assignment independently of relayed history. The 2.1.337 linux-x64 owner is chunk-tcz6gy73.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.value]
+kind = "identifier"
+path = "params.0"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "fKs"
+    strings = [ "return o+", "Gnr(e)" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return __pccRenderWorkflowTask(%%CAPTURE:value%%);}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 render-task binding"
+  assert_contains = "function fKs(e){return __pccRenderWorkflowTask(e);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 render-task binding"
+  assert_not_contains = "function DLn(e){return __pccRenderWorkflowTask(e);"
+
+[[patches]]
+name = "workflow-history-display-task-2-1-337-linux-x64"
+lineage = "workflow-history-display-task"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Unwrap only the current automation and assignment headers for display. The 2.1.337 linux-x64 owner is chunk-tcz6gy73.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+[patches.ast.captures.value]
+kind = "identifier"
+path = "params.0"
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "z4l"
+    strings = [ "t.slice(o.length+1)", "i.length+1" ]
+
+  [patches.transform]
+  op = "replace_function_body"
+  body = "{return __pccUnwrapWorkflowTask(%%CAPTURE:value%%,i,o);}"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 display-task binding"
+  assert_contains = "function z4l(e){return __pccUnwrapWorkflowTask(e,i,o);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 display-task binding"
+  assert_not_contains = "function p4a(e){return __pccUnwrapWorkflowTask(e,i,o);"
+
+[[patches]]
+name = "workflow-history-runner-import-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Load snapshot and option helpers in the common local and remote agent runner. The 2.1.337 linux-x64 owner is chunk-1nf8m8eq.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "dn"
+    strings = [ "provenanceOn", "workflow_agent_" ]
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = """
+import {captureWorkflowHistory as __pccCaptureWorkflowHistory,bindWorkflowHistoryOptions as __pccBindWorkflowHistoryOptions} from "./patched-workflow-history.js";
+"""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 runner-import binding"
+  assert_contains = """
+import {captureWorkflowHistory as __pccCaptureWorkflowHistory,bindWorkflowHistoryOptions as __pccBindWorkflowHistoryOptions} from "./patched-workflow-history.js";
+function dn("""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 runner-import binding"
+  assert_not_contains = """
+import {captureWorkflowHistory as __pccCaptureWorkflowHistory,bindWorkflowHistoryOptions as __pccBindWorkflowHistoryOptions} from "./patched-workflow-history.js";
+function Sr("""
+
+[[patches]]
+name = "workflow-history-snapshot-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Capture the workflow caller’s messages before any asynchronous agent work begins. The 2.1.337 linux-x64 owner is chunk-1nf8m8eq.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "dn"
+    strings = [ "provenanceOn", "workflow_agent_" ]
+
+  [patches.transform]
+  op = "prepend_function_body"
+  code = "const __pccWorkflowSnapshot=__pccCaptureWorkflowHistory(e.messages);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 snapshot binding"
+  assert_contains = "function dn(e,o,g,s,h,y,T,R,I,Z,ge,Re,ee,Le,_e){const __pccWorkflowSnapshot=__pccCaptureWorkflowHistory(e.messages);"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 snapshot binding"
+  assert_not_contains = "function Sr(e,o,n,g,k,h,y,C,O,ie,Y,le,q,Ce){const __pccWorkflowSnapshot=__pccCaptureWorkflowHistory(e.messages);"
+
+[[patches]]
+name = "workflow-history-options-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Bind the history limit and snapshot digest to the normalized options before schema processing. The 2.1.337 linux-x64 owner is chunk-1nf8m8eq.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "CallExpression"
+    source = "mo(Pt(B))"
+    parent_node = "VariableDeclarator"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = "__pccBindWorkflowHistoryOptions(%%EXPR%%,__pccWorkflowSnapshot)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 options binding"
+  assert_contains = "__pccBindWorkflowHistoryOptions(mo(Pt(B)),__pccWorkflowSnapshot"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 options binding"
+  assert_not_contains = "__pccBindWorkflowHistoryOptions(Se(dt(j)),__pccWorkflowSnapshot"
+
+[[patches]]
+name = "workflow-history-select-local-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Use the local agent’s options and captured caller history when provenance is enabled. The 2.1.337 linux-x64 owner is chunk-1nf8m8eq.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ConditionalExpression"
+    source = "Xe?B1o(e.messages,e.agentId):null"
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "Xe?B1o(e.messages,e.agentId):null"
+  value = "Xe?B1o(__pccWorkflowSnapshot,e.agentId,ie?.userHistoryTurns):null"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 select-local binding"
+  assert_contains = "Xe?B1o(__pccWorkflowSnapshot,e.agentId,ie?.userHistoryTurns):null"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 select-local binding"
+  assert_not_contains = "Qe?kur(__pccWorkflowSnapshot,e.agentId,I?.userHistoryTurns):null"
+
+[[patches]]
+name = "workflow-history-select-remote-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Use the remote agent’s options and captured caller history when provenance is enabled. The 2.1.337 linux-x64 owner is chunk-1nf8m8eq.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ConditionalExpression"
+    source = "Ae?B1o(e.messages,e.agentId):null"
+
+  [patches.transform]
+  op = "replace_substring"
+  find = "Ae?B1o(e.messages,e.agentId):null"
+  value = "Ae?B1o(__pccWorkflowSnapshot,e.agentId,ce?.userHistoryTurns):null"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 select-remote binding"
+  assert_contains = "Ae?B1o(__pccWorkflowSnapshot,e.agentId,ce?.userHistoryTurns):null"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 select-remote binding"
+  assert_not_contains = "Ae?kur(__pccWorkflowSnapshot,e.agentId,we?.userHistoryTurns):null"
+
+[[patches]]
+name = "workflow-history-human-origin-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Tag the recorded human relay in the current local workflow runner. Keep the optional shared-head block and coordinator assignment independent. The 2.1.337 linux-x64 owner is chunk-1nf8m8eq.js."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/yoloClassifier.ts#L297-L359"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ObjectExpression"
+    source = '{rowSource:"recorded",content:Ko}'
+    parent_node = "CallExpression"
+
+  [patches.transform]
+  op = "append_object_property"
+  code = 'origin:{kind:"human"}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 human-origin binding"
+  assert_contains = '{rowSource:"recorded",content:Ko,origin:{kind:"human"}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 human-origin binding"
+  assert_not_contains = '{rowSource:"recorded",content:tn,origin:{kind:"human"}}'
+
+[[patches]]
+name = "workflow-history-assignment-origin-runner-initial-2-1-337-linux-x64"
+lineage = "workflow-history-assignment-origin"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "The current workflow runner builds its prompt array with optional relay and shared-head rows before a single coordinator assignment. Tag the unified recorded assignment for both history and standalone calls. The 2.1.337 linux-x64 owner is chunk-1nf8m8eq.js."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/yoloClassifier.ts#L297-L359"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "Pn"
+    string = "promptMessages:[..."
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = '\{rowSource:"recorded",content:pe\}(?=\)\],toolUseContext:)'
+  value = '{rowSource:"recorded",content:pe,origin:{kind:"coordinator"}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 assignment-origin-runner-initial binding"
+  assert_contains = '{rowSource:"recorded",content:pe,origin:{kind:"coordinator"}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 assignment-origin-runner-initial binding"
+  assert_not_contains = '{rowSource:"recorded",content:_e,origin:{kind:"coordinator"}}'
+
+[[patches]]
+name = "workflow-history-assignment-origin-teammate-transcript-2-1-337-linux-x64"
+lineage = "workflow-history-assignment-origin"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Tag the current coordinator prompt as the synchronous teammate records it before running. The selector leaves subsequent transcript updates untouched. The 2.1.337 linux-x64 owner is chunk-02hssrvq.js."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/yoloClassifier.ts#L297-L359"
+locator_kind = "ast_transform"
+expected_matches = 1
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "dt"
+    string = "updateTranscript(s"
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = '\{rowSource:"recorded",content:De\}(?=\)\)\}\})'
+  value = '{rowSource:"recorded",content:De,origin:{kind:"coordinator"}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 assignment-origin-teammate-transcript binding"
+  assert_contains = '{rowSource:"recorded",content:De,origin:{kind:"coordinator"}}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 assignment-origin-teammate-transcript binding"
+  assert_not_contains = '{rowSource:"recorded",content:Ee,origin:{kind:"coordinator"}}'
+
+[[patches]]
+name = "workflow-history-classifier-import-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Load the linked question and answer renderer at the classifier’s message normalization boundary. The 2.1.337 linux-x64 owner is chunk-e7v5b1rc.js."
+rationale_ref = "reference/v2.1.88/sources/src/utils/permissions/yoloClassifier.ts#L297-L359"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "uVt"
+    string = "harnessMarked"
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = """
+import {renderWorkflowQuestionAnswer as __pccRenderWorkflowQuestionAnswer} from "./patched-workflow-history.js";
+"""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 classifier-import binding"
+  assert_contains = """
+import {renderWorkflowQuestionAnswer as __pccRenderWorkflowQuestionAnswer} from "./patched-workflow-history.js";
+function uVt("""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 classifier-import binding"
+  assert_not_contains = """
+import {renderWorkflowQuestionAnswer as __pccRenderWorkflowQuestionAnswer} from "./patched-workflow-history.js";
+function HPt("""
+
+[[patches]]
+name = "workflow-history-classifier-answer-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Keep the native rewritten-result branch. Only a validated tool-use link may supply a user answer to the classifier. The 2.1.337 linux-x64 owner is chunk-e7v5b1rc.js."
+rationale_ref = "reference/v2.1.88/sources/src/services/tools/toolExecution.ts#L1456-L1466"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "BlockStatement"
+    source_regex = "^\\{let [\\w$]+=typeof [\\w$]+\\.content"
+    string = ".startsWith(dmn)"
+
+  [patches.transform]
+  op = "replace_substring_regex"
+  find = 'else if\([\w$]+\)[\w$]+\.push\(\{type:"text",text:`\[User answered [^\n]+?,harnessMarked:!0\}\)'
+  value = 'else{const __pccAnswer=__pccRenderWorkflowQuestionAnswer(e,jr,Ji.tool_use_id);if(__pccAnswer!==null)di.push({type:"text",text:__pccAnswer,harnessMarked:!0});}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 classifier-answer binding"
+  assert_contains = 'jr.toolResultRewritten&&eEe())Zn(ea);else{const __pccAnswer=__pccRenderWorkflowQuestionAnswer(e,jr,Ji.tool_use_id);if(__pccAnswer!==null)di.push({type:"text",text:__pccAnswer,harnessMarked:!0});}'
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 classifier-answer binding"
+  assert_not_contains = 'const __pccAnswer=__pccRenderWorkflowQuestionAnswer(e,fr,Ui.tool_use_id);if(__pccAnswer!==null)li.push({type:"text",text:__pccAnswer,harnessMarked:!0});'
+
+[[patches]]
+name = "workflow-history-authoring-import-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Load the preflight helper where the shared authoring template is defined. The 2.1.337 linux-x64 owner is chunk-86e9zg3p.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "FunctionDeclaration"
+    function_name = "o"
+    string = "# Workflow authoring reference"
+
+  [patches.transform]
+  op = "insert_before_node"
+  code = """
+import {appendWorkflowPreflight as __pccAppendWorkflowPreflight} from "./patched-workflow-history.js";
+"""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 authoring-import binding"
+  assert_contains = """
+import {appendWorkflowPreflight as __pccAppendWorkflowPreflight} from "./patched-workflow-history.js";
+function o("""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 authoring-import binding"
+  assert_not_contains = """
+import {appendWorkflowPreflight as __pccAppendWorkflowPreflight} from "./patched-workflow-history.js";
+function Xli("""
+
+[[patches]]
+name = "workflow-history-authoring-reference-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Apply preflight guidance to the shared authoring template used by the exported reference and inline description. The 2.1.337 linux-x64 owner is chunk-86e9zg3p.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "TemplateLiteral"
+    string = "# Workflow authoring reference"
+    parent_node = "ReturnStatement"
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = " __pccAppendWorkflowPreflight(%%EXPR%%)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 authoring-reference binding"
+  assert_contains = "return __pccAppendWorkflowPreflight(`# Workflow authoring reference"
+
+[[patches]]
+name = "workflow-history-tool-description-2-1-337-linux-x64"
+enabled = true
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "linux-x64" ]
+rationale = "Apply preflight guidance in both the skill and inline tool descriptions. The 2.1.337 linux-x64 owner is chunk-86e9zg3p.js."
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+  [patches.ast]
+  schema = 1
+
+    [patches.ast.match]
+    node = "ConditionalExpression"
+    source = """
+e?`${t}
+
+${h}`:`${t}
+
+${o("per workflow at min(16, max(2, available CPUs - 2)) at a time by default")}`"""
+
+  [patches.transform]
+  op = "wrap_expression"
+  template = " __pccAppendWorkflowPreflight(%%EXPR%%)"
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Use the 2.1.337 tool-description binding"
+  assert_contains = """
+ __pccAppendWorkflowPreflight(e?`${t}
+
+${h}`:`${t}
+
+${o("per workflow at min(16, max(2, available CPUs - 2)) at a time by default")}`)"""
+
+  [[patches.tests]]
+  kind = "static"
+  name = "Exclude the 2.1.332 tool-description binding"
+  assert_not_contains = """
+ __pccAppendWorkflowPreflight(e?`${t}
+
+${l}`:`${t}
+
+${Xli()}`)"""
+
+[[patches]]
+name = "workflow-history-options-allowlist-2-1-337"
+lineage = "workflow-history-options"
+target_version = "2.1.337"
+applies_to = ">=2.1.337 <2.1.338"
+platforms = [ "darwin-arm64", "linux-x64" ]
+rationale = """
+The native options validator now rebuilds the agent options from an explicit field list.
+Carry the host-validated turn count and snapshot digest into worker selection and journal hashing.
+Keep native narrowing checks and discard unrelated caller fields.
+Remove this extension when the native validator preserves both fields.
+"""
+rationale_ref = "reference/v2.1.88/sources/src/tools/AgentTool/AgentTool.tsx#L494-L541"
+locator_kind = "ast_transform"
+
+[patches.ast]
+schema = 1
+match = { node = "ObjectExpression", parent_node = "ReturnStatement", object_property_direct = "sharedHeadLength", strings = ["disallowedTools:", "bashCommandClamp:", "agentType:"] }
+
+[patches.ast.captures.options]
+kind = "identifier"
+select = { node = "MemberExpression", member_property = "sharedHeadLength" }
+path = "object"
+
+[patches.transform]
+op = "append_object_property"
+code = "userHistoryTurns:%%CAPTURE:options%%.userHistoryTurns,__pccWorkflowHistorySnapshot:%%CAPTURE:options%%.__pccWorkflowHistorySnapshot"
+
+[[patches.tests]]
+kind = "static"
+name = "Keep validated history fields in the worker option allowlist"
+assert_contains = "sharedHeadLength:e.sharedHeadLength,userHistoryTurns:e.userHistoryTurns,__pccWorkflowHistorySnapshot:e.__pccWorkflowHistorySnapshot}"
+
+[[patches.tests]]
+kind = "static"
+name = "Do not drop the history settings after native option validation"
+assert_not_contains = "disallowedTools:g,bashCommandClamp:h,sharedHeadLength:e.sharedHeadLength}"

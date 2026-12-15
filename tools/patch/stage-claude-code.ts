@@ -219,7 +219,7 @@ async function extractNativeBinaryToCli(args: {
 
   writeFileSync(
     join(args.stageDir, "bun-standalone-manifest.json"),
-    JSON.stringify(
+    `${JSON.stringify(
       {
         byteCount: graph.byteCount,
         payloadStart: graph.payloadStart,
@@ -238,7 +238,7 @@ async function extractNativeBinaryToCli(args: {
       },
       null,
       2,
-    ) + "\n",
+    )}\n`,
   )
 
   if (args.keepAll) {
@@ -255,10 +255,14 @@ async function extractNativeBinaryToCli(args: {
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2))
   const meta = args.source === "npm" ? await registryJson<PackageMeta>(PACKAGE) : undefined
+  const resolvedNpmLatest = meta?.["dist-tags"].latest
+  if (args.source === "npm" && args.version === "latest" && !resolvedNpmLatest) {
+    throw new Error(`${PACKAGE}@latest dist-tag missing`)
+  }
   const version =
     args.source === "npm"
       ? args.version === "latest"
-        ? meta!["dist-tags"].latest
+        ? (resolvedNpmLatest ?? args.version)
         : args.version
       : await resolveDirectVersion(args.version)
   const wrapper = meta?.versions[version]
@@ -270,13 +274,22 @@ async function main(): Promise<number> {
   const nativeDir = join(stageDir, "native")
   const cliPath = join(stageDir, "cli.js")
   mkdirSync(stageDir, { recursive: true })
-  rmSync(wrapperDir, { recursive: true, force: true })
-  rmSync(nativeDir, { recursive: true, force: true })
+  for (const stalePath of [
+    cliPath,
+    join(stageDir, "stage-manifest.json"),
+    join(stageDir, "bun-standalone-manifest.json"),
+    join(stageDir, "files"),
+    wrapperDir,
+    nativeDir,
+  ]) {
+    rmSync(stalePath, { recursive: true, force: true })
+  }
   mkdirSync(downloadsDir, { recursive: true })
 
   if (args.source === "npm") {
+    if (!wrapper) throw new Error(`${PACKAGE}@${version} not found`)
     const wrapperTgz = join(downloadsDir, "claude-code.tgz")
-    await download(wrapper!.dist.tarball, wrapperTgz)
+    await download(wrapper.dist.tarball, wrapperTgz)
     mkdirSync(wrapperDir, { recursive: true })
     runChecked(["tar", "-xzf", wrapperTgz, "-C", wrapperDir], { cwd: ROOT })
   }
@@ -323,7 +336,7 @@ async function main(): Promise<number> {
     copyFileSync(wrapperCli, cliPath)
     source = "wrapper-cli"
   } else {
-    platformPackage = args.platformPackage ?? currentPlatformPackage(wrapper!.optionalDependencies)
+    platformPackage = args.platformPackage ?? currentPlatformPackage(wrapper?.optionalDependencies)
     const platformMeta = await registryJson<PackageMeta>(platformPackage)
     const platformVersion = platformMeta.versions[version]
     if (!platformVersion) throw new Error(`${platformPackage}@${version} not found`)
@@ -359,7 +372,7 @@ async function main(): Promise<number> {
 
   writeFileSync(
     join(stageDir, "stage-manifest.json"),
-    JSON.stringify(
+    `${JSON.stringify(
       {
         package: PACKAGE,
         version,
@@ -392,7 +405,7 @@ async function main(): Promise<number> {
       },
       null,
       2,
-    ) + "\n",
+    )}\n`,
   )
 
   const channelLabel =

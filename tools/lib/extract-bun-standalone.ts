@@ -25,7 +25,7 @@ export const BUN_STANDALONE_LAYOUT_CONTRACT = {
     "scan for valid trailer/offset pairs instead of assuming EOF",
     "require module table length to be a multiple of moduleRecordSize",
     "require entrypointId to point inside the module table",
-    "require nonempty entrypoint source for JavaScript patching",
+    "require nonempty entrypoint source and reject BUNAOT01 graphs with empty JavaScript modules",
     "normalize and reject unsafe embedded paths before writing files",
   ],
 } as const
@@ -136,6 +136,11 @@ function decodeString(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes).replace(/\0$/, "")
 }
 
+function hasBunAotMagic(binary: Uint8Array, offsets: Offsets): boolean {
+  const payload = binary.subarray(offsets.payloadStart, offsets.payloadStart + offsets.byteCount)
+  return Buffer.from(payload.buffer, payload.byteOffset, payload.byteLength).includes("BUNAOT01")
+}
+
 export function extractStandalone(binary: Uint8Array): ExtractedStandalone {
   const trailers = findTrailerOffsets(binary)
   const candidates = trailers
@@ -156,13 +161,6 @@ export function extractStandalone(binary: Uint8Array): ExtractedStandalone {
     const name = readPointer(view, moduleOffset)
     const contents = readPointer(view, moduleOffset + 8)
     const rawPath = decodeString(slicePointer(binary, offsets.payloadStart, name))
-    if (i === offsets.entrypointId && contents.length === 0) {
-      const payload = binary.subarray(offsets.payloadStart, offsets.payloadStart + offsets.byteCount)
-      const aot = Buffer.from(payload.buffer, payload.byteOffset, payload.byteLength).includes("BUNAOT01")
-      throw new Error(
-        `Unsupported Bun standalone layout: ${rawPath} has no JavaScript entrypoint source${aot ? " (BUNAOT01)" : ""}`,
-      )
-    }
 
     files.push({
       path: normalizeEmbeddedPath(rawPath),
@@ -174,6 +172,22 @@ export function extractStandalone(binary: Uint8Array): ExtractedStandalone {
       moduleFormat: binary[moduleOffset + 50],
       side: binary[moduleOffset + 51],
     })
+  }
+
+  const entrypoint = files[offsets.entrypointId]
+  const jsFiles = files.filter((file) => file.loader === 1)
+  const emptyJsFiles = jsFiles.filter((file) => file.contents.byteLength === 0)
+  if (entrypoint && entrypoint.contents.byteLength === 0) {
+    const aot = hasBunAotMagic(binary, offsets)
+    const detail = aot ? ` (BUNAOT01): ${emptyJsFiles.length}/${jsFiles.length} loader=1 JavaScript modules empty` : ""
+    throw new Error(
+      `Unsupported Bun standalone layout: ${entrypoint.rawPath} has no JavaScript entrypoint source${detail}`,
+    )
+  }
+  if (emptyJsFiles.length > 0 && hasBunAotMagic(binary, offsets)) {
+    throw new Error(
+      `Unsupported Bun standalone layout: ${emptyJsFiles[0]?.rawPath ?? "unknown"} has no JavaScript module source (BUNAOT01): ${emptyJsFiles.length}/${jsFiles.length} loader=1 JavaScript modules empty`,
+    )
   }
 
   return {

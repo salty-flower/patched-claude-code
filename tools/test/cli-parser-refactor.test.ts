@@ -12,7 +12,7 @@ import { parseArgs as parsePreparePromptIdentityBumpArgs } from "../patch/prepar
 import { parseArgs as parsePrepareTargetBumpArgs } from "../patch/prepare-target-bump"
 import { parseArgs as parseReconcilePromptIdentitiesArgs } from "../patch/reconcile-prompt-identities"
 import { parseArgs as parseStageClaudeCodeArgs } from "../patch/stage-claude-code"
-import { parseArgs as parseStageTargetArgs, stageManifestMatchesArgs } from "../patch/stage-target"
+import { hasCurrentStage, parseArgs as parseStageTargetArgs, stageManifestMatchesArgs } from "../patch/stage-target"
 import { parseArgs as parseVerifyPatchesArgs } from "../patch/verify-patches"
 import { parseArgs as parseWriteSourceReleaseArgs } from "../patch/write-source-release"
 import { parseArgs as parseRunPatchTestsArgs, selectPatchTestsForTarget } from "./run-patch-tests"
@@ -126,6 +126,70 @@ test("stage-target rejects cached graphs predating text-loader and worker URL pr
       ],
     }),
   ).toBe(false)
+  expect(
+    stageManifestMatchesArgs(args, {
+      ...manifest,
+      platforms: [{ ...platform, platform: "darwin-arm64", entrypointBytes: 42 }],
+    }),
+  ).toBe(false)
+})
+
+test("hasCurrentStage requires on-disk dual-graph manifest and platform entrypoints", () => {
+  const root = mkdtempSync(join(tmpdir(), "patched-cc-stage-check-"))
+  try {
+    const version = "2.1.337"
+    const stageDir = join(root, "staging", version)
+    mkdirSync(stageDir, { recursive: true })
+    writeFileSync(join(stageDir, "cli.js"), "// dispatcher\n")
+    writeFileSync(
+      join(stageDir, "stage-manifest.json"),
+      JSON.stringify({
+        version,
+        channel: "canonical",
+        source: "canonical-dual-graph",
+        basePlatform: "darwin-arm64",
+        platforms: [
+          {
+            platform: "darwin-arm64",
+            binaryUrl: "https://example.invalid/darwin",
+            binarySha256: "bin1",
+            entrypointSha256: "ent1",
+            entrypointBytes: 42,
+          },
+          {
+            platform: "linux-x64",
+            binaryUrl: "https://example.invalid/linux",
+            binarySha256: "bin2",
+            entrypointSha256: "ent2",
+            entrypointBytes: 42,
+          },
+        ],
+        dualGraph: {
+          mergePolicy: "canonical-dual-graph-worker-urls-v3",
+          graphDir: "graph",
+          dispatcher: "cli.js",
+          platforms: ["darwin-arm64", "linux-x64"],
+        },
+      }),
+    )
+
+    const args = parseStageTargetArgs(["--version", version, "--source", "canonical"], {})
+    expect(hasCurrentStage(args, root)).toBe(false)
+
+    writeFileSync(join(stageDir, "graph-manifest.json"), "{}\n")
+    mkdirSync(join(stageDir, "graph", "darwin-arm64"), { recursive: true })
+    mkdirSync(join(stageDir, "graph", "linux-x64"), { recursive: true })
+    writeFileSync(join(stageDir, "graph", "darwin-arm64", "cli.js"), "main()\n")
+    expect(hasCurrentStage(args, root)).toBe(false)
+
+    writeFileSync(join(stageDir, "graph", "linux-x64", "cli.js"), "")
+    expect(hasCurrentStage(args, root)).toBe(false)
+
+    writeFileSync(join(stageDir, "graph", "linux-x64", "cli.js"), "main()\n")
+    expect(hasCurrentStage(args, root)).toBe(true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test("prepare-target-bump parses a source and report output", () => {

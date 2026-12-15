@@ -33,6 +33,50 @@ test("standalone extraction requires source even when the module table is valid"
   expect(extractStandalone(binary()).files[0].contents).toEqual(source)
 })
 
+test("standalone extraction rejects BUNAOT01 payloads with empty secondary JavaScript modules", () => {
+  const entryName = Buffer.from("/$bunfs/root/cli")
+  const workerName = Buffer.from("/$bunfs/root/hooks-worker.js")
+  const entrySource = Buffer.from("import './hooks-worker.js'\n")
+  const workerSource = Buffer.from("export const ok = 1\n")
+
+  const makeBinary = (aotHeader: string, workerLen: number) => {
+    const magic = Buffer.from(aotHeader)
+    const payload = Buffer.concat([magic, entryName, workerName, entrySource, workerSource])
+    const entryOff = magic.length
+    const workerNameOff = entryOff + entryName.length
+    const entrySrcOff = workerNameOff + workerName.length
+    const workerSrcOff = entrySrcOff + entrySource.length
+
+    const entryRec = Buffer.alloc(52)
+    entryRec.writeUInt32LE(entryOff, 0)
+    entryRec.writeUInt32LE(entryName.length, 4)
+    entryRec.writeUInt32LE(entrySrcOff, 8)
+    entryRec.writeUInt32LE(entrySource.length, 12)
+    entryRec[49] = 1
+
+    const workerRec = Buffer.alloc(52)
+    workerRec.writeUInt32LE(workerNameOff, 0)
+    workerRec.writeUInt32LE(workerName.length, 4)
+    workerRec.writeUInt32LE(workerSrcOff, 8)
+    workerRec.writeUInt32LE(workerLen, 12)
+    workerRec[49] = 1
+
+    const records = Buffer.concat([entryRec, workerRec])
+    const offsets = Buffer.alloc(32)
+    offsets.writeBigUInt64LE(BigInt(payload.length + records.length), 0)
+    offsets.writeUInt32LE(payload.length, 8)
+    offsets.writeUInt32LE(records.length, 12)
+    offsets.writeUInt32LE(0, 16)
+    return Buffer.concat([payload, records, offsets, Buffer.from("\n---- Bun! ----\n")])
+  }
+
+  expect(() => extractStandalone(makeBinary("BUNAOT01", 0))).toThrow(
+    "/$bunfs/root/hooks-worker.js has no JavaScript module source (BUNAOT01): 1/2 loader=1 JavaScript modules empty",
+  )
+  expect(extractStandalone(makeBinary("BUNAOT01", workerSource.length)).files).toHaveLength(2)
+  expect(extractStandalone(makeBinary("NO_AOT__", 0)).files).toHaveLength(2)
+})
+
 test("stage manifest decoder validates cross-process fields", () => {
   expect(
     parseStageManifest({

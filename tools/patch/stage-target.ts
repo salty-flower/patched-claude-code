@@ -42,14 +42,32 @@ export function parseArgs(argv: string[], env: Record<string, string | undefined
   return options
 }
 
-function hasCurrentStage(args: Args): boolean {
+function hasNonEmptyFile(path: string): boolean {
+  if (!existsSync(path)) return false
+  try {
+    const stats = statSync(path)
+    return stats.isFile() && stats.size > 0
+  } catch {
+    return false
+  }
+}
+
+export function hasCurrentStage(args: Args, root = ROOT): boolean {
   const version = args.version
   if (!version) return false
-  const cli = join(ROOT, "staging", version, "cli.js")
-  if (!existsSync(cli) || statSync(cli).size === 0) return false
-  const manifest = loadStageManifest(ROOT, version)
-  if (!manifest) return false
-  return stageManifestMatchesArgs(args, manifest)
+  const stageDir = join(root, "staging", version)
+  if (!hasNonEmptyFile(join(stageDir, "cli.js"))) return false
+  const manifest = loadStageManifest(root, version)
+  if (!manifest || !stageManifestMatchesArgs(args, manifest)) return false
+  if (manifest.dualGraph) {
+    if (!hasNonEmptyFile(join(stageDir, "graph-manifest.json"))) return false
+    for (const platform of manifest.dualGraph.platforms) {
+      if (!hasNonEmptyFile(join(stageDir, manifest.dualGraph.graphDir, platform, "cli.js"))) return false
+    }
+  } else if (manifest.canonical) {
+    if (!hasNonEmptyFile(join(stageDir, "canonical", "cli.js"))) return false
+  }
+  return true
 }
 
 const LEGACY_LAYOUT_FALLBACK_EXIT = 3
@@ -60,8 +78,16 @@ function isLegacyLayoutFallback(error: unknown): boolean {
 }
 
 export function stageManifestMatchesArgs(args: Args, manifest: StageManifest): boolean {
-  // A nonempty dispatcher can still point to empty platform entrypoints.
-  if (manifest.platforms?.some((platform) => platform.entrypointBytes === 0)) return false
+  // A nonempty dispatcher can still point to empty or incomplete platform entrypoints.
+  if (manifest.platforms?.some((platform) => platform.entrypointBytes <= 0)) return false
+  if (manifest.canonical && manifest.canonical.bytes <= 0) return false
+  if (manifest.dualGraph) {
+    if (manifest.dualGraph.platforms.length === 0) return false
+    if (manifest.platforms) {
+      const stagedPlatforms = new Set(manifest.platforms.map((platform) => platform.platform))
+      if (manifest.dualGraph.platforms.some((platform) => !stagedPlatforms.has(platform))) return false
+    }
+  }
   if (args.source === "npm") {
     return (manifest.channel ?? "npm") === "npm" && (manifest.platformPackage ?? "") === args.platformPackage
   }

@@ -259,43 +259,57 @@ async function main(): Promise<number> {
 
   const stagedDir = join(ROOT, "staging", version)
   const graphRoot = join(stagedDir, "graph")
+  const resourceAuditDir = join(stagedDir, "builtin-skill-resources")
   mkdirSync(stagedDir, { recursive: true })
   if (existsSync(graphRoot)) {
     console.error(`removing previous graph staging: ${graphRoot}`)
-    rmSync(graphRoot, { recursive: true, force: true })
+  }
+  for (const stalePath of [
+    join(stagedDir, "stage-manifest.json"),
+    join(stagedDir, "graph-manifest.json"),
+    join(stagedDir, "cli.js"),
+    resourceAuditDir,
+    graphRoot,
+  ]) {
+    rmSync(stalePath, { recursive: true, force: true })
   }
 
   const platformReports: Array<Record<string, unknown>> = []
   const manifestPlatforms: Array<Record<string, unknown>> = []
-  for (const platform of args.platforms) {
-    const platformManifest = manifest.platforms[platform]
-    if (!platformManifest) throw new Error(`platform ${platform} not found in direct manifest for ${version}`)
-    const binaryUrl = directNativeBinaryUrl(version, platform, platformManifest.binary)
-    const binaryPath = join(stagedDir, "platform-merge", platform, platformManifest.binary)
-    const binary = downloadOrRead(binaryUrl, binaryPath, platformManifest.checksum)
-    const binarySha256 = sha256HexBytes(binary)
-    if (binarySha256 !== platformManifest.checksum) {
-      throw new Error(`checksum mismatch for ${platform}: expected ${platformManifest.checksum}, got ${binarySha256}`)
+  try {
+    for (const platform of args.platforms) {
+      const platformManifest = manifest.platforms[platform]
+      if (!platformManifest) throw new Error(`platform ${platform} not found in direct manifest for ${version}`)
+      const binaryUrl = directNativeBinaryUrl(version, platform, platformManifest.binary)
+      const binaryPath = join(stagedDir, "platform-merge", platform, platformManifest.binary)
+      const binary = downloadOrRead(binaryUrl, binaryPath, platformManifest.checksum)
+      const binarySha256 = sha256HexBytes(binary)
+      if (binarySha256 !== platformManifest.checksum) {
+        throw new Error(`checksum mismatch for ${platform}: expected ${platformManifest.checksum}, got ${binarySha256}`)
+      }
+      const report = materializePlatform(platform, binaryPath, join(graphRoot, platform))
+      console.error(`staged ${platform} graph: ${report.fileCount} files -> graph/${platform}`)
+      const entrypointFile = report.files.find((f) => f.path === "cli.js")
+      platformReports.push({
+        platform,
+        binaryUrl,
+        binary: platformManifest.binary,
+        binarySha256,
+        entrypointSha256: report.entrypointSha256,
+        entrypointBytes: entrypointFile?.materialized.bytes ?? 0,
+        fileCount: report.fileCount,
+      })
+      manifestPlatforms.push({
+        platform,
+        binarySha256,
+        entrypointPath: "cli.js",
+        fileCount: report.fileCount,
+        files: report.files,
+      })
     }
-    const report = materializePlatform(platform, binaryPath, join(graphRoot, platform))
-    console.error(`staged ${platform} graph: ${report.fileCount} files -> graph/${platform}`)
-    const entrypointFile = report.files.find((f) => f.path === "cli.js")
-    platformReports.push({
-      platform,
-      binaryUrl,
-      binary: platformManifest.binary,
-      binarySha256,
-      entrypointSha256: report.entrypointSha256,
-      entrypointBytes: entrypointFile?.materialized.bytes ?? 0,
-      fileCount: report.fileCount,
-    })
-    manifestPlatforms.push({
-      platform,
-      binarySha256,
-      entrypointPath: "cli.js",
-      fileCount: report.fileCount,
-      files: report.files,
-    })
+  } catch (error) {
+    rmSync(graphRoot, { recursive: true, force: true })
+    throw error
   }
 
   writeFileSync(
@@ -314,8 +328,6 @@ async function main(): Promise<number> {
     )}\n`,
   )
 
-  const resourceAuditDir = join(stagedDir, "builtin-skill-resources")
-  rmSync(resourceAuditDir, { recursive: true, force: true })
   const resourceAudit = writeEmbeddedResourceAudit({
     graphRoot,
     graphManifestPath: join(stagedDir, "graph-manifest.json"),

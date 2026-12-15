@@ -28,11 +28,12 @@ The extractor must fail closed when it cannot prove the layout:
 | Trailer placement | Scan for valid trailer/offset pairs; do not assume EOF. |
 | Offsets size | Require the 32-byte `Offsets` structure. |
 | Module record size | Require 52-byte module records. |
-| Entrypoint | Require `entrypointId` to point inside the module table and its contents to be nonempty. |
+| Entrypoint | Require `entrypointId` to point inside the module table with nonempty source, and reject `BUNAOT01` payloads with any empty `loader=1` JavaScript record. |
 | Embedded paths | Normalize Bun root prefixes and reject empty, absolute, parent-relative, or NUL-containing paths. |
 
-Reject cached stages with an empty CLI or a zero-byte platform entrypoint.
-The 2.1.347 Darwin arm64 and Linux x64 payloads contain `BUNAOT01` and no JavaScript source in any loader-1 record.
+Reject cached stages when `cli.js`, `graph-manifest.json`, or any declared `graph/<platform>/cli.js` is missing or empty.
+Remove prior stage outputs before re-materializing so an aborted extraction cannot leave a half-valid stage directory behind.
+Upstream releases from `2.1.339` through `2.1.347` embed `BUNAOT01` ahead-of-time native images with zero-byte `loader=1` JavaScript records on both canonical platforms (`2.1.337` is the last observed JS-bearing release).
 The npm platform binaries match the direct downloads by SHA-256.
 A generated dispatcher cannot supply the missing patch input.
 

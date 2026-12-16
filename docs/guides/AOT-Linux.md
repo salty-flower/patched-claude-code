@@ -29,6 +29,14 @@ For an offline build with dependencies installed, pass the same absolute stock p
 The full suite takes its stock control from `staging/2.1.347/platform-merge/linux-x64/claude`.
 Place the original there for an offline suite.
 
+## Package the artifact
+
+`just aot-package <version> <release_id>` rebuilds from the pinned stock ELF in a temporary directory, verifies the fresh output, rejects repository build drift, and writes a deterministic private artifact under `dist/aot/package/2.1.347/linux-x64/`.
+Packaging fails closed while `receipt.releaseEligible` is false.
+`just aot-package 2.1.347 patch.local --experimental` writes an explicitly experimental local artifact whose base name ends in `-experimental` and whose manifest records `experimental: true`, `releaseTag: null`, and `admission: "experimental-local-only"`; it is not a release tag.
+Pass `--stock /path/to/claude` for an offline package from a supplied pinned ELF.
+The [artifact guide](AOT-Linux-Artifact.md) covers installation, verification, and the [packaging admission rule](../rules/AOT-Patches.md#packaging-admission).
+
 Inspect `dist/aot/2.1.347/linux-x64/receipt.json` for the input, executable, embedded host source,
 plugin file hashes and patch definitions.
 Use `jq '.aotEdits' dist/aot/2.1.347/linux-x64/receipt.json` to compare absolute file offsets and hex bytes with the [producer audit](../records/2026-12-16-aot-producers.md).

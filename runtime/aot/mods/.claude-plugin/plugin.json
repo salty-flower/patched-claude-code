@@ -1,7 +1,7 @@
 {
   "name": "patched-claude-code",
   "version": "0.1.0",
-  "description": "Show filenames on text Read results and optionally replace a reviewed shared prompt section.",
+  "description": "Show filenames on Read results, register /later suggestions and optionally replace a reviewed shared prompt section.",
   "author": { "name": "patched-claude-code contributors" },
   "userConfig": {
     "sectionId": {

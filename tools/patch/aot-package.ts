@@ -7,6 +7,7 @@ const routes = new Map([
   ["anti-trace", "compileExecArgv"],
   ["system-prompt-section-overrides", "prompt.compose"],
   ["file-read-path-context", "ui.render"],
+  ["later-command", "session.start"],
 ])
 const root = resolve(import.meta.dir, "../../runtime/aot")
 const read = (path: string) => readFileSync(resolve(root, path))
@@ -63,5 +64,5 @@ export async function verifyRegistrations() {
   const { register } = await import(resolve(root, "mods/hooks/register.js"))
   const events: string[] = []
   register((name: string) => events.push(name), { sectionId: "test", expectedSha256: "test", replacement: "test" })
-  assert.deepEqual(events.sort(), ["prompt.compose", "ui.render"])
+  assert.deepEqual(events.sort(), ["prompt.compose", "session.start", "ui.render"])
 }

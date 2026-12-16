@@ -18,3 +18,10 @@ rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L118-L1
 locator_pattern = "ui.render"
 replacement = "mods/hooks/file-read-path-context.js"
 expected_matches = 1
+
+[[patches]]
+name = "later-command"
+rationale_ref = "reference/v2.1.88/sources/src/commands.ts#L476-L489"
+locator_pattern = "session.start"
+replacement = "mods/hooks/later-command.js"
+expected_matches = 1

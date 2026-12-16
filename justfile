@@ -202,9 +202,10 @@ aot-smoke: aot-verify
   bun test tools/test/aot/smoke.test.ts
 
 aot-test: aot-probe aot-build aot-smoke
-  bun test tools/test/aot-obligations.test.ts tools/test/aot/privacy.test.ts tools/test/aot/mods.test.ts
+  AOT_REQUIRE_PRODUCER_SILENCE=1 bun test tools/test/aot-obligations.test.ts tools/test/aot/privacy.test.ts tools/test/aot/mods.test.ts
+  bun test tools/test/aot/replay.test.ts tools/test/aot/telemetry-lifecycle.test.ts
   tools/node_modules/.bin/biome check tools/patch/aot-*.ts runtime/aot tools/test/aot tools/test/aot-obligations.test.ts tools/debug/check-aot-survey.ts
 
-# Deliberately fails while host event production is observable.
+# Run the paired privacy gate alone against the verified package.
 aot-producer-check: aot-verify
   AOT_REQUIRE_PRODUCER_SILENCE=1 bun test tools/test/aot/privacy.test.ts

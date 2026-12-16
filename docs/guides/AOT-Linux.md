@@ -11,6 +11,7 @@ Keep the JS release on 2.1.337.
 ## Build from stock
 
 Run from the repository root with Bun, just and a Linux x64 PTY.
+The replay test requires `mkfifo` and permission to trace a child with `strace`.
 The [format rule](../rules/AOT-Patches.md) pins the input.
 On a cache miss the build downloads the official Linux binary and checks its SHA-256 before caching it.
 A mismatched cache fails closed.
@@ -29,6 +30,7 @@ Place the original there for an offline suite.
 
 Inspect `dist/aot/2.1.347/linux-x64/receipt.json` for the input, executable, embedded host source,
 plugin file hashes and patch definitions.
+Use `jq '.aotEdits' dist/aot/2.1.347/linux-x64/receipt.json` to compare absolute file offsets and hex bytes with the [producer audit](../records/2026-12-16-aot-producers.md).
 Verification reconstructs the expected files without rewriting them.
 Run `just aot-probe` separately to reproduce the historical marker-only executable at `claude.probe`.
 It has no host privacy controls.
@@ -82,8 +84,20 @@ The restart case verifies history, and ordinary delegation checks delivery of th
 The retry case requires a repeated stock log batch after a local 503.
 A rejected module and a throwing handler have separate debug witnesses.
 
-Run `just aot-producer-check` separately.
-It currently fails because debug output still reports dropped events such as `user_prompt` or `plugin_loaded`.
-This establishes that a logging call remains reachable.
-It cannot identify all attributes constructed by its callers.
-A clean run of this diagnostic alone would still leave the [remaining admission gates](../backlog/2026-12-16-aot-validation.md) open.
+The [startup replay test](../../tools/test/aot/replay.test.ts) takes a failed batch from a prior stock run.
+At startup it matches the batch filename to the debug session UUID before the CLI applies `--session-id`.
+The matching stock process reads the complete file, tries an extra connection through a denying loopback proxy and rewrites the same bytes.
+The unmatched stock and matched patched processes leave that file untouched.
+This establishes an attempted replay without delivering telemetry to a remote service.
+
+The [SDK lifetime test](../../tools/test/aot/telemetry-lifecycle.test.ts) holds stdin open after the model result.
+Stock exports earlier timestamped records and metrics after EOF.
+The Bash tool checks inherited trace context and workspace paths against an unrelated environment variable.
+The host strips those telemetry inputs before the tool starts.
+Absence from the receiver cannot rule out internal discarded records.
+
+Run `just aot-producer-check` to repeat just the strict paired privacy checks against the verified package.
+`just aot-test` also enables this assertion.
+Any dropped-event diagnostic identifies a reachable logger call even when receivers are quiet.
+Trace the caller before argument construction and rerun the entire matrix because another event can surface next.
+The [remaining admission gates](../backlog/2026-12-16-aot-validation.md) include producers and queues outside these fixtures.

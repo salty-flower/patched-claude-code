@@ -19,7 +19,7 @@ Use the reviewed `locator_pattern` and repository-relative replacement within `r
 
 | Feature | Locator | Required observation |
 | --- | --- | --- |
-| anti-trace | compileExecArgv | One embedded host module and one preload argument independent of plugin loading |
+| anti-trace | compileExecArgv and pinned AOT offsets | One embedded host module, one preload argument and the [reviewed producer edits](../records/2026-12-16-aot-producers.md) independent of plugin loading |
 | system-prompt-section-overrides | prompt.compose | One shared section with matching ID and digest changes once per request |
 | file-read-path-context | ui.render | One expanded text Read row includes the basename |
 
@@ -31,13 +31,17 @@ Extend the reviewed route set, receipt and paired runtime tests together when ad
 ## Verification and admission
 
 Verify one ELF container, its owning load and AOT mapping, the original entry point, prior module table,
-the two expected header changes, appended module and argument, and all unaffected bytes.
+the two header changes, producer edits, appended module and argument, and all unaffected bytes.
+Record each in-place AOT edit in `receipt.json` under `aotEdits` with its name, absolute ELF file offset and equal-length original and patched hex strings.
+Check both byte sequences against stock and output, then compare the entire arena against stock with only those edits applied.
+Keep the marker probe limited to the two header edits and its original preload.
 Reject alternate inputs, pre-existing preloads and unexpected plugin files.
 Rebuild from pinned stock during verification and compare the binary, packaged plugin and receipt byte for byte.
 Require the [Linux suite](../guides/AOT-Linux.md) with unpatched positive controls.
 
 Keep the executable responsible for mandatory privacy even if functional Mods are missing, disabled or failing.
 Never count configuration suppression, a quiet receiver or a discarded event as proof of producer removal.
+Run the strict producer assertion in the ordinary Linux suite because the first dropped event can mask later callers.
 Keep `releaseEligible` false while any [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) obligation is unresolved.
 The [inventory](../research/2026-12-16-aot-obligations.tsv) records proposals only.
 A portable candidate still requires runtime evidence, a partial route must specify its loss,

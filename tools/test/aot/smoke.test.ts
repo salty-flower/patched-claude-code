@@ -52,7 +52,7 @@ test("reject missing, duplicated, misrouted or unanchored features", async () =>
   }
 })
 
-test("clean offline build matches the package and verification rejects changed plugin bytes", async () => {
+test("clean offline build matches the package and verification rejects producer and plugin drift", async () => {
   const cwd = mkdtempSync(resolve(root, "staging/aot-rebuild-"))
   try {
     const run = (mode: string) =>
@@ -64,6 +64,19 @@ test("clean offline build matches the package and verification rejects changed p
     expect(built.exitCode, built.stderr.toString()).toBe(0)
     const receipt = resolve(directory, "receipt.json")
     expect(readFileSync(resolve(cwd, directory, "receipt.json"), "utf8")).toBe(readFileSync(receipt, "utf8"))
+    const binary = resolve(cwd, directory, "claude")
+    const bytes = readFileSync(binary)
+    const { aotEdits, releaseEligible } = await Bun.file(receipt).json()
+    expect(releaseEligible).toBe(false)
+    const prompt = aotEdits.find((edit: { name: string }) => edit.name === "user_prompt")
+    expect(prompt.fileOffset).toBe(0x9aba7c4)
+    expect(bytes.toString("hex", prompt.fileOffset, prompt.fileOffset + 5)).toBe(prompt.patched)
+    bytes.write(prompt.original, prompt.fileOffset, "hex")
+    await Bun.write(binary, bytes)
+    const reverted = run("verify")
+    expect(reverted.exitCode).not.toBe(0)
+    expect(reverted.stderr.toString()).toContain(`artifact drift: ${binary}`)
+    copyFileSync(resolve(directory, "claude"), binary)
     const file = resolve(cwd, directory, "mods/hooks/register.js")
     await Bun.write(file, "")
     const verified = run("verify")

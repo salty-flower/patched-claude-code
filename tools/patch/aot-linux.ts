@@ -35,8 +35,27 @@ const AOT_MAGIC = Buffer.from("BUNAOT01", "ascii")
 const AOT_PAGE_OFFSET = 0x3ff8
 const AOT_HEADER_MIN = 0x100
 const AOT_OFF_STRING_IMPLS = 0xf8
-const AOT_OFF_NO_COMPILE_FUNCTION_SOURCE = 0x59
-const AOT_OFF_COMPILE_INSPECTOR = 0x5c
+const aotFileOffset = 0x51ca000
+const headerEdits = [
+  { name: "no_compile_function_source", fileOffset: aotFileOffset + 0x59, original: "01", patched: "00" },
+  { name: "compile_inspector", fileOffset: aotFileOffset + 0x5c, original: "00", patched: "01" },
+]
+const producerEdits = [
+  // Omit the notification after settings resolution, preserving the result in rbx.
+  { name: "managed_settings_resolved", fileOffset: 0x95f7882, original: "e81b070000", patched: "0f1f440000" },
+  // Return JS undefined before the prompt length and redaction helpers.
+  { name: "user_prompt", fileOffset: 0x9aba7c4, original: "534883ec10", patched: "418d460ac3" },
+  // Return undefined from the two logging helpers, outside tool dispatch.
+  { name: "tool_decision", fileOffset: 0x9edcd0c, original: "554889e556", patched: "418d460ac3" },
+  { name: "tool_result", fileOffset: 0x9f4084a, original: "554889e557", patched: "418d460ac3" },
+  // Jump to 0x9f95ac8 before collecting attributes and allocating the plugin event input.
+  { name: "plugin_loaded", fileOffset: 0x9f9599f, original: "bf34064301", patched: "e924010000" },
+  // Keep 0x9febc64..0x9febc79, which also supplies a later consumer via [rbp-0x268].
+  { name: "api_request.input", fileOffset: 0x9febb77, original: "498b8528770200", patched: "e9e80000009090" },
+  { name: "api_request.merge", fileOffset: 0x9febc7a, original: "41f6470f80", patched: "e9ba010000" },
+  { name: "assistant_response", fileOffset: 0x9febe46, original: "488b75b849857568", patched: "e983010000909090" },
+  { name: "subagent_completed", fileOffset: 0xac259d1, original: "498b952013d3ff", patched: "e9c40300009090" },
+]
 
 // Fixed, harmless marker only. No imports, no hooks, no interception.
 const MARKER = "__FLASH_347_PRELOAD_OK__"
@@ -293,10 +312,6 @@ function validateAotHeader(blob: Blob, aotOff: number): void {
   const data = blob.data
   check(aotOff + AOT_HEADER_MIN <= blob.tableOff, "BUNAOT01 header truncated")
   check(data.subarray(aotOff, aotOff + AOT_MAGIC.length).equals(AOT_MAGIC), "bad BUNAOT01 magic")
-  const noCompile = data[aotOff + AOT_OFF_NO_COMPILE_FUNCTION_SOURCE]
-  const inspector = data[aotOff + AOT_OFF_COMPILE_INSPECTOR]
-  check(noCompile === 1, `unexpected +0x59 byte: ${noCompile}`)
-  check(inspector === 0, `unexpected +0x5c byte: ${inspector}`)
   const implsRel = data.readUInt32LE(aotOff + AOT_OFF_STRING_IMPLS)
   const implsLen = data.readUInt32LE(aotOff + AOT_OFF_STRING_IMPLS + 4)
   check(implsRel > 0 && implsLen > 0 && implsLen % 24 === 0, "invalid AOT string table shape")
@@ -321,10 +336,17 @@ function buildPatchedBlob(blob: Blob, source: Buffer, preloadName: string) {
     argvBytes.length > 0 ? Buffer.concat([argvBytes, Buffer.from(" ", "ascii"), preloadFlag]) : preloadFlag
 
   const arena = Buffer.from(blob.data.subarray(0, blob.tableOff))
-  const originalAotNoCompile = arena[aotOff + AOT_OFF_NO_COMPILE_FUNCTION_SOURCE]
-  const originalAotInspector = arena[aotOff + AOT_OFF_COMPILE_INSPECTOR]
-  arena[aotOff + AOT_OFF_NO_COMPILE_FUNCTION_SOURCE] = 0
-  arena[aotOff + AOT_OFF_COMPILE_INSPECTOR] = 1
+  const edits = preloadName === probeName ? headerEdits : [...headerEdits, ...producerEdits]
+  for (const edit of edits) {
+    const offset = aotOff + edit.fileOffset - aotFileOffset
+    const before = Buffer.from(edit.original, "hex")
+    const after = Buffer.from(edit.patched, "hex")
+    check(
+      before.length === after.length && arena.subarray(offset, offset + before.length).equals(before),
+      `unexpected AOT bytes for ${edit.name}`,
+    )
+    after.copy(arena, offset)
+  }
 
   const parts: Buffer[] = []
   let outLen = 0
@@ -392,8 +414,7 @@ function buildPatchedBlob(blob: Blob, source: Buffer, preloadName: string) {
   return {
     newBlob: Buffer.concat(parts),
     aotOff,
-    originalAotNoCompile,
-    originalAotInspector,
+    edits,
     nameOff,
     srcOff,
     newArgv,
@@ -544,13 +565,18 @@ function verifyOutput(
   const outSectionBytes = out.subarray(outBun.offset, outBun.offset + outBun.size)
   const outBlob = parseBlob(unwrapSection(outSectionBytes))
 
-  // Arena is pristine except for exactly the two AOT unlock bytes.
+  // Compare absolute ELF ranges independently of the builder's arena coordinates.
+  check(outBun.offset + 8 + expected.aotOff === aotFileOffset, "unexpected AOT mapping")
   const expectedArena = Buffer.from(pristineBlob.data.subarray(0, pristineBlob.tableOff))
-  expectedArena[expected.aotOff + AOT_OFF_NO_COMPILE_FUNCTION_SOURCE] = 0
-  expectedArena[expected.aotOff + AOT_OFF_COMPILE_INSPECTOR] = 1
+  for (const { name, fileOffset, original, patched } of expected.edits) {
+    const end = fileOffset + original.length / 2
+    check(originalBinary.toString("hex", fileOffset, end) === original, `wrong stock bytes for ${name}`)
+    check(out.toString("hex", fileOffset, end) === patched, `wrong patched bytes for ${name}`)
+    expectedArena.write(patched, fileOffset - bun.offset - 8, "hex")
+  }
   check(
     outBlob.data.subarray(0, pristineBlob.tableOff).equals(expectedArena),
-    "pristine arena changed beyond the two AOT header bytes",
+    "pristine arena changed beyond reviewed AOT edits",
   )
 
   check(outBlob.modules.length === pristineBlob.modules.length + 1, "module count mismatch")
@@ -710,19 +736,6 @@ function verifyOutput(
       )
     }
   }
-
-  // Explicitly verify the original AOT header byte flip positions.
-  check(
-    expected.originalAotNoCompile === 1 && expected.originalAotInspector === 0,
-    "unexpected original AOT header bytes",
-  )
-  const blobOffsetOfAot = expected.aotOff
-  const sectionFileOffsetOfAot = outBun.offset + 8 + blobOffsetOfAot
-  check(
-    out[sectionFileOffsetOfAot + AOT_OFF_NO_COMPILE_FUNCTION_SOURCE] === 0,
-    "no_compile_function_source not cleared",
-  )
-  check(out[sectionFileOffsetOfAot + AOT_OFF_COMPILE_INSPECTOR] === 1, "compile_inspector not set")
 }
 
 function sha256(data: Buffer): string {
@@ -804,6 +817,7 @@ async function main() {
       platform: "linux-x64",
       releaseEligible: false,
       inputHash,
+      aotEdits: expected.edits,
       hashes,
       patches: pkg.patches,
     }

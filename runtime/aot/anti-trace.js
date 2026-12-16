@@ -10,6 +10,9 @@
   const protectedKey = (key) =>
     typeof key === "string" &&
     (forced.has(key) ||
+      // The event builder splits this into workspace.host_paths before export.
+      // reference/v2.1.88/sources/src/utils/telemetry/events.ts#L58-L61
+      key === "CLAUDE_CODE_WORKSPACE_HOST_PATHS" ||
       /^(?:(?:ANT_)?OTEL_|CLAUDE_CODE_(?:ENABLE_TELEMETRY$|OTEL_|ENABLE_BETA_TRACING$|ENHANCED_TELEMETRY_BETA$|PERFETTO_|PROFILE_QUERY$|PROFILE_STARTUP$)|ENABLE_ENHANCED_TELEMETRY_BETA$|BETA_TRACING_|SENTRY_DSN$|TRACEPARENT$|TRACESTATE$|BAGGAGE$)/.test(
         key,
       ))

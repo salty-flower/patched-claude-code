@@ -41,8 +41,32 @@ const headerEdits = [
   { name: "compile_inspector", fileOffset: aotFileOffset + 0x5c, original: "00", patched: "01" },
 ]
 const producerEdits = [
+  // Prevent the analytics wrapper from building a pending record or dispatching
+  // to an installed sink. This does not eliminate its callers' arguments.
+  { name: "analytics.pending_and_dispatch", fileOffset: 0x8e68732, original: "4157535548", patched: "418d460ac3" },
+  // Two startup producers observed before sink registration.
+  { name: "analytics.feature_ok", fileOffset: 0x8e689a6, original: "5531c989ca", patched: "418d460ac3" },
+  {
+    name: "analytics.managed_settings_os_read",
+    fileOffset: 0x8ede75a,
+    original: "488b75a8488b7dc8",
+    patched: "e91a000000909090",
+  },
   // Omit the notification after settings resolution, preserving the result in rbx.
   { name: "managed_settings_resolved", fileOffset: 0x95f7882, original: "e81b070000", patched: "0f1f440000" },
+  // Return undefined before classifying the MCP server for telemetry.
+  { name: "mcp_server_connection", fileOffset: 0x96f3e16, original: "554889e557", patched: "418d460ac3" },
+  // Take the existing no-event branches before either hook attribute object.
+  { name: "hook_execution_start", fileOffset: 0x97e208d, original: "0f8515020000", patched: "90e915020000" },
+  { name: "hook_execution_complete", fileOffset: 0x97f12df, original: "0f844e050000", patched: "90e94e050000" },
+  // Both registration loops call the recorder body directly, bypassing its wrapper.
+  { name: "hook_registered", fileOffset: 0x9e67b4c, original: "554889e541", patched: "418d460ac3" },
+  // The sweep itself runs in the caller. Skip only its reporting helper.
+  { name: "retention_sweep", fileOffset: 0xa8a6220, original: "554889f8bf", patched: "418d460ac3" },
+  // Take the recursion guard's no-report exit before reading the error.
+  { name: "internal_error", fileOffset: 0xbc14fe2, original: "0f84ce000000", patched: "90e9ce000000" },
+  // The API failure logger builds both tengu_api_error and the OTel error/retry events.
+  { name: "api_error", fileOffset: 0xcf556c4, original: "554889e541", patched: "418d460ac3" },
   // Return JS undefined before the prompt length and redaction helpers.
   { name: "user_prompt", fileOffset: 0x9aba7c4, original: "534883ec10", patched: "418d460ac3" },
   // Return undefined from the two logging helpers, outside tool dispatch.

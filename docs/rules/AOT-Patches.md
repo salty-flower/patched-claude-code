@@ -71,3 +71,19 @@ The [inventory](../research/2026-12-16-aot-obligations.tsv) records proposals on
 A portable candidate still requires runtime evidence, a partial route must specify its loss,
 and native-required means host authority or a native implementation is required.
 Only the maintainer can accept equivalence or retirement.
+
+## Packaging admission
+
+`just aot-package <version> <release_id>` MUST rebuild from the pinned stock ELF in a temporary directory and verify the clean build before writing any package output.
+Repeated packaging of the same inputs MUST produce byte-identical archive, manifest, and raw SHA-256 files.
+Packaging MUST reject stock SHA-256 mismatches, unsupported versions or platforms, unexpected payload files, and drift in an existing repository build.
+The package MUST contain `claude`, `mods/`, `receipt.json`, and `manifest.json` under one versioned root, and MUST write the manifest and raw SHA-256 beside the archive.
+The manifest MUST bind the artifact hash, stock input hash and size, receipt hash, executable hash, mods file hashes, `aotEdits`, and `patches`.
+The archive MUST use deterministic ordering, zero timestamps and owners, and fixed modes so rebuilding yields identical bytes.
+By default packaging MUST fail closed unless `receipt.releaseEligible === true`; a false, missing, or non-boolean value MUST block artifact creation.
+`--experimental` MAY allow a false `releaseEligible` only to write a local experimental artifact whose base name ends in `-experimental` and whose manifest sets `experimental: true`, `releaseTag: null`, and `admission: "experimental-local-only"`.
+Experimental output MUST NOT be treated as a release tag, published as a release asset, or used to claim [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) admission.
+Packaging MUST NOT change `receipt.releaseEligible` or the AOT build and privacy edits.
+On a cache miss for the default stock path, the official 2.1.347 Linux x64 ELF MAY be downloaded and MUST be cached under gitignored `staging/` only after matching the pinned SHA-256; a supplied stock path MUST work offline.
+Only `2.1.347` on Linux x64 is supported, and the JS release remains `2.1.337`.
+See the [artifact guide](../guides/AOT-Linux-Artifact.md) for installation and verification.

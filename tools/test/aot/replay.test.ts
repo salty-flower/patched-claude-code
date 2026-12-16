@@ -17,6 +17,7 @@ import {
 import { basename, resolve } from "node:path"
 import { directory, stock } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
+import { checkNative, debuggerArgs } from "./native-observer"
 
 const root = resolve(import.meta.dir, "../../..")
 const answer = "AOT_REPLAY_ANSWER"
@@ -58,7 +59,7 @@ function stageBatch(home: string, seed: string, match: boolean) {
   }
 }
 
-async function launch(suite: string, binary: string, seed?: string, match = false) {
+async function launch(suite: string, binary: string, seed?: string, match = false, observe = false) {
   const home = mkdtempSync(resolve(suite, "run-"))
   const batch = seed ? stageBatch(home, seed, match) : undefined
   const stub = await startClaudeApiStub({ text: answer })
@@ -77,16 +78,9 @@ async function launch(suite: string, binary: string, seed?: string, match = fals
     const local = `http://127.0.0.1:${proxy.port}`
     const command = Bun.spawn(
       [
-        "strace",
-        "-ff",
-        "-qq",
-        "-yy",
-        "-s",
-        "0",
-        "-e",
-        "trace=read,write,openat",
-        "-o",
-        "io",
+        ...(observe
+          ? debuggerArgs
+          : ["strace", "-ff", "-qq", "-yy", "-s", "0", "-e", "trace=read,write,openat", "-o", "io"]),
         binary,
         "--debug",
         ...(seed ? ["--session-id", basename(seed).split(".")[1]] : []),
@@ -135,6 +129,10 @@ async function launch(suite: string, binary: string, seed?: string, match = fals
       expect(basename(batch.path) !== basename(seed)).toBe(match)
       expect(files).toContain(batch.path)
       expect(readFileSync(batch.path).equals(readFileSync(seed))).toBe(true)
+      if (observe) {
+        checkNative(home, binary === resolve(suite, "claude"), "replay", exit, [])
+        return { files, tunnels, opens, read, written }
+      }
       const traces = readdirSync(home).filter((f) => /^io\.\d+$/.test(f))
       // A missing read trace cannot count as a negative replay result.
       let configRead = false
@@ -189,6 +187,13 @@ test("the stock startup exporter replays a prior failed batch while the host pol
     expect(patched.written).toBe(0)
     expect(patched.tunnels).toBe(0)
     expect(patched.files).toHaveLength(1)
+    // Each tracer needs exclusive ptrace ownership. Repeat the matched case
+    // under the debugger with the same seed and require the same proxy counts.
+    const nativeStock = await launch(suite, original, seed, true, true)
+    const nativePatched = await launch(suite, resolve(root, directory, "claude"), seed, true, true)
+    expect(nativeStock.tunnels).toBe(replay.tunnels)
+    expect(nativePatched.tunnels).toBe(0)
+    expect(nativePatched.files).toHaveLength(1)
   } finally {
     rmSync(suite, { recursive: true, force: true })
   }

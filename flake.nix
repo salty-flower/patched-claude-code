@@ -146,7 +146,7 @@
             just
             prek
             actionlint
-          ] ++ lib.optionals stdenv.isLinux [ strace ];
+          ] ++ lib.optionals stdenv.isLinux [ gdb strace ];
 
           shellHook = ''
             export PATCHED_CC_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"

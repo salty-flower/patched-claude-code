@@ -4,6 +4,7 @@ import { resolve } from "node:path"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
+import { checkNative, debuggerArgs } from "./native-observer"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-lifecycle-"))
@@ -37,7 +38,7 @@ type LogRecord = {
 }
 type Logs = { resourceLogs: { scopeLogs: { logRecords: LogRecord[] }[] }[] }
 
-async function session(binary: string) {
+async function session(binary: string, observe = false) {
   const home = mkdtempSync(resolve(suite, "home-"))
   const stub = await startClaudeApiStub({
     responder(request) {
@@ -63,6 +64,7 @@ async function session(binary: string) {
   const start = Date.now()
   const child = Bun.spawn(
     [
+      ...(observe ? debuggerArgs : []),
       binary,
       "--print",
       "--input-format",
@@ -127,7 +129,7 @@ async function session(binary: string) {
         expect(eof).toBe(0)
         // Keep the SDK session live after turn completion. Only the test can
         // close stdin, separating shutdown export from normal turn completion.
-        await Bun.sleep(350)
+        await Bun.sleep(observe ? 7000 : 350)
         expect(child.exitCode).toBeNull()
         expect(requests).toEqual([])
         eof = Date.now()
@@ -135,6 +137,13 @@ async function session(binary: string) {
       }
     }
     expect(await child.exited, await stderr).toBe(0)
+    if (observe)
+      checkNative(home, binary === stock, "sdk", 0, [
+        "recorder a8a6608",
+        "recorder 9edd0f2",
+        "recorder 9f40b15",
+        "flush-check",
+      ])
     expect(eof).toBeGreaterThan(start)
     const messages = stub.requests.filter((r) => r.path === "/v1/messages")
     expect(messages).toHaveLength(2)
@@ -197,4 +206,142 @@ async function session(binary: string) {
 test("paired SDK shutdown flush of buffered events and Bash trace-context inheritance", async () => {
   await session(stock)
   await session(patched)
+  await session(stock, true)
+  await session(patched, true)
 }, 50000)
+
+async function entrypoint(binary: string, auth: boolean) {
+  const home = mkdtempSync(resolve(suite, "entry-"))
+  const stub = await startClaudeApiStub({
+    responder: () =>
+      Response.json(
+        { type: "error", error: { type: "invalid_request_error", message: "LOCAL_INVALID_REQUEST" } },
+        { status: 400 },
+      ),
+  })
+  const exports: string[] = []
+  const collector = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      exports.push(await req.text())
+      return Response.json({})
+    },
+  })
+  const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+  try {
+    const debug = resolve(home, "debug.log")
+    const args = auth
+      ? ["auth", "status"]
+      : [
+          "--settings",
+          JSON.stringify({
+            hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "echo AOT_HOOK_RAN" }] }] },
+          }),
+          "--strict-mcp-config",
+          "--mcp-config",
+          JSON.stringify({ mcpServers: { local: { type: "stdio", command: "/bin/false" } } }),
+          "--tools",
+          "",
+          "--output-format",
+          "json",
+          "-p",
+          prompt,
+        ]
+    const child = Bun.spawn([...debuggerArgs, binary, "--debug-file", debug, ...args], {
+      cwd: home,
+      timeout: 20000,
+      stdout: "pipe",
+      stderr: "pipe",
+      env: {
+        HOME: home,
+        PATH: process.env.PATH,
+        SHELL: "/bin/bash",
+        DISABLE_AUTOUPDATER: "1",
+        ANTHROPIC_BASE_URL: stub.baseUrl,
+        ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+        HTTP_PROXY: proxy.url.origin,
+        HTTPS_PROXY: proxy.url.origin,
+        NO_PROXY: "127.0.0.1",
+        CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+        OTEL_LOGS_EXPORTER: "otlp",
+        OTEL_METRICS_EXPORTER: "otlp",
+        OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+        OTEL_EXPORTER_OTLP_ENDPOINT: collector.url.origin,
+      },
+    })
+    const [exit, out, err] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ])
+    expect(exit, err).toBe(auth ? 0 : 1)
+    const result = JSON.parse(out)
+    const log = await Bun.file(debug).text()
+    const spool = [...new Bun.Glob(".claude/telemetry/**").scanSync({ cwd: home, dot: true })]
+    checkNative(
+      home,
+      binary === stock,
+      "entry",
+      exit,
+      auth
+        ? []
+        : [
+            "body 9e68231",
+            "recorder 96f42b6",
+            "recorder 97e2250",
+            "recorder 97f182c",
+            "recorder bc150a1",
+            "recorder cf56e6e",
+          ],
+    )
+    if (binary === patched) {
+      expect(exports).toEqual([])
+      expect(spool).toEqual([])
+      expect(log).not.toContain("Event dropped")
+    }
+    if (auth) {
+      expect(result.loggedIn).toBe(true)
+      expect(result.authMethod).toBe("api_key")
+      expect(result.apiKeySource).toBe("ANTHROPIC_API_KEY")
+      expect(stub.requests).toEqual([])
+    } else {
+      expect(result.is_error).toBe(true)
+      expect(result.api_error_status).toBe(400)
+      expect(result.result).toContain("LOCAL_INVALID_REQUEST")
+      expect(log).toContain('MCP server "local" Connection failed')
+      expect(log).toContain("Hooks: UserPromptSubmit [echo AOT_HOOK_RAN] finished with status 0")
+      const messages = stub.requests.filter((r) => r.path === "/v1/messages")
+      expect(messages).toHaveLength(4)
+      for (const message of messages) {
+        expect(message.headers["x-api-key"]).toBe("sk-ant-local-dummy")
+        expect(message.rawBody).toContain("AOT_HOOK_RAN")
+        expect(message.rawBody).toContain(prompt)
+      }
+      if (binary === stock) {
+        for (const name of [
+          "hook_registered",
+          "mcp_server_connection",
+          "hook_execution_start",
+          "hook_execution_complete",
+          "internal_error",
+          "api_error",
+        ])
+          expect(exports.join("\n")).toContain(`claude_code.${name}`)
+        expect(spool.length).toBeGreaterThan(0)
+      }
+    }
+  } finally {
+    stub.stop()
+    collector.stop(true)
+    proxy.stop(true)
+  }
+}
+
+for (const auth of [true, false]) {
+  test(auth
+    ? "native queue controls for API-key auth status"
+    : "hook, MCP failure and API error preserve business effects without recording", async () => {
+    for (const binary of [stock, patched]) await entrypoint(binary, auth)
+  }, 50000)
+}

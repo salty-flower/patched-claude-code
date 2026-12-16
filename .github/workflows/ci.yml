@@ -381,7 +381,7 @@ jobs:
       - name: Install missing Ubuntu tool-test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y just ripgrep strace
+          sudo apt-get install -y just ripgrep strace gdb
 
       - name: Check Linux tool-test dependencies
         run: |

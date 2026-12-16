@@ -204,7 +204,7 @@ aot-smoke: aot-verify
 aot-test: aot-probe aot-build aot-smoke
   AOT_REQUIRE_PRODUCER_SILENCE=1 bun test tools/test/aot-obligations.test.ts tools/test/aot/privacy.test.ts tools/test/aot/mods.test.ts
   bun test tools/test/aot/replay.test.ts tools/test/aot/telemetry-lifecycle.test.ts
-  tools/node_modules/.bin/biome check tools/patch/aot-*.ts runtime/aot tools/test/aot tools/test/aot-obligations.test.ts tools/debug/check-aot-survey.ts
+  tools/node_modules/.bin/biome check tools/patch/aot-*.ts runtime/aot tools/test/aot tools/test/aot-obligations.test.ts tools/debug/check-aot-survey.ts tools/debug/aot-census.ts
 
 # Run the paired privacy gate alone against the verified package.
 aot-producer-check: aot-verify

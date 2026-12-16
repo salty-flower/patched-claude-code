@@ -4,6 +4,7 @@ import { resolve } from "node:path"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
+import { checkNative, debuggerArgs } from "./native-observer"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-privacy-"))
@@ -44,7 +45,7 @@ beforeAll(async () => {
 
 afterAll(() => rmSync(suite, { recursive: true, force: true }))
 
-async function turn(binary: string, mode: Mode, prior?: { home: string; id: string }) {
+async function turn(binary: string, mode: Mode, observe: boolean, prior?: { home: string; id: string }, pty = false) {
   const home = prior?.home ?? mkdtempSync(resolve(suite, "home-"))
   const delegated = mode === "delegation"
   const workerPrompt = "AOT_WORKER_PROMPT"
@@ -120,6 +121,21 @@ async function turn(binary: string, mode: Mode, prior?: { home: string; id: stri
         : { disableAllHooks: mode === "disabled" }
     const child = Bun.spawn(
       [
+        ...(pty
+          ? [
+              binary,
+              "--bg-pty-host",
+              "./host.sock",
+              "80",
+              "24",
+              "--",
+              "/bin/bash",
+              "-c",
+              'printf "%s|%s" "$TRACEPARENT" "$AOT_CONTROL" > inherited; exec "$@" > child.json 2> child.stderr',
+              "fixture",
+            ]
+          : []),
+        ...(observe ? debuggerArgs : []),
         binary,
         "--debug-file",
         debug,
@@ -143,6 +159,9 @@ async function turn(binary: string, mode: Mode, prior?: { home: string; id: stri
           HOME: home,
           PATH: process.env.PATH,
           SHELL: "/bin/bash",
+          ...(pty
+            ? { TRACEPARENT: "00-11111111111111111111111111111111-2222222222222222-01", AOT_CONTROL: "retained" }
+            : {}),
           ANTHROPIC_BASE_URL: stub.baseUrl,
           ANTHROPIC_API_KEY: "sk-ant-local-dummy",
           HTTP_PROXY: proxy.url.origin,
@@ -160,10 +179,36 @@ async function turn(binary: string, mode: Mode, prior?: { home: string; id: stri
       new Response(child.stderr).text(),
     ])
     expect(exit, err).toBe(0)
-    const result = JSON.parse(out)
+    if (pty) {
+      const inherited = await Bun.file(resolve(home, "inherited")).text()
+      expect(inherited).toBe(
+        binary === stock ? "00-11111111111111111111111111111111-2222222222222222-01|retained" : "|retained",
+      )
+    }
+    const result = JSON.parse(pty ? await Bun.file(resolve(home, "child.json")).text() : out)
     expect(result.result).toBe(answer)
     expect(result.total_cost_usd).toBeGreaterThan(0)
+    expect(result.usage.input_tokens).toBeGreaterThan(0)
+    expect(result.usage.output_tokens).toBeGreaterThan(0)
+    if (observe) {
+      checkNative(home, binary === stock, prior ? "resume" : "initial", exit, [
+        "pending-allocation",
+        "early-queue",
+        "dispatch",
+        "feature-builder",
+        "settings-builder",
+        "constructor b235c21",
+        "recorder cf43643",
+        "body 95863ad",
+        "recorder 9aba86c",
+        "recorder 9febe39",
+        "recorder 9febfce",
+        "flush-check",
+        ...(delegated ? ["recorder ac25d9a", "recorder 9f40b15"] : []),
+      ])
+    }
     const messages = stub.requests.filter((r) => r.path === "/v1/messages")
+    for (const message of messages) expect(message.headers["x-api-key"]).toBe("sk-ant-local-dummy")
     if (!delegated) expect(messages).toHaveLength(1)
     expect(messages[0].rawBody).toContain(prompt)
     if (prior) {
@@ -205,8 +250,8 @@ async function turn(binary: string, mode: Mode, prior?: { home: string; id: stri
       expect(spool.length).toBeGreaterThan(0)
     } else {
       expect(requests).toEqual([])
-      if (process.env.AOT_REQUIRE_PRODUCER_SILENCE === "1")
-        expect(log.match(/Event dropped \(no event logger initialized\): \w+/g) ?? []).toEqual([])
+      expect(log.match(/Event dropped \(no event logger initialized\): \w+/g) ?? []).toEqual([])
+      expect(log).not.toContain("Event dropped")
       expect(initialized).toBe(false)
       expect(raw).toEqual([])
       expect(spool).toEqual([])
@@ -221,9 +266,12 @@ async function turn(binary: string, mode: Mode, prior?: { home: string; id: stri
 
 for (const mode of modes) {
   test(`2.1.347 OTel, raw capture and first-party spool with ${mode}`, async () => {
-    for (const binary of [stock, patched]) {
-      const run = await turn(binary, mode)
-      if (mode === "restart") await turn(binary, mode, run)
+    for (const observe of [false, true]) {
+      for (const binary of [stock, patched]) {
+        const run = await turn(binary, mode, observe)
+        if (mode === "restart") await turn(binary, mode, observe, run)
+        if (mode === "missing" && observe) await turn(binary, mode, true, undefined, true)
+      }
     }
   }, 90000)
 }

@@ -30,7 +30,8 @@ No other scanned relative displacement targeted either address.
 The unaligned code-relative word at `7aad16b` straddles `90c30000` and `0000bb43` in a repeating metadata layout.
 The matches at `ca7b1df` and `fffad95` include the BA opcode in immediate loads.
 None establishes an indirect call.
-Computed targets, tagged function tables, other entry offsets, alternate mappings and branches with trailing immediates remain unresolved.
+The [image metadata follow-up](2026-12-17-aot-image.md) maps all 54 calls to native bodies and checks closure words, method entries and trailing bytes.
+Computed targets and alternate runtime mappings remain unresolved.
 
 The resolver at `89f90cb` reads a table pointer at R13+1890.
 Comparing live words with stock located the table at `6c38bb0`.

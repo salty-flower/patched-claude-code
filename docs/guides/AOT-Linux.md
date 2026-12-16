@@ -11,7 +11,8 @@ Keep the JS release on 2.1.337.
 ## Build from stock
 
 Run from the repository root with Bun, just and a Linux x64 PTY.
-The replay test requires `mkfifo` and permission to trace a child with `strace`.
+Use the Nix development shell or put GDB, strace and mkfifo on PATH.
+Allow ptrace of child processes for the native and replay controls.
 The [format rule](../rules/AOT-Patches.md) pins the input.
 On a cache miss the build downloads the official Linux binary and checks its SHA-256 before caching it.
 A mismatched cache fails closed.
@@ -39,6 +40,7 @@ It has no host privacy controls.
 
 ```sh
 just aot-smoke
+just aot-producer-check
 just aot-test
 just typecheck
 just check
@@ -96,8 +98,21 @@ The Bash tool checks inherited trace context and workspace paths against an unre
 The host strips those telemetry inputs before the tool starts.
 Absence from the receiver cannot rule out internal discarded records.
 
-Run `just aot-producer-check` to repeat just the strict paired privacy checks against the verified package.
-`just aot-test` also enables this assertion.
+Run `just aot-producer-check` to repeat the eight strict pairs against the verified package.
+Each case runs directly and under [GDB](../../tools/test/aot/observe.gdb).
+The missing-Mod case traces the `--bg-pty-host` parent and its CLI child separately and checks trace inheritance between them.
+The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400 and 401 responses.
+The worker controls exercise heartbeat startup and SIGTERM, browser MCP initialization, native messaging startup and rejected worker arguments.
+They require Linux procfs for the heartbeat PID and a temporary Unix socket directory for native messaging.
+The SDK case keeps the observed process alive for the retention sweep.
+Replay uses separate GDB and strace runs because both need exclusive tracing access.
+GDB can report the pinned ELF's unmapped `.bun` section.
+Require the live code breakpoint and exit witness even when the CLI produces a valid result.
+
+Run `bun tools/debug/aot-census.ts > staging/aot-census.tsv` to list candidate calls, bytes and nearby literals.
+Filter the first column for `9586390` and `95863ba` to review both recorder entries.
+Treat nearby literals as leads until disassembly and runtime argument checks agree.
+The [native audit](../records/2026-12-17-aot-native-privacy.md) lists remaining analytics callers and untested entrypoints.
 Any dropped-event diagnostic identifies a reachable logger call even when receivers are quiet.
 Trace the caller before argument construction and rerun the entire matrix because another event can surface next.
 The [remaining admission gates](../backlog/2026-12-16-aot-validation.md) include producers and queues outside these fixtures.

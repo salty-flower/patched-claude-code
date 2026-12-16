@@ -17,8 +17,11 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 - [x] Run `just aot-producer-check` and prevent the [observed callers](../records/2026-12-16-aot-producers.md) from constructing events.
 - [x] Run `bun test tools/test/aot/replay.test.ts` to check a matching prior batch against an unmatched batch and the patched process.
 - [x] Run `bun test tools/test/aot/telemetry-lifecycle.test.ts` to check buffered stock records, EOF flush and Bash trace propagation.
+- [x] Require [native recorder and queue controls](../records/2026-12-17-aot-native-privacy.md) on the paired Linux fixtures, including the background PTY child.
 - [ ] Extend `bun test tools/test/aot/privacy.test.ts` to prove internal producer and queue suppression across all host-owned workers before admitting host privacy.
   Silent receivers alone cannot pass this gate.
+  Remove argument construction before `0x8e68732` and account for the direct queue callers at `0x8e6880a`.
+  Cover the remaining recorder sites, independent exporters, authentication transitions and worker mappings listed in the native audit.
 - [x] Run `bun test tools/test/aot/mods.test.ts` to compare prompt composition at the stub and Read output in a PTY against stock.
 - [x] Run `bun test tools/test/aot-obligations.test.ts` to check the complete [proposal ledger](../research/2026-12-16-aot-obligations.tsv) against the legacy obligations.
   Reserve equivalence and retirement decisions for the maintainer.
@@ -28,9 +31,9 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 ## Linux acceptance evidence
 
 The strict producer matrix passed all eight cases on Linux x64 with Bun 1.4.5.
-The 22 AOT tests include strict paired controls, rendered PTY interactions and rejection of a reverted producer edit.
+The 31 AOT tests include strict paired controls, rendered PTY interactions and rejection of a reverted producer edit.
 The clean offline rebuild matched the packaged receipt.
-The executable SHA-256 was `fe4e1edfd9de7c33cf265ca4e4fb8f8a503ddf982ac15bfc428299d5f6257ad1`.
-The receipt SHA-256 was `8d3067744f9dcd83fc812ea2acb55bec8323cf9f09a76e865dd95c4d91a5e892`.
+The executable SHA-256 was `d876415f30977f5db8486e4dfaa4450251cc39cec131492dcafec837d1e62261`.
+The receipt SHA-256 was `b3c100dac28c0b9a509bcdb0b03035e72e38e2e72dbdcf799dc8421b2e87fc25`.
 The [new controls](../guides/AOT-Linux.md#interpret-privacy-results) now exercise startup replay and shutdown flush separately.
 Keep release admission blocked.

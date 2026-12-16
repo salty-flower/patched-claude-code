@@ -42,6 +42,11 @@ Require the [Linux suite](../guides/AOT-Linux.md) with unpatched positive contro
 Keep the executable responsible for mandatory privacy even if functional Mods are missing, disabled or failing.
 Never count configuration suppression, a quiet receiver or a discarded event as proof of producer removal.
 Run the strict producer assertion in the ordinary Linux suite because the first dropped event can mask later callers.
+Pair the uninstrumented runs with [native probes](../records/2026-12-17-aot-native-privacy.md) on the same executable bytes.
+Require a live mapping witness, stock producer and queue hits, and a complete exit trace for every negative observation.
+Check both recorder entries because compiled callers can bypass the wrapper.
+Account separately for arguments prepared before the analytics dispatch guard and for processes outside debugger coverage.
+Treat undecoded calls, unobserved workers and missing queue controls as open evidence.
 Keep `releaseEligible` false while any [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) obligation is unresolved.
 The [inventory](../research/2026-12-16-aot-obligations.tsv) records proposals only.
 A portable candidate still requires runtime evidence, a partial route must specify its loss,

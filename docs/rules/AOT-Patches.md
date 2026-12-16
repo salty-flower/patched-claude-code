@@ -21,10 +21,12 @@ Use the reviewed `locator_pattern` and repository-relative replacement within `r
 | --- | --- | --- |
 | anti-trace | compileExecArgv and pinned AOT offsets | One embedded host module, one preload argument and the [reviewed producer edits](../records/2026-12-16-aot-producers.md) independent of plugin loading |
 | system-prompt-section-overrides | prompt.compose | One shared section with matching ID and digest changes once per request |
-| file-read-path-context | ui.render | One expanded text Read row includes the basename |
+| file-read-path-context | ui.render | One Read result row preserves the native summary and adds the basename for text, image, notebook, parts and PDF; grouped, narrow and expanded views match stock |
+| later-command | session.start | One `/later` command with the reviewed name and description registered through `$.command.register` and shown once in native suggestions |
 
 Keep the registration module limited to dispatch.
-Verify both hook registrations with a configured witness.
+Resolve Read basenames from the matching Read input in `session.messages` by `tool_use_id`, falling back to `output.file.filePath`; image results omit `filePath`.
+Verify all hook registrations with a configured witness.
 Reject duplicate, missing, misrouted or unanchored records.
 Extend the reviewed route set, receipt and paired runtime tests together when adding a feature.
 

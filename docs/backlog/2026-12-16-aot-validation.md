@@ -22,7 +22,7 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
   Silent receivers alone cannot pass this gate.
   Remove argument construction before `0x8e68732` and account for the direct queue callers at `0x8e6880a`.
   Cover the remaining recorder sites, independent exporters, authentication transitions and worker mappings listed in the native audit.
-- [x] Run `bun test tools/test/aot/mods.test.ts` to compare prompt composition at the stub and Read output in a PTY against stock.
+- [x] Run `bun test tools/test/aot/mods.test.ts` to compare prompt composition, every Read result row and the `/later` suggestion surface in a PTY against stock.
 - [x] Run `bun test tools/test/aot-obligations.test.ts` to check the complete [proposal ledger](../research/2026-12-16-aot-obligations.tsv) against the legacy obligations.
   Reserve equivalence and retirement decisions for the maintainer.
 - [x] Run `just check` and `just typecheck` with the AOT recipes and Biome enabled.
@@ -32,6 +32,7 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 
 The strict producer matrix passed all eight cases on Linux x64 with Bun 1.4.5.
 The 31 AOT tests include strict paired controls, rendered PTY interactions and rejection of a reverted producer edit.
+Paired PTY runs cover text, image, notebook, parts and PDF Read rows with native grouping, narrow wrapping and Ctrl+O expansion plus one `/later` suggestion row.
 The clean offline rebuild matched the packaged receipt.
 The executable SHA-256 was `d876415f30977f5db8486e4dfaa4450251cc39cec131492dcafec837d1e62261`.
 The receipt SHA-256 was `b3c100dac28c0b9a509bcdb0b03035e72e38e2e72dbdcf799dc8421b2e87fc25`.

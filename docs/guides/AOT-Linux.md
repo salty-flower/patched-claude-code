@@ -55,7 +55,10 @@ The [PTY fixture](../../tools/test/aot/mods.test.ts) demonstrates plugin loading
 For manual use, copy the packaged `mods` directory to a writable test location and pass its absolute path with `--plugin-dir`.
 Claude can write declarations into the loaded directory.
 Keep the checked package pristine.
-The expanded text Read row includes the basename.
+Expanded Read result rows include the basename for text, image, notebook, parts and PDF results while grouped compact rows retain the native summary.
+The Mod resolves each Read basename from the matching Read input in session messages by `tool_use_id`, falling back to the stored result path; image results omit their own path.
+At narrow widths the suffix wraps with the row instead of being clipped; paired stock comparisons cover grouping, wrapping and Ctrl+O expansion.
+The Mod also registers `/later` with the reviewed description through `$.command.register` at `session.start`, and one native suggestion row appears without duplicates.
 To replace one reviewed shared prompt section, set the following in the isolated home's `.claude/settings.json`.
 
 ```json
@@ -74,7 +77,7 @@ To replace one reviewed shared prompt section, set the following in the isolated
 
 The digest applies to the tested section in this fixture.
 A missing or stale match leaves native text intact.
-This subset omits the full structured override configuration and other Read output types.
+This subset omits the full structured override configuration and other prompt features.
 Disabled Mods leave native behavior in place.
 
 ## Interpret privacy results

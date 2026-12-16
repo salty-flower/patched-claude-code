@@ -83,7 +83,11 @@ function toolResult(request: ClaudeApiRequest, id: string): { content: unknown; 
   return undefined
 }
 
-function respond(request: ClaudeApiRequest, content: Record<string, unknown>[], stopReason = "end_turn"): Response {
+export function respond(
+  request: ClaudeApiRequest,
+  content: Record<string, unknown>[],
+  stopReason = "end_turn",
+): Response {
   const body = requestBody(request)
   const message = {
     id: `msg_workflow_history_${request.order}`,

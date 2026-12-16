@@ -7,6 +7,9 @@ v2.1.88 TypeScript source via sourcemap correspondence.
 Entry point: **`flake.nix`** (Nix devShell with the toolchain) and
 **`AGENTS.md`** (operating instructions for AI agents and humans).
 
+For the experimental 2.1.347 Linux x64 package, see [Build and test AOT patches](docs/guides/AOT-Linux.md).
+The JS release stays on 2.1.337 until host privacy admission.
+
 ## Project direction
 
 This repo is a **bundle-first patch framework plus audit/reconstruction

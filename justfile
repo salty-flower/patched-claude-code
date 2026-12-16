@@ -153,6 +153,7 @@ detect-upstream *args:
   bun run tools/patch/detect-upstream.ts {{args}}
 
 check:
+  if [[ "$(uname -sm)" == "Linux x86_64" ]]; then just aot-test; fi
   prek run --all-files
 
 release-dry version=target release_id=release_id source=source:
@@ -187,3 +188,24 @@ alignment-report version=target:
 
 typecheck:
   bun run --cwd tools typecheck
+
+aot-probe input="staging/2.1.347/platform-merge/linux-x64/claude":
+  bun tools/patch/aot-linux.ts probe {{quote(input)}}
+
+aot-build input="staging/2.1.347/platform-merge/linux-x64/claude":
+  bun tools/patch/aot-linux.ts build {{quote(input)}}
+
+aot-verify input="staging/2.1.347/platform-merge/linux-x64/claude":
+  bun tools/patch/aot-linux.ts verify {{quote(input)}}
+
+aot-smoke: aot-verify
+  bun test tools/test/aot/smoke.test.ts
+
+aot-test: aot-probe aot-build aot-smoke
+  AOT_REQUIRE_PRODUCER_SILENCE=1 bun test tools/test/aot-obligations.test.ts tools/test/aot/privacy.test.ts tools/test/aot/mods.test.ts
+  bun test tools/test/aot/replay.test.ts tools/test/aot/telemetry-lifecycle.test.ts
+  tools/node_modules/.bin/biome check tools/patch/aot-*.ts runtime/aot tools/test/aot tools/test/aot-obligations.test.ts tools/debug/check-aot-survey.ts tools/debug/aot-census.ts
+
+# Run the paired privacy gate alone against the verified package.
+aot-producer-check: aot-verify
+  AOT_REQUIRE_PRODUCER_SILENCE=1 bun test tools/test/aot/privacy.test.ts

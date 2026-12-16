@@ -1,0 +1,152 @@
+# Linux x64 2.1.347 native privacy evidence
+
+## Admission remains blocked
+
+The [pinned input](../rules/AOT-Patches.md) still builds analytics arguments on the patched path.
+For example, the API success path calls `0x8e68732` at `0x9fe9885` with the event name and metadata already in registers.
+Returning there prevents pending-record allocation and sink dispatch through that function.
+It cannot satisfy [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) for its callers.
+
+The [Linux results](../backlog/2026-12-16-aot-validation.md#linux-acceptance-evidence) bind this observation to the executable and receipt.
+The receipt has two header edits, the [previous nine edits](2026-12-16-aot-producers.md) and the ten edits below.
+All offsets are hexadecimal file offsets in the stock ELF.
+The package contains no debugger code.
+
+## Static census and limits
+
+Run `bun tools/debug/aot-census.ts > staging/aot-census.tsv` from the repository root.
+The [scanner](../../tools/debug/aot-census.ts) checks the input hash and lists candidate sites, raw bytes and nearby resolved strings.
+For the two recorder entries it scans signed little-endian displacements ending at every byte boundary, short branches and 32-bit words relative to zero, the AOT header and the code mapping.
+For the other targets it scans E8 rel32 in the observed executable mapping.
+Use GNU objdump with the raw binary backend so offsets remain file-relative.
+
+```sh
+objdump -D -b binary -mi386:x86-64 --start-address=0x9586390 --stop-address=0x95863c0 staging/2.1.347/platform-merge/linux-x64/claude
+```
+
+Decoding five bytes at each candidate confirmed 49 calls to `9586390` and five to `95863ba`.
+The wrapper calls the body at `95863a8`.
+No other scanned relative displacement targeted either address.
+The unaligned code-relative word at `7aad16b` straddles `90c30000` and `0000bb43` in a repeating metadata layout.
+The matches at `ca7b1df` and `fffad95` include the BA opcode in immediate loads.
+None establishes an indirect call.
+The [image metadata follow-up](2026-12-17-aot-image.md) maps all 54 calls to native bodies and checks closure words, method entries and trailing bytes.
+Computed targets and alternate runtime mappings remain unresolved.
+
+The resolver at `89f90cb` reads a table pointer at R13+1890.
+Comparing live words with stock located the table at `6c38bb0`.
+The boundary at R13+1910 was `1e933`.
+For short names the word encodes an offset from `5df12d0` and a seven-bit length.
+The scanner also handles two observed StringImpl tags, using 24-byte entries at `6fc7c40`.
+A nearby literal is a lead only.
+At runtime read the implementation at RSI+8 for recorder names, RDI+8 for analytics names, then the length at implementation+4 and data at implementation+8.
+Adjacent names share storage without a terminator.
+
+| Recorder call sites | Evidence |
+| --- | --- |
+| 95f81d7, 9aba867, 9edd0ed, 9f40b10, 9f97670, 9febe34, 9febfc9, ac25d95 | Earlier settings, prompt, tool, plugin, API, response and delegation controls |
+| 96f42b1, 97e224b, 97f1827, a8a6603, bc1509c, cf56e69 | New stock MCP, hook, sweep and error hits |
+| cf57052 | Retries exhausted after two HTTP 401 responses with one configured retry |
+| cf4363e, cf434c4 | First site observed for raw request and response files, second branch unresolved |
+| 9f10982, a6dca56, de46ba2 | Alternate assistant response, tool decision and managed settings |
+| a9d27f1, add4a52, add4ad3, aebc83d | Skill activation, mode change, mention and compaction |
+| bc153a9, c71d82f, cf57e6e | Auth event, system prompt and API refusal |
+| d7bf638, da0e032, dafb77a | Plugin installation, safety event and hook plugin metrics |
+| d9746fa, 109bc9b4 | Dynamic name, including host OTLP envelope handling at the latter site |
+| 106c1c8c, 106c1d3e, 106ca72a, 106cb228, 106cb2b2, 106cb32a | Feedback survey |
+| 107901fc, 1079048a, 10790983, 107917a6, 10791906, 10791ac7, 107923bc, 10792672, 107928f8, 107f69c7, 109bd1d7 | Other feedback survey sites |
+| 9e6822c, 9e68f01, a0504de, c71de3e | Direct body calls bypassing the wrapper, respectively two hook registration sites, plugin skip and tool. Only the first had a paired registration witness. |
+
+The last row uses cached names at R13+74384, +74384, +7550c and +ddf30.
+Subtract `60000` and divide by four to obtain the corresponding indices.
+Unobserved sites have no exemption or unreachability finding.
+
+## Additional in-place edits
+
+| Name | Offset | Original | Patched | Boundary |
+| --- | --- | --- | --- | --- |
+| analytics.pending_and_dispatch | 8e68732 | 4157535548 | 418d460ac3 | Before pending allocation and sink lookup, after caller arguments |
+| analytics.feature_ok | 8e689a6 | 5531c989ca | 418d460ac3 | Before the startup helper calls 8ab6ed2 |
+| analytics.managed_settings_os_read | 8ede75a | 488b75a8488b7dc8 | e91a000000909090 | Skip metadata builder 8ed9e76 and resume at 8ede779 |
+| mcp_server_connection | 96f3e16 | 554889e557 | 418d460ac3 | Before lookup and server classification |
+| hook_execution_start | 97e208d | 0f8515020000 | 90e915020000 | Take native skip to 97e22a8 before allocation 97e20ae |
+| hook_execution_complete | 97f12df | 0f844e050000 | 90e94e050000 | Take native skip to 97f1833 before allocation 97f1319 |
+| hook_registered | 9e67b4c | 554889e541 | 418d460ac3 | Skip the reporting loops before 9e67f79 and 9e68af4 |
+| retention_sweep | a8a6220 | 554889f8bf | 418d460ac3 | Reporting helper called at a8ff543 and a8ff680, before allocation a8a6229 |
+| internal_error | bc14fe2 | 0f84ce000000 | 90e9ce000000 | Take recursion guard exit bc150b6 before reading error fields |
+| api_error | cf556c4 | 554889e541 | 418d460ac3 | Before tengu_api_error, api_error and api_retries_exhausted in the failure logger |
+
+The undefined return uses the native `lea eax,[r14+0xa]` and `ret` convention.
+The [historical analytics queue](../../reference/v2.1.88/sources/src/services/analytics/index.ts#L96-L163),
+[hook event](../../reference/v2.1.88/sources/src/utils/hooks.ts#L2070-L2094) and
+[API logger](../../reference/v2.1.88/sources/src/services/api/logging.ts#L304-L380) informed the search.
+Only target bytes and live observations establish the sites above.
+
+## Internal queue observations
+
+The [debugger script](../../tools/test/aot/observe.gdb) stops on successful executable mmap at file offset `89d2000` and subtracts that offset from the returned address.
+It requires execution at `89f9572` and a completed exit.
+GDB reported the loadable `.bun` section outside ELF segments on both artifacts.
+The probes use the actual mmap and the live breakpoint independently of GDB's section interpretation.
+
+The processor constructor at `8efba84` received OTEL_BLRP from returns `8eebd2d` and `b235c21`.
+A hardware watch on the backing pointer of the first processor's array at +28 stopped at `8ad28a0` with return `8fa9a6b`.
+The enqueue helper at `8fa9814` compares length with +48, increments length at `8fa99ec` and stores it at `8fa99ef`.
+Both the growth and fast paths reach `8fa99f3`.
+The probes also check a flush length read at `937e2cb` and a candidate inline append at `9587f1b`.
+The latter lacks a positive hit.
+Seven constructor calls and 23 enqueue calls are listed in the census.
+These checks do not cover all processor implementations.
+
+Before the new edits, the patched process reached `8e687c4` for both startup events before sink attachment.
+It also reached the installed sink dispatch at `8e687fa`.
+The probes check allocation at `8e687ac`, pending queue entry at `8e6880a`, dispatch and the two startup builders.
+Stock reached each, patched reached none in the strict matrix.
+The census lists 3,580 direct analytics wrapper candidates and 181 pending queue candidates, including inlined paths outside the wrapper.
+
+## Remaining live counterexample
+
+A separate breakpoint at the patched `8e68732` entry captured the following distinct return PCs during a successful loopback turn with a UserPromptSubmit command and a failed stdio MCP connection.
+The [sample](2026-12-17-aot-analytics.tsv) records names and return PCs only.
+Subtract five for each E8 call site.
+These are live argument paths even though the queue probes passed.
+They include startup, input, API normalization, MCP, hooks, response, turn completion and shutdown.
+The table is a lower bound and does not assert that every metadata field is telemetry-only.
+
+## Limits and rejected alternatives
+
+The [paired tests](../guides/AOT-Linux.md#interpret-privacy-results) check native history on resume, key forwarding, token and cost output, tool delivery, API-key status and the original HTTP 400 message.
+The HTTP 400 fixture exercised four local requests.
+The HTTP 401 fixture exhausted one configured model retry and retained the authentication error.
+The collector retry independently exercised an OTLP 503.
+The auth status path had a stock internal queue witness without a positive auth recorder call.
+No sign-in, token refresh, logout, tenant reconfiguration or reinitialization proof follows.
+The retention hit proves the reporting path ran on stock, not retention semantics for old histories.
+
+Two debugger processes observed the PTY host and the CLI child in the same run.
+The stock host reached the early settings queue.
+The patched host stripped trace context before launching its child.
+Each debugger detaches on fork and traces only the selected mapping.
+Ordinary Agent delegation proves worker input and result delivery.
+It does not attest every worker thread or subprocess.
+
+| Entrypoint and string index | Stock and patched observation | Open boundary |
+| --- | --- | --- |
+| `--daemon-worker` (18) | Heartbeat ready then SIGTERM exit 0, unavailable remoteControl exit 78 | A full heartbeat interval, active remote worker |
+| `--bg-spare` (16) | Missing claim socket exit 2 | Claim and post-claim initialization |
+| `--attach-serve` (45) | Missing session ID exit 1 | Live attach and session transfer |
+| `--claude-in-chrome-mcp` (b) | JSON-RPC initialize with local client and tool capabilities | Tool dispatch after initialization |
+| `--chrome-native-host` (27) | Private Unix socket listener and EOF | Extension traffic and reconnect |
+
+Each row required a stock pending allocation and queue hit with neither hit on patched.
+The standalone `--session-tunnel` (2b) probe returned unknown option on both with no stock queue hit.
+The stock `--voice-call-helper` (1e) probe reached the mapping witness but did not complete on EOF and was terminated.
+Neither probe provides a passing control.
+No live accounts were used.
+
+Other gaps include independent error reporting, metric and span creation, console and Prometheus output, local profiling, alternate spool formats and outbound trace headers.
+A single failed-batch replay cannot certify other storage or retry paths.
+Compiled Bun rejected a temporary Array.prototype.push observer because built-ins are read-only.
+Neither suppressing diagnostics nor returning from the recorder would stop argument construction.
+Bulk removal of analytics calls would also leave their inputs intact and could discard shared functional work.
+Keep release blocked and reserve any equivalence or retirement decision for the maintainer.

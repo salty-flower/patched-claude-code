@@ -1,0 +1,23 @@
+{
+  "name": "patched-claude-code",
+  "version": "0.1.0",
+  "description": "Show filenames on text Read results and optionally replace a reviewed shared prompt section.",
+  "author": { "name": "patched-claude-code contributors" },
+  "userConfig": {
+    "sectionId": {
+      "type": "string",
+      "title": "Shared section ID",
+      "description": "Native shared section ID, such as lean_body."
+    },
+    "expectedSha256": {
+      "type": "string",
+      "title": "Reviewed text digest",
+      "description": "SRI SHA-256 of the selected section before replacement."
+    },
+    "replacement": {
+      "type": "string",
+      "title": "Replacement text",
+      "description": "Nonempty replacement for the reviewed section. Leave unset to keep native text."
+    }
+  }
+}

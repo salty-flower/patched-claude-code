@@ -340,7 +340,9 @@ test("statusline footer suite passes against a clean staging root without graph.
           PATCHED_CC_ROOT: cleanRoot,
           TARGET_VERSION: version,
         },
-        timeout: 60_000,
+        // The footer suite alone takes about a minute on a cold graph.
+        // Let the parent report the child result and clean up after a timeout.
+        timeout: 120_000,
       },
     )
     expect({
@@ -353,4 +355,4 @@ test("statusline footer suite passes against a clean staging root without graph.
   } finally {
     rmSync(cleanRoot, { recursive: true, force: true })
   }
-}, 60_000)
+}, 135_000)

@@ -1,0 +1,825 @@
+// Fixed Linux x64 2.1.347 fixture. No arbitrary preload or alternate target.
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs"
+import { dirname, resolve } from "node:path"
+import { directNativeBinaryUrl } from "../lib/upstream-channels"
+import { packageSources, verifyRegistrations } from "./aot-package"
+
+export const stock = "staging/2.1.347/platform-merge/linux-x64/claude"
+export const directory = "dist/aot/2.1.347/linux-x64"
+const inputHash = "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9"
+const probeHash = "7fc1ea86a96f6e69cfe360e0b2901fc3e27d6e75239021bf7c49b9ca5b0fdcf1"
+const TRAILER = Buffer.from("\n---- Bun! ----\n", "ascii")
+const OFFSETS_SIZE = 32
+const RECORD = 52
+const ALIGN = 128
+
+const FLAG_SOURCE_TEXT_CONTIGUOUS = 1 << 4
+const FLAG_HAS_SOURCE_HASHES = 1 << 5
+const FLAG_AOT = 1 << 14
+
+const SHT_NOBITS = 8
+const SHF_ALLOC = 0x2
+const PT_LOAD = 1
+const PT_BUN_AOT = 0x6fb00002
+
+const AOT_MAGIC = Buffer.from("BUNAOT01", "ascii")
+const AOT_PAGE_OFFSET = 0x3ff8
+const AOT_HEADER_MIN = 0x100
+const AOT_OFF_STRING_IMPLS = 0xf8
+const AOT_OFF_NO_COMPILE_FUNCTION_SOURCE = 0x59
+const AOT_OFF_COMPILE_INSPECTOR = 0x5c
+
+// Fixed, harmless marker only. No imports, no hooks, no interception.
+const MARKER = "__FLASH_347_PRELOAD_OK__"
+const probeName = "/$bunfs/root/__flash_347_probe.js"
+const PRELOAD_SOURCE = `process.stderr.write("${MARKER}\\n");\n`
+
+type Section = {
+  index: number
+  name: string
+  type: number
+  flags: number
+  addr: number
+  offset: number
+  size: number
+  align: number
+}
+
+type Segment = {
+  index: number
+  type: number
+  flags: number
+  offset: number
+  vaddr: number
+  paddr: number
+  filesz: number
+  memsz: number
+  align: number
+}
+
+type Elf = {
+  phoff: number
+  shoff: number
+  phentsize: number
+  phnum: number
+  shentsize: number
+  shnum: number
+  sections: Section[]
+  segments: Segment[]
+}
+
+type Pair = { off: number; len: number }
+
+type Module = {
+  index: number
+  pairs: Pair[]
+  name: Pair
+  contents: Pair
+  flagsBytes: Buffer
+  loader: number
+}
+
+type Blob = {
+  data: Buffer
+  modules: Module[]
+  tableOff: number
+  tableLen: number
+  tableEnd: number
+  entryPointId: number
+  argvOff: number
+  argvLen: number
+  flags: number
+  offsetsAt: number
+}
+
+function fail(message: string): never {
+  throw new Error(message)
+}
+
+function check(condition: unknown, message: string): asserts condition {
+  if (!condition) fail(message)
+}
+
+function hasFilePayload(s: Section): boolean {
+  return s.type !== SHT_NOBITS && s.size > 0
+}
+
+function isAlloc(s: Section): boolean {
+  return (s.flags & SHF_ALLOC) !== 0
+}
+
+function readU64(buf: Buffer, offset: number): number {
+  const value = buf.readBigUInt64LE(offset)
+  check(value <= BigInt(Number.MAX_SAFE_INTEGER), `u64 at ${offset} exceeds safe integer`)
+  return Number(value)
+}
+
+function writeU64(buf: Buffer, value: number, offset: number): void {
+  buf.writeBigUInt64LE(BigInt(value), offset)
+}
+
+function parseElf(buf: Buffer): Elf {
+  check(buf.length >= 64, "file too small for ELF64 header")
+  check(buf.subarray(0, 4).equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46])), "not ELF")
+  check(buf[4] === 2, "not ELF64")
+  check(buf[5] === 1, "not little-endian ELF")
+  check(buf.readUInt16LE(16) === 2, "not an executable ELF")
+  check(buf.readUInt16LE(18) === 0x3e, "not x86-64")
+
+  const phoff = readU64(buf, 32)
+  const shoff = readU64(buf, 40)
+  const phentsize = buf.readUInt16LE(54)
+  const phnum = buf.readUInt16LE(56)
+  const shentsize = buf.readUInt16LE(58)
+  const shnum = buf.readUInt16LE(60)
+  const shstrndx = buf.readUInt16LE(62)
+
+  check(shnum > 0 && shstrndx < shnum, "invalid section header count/index")
+  check(shentsize >= 64 && phoff + phnum * phentsize <= buf.length, "invalid program header table")
+  check(shoff + shnum * shentsize <= buf.length, "section header table out of file")
+
+  const shstrBase = shoff + shstrndx * shentsize
+  const strOff = readU64(buf, shstrBase + 24)
+  const strSize = readU64(buf, shstrBase + 32)
+  check(strOff + strSize <= buf.length, "section name string table out of file")
+  const strtab = buf.subarray(strOff, strOff + strSize)
+
+  const sections: Section[] = []
+  for (let index = 0; index < shnum; index++) {
+    const base = shoff + index * shentsize
+    const nameOff = buf.readUInt32LE(base)
+    check(nameOff < strtab.length, `section ${index} has out-of-range name offset`)
+    let nameEnd = strtab.indexOf(0, nameOff)
+    if (nameEnd === -1) nameEnd = strtab.length
+    const name = strtab.subarray(nameOff, nameEnd).toString("utf8")
+    const section: Section = {
+      index,
+      name,
+      type: buf.readUInt32LE(base + 4),
+      flags: readU64(buf, base + 8),
+      addr: readU64(buf, base + 16),
+      offset: readU64(buf, base + 24),
+      size: readU64(buf, base + 32),
+      align: readU64(buf, base + 48),
+    }
+    if (hasFilePayload(section)) {
+      check(section.offset + section.size <= buf.length, `section ${name || index} out of file`)
+    }
+    sections.push(section)
+  }
+
+  const segments: Segment[] = []
+  for (let index = 0; index < phnum; index++) {
+    const base = phoff + index * phentsize
+    const segment: Segment = {
+      index,
+      type: buf.readUInt32LE(base),
+      flags: buf.readUInt32LE(base + 4),
+      offset: readU64(buf, base + 8),
+      vaddr: readU64(buf, base + 16),
+      paddr: readU64(buf, base + 24),
+      filesz: readU64(buf, base + 32),
+      memsz: readU64(buf, base + 40),
+      align: readU64(buf, base + 48),
+    }
+    if (segment.filesz > 0) {
+      check(segment.offset + segment.filesz <= buf.length, `segment ${index} out of file`)
+    }
+    segments.push(segment)
+  }
+
+  return { phoff, shoff, phentsize, phnum, shentsize, shnum, sections, segments }
+}
+
+function parseBlob(data: Buffer): Blob {
+  check(data.length >= OFFSETS_SIZE + TRAILER.length, "blob too small")
+  check(data.subarray(data.length - TRAILER.length).equals(TRAILER), "missing Bun trailer")
+
+  const offsetsAt = data.length - TRAILER.length - OFFSETS_SIZE
+  const byteCount = readU64(data, offsetsAt)
+  const tableOff = data.readUInt32LE(offsetsAt + 8)
+  const tableLen = data.readUInt32LE(offsetsAt + 12)
+  const entryPointId = data.readUInt32LE(offsetsAt + 16)
+  const argvOff = data.readUInt32LE(offsetsAt + 20)
+  const argvLen = data.readUInt32LE(offsetsAt + 24)
+  const flags = data.readUInt32LE(offsetsAt + 28)
+
+  check(byteCount === offsetsAt, `blob byteCount ${byteCount} != offsetsAt ${offsetsAt}`)
+  check(tableLen > 0 && tableLen % RECORD === 0, "module table length is not a whole number of records")
+  check(tableOff + tableLen <= offsetsAt, "module table runs past offsets struct")
+  check(argvOff + argvLen <= offsetsAt, "compileExecArgv runs past offsets struct")
+
+  const modules: Module[] = []
+  for (let index = 0; index < tableLen / RECORD; index++) {
+    const base = tableOff + index * RECORD
+    const pairs: Pair[] = []
+    for (let pairIndex = 0; pairIndex < 6; pairIndex++) {
+      const off = data.readUInt32LE(base + pairIndex * 8)
+      const len = data.readUInt32LE(base + pairIndex * 8 + 4)
+      if (len > 0) {
+        check(off + len <= tableOff, `module ${index} payload ${pairIndex} overlaps module table`)
+      }
+      pairs.push({ off, len })
+    }
+    const flagsBytes = Buffer.from(data.subarray(base + RECORD - 4, base + RECORD))
+    modules.push({
+      index,
+      pairs,
+      name: pairs[0],
+      contents: pairs[1],
+      flagsBytes,
+      loader: flagsBytes[1],
+    })
+  }
+
+  check(modules.length > 0, "blob has no modules")
+  check(entryPointId < modules.length, "entry point id is out of range")
+  if (flags & FLAG_HAS_SOURCE_HASHES) {
+    check(tableOff + tableLen + 4 * modules.length <= offsetsAt, "source-hash record out of range")
+  }
+
+  return {
+    data,
+    modules,
+    tableOff,
+    tableLen,
+    tableEnd: tableOff + tableLen,
+    entryPointId,
+    argvOff,
+    argvLen,
+    flags,
+    offsetsAt,
+  }
+}
+
+function unwrapSection(section: Buffer): Buffer {
+  check(section.length >= 8, ".bun section too small")
+  const size = readU64(section, 0)
+  check(8 + size <= section.length, ".bun size prefix runs past section")
+  return section.subarray(8, 8 + size)
+}
+
+function wrapSection(blob: Buffer): Buffer {
+  const out = Buffer.alloc(8 + blob.length)
+  writeU64(out, blob.length, 0)
+  blob.copy(out, 8)
+  return out
+}
+
+function findAotOffset(blob: Blob): number | null {
+  const end = blob.tableOff
+  if (
+    AOT_PAGE_OFFSET + AOT_HEADER_MIN <= end &&
+    blob.data.subarray(AOT_PAGE_OFFSET, AOT_PAGE_OFFSET + AOT_MAGIC.length).equals(AOT_MAGIC)
+  ) {
+    return AOT_PAGE_OFFSET
+  }
+  if (!(blob.flags & FLAG_AOT)) return null
+  const found = blob.data.subarray(0, end).indexOf(AOT_MAGIC)
+  if (found === -1 || found + AOT_HEADER_MIN > end) return null
+  return found
+}
+
+function validateAotHeader(blob: Blob, aotOff: number): void {
+  const data = blob.data
+  check(aotOff + AOT_HEADER_MIN <= blob.tableOff, "BUNAOT01 header truncated")
+  check(data.subarray(aotOff, aotOff + AOT_MAGIC.length).equals(AOT_MAGIC), "bad BUNAOT01 magic")
+  const noCompile = data[aotOff + AOT_OFF_NO_COMPILE_FUNCTION_SOURCE]
+  const inspector = data[aotOff + AOT_OFF_COMPILE_INSPECTOR]
+  check(noCompile === 1, `unexpected +0x59 byte: ${noCompile}`)
+  check(inspector === 0, `unexpected +0x5c byte: ${inspector}`)
+  const implsRel = data.readUInt32LE(aotOff + AOT_OFF_STRING_IMPLS)
+  const implsLen = data.readUInt32LE(aotOff + AOT_OFF_STRING_IMPLS + 4)
+  check(implsRel > 0 && implsLen > 0 && implsLen % 24 === 0, "invalid AOT string table shape")
+  check(aotOff + implsRel + implsLen <= blob.tableOff, "AOT string table out of range")
+}
+
+function buildPatchedBlob(blob: Blob, source: Buffer, preloadName: string) {
+  const aotOff = findAotOffset(blob)
+  check(aotOff !== null, "expected BUNAOT01 AOT header")
+  validateAotHeader(blob, aotOff)
+
+  for (const module of blob.modules) {
+    const name = blob.data.subarray(module.name.off, module.name.off + module.name.len).toString("ascii")
+    check(name !== preloadName, "duplicate preload module")
+  }
+
+  const argvBytes = blob.data.subarray(blob.argvOff, blob.argvOff + blob.argvLen)
+  const preloadFlag = Buffer.from(`--preload=${preloadName}`, "ascii")
+  const argvTokens = argvBytes.toString("ascii").split(/\s+/).filter(Boolean)
+  check(!argvTokens.some((token) => /^--preload(?:=|$)/.test(token)), "unexpected existing preload")
+  const newArgv =
+    argvBytes.length > 0 ? Buffer.concat([argvBytes, Buffer.from(" ", "ascii"), preloadFlag]) : preloadFlag
+
+  const arena = Buffer.from(blob.data.subarray(0, blob.tableOff))
+  const originalAotNoCompile = arena[aotOff + AOT_OFF_NO_COMPILE_FUNCTION_SOURCE]
+  const originalAotInspector = arena[aotOff + AOT_OFF_COMPILE_INSPECTOR]
+  arena[aotOff + AOT_OFF_NO_COMPILE_FUNCTION_SOURCE] = 0
+  arena[aotOff + AOT_OFF_COMPILE_INSPECTOR] = 1
+
+  const parts: Buffer[] = []
+  let outLen = 0
+  const append = (part: Buffer) => {
+    parts.push(part)
+    outLen += part.length
+  }
+
+  append(arena)
+
+  const nameBytes = Buffer.from(preloadName, "ascii")
+  const nameOff = outLen
+  append(Buffer.concat([nameBytes, Buffer.from([0])]))
+
+  const srcOff = outLen
+  append(Buffer.concat([source, Buffer.from([0])]))
+
+  const newArgvOff = outLen
+  append(Buffer.concat([newArgv, Buffer.from([0])]))
+
+  const pad = (((blob.tableOff - outLen) % ALIGN) + ALIGN) % ALIGN
+  append(Buffer.alloc(pad))
+  const newTableOff = outLen
+  check(newTableOff % ALIGN === blob.tableOff % ALIGN, "new module table changed 128-byte phase")
+
+  append(blob.data.subarray(blob.tableOff, blob.tableEnd))
+
+  const entryBase = blob.tableOff + blob.entryPointId * RECORD
+  const entryFlags = blob.data.subarray(entryBase + RECORD - 4, entryBase + RECORD)
+
+  const record = Buffer.alloc(RECORD)
+  record.writeUInt32LE(nameOff, 0)
+  record.writeUInt32LE(nameBytes.length, 4)
+  record.writeUInt32LE(srcOff, 8)
+  record.writeUInt32LE(source.length, 12)
+  // sourcemap, bytecode, moduleInfo, bytecodeOriginPath remain (0, 0)
+  entryFlags.copy(record, RECORD - 4)
+  append(record)
+
+  const newTableLen = blob.tableLen + RECORD
+
+  const tail = blob.data.subarray(blob.tableEnd, blob.offsetsAt)
+  if (blob.flags & FLAG_HAS_SOURCE_HASHES) {
+    const hashEnd = 4 * blob.modules.length
+    check(tail.length >= hashEnd, "tail shorter than source-hash array")
+    append(tail.subarray(0, hashEnd))
+    append(Buffer.alloc(4)) // zero hash = compute on demand
+    append(tail.subarray(hashEnd))
+  } else {
+    append(tail)
+  }
+
+  const newOffsetsAt = outLen
+  const offsets = Buffer.alloc(OFFSETS_SIZE)
+  writeU64(offsets, newOffsetsAt, 0)
+  offsets.writeUInt32LE(newTableOff, 8)
+  offsets.writeUInt32LE(newTableLen, 12)
+  offsets.writeUInt32LE(blob.entryPointId, 16)
+  offsets.writeUInt32LE(newArgvOff, 20)
+  offsets.writeUInt32LE(newArgv.length, 24)
+  offsets.writeUInt32LE((blob.flags & ~FLAG_SOURCE_TEXT_CONTIGUOUS) >>> 0, 28)
+  append(offsets)
+  append(TRAILER)
+
+  return {
+    newBlob: Buffer.concat(parts),
+    aotOff,
+    originalAotNoCompile,
+    originalAotInspector,
+    nameOff,
+    srcOff,
+    newArgv,
+    newArgvOff,
+    newTableOff,
+    newTableLen,
+    newFlags: (blob.flags & ~FLAG_SOURCE_TEXT_CONTIGUOUS) >>> 0,
+  }
+}
+
+function rewriteElf(original: Buffer, elf: Elf, bun: Section, newSection: Buffer) {
+  const start = bun.offset
+  const end = start + bun.size
+  const virtEnd = bun.addr + bun.size
+
+  const shiftedSections = elf.sections.filter((s) => s.index !== bun.index && hasFilePayload(s) && s.offset >= end)
+
+  const loads = elf.segments.filter(
+    (seg) =>
+      seg.type === PT_LOAD &&
+      seg.filesz > 0 &&
+      seg.offset < end &&
+      end <= seg.offset + seg.filesz &&
+      seg.vaddr < virtEnd &&
+      virtEnd <= seg.vaddr + seg.memsz &&
+      (seg.offset <= bun.offset ||
+        (bun.offset <= seg.offset && seg.offset < end && bun.addr <= seg.vaddr && seg.vaddr < virtEnd)),
+  )
+  check(loads.length === 1, `expected exactly one PT_LOAD owning .bun tail, found ${loads.length}`)
+  const grownSegments = [loads[0]]
+  for (const seg of elf.segments) {
+    if (
+      seg.type === PT_BUN_AOT &&
+      seg.offset === bun.offset &&
+      end <= seg.offset + seg.filesz &&
+      seg.vaddr === bun.addr &&
+      virtEnd <= seg.vaddr + seg.memsz
+    ) {
+      grownSegments.push(seg)
+    }
+  }
+
+  check(grownSegments.length === 2, "expected exactly one PT_BUN_AOT mapping")
+  const deltaRaw = newSection.length - bun.size
+  check(deltaRaw > 0, "new .bun section did not grow")
+
+  const overlapping = elf.sections.filter(
+    (s) => s.index !== bun.index && hasFilePayload(s) && bun.offset < s.offset && s.offset < end,
+  )
+  check(overlapping.length === 0, "another section payload starts inside .bun")
+
+  const shiftedAlloc = shiftedSections.filter(isAlloc)
+  const trailingNobitsAlloc = elf.sections.filter(
+    (s) => s.index !== bun.index && isAlloc(s) && s.type === SHT_NOBITS && s.size > 0 && s.addr >= virtEnd,
+  )
+  check(shiftedAlloc.length === 0 && trailingNobitsAlloc.length === 0, "allocated sections follow .bun")
+
+  const shEnd = elf.shoff + elf.shentsize * elf.shnum
+  check(!(elf.shoff < end && end < shEnd), "section header table overlaps .bun tail")
+  const phEnd = elf.phoff + elf.phentsize * elf.phnum
+  check(!(elf.phoff < end && end < phEnd), "program header table overlaps .bun tail")
+
+  const grownIndices = new Set(grownSegments.map((s) => s.index))
+  const unrelatedSpanning = elf.segments.filter(
+    (seg) => !grownIndices.has(seg.index) && seg.filesz > 0 && seg.offset < end && end < seg.offset + seg.filesz,
+  )
+  check(unrelatedSpanning.length === 0, "unrelated segment spans .bun tail")
+
+  let step = 1
+  for (const s of shiftedSections) step = Math.max(step, s.align || 1)
+  for (const seg of elf.segments) {
+    if (seg.filesz > 0 && seg.offset >= end) step = Math.max(step, seg.align || 1)
+  }
+  const delta = Math.ceil(deltaRaw / step) * step
+
+  for (const seg of elf.segments) {
+    if (
+      seg.type === PT_LOAD &&
+      seg.filesz > 0 &&
+      seg.offset >= end &&
+      seg.align > 0 &&
+      (seg.offset + delta) % seg.align !== seg.vaddr % seg.align
+    ) {
+      fail(`shifting LOAD segment ${seg.index} would break alignment`)
+    }
+  }
+
+  const newSize = bun.size + delta
+  check(newSection.length <= newSize, "new section exceeds aligned size")
+  const body = Buffer.alloc(newSize)
+  newSection.copy(body, 0)
+  const out = Buffer.concat([original.subarray(0, start), body, original.subarray(end)])
+
+  const newPhOff = elf.phoff >= end ? elf.phoff + delta : elf.phoff
+  const newShOff = elf.shoff >= end ? elf.shoff + delta : elf.shoff
+  writeU64(out, newPhOff, 32)
+  writeU64(out, newShOff, 40)
+
+  for (const s of elf.sections) {
+    const base = newShOff + s.index * elf.shentsize
+    if (s.index === bun.index) {
+      writeU64(out, newSize, base + 32)
+    } else if (delta > 0 && hasFilePayload(s) && s.offset >= end) {
+      writeU64(out, s.offset + delta, base + 24)
+    }
+  }
+
+  for (const seg of elf.segments) {
+    const base = newPhOff + seg.index * elf.phentsize
+    if (delta > 0 && grownIndices.has(seg.index)) {
+      const newFilesz = seg.filesz + delta
+      check(seg.offset + newFilesz <= out.length, "grown segment runs past end of file")
+      writeU64(out, newFilesz, base + 32)
+      writeU64(out, seg.memsz + delta, base + 40)
+    } else if (delta > 0 && seg.filesz > 0 && seg.offset >= end) {
+      writeU64(out, seg.offset + delta, base + 8)
+    }
+  }
+
+  return {
+    out,
+    delta,
+    newSize,
+    shiftedSections,
+    grownSegments,
+  }
+}
+
+function verifyOutput(
+  originalBinary: Buffer,
+  originalElf: Elf,
+  bun: Section,
+  pristineBlob: Blob,
+  expected: ReturnType<typeof buildPatchedBlob>,
+  rewritten: ReturnType<typeof rewriteElf>,
+  preloadName: string,
+  source: Buffer,
+): void {
+  const out = rewritten.out
+  const outElf = parseElf(out)
+  const outBunMatches = outElf.sections.filter((s) => s.name === ".bun")
+  check(outBunMatches.length === 1, "output does not have a unique .bun section")
+  const outBun = outBunMatches[0]
+
+  check(outBun.offset === bun.offset, ".bun file offset changed")
+  check(outBun.addr === bun.addr, ".bun virtual address changed")
+  check(outBun.size === rewritten.newSize, ".bun size mismatch")
+  const outSectionBytes = out.subarray(outBun.offset, outBun.offset + outBun.size)
+  const outBlob = parseBlob(unwrapSection(outSectionBytes))
+
+  // Arena is pristine except for exactly the two AOT unlock bytes.
+  const expectedArena = Buffer.from(pristineBlob.data.subarray(0, pristineBlob.tableOff))
+  expectedArena[expected.aotOff + AOT_OFF_NO_COMPILE_FUNCTION_SOURCE] = 0
+  expectedArena[expected.aotOff + AOT_OFF_COMPILE_INSPECTOR] = 1
+  check(
+    outBlob.data.subarray(0, pristineBlob.tableOff).equals(expectedArena),
+    "pristine arena changed beyond the two AOT header bytes",
+  )
+
+  check(outBlob.modules.length === pristineBlob.modules.length + 1, "module count mismatch")
+  check(
+    outBlob.data
+      .subarray(outBlob.tableOff, outBlob.tableOff + pristineBlob.tableLen)
+      .equals(pristineBlob.data.subarray(pristineBlob.tableOff, pristineBlob.tableEnd)),
+    "pristine module table changed",
+  )
+
+  const added = outBlob.modules[outBlob.modules.length - 1]
+  check(
+    outBlob.data.subarray(added.name.off, added.name.off + added.name.len).toString("ascii") === preloadName,
+    "preload module name mismatch",
+  )
+  check(
+    outBlob.data.subarray(added.contents.off, added.contents.off + added.contents.len).equals(source),
+    "preload module source mismatch",
+  )
+  check(
+    added.pairs[2].len === 0 && added.pairs[3].len === 0 && added.pairs[4].len === 0 && added.pairs[5].len === 0,
+    "preload module has unexpected extra payloads",
+  )
+  const entryFlags = pristineBlob.modules[pristineBlob.entryPointId].flagsBytes
+  check(added.flagsBytes.equals(entryFlags), "preload record flags differ from entry flags")
+  check(added.loader === 1, "preload loader is not JS")
+
+  const oldTail = pristineBlob.data.subarray(pristineBlob.tableEnd, pristineBlob.offsetsAt)
+  const expectedTail = Buffer.concat([
+    oldTail.subarray(0, 4 * pristineBlob.modules.length),
+    Buffer.alloc(4),
+    oldTail.subarray(4 * pristineBlob.modules.length),
+  ])
+  check(
+    outBlob.data.subarray(outBlob.tableEnd, outBlob.offsetsAt).equals(expectedTail),
+    "tail differs beyond inserted zero source hash",
+  )
+
+  check(outBlob.flags === expected.newFlags, "flags mismatch")
+  check((outBlob.flags & FLAG_SOURCE_TEXT_CONTIGUOUS) === 0, "contiguity flag not cleared")
+  check(outBlob.entryPointId === pristineBlob.entryPointId, "entry point changed")
+  const outArgv = outBlob.data.subarray(outBlob.argvOff, outBlob.argvOff + outBlob.argvLen)
+  check(outArgv.equals(expected.newArgv), "compileExecArgv mismatch")
+  check(outArgv.toString("ascii").endsWith(` --preload=${preloadName}`), "preload flag not appended")
+
+  // Reconstruct the only expected header changes and prove every byte outside
+  // the grown .bun section is either identical (shifted metadata) or edits the
+  // specific ELF header / program header / section header fields.
+  const oldEnd = bun.offset + bun.size
+  const newEnd = bun.offset + rewritten.newSize
+  const grownIndices = new Set(rewritten.grownSegments.map((s) => s.index))
+  const newPhOff = outElf.phoff
+  const newShOff = outElf.shoff
+
+  const expectedPrefix = Buffer.from(originalBinary.subarray(0, bun.offset))
+  writeU64(expectedPrefix, newPhOff, 32)
+  writeU64(expectedPrefix, newShOff, 40)
+  for (const oldSeg of originalElf.segments) {
+    const base = newPhOff + oldSeg.index * originalElf.phentsize
+    if (grownIndices.has(oldSeg.index)) {
+      writeU64(expectedPrefix, oldSeg.filesz + rewritten.delta, base + 32)
+      writeU64(expectedPrefix, oldSeg.memsz + rewritten.delta, base + 40)
+    } else if (oldSeg.filesz > 0 && oldSeg.offset >= oldEnd) {
+      writeU64(expectedPrefix, oldSeg.offset + rewritten.delta, base + 8)
+    }
+  }
+  check(
+    out.subarray(0, bun.offset).equals(expectedPrefix),
+    "bytes before .bun changed beyond expected ELF/program headers",
+  )
+
+  const expectedSuffix = Buffer.from(originalBinary.subarray(oldEnd))
+  for (const oldSec of originalElf.sections) {
+    const base = originalElf.shoff + oldSec.index * originalElf.shentsize - oldEnd
+    if (oldSec.index === bun.index) {
+      writeU64(expectedSuffix, rewritten.newSize, base + 32)
+    } else if (hasFilePayload(oldSec) && oldSec.offset >= oldEnd) {
+      writeU64(expectedSuffix, oldSec.offset + rewritten.delta, base + 24)
+    }
+  }
+  check(
+    out.subarray(newEnd).equals(expectedSuffix),
+    "bytes after .bun changed beyond shifted metadata and expected section-header edits",
+  )
+
+  // Every original section keeps its contents; only .bun grows and trailing metadata shifts.
+  // (.note.bun overlaps the ELF program header table, already checked above.)
+  const oldPhEnd = originalElf.phoff + originalElf.phentsize * originalElf.phnum
+  const newPhEnd = outElf.phoff + outElf.phentsize * outElf.phnum
+  check(outElf.shnum === originalElf.shnum, "section count changed")
+  for (const oldSec of originalElf.sections) {
+    const newSec = outElf.sections[oldSec.index]
+    check(newSec.name === oldSec.name, `section ${oldSec.index} name changed`)
+    check(
+      newSec.type === oldSec.type &&
+        newSec.flags === oldSec.flags &&
+        newSec.addr === oldSec.addr &&
+        newSec.align === oldSec.align,
+      `section ${oldSec.name || oldSec.index} metadata changed`,
+    )
+    if (oldSec.index === bun.index) {
+      check(newSec.offset === oldSec.offset, ".bun offset changed in section table")
+      check(newSec.size === rewritten.newSize, ".bun size changed in section table")
+    } else if (hasFilePayload(oldSec) && oldSec.offset >= oldEnd) {
+      check(newSec.offset === oldSec.offset + rewritten.delta, `section ${oldSec.name} offset not shifted by delta`)
+      check(newSec.size === oldSec.size, `section ${oldSec.name} size changed`)
+      check(
+        out
+          .subarray(newSec.offset, newSec.offset + newSec.size)
+          .equals(originalBinary.subarray(oldSec.offset, oldSec.offset + oldSec.size)),
+        `shifted section ${oldSec.name} contents changed`,
+      )
+    } else {
+      check(newSec.offset === oldSec.offset, `section ${oldSec.name || oldSec.index} offset changed unexpectedly`)
+      check(newSec.size === oldSec.size, `section ${oldSec.name || oldSec.index} size changed unexpectedly`)
+      const overlapsOldPh = oldSec.offset < oldPhEnd && oldSec.offset + oldSec.size > originalElf.phoff
+      const overlapsNewPh = newSec.offset < newPhEnd && newSec.offset + newSec.size > outElf.phoff
+      if (hasFilePayload(oldSec) && !overlapsOldPh && !overlapsNewPh) {
+        check(
+          out
+            .subarray(newSec.offset, newSec.offset + newSec.size)
+            .equals(originalBinary.subarray(oldSec.offset, oldSec.offset + oldSec.size)),
+          `section ${oldSec.name || oldSec.index} contents changed`,
+        )
+      }
+    }
+  }
+
+  // Program headers: only the owning LOAD and PT_BUN_AOT grow; pinned AOT
+  // rodata/RX segments stay at their original offsets and virtual addresses.
+  check(outElf.phnum === originalElf.phnum, "program header count changed")
+  check(outElf.phoff === originalElf.phoff, "program header table moved unexpectedly")
+  for (const oldSeg of originalElf.segments) {
+    const newSeg = outElf.segments[oldSeg.index]
+    check(
+      newSeg.type === oldSeg.type &&
+        newSeg.flags === oldSeg.flags &&
+        newSeg.vaddr === oldSeg.vaddr &&
+        newSeg.paddr === oldSeg.paddr &&
+        newSeg.align === oldSeg.align,
+      `segment ${oldSeg.index} metadata changed`,
+    )
+    if (grownIndices.has(oldSeg.index)) {
+      check(newSeg.offset === oldSeg.offset, `grown segment ${oldSeg.index} offset changed`)
+      check(newSeg.filesz === oldSeg.filesz + rewritten.delta, `grown segment ${oldSeg.index} filesz mismatch`)
+      check(newSeg.memsz === oldSeg.memsz + rewritten.delta, `grown segment ${oldSeg.index} memsz mismatch`)
+    } else if (oldSeg.filesz > 0 && oldSeg.offset >= bun.offset + bun.size) {
+      check(newSeg.offset === oldSeg.offset + rewritten.delta, `shifted segment ${oldSeg.index} offset mismatch`)
+      check(
+        newSeg.filesz === oldSeg.filesz && newSeg.memsz === oldSeg.memsz,
+        `shifted segment ${oldSeg.index} size changed`,
+      )
+    } else {
+      check(
+        newSeg.offset === oldSeg.offset && newSeg.filesz === oldSeg.filesz && newSeg.memsz === oldSeg.memsz,
+        `segment ${oldSeg.index} changed unexpectedly`,
+      )
+    }
+  }
+
+  // Explicitly verify the original AOT header byte flip positions.
+  check(
+    expected.originalAotNoCompile === 1 && expected.originalAotInspector === 0,
+    "unexpected original AOT header bytes",
+  )
+  const blobOffsetOfAot = expected.aotOff
+  const sectionFileOffsetOfAot = outBun.offset + 8 + blobOffsetOfAot
+  check(
+    out[sectionFileOffsetOfAot + AOT_OFF_NO_COMPILE_FUNCTION_SOURCE] === 0,
+    "no_compile_function_source not cleared",
+  )
+  check(out[sectionFileOffsetOfAot + AOT_OFF_COMPILE_INSPECTOR] === 1, "compile_inspector not set")
+}
+
+function sha256(data: Buffer): string {
+  return new Bun.CryptoHasher("sha256").update(data).digest("hex")
+}
+
+function publish(path: string, bytes: Buffer, verify: boolean, executable = false) {
+  if (verify) {
+    const stat = lstatSync(path)
+    check(stat.isFile() && (!executable || (stat.mode & 0o111) !== 0), `invalid artifact type or mode: ${path}`)
+    check(readFileSync(path).equals(bytes), `artifact drift: ${path}`)
+    return
+  }
+  mkdirSync(dirname(path), { recursive: true })
+  const temp = `${path}.${crypto.randomUUID()}`
+  writeFileSync(temp, bytes, { flag: "wx", mode: 0o600 })
+  try {
+    check(readFileSync(temp).equals(bytes), "readback mismatch")
+    chmodSync(temp, executable ? 0o755 : 0o644)
+    renameSync(temp, path)
+  } catch (error) {
+    unlinkSync(temp)
+    throw error
+  }
+}
+async function main() {
+  const [mode, input = stock, ...extra] = Bun.argv.slice(2)
+  check(["probe", "build", "verify"].includes(mode) && !extra.length, "usage: aot-linux.ts probe|build|verify [stock]")
+  check(process.platform === "linux" && process.arch === "x64", "requires Linux x64")
+  const probe = mode === "probe"
+  const output = resolve(directory, probe ? "claude.probe" : "claude")
+  check(resolve(input) !== output, "input must differ from output")
+  if (input === stock && !(await Bun.file(stock).exists()) && mode !== "verify") {
+    const response = await fetch(directNativeBinaryUrl("2.1.347", "linux-x64", "claude"))
+    check(response.ok, `stock download failed: ${response.status}`)
+    const bytes = Buffer.from(await response.arrayBuffer())
+    check(sha256(bytes) === inputHash, "download SHA-256 mismatch")
+    mkdirSync(dirname(stock), { recursive: true })
+    writeFileSync(stock, bytes, { flag: "wx" })
+  }
+  const original = readFileSync(input)
+  check(sha256(original) === inputHash, "stock SHA-256 mismatch")
+  const elf = parseElf(original)
+  const sections = elf.sections.filter((s) => s.name === ".bun")
+  check(sections.length === 1, "expected exactly one .bun section")
+  const bun = sections[0]
+  const blob = parseBlob(unwrapSection(original.subarray(bun.offset, bun.offset + bun.size)))
+  const preloadName = probe ? probeName : "/$bunfs/root/anti-trace.js"
+  const pkg = probe ? undefined : packageSources()
+  const source = pkg ? pkg.files.get("anti-trace.js") : Buffer.from(PRELOAD_SOURCE)
+  check(source, "missing host source")
+  check(source.length > 0 && !source.includes(0), "invalid preload text")
+  const expected = buildPatchedBlob(blob, source, preloadName)
+  const rewritten = rewriteElf(original, elf, bun, wrapSection(expected.newBlob))
+  verifyOutput(original, elf, bun, blob, expected, rewritten, preloadName, source)
+  const hash = sha256(rewritten.out)
+  if (!pkg) check(hash === probeHash, "probe digest drift")
+  else {
+    await verifyRegistrations()
+    const pluginRoot = resolve(directory, "mods")
+    if (mode === "build") mkdirSync(pluginRoot, { recursive: true })
+    check(lstatSync(pluginRoot).isDirectory(), "invalid plugin directory")
+    for (const file of readdirSync(pluginRoot, { recursive: true, encoding: "utf8" })) {
+      const stat = lstatSync(resolve(pluginRoot, file))
+      check(
+        stat.isDirectory()
+          ? ["hooks", ".claude-plugin"].includes(file)
+          : stat.isFile() && pkg.files.has(`mods/${file}`),
+        `unexpected plugin entry: ${file}`,
+      )
+    }
+    const hashes: Record<string, string> = { claude: hash }
+    for (const [path, bytes] of pkg.files) {
+      hashes[path] = sha256(bytes)
+      if (path.startsWith("mods/")) publish(resolve(directory, path), bytes, mode === "verify")
+    }
+    const receipt = {
+      version: "2.1.347",
+      platform: "linux-x64",
+      releaseEligible: false,
+      inputHash,
+      hashes,
+      patches: pkg.patches,
+    }
+    publish(resolve(directory, "receipt.json"), Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`), mode === "verify")
+  }
+  publish(output, rewritten.out, mode === "verify", true)
+  console.log(JSON.stringify({ inputHash, output, hash }))
+  if (!probe) return
+  const result = Bun.spawnSync(["sh", "-c", 'exec "$1" --version 2>&1', "probe", output], {
+    env: { PATH: process.env.PATH, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" },
+    timeout: 10000,
+  })
+  check(
+    result.exitCode === 0 && result.stdout.toString() === `${MARKER}\n2.1.347 (Claude Code)\n`,
+    "probe startup failed",
+  )
+  console.log(result.stdout.toString().trim())
+}
+if (import.meta.main) await main()

@@ -18,7 +18,7 @@ The PTY check used a dummy key and denied socket creation.
 Run [check-aot-baseline.ts](../../tools/debug/check-aot-baseline.ts) from the repository root on Linux x64 with Bun, GNU timeout and strace.
 The runner checks SHA-256 before executing temporary copies.
 The original input is `staging/2.1.347/platform-merge/linux-x64/claude`.
-The paired run additionally requires the local `staging/flash-347/claude.probe`.
+Run `just aot-probe` to rebuild the paired fixture at `dist/aot/2.1.347/linux-x64/claude.probe`.
 The repository ships neither binary.
 
 ```sh

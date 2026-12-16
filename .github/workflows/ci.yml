@@ -93,7 +93,7 @@ jobs:
 
             while IFS= read -r path; do
               case "$path" in
-                patches/*|patch-obligations/*|prompt-identities/*|reference/*|justfile)
+                docs/research/2026-12-16-aot-obligations.tsv|tools/debug/check-aot-survey.ts|patches/*|patch-obligations/*|prompt-identities/*|reference/*|justfile)
                   full=true
                   typecheck=true
                   ;;
@@ -405,6 +405,9 @@ jobs:
           sudo mkswap /mnt/pcc-tool-test.swap
           sudo swapon /mnt/pcc-tool-test.swap
           free -h
+
+      - name: Validate pinned Linux AOT package and stock controls
+        run: just aot-test
 
       - name: Run Linux tool tests
         run: bun run --cwd tools test

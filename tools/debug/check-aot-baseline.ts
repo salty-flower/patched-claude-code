@@ -4,6 +4,7 @@ import { strict as assert } from "node:assert"
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { directory, stock } from "../patch/aot-linux"
 
 const staging = fileURLToPath(new URL("../../staging/", import.meta.url))
 const inputs = [
@@ -231,8 +232,8 @@ try {
   for (const [label, expected] of inputs) {
     if (originalOnly && label === "probe") break
     const binary = resolve(temp, label)
-    const source = label === "original" ? "2.1.347/platform-merge/linux-x64/claude" : "flash-347/claude.probe"
-    copyFileSync(resolve(staging, source), binary)
+    const source = label === "original" ? stock : `${directory}/claude.probe`
+    copyFileSync(resolve(import.meta.dir, "../..", source), binary)
     const hash = new Bun.CryptoHasher("sha256")
     for await (const chunk of Bun.file(binary).stream()) hash.update(chunk)
     assert.equal(hash.digest("hex"), expected, label)

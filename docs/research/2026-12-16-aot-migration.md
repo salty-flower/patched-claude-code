@@ -5,7 +5,7 @@
 **Keep 2.1.337 as the release target.**
 2.1.347 can run useful local Mods even on the stock Linux executable.
 The marker preload also works, but the observed privacy, routing and history gaps rule out promoting either fixture.
-The strongest immediate opportunity is a focused experiment with structured prompt selection and expanded Read rows.
+The [Linux experiment](../guides/AOT-Linux.md) now packages a shared section override and an expanded text Read row.
 Those two paths work without a remote rollout override in the tested sessions.
 
 Read the [runtime evidence](../records/2026-12-16-aot-runtime-probes.md) alongside the
@@ -20,7 +20,8 @@ Counting files, entries or candidate APIs would give misleading coverage estimat
 
 Run `bun tools/debug/check-aot-survey.ts` to verify unique keys, prior dispositions, required platforms,
 active file ownership and coverage against the repository.
-The checker verifies the join. The following judgments require the cited observations and contract review.
+The final columns propose an AOT route and record its limits under the [AOT contract](../rules/AOT-Patches.md).
+The assessment column preserves observations about the original fixtures.
 
 | Inventory assessment | Interpretation |
 | --- | --- |
@@ -30,7 +31,7 @@ The checker verifies the join. The following judgments require the cited observa
 | host | Retain native authority or find a supported native setting. No complete Mod equivalent was established. |
 | unknown | The necessary trigger, platform or observation is missing. |
 | recheck | The earlier upstream equivalence needs fresh evidence before reuse. |
-| historical | The earlier retirement remains recorded. No new retirement is proposed. |
+| historical | The earlier retirement remains recorded. Carrying it forward requires maintainer review. |
 
 Every observation below is limited to the tested scope.
 A declaration establishes an interface, not runtime reachability.

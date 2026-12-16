@@ -1,0 +1,242 @@
+import { afterAll, expect, test } from "bun:test"
+import { spawnSync } from "node:child_process"
+import {
+  closeSync,
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs"
+import { join, resolve } from "node:path"
+import { directory, inputHash, stock } from "../../patch/aot-linux"
+import {
+  AOT_PLATFORM,
+  AOT_VERSION,
+  artifactBaseName,
+  assertAotPackagingAdmission,
+  validateCoordinates,
+} from "../../patch/aot-release-package"
+
+const root = resolve(import.meta.dir, "../../..")
+const tool = resolve(root, "tools/patch/aot-release-package.ts")
+const stockPath = resolve(root, stock)
+const suite = mkdtempSync(resolve(root, "staging/aot-package-test-"))
+
+afterAll(() => rmSync(suite, { recursive: true, force: true }))
+
+function runPackager(args: string[]) {
+  return Bun.spawnSync([process.execPath, tool, ...args], {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 120000,
+  })
+}
+
+async function sha256(path: string): Promise<string> {
+  const hash = new Bun.CryptoHasher("sha256")
+  for await (const chunk of Bun.file(path).stream()) hash.update(chunk)
+  return hash.digest("hex")
+}
+
+test("admission fails closed unless releaseEligible is true or experimental is explicit", () => {
+  expect(() => assertAotPackagingAdmission({ releaseEligible: false }, false)).toThrow(/releaseEligible is false/)
+  expect(() => assertAotPackagingAdmission({ releaseEligible: false }, true)).not.toThrow()
+  expect(() => assertAotPackagingAdmission({ releaseEligible: true }, false)).not.toThrow()
+  expect(() => assertAotPackagingAdmission({ releaseEligible: true }, true)).not.toThrow()
+  expect(() => assertAotPackagingAdmission({}, false)).toThrow(/not a boolean/)
+  expect(() => assertAotPackagingAdmission({ releaseEligible: "true" }, true)).toThrow(/not a boolean/)
+  expect(() => validateCoordinates("2.1.348", "patch.1")).toThrow(/unsupported AOT target version/)
+  expect(() => validateCoordinates(AOT_VERSION, "../escape")).toThrow(/invalid release id/)
+  expect(artifactBaseName(AOT_VERSION, "patch.1", false)).toBe("patched-claude-code-2.1.347-linux-x64-patch.1")
+  expect(artifactBaseName(AOT_VERSION, "patch.1", true)).toBe(
+    "patched-claude-code-2.1.347-linux-x64-patch.1-experimental",
+  )
+})
+
+test("experimental packaging writes verifiable manifests and identical bytes on rebuild", async () => {
+  const outDir = join(suite, "packaged")
+  const args = [AOT_VERSION, "patch.test", "--experimental", "--stock", stockPath, "--out-dir", outDir]
+  const first = runPackager(args)
+  expect(first.exitCode, first.stderr.toString()).toBe(0)
+  expect(first.stderr.toString()).not.toContain("warning")
+
+  const base = "patched-claude-code-2.1.347-linux-x64-patch.test-experimental"
+  const archivePath = join(outDir, `${base}.tar.gz`)
+  const manifestPath = join(outDir, `${base}.manifest.json`)
+  const shaPath = join(outDir, `${base}.tar.gz.sha256`)
+  expect(existsSync(archivePath)).toBe(true)
+  expect(existsSync(manifestPath)).toBe(true)
+  expect(existsSync(shaPath)).toBe(true)
+
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
+  expect(manifest.schema).toBe(1)
+  expect(manifest.name).toBe("patched-claude-code")
+  expect(manifest.kind).toBe("aot-private-artifact")
+  expect(manifest.version).toBe(AOT_VERSION)
+  expect(manifest.platform).toBe(AOT_PLATFORM)
+  expect(manifest.releaseId).toBe("patch.test")
+  expect(manifest.artifactBase).toBe(base)
+  expect(manifest.experimental).toBe(true)
+  expect(manifest.releaseEligible).toBe(false)
+  expect(manifest.releaseTag).toBeNull()
+  expect(manifest.admission).toBe("experimental-local-only")
+  expect(manifest.stockInputHash).toBe(inputHash)
+  expect(manifest.stock.sha256Hex).toBe(inputHash)
+  expect(manifest.stock.bytes).toBe(statSync(stockPath).size)
+  expect(manifest.executable.file).toBe("claude")
+  expect(manifest.executable.sha256Hex).toBe("fe4e1edfd9de7c33cf265ca4e4fb8f8a503ddf982ac15bfc428299d5f6257ad1")
+  expect(manifest.receipt.file).toBe("receipt.json")
+  expect(manifest.receipt.sha256Hex).toBe("8d3067744f9dcd83fc812ea2acb55bec8323cf9f09a76e865dd95c4d91a5e892")
+  expect(manifest.receipt.releaseEligible).toBe(false)
+  expect(manifest.aotEdits).toHaveLength(11)
+  expect(manifest.patches.map((patch: { name: string }) => patch.name)).toEqual([
+    "anti-trace",
+    "system-prompt-section-overrides",
+    "file-read-path-context",
+  ])
+  expect(manifest.mods.directory).toBe("mods")
+  expect(manifest.mods.files.map((file: { file: string }) => file.file)).toEqual([
+    "mods/.claude-plugin/plugin.json",
+    "mods/hooks/file-read-path-context.js",
+    "mods/hooks/hooks.json",
+    "mods/hooks/register.js",
+    "mods/hooks/system-prompt-section-overrides.js",
+  ])
+
+  const archiveSha = await sha256(archivePath)
+  const archiveBytes = lstatSync(archivePath).size
+  expect(manifest.artifact).toEqual({
+    file: `${base}.tar.gz`,
+    bytes: archiveBytes,
+    sha256: `sha256-${Buffer.from(archiveSha, "hex").toString("base64")}`,
+    sha256Hex: archiveSha,
+  })
+  expect(readFileSync(shaPath, "utf8")).toBe(`${archiveSha}  ${base}.tar.gz\n`)
+
+  const extractDir = join(suite, "extract")
+  mkdirSync(extractDir, { recursive: true })
+  const extracted = spawnSync("tar", ["-xzf", archivePath, "-C", extractDir], { encoding: "utf8" })
+  expect(extracted.status, extracted.stderr).toBe(0)
+  const unpacked = join(extractDir, base)
+  const insideManifest = JSON.parse(readFileSync(join(unpacked, "manifest.json"), "utf8"))
+  const expectedInside = { ...manifest }
+  delete expectedInside.artifact
+  expect(insideManifest).toEqual(expectedInside)
+
+  const receipt = JSON.parse(readFileSync(join(unpacked, "receipt.json"), "utf8"))
+  expect(receipt.releaseEligible).toBe(false)
+  expect(receipt.inputHash).toBe(inputHash)
+  expect(receipt.aotEdits).toEqual(manifest.aotEdits)
+  expect(receipt.patches).toEqual(manifest.patches)
+  expect(await sha256(join(unpacked, "claude"))).toBe(manifest.executable.sha256Hex)
+  expect(await sha256(join(unpacked, "claude"))).toBe(receipt.hashes.claude)
+  expect(await sha256(join(unpacked, "receipt.json"))).toBe(manifest.receipt.sha256Hex)
+  expect((lstatSync(join(unpacked, "claude")).mode & 0o111) !== 0).toBe(true)
+  for (const mod of manifest.mods.files as Array<{ file: string; bytes: number; sha256: string; sha256Hex: string }>) {
+    const path = join(unpacked, mod.file)
+    expect(lstatSync(path).size).toBe(mod.bytes)
+    expect(await sha256(path)).toBe(mod.sha256Hex)
+    expect(receipt.hashes[mod.file]).toBe(mod.sha256Hex)
+    expect(manifest.hashes[mod.file]).toBe(mod.sha256Hex)
+  }
+  expect(Object.keys(manifest.hashes).sort()).toEqual(
+    ["claude", "receipt.json", ...(manifest.mods.files as Array<{ file: string }>).map((mod) => mod.file)].sort(),
+  )
+
+  const manifestBytes = readFileSync(manifestPath)
+  const shaBytes = readFileSync(shaPath)
+  const second = runPackager(args)
+  expect(second.exitCode, second.stderr.toString()).toBe(0)
+  expect(await sha256(archivePath)).toBe(archiveSha)
+  expect(readFileSync(manifestPath).equals(manifestBytes)).toBe(true)
+  expect(readFileSync(shaPath).equals(shaBytes)).toBe(true)
+}, 180000)
+
+test("packaging refuses receipt.releaseEligible=false without the experimental flag", () => {
+  const outDir = join(suite, "refused")
+  const result = runPackager([AOT_VERSION, "patch.test", "--stock", stockPath, "--out-dir", outDir])
+  expect(result.exitCode).not.toBe(0)
+  expect(result.stderr.toString()).toContain("receipt.releaseEligible is false")
+  expect(result.stderr.toString()).toContain("--experimental")
+  expect(existsSync(outDir)).toBe(false)
+}, 60000)
+
+test("packaging rejects stock drift, unknown coordinates, and tampered existing builds", async () => {
+  const invalidVersion = runPackager([AOT_VERSION.replace("347", "348"), "patch.test", "--experimental"])
+  expect(invalidVersion.exitCode).not.toBe(0)
+  expect(invalidVersion.stderr.toString()).toContain("unsupported AOT target version")
+
+  const invalidRelease = runPackager([AOT_VERSION, "patch..test", "--experimental"])
+  expect(invalidRelease.exitCode).not.toBe(0)
+  expect(invalidRelease.stderr.toString()).toContain("invalid release id")
+
+  const stockDrift = runPackager([
+    AOT_VERSION,
+    "patch.test",
+    "--experimental",
+    "--stock",
+    resolve(root, "justfile"),
+    "--out-dir",
+    join(suite, "stock-drift"),
+  ])
+  expect(stockDrift.exitCode).not.toBe(0)
+  expect(stockDrift.stderr.toString()).toContain("stock SHA-256 mismatch")
+  expect(existsSync(join(suite, "stock-drift"))).toBe(false)
+
+  const buildCopy = join(suite, "tampered-build")
+  cpSync(resolve(root, directory), buildCopy, { recursive: true })
+  rmSync(join(buildCopy, "claude.probe"), { force: true })
+
+  const runTampered = (outDir: string) =>
+    runPackager([
+      AOT_VERSION,
+      "patch.test",
+      "--experimental",
+      "--stock",
+      stockPath,
+      "--build-dir",
+      buildCopy,
+      "--out-dir",
+      outDir,
+    ])
+
+  const claudePath = join(buildCopy, "claude")
+  const fd = openSync(claudePath, "r+")
+  const originalByte = Buffer.alloc(1)
+  readSync(fd, originalByte, 0, 1, 0x1000)
+  const flippedByte = Buffer.from(originalByte)
+  flippedByte[0] ^= 0xff
+  writeSync(fd, flippedByte, 0, 1, 0x1000)
+  closeSync(fd)
+  const executableTamper = runTampered(join(suite, "tamper-executable"))
+  expect(executableTamper.exitCode).not.toBe(0)
+  expect(executableTamper.stderr.toString()).toContain("AOT build drift")
+  expect(existsSync(join(suite, "tamper-executable"))).toBe(false)
+  const restoreFd = openSync(claudePath, "r+")
+  writeSync(restoreFd, originalByte, 0, 1, 0x1000)
+  closeSync(restoreFd)
+
+  const registerPath = join(buildCopy, "mods/hooks/register.js")
+  const originalRegister = readFileSync(registerPath)
+  writeFileSync(registerPath, "// tampered\n")
+  const modTamper = runTampered(join(suite, "tamper-mod"))
+  expect(modTamper.exitCode).not.toBe(0)
+  expect(modTamper.stderr.toString()).toContain("AOT build drift")
+  expect(existsSync(join(suite, "tamper-mod"))).toBe(false)
+  writeFileSync(registerPath, originalRegister)
+
+  writeFileSync(join(buildCopy, "mods/hooks/unexpected.js"), "export {}\n")
+  const unknownFile = runTampered(join(suite, "tamper-unknown"))
+  expect(unknownFile.exitCode).not.toBe(0)
+  expect(unknownFile.stderr.toString()).toContain("unexpected file mods/hooks/unexpected.js")
+  expect(existsSync(join(suite, "tamper-unknown"))).toBe(false)
+}, 180000)

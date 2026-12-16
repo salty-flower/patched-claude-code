@@ -15,7 +15,7 @@ import { packageSources, verifyRegistrations } from "./aot-package"
 
 export const stock = "staging/2.1.347/platform-merge/linux-x64/claude"
 export const directory = "dist/aot/2.1.347/linux-x64"
-const inputHash = "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9"
+export const inputHash = "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9"
 const probeHash = "7fc1ea86a96f6e69cfe360e0b2901fc3e27d6e75239021bf7c49b9ca5b0fdcf1"
 const TRAILER = Buffer.from("\n---- Bun! ----\n", "ascii")
 const OFFSETS_SIZE = 32

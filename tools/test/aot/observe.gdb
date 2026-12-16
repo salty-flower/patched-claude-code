@@ -1,11 +1,10 @@
 # Linux x64 2.1.347 only. Keep CLI stdout and stderr separate from debugger output.
 set pagination off
-set logging file native.log
 set logging redirect on
 set logging enabled on
 set disable-randomization off
 set print thread-events off
-handle SIGPWR SIGUSR1 SIGUSR2 SIGPIPE nostop noprint pass
+handle SIGTERM SIGPWR SIGUSR1 SIGUSR2 SIGPIPE nostop noprint pass
 catch syscall mmap
 condition 1 $r9 == 0x89d2000 && $rdx == 5 && $rax == $rdi
 run

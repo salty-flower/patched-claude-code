@@ -123,6 +123,7 @@ async function turn(binary: string, mode: Mode, observe: boolean, prior?: { home
       [
         ...(pty
           ? [
+              ...debuggerArgs("host.log"),
               binary,
               "--bg-pty-host",
               "./host.sock",
@@ -135,7 +136,7 @@ async function turn(binary: string, mode: Mode, observe: boolean, prior?: { home
               "fixture",
             ]
           : []),
-        ...(observe ? debuggerArgs : []),
+        ...(observe ? debuggerArgs() : []),
         binary,
         "--debug-file",
         debug,
@@ -180,6 +181,7 @@ async function turn(binary: string, mode: Mode, observe: boolean, prior?: { home
     ])
     expect(exit, err).toBe(0)
     if (pty) {
+      checkNative(home, binary === stock, "pty-host", exit, [])
       const inherited = await Bun.file(resolve(home, "inherited")).text()
       expect(inherited).toBe(
         binary === stock ? "00-11111111111111111111111111111111-2222222222222222-01|retained" : "|retained",

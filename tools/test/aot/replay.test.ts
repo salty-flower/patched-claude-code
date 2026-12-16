@@ -79,7 +79,7 @@ async function launch(suite: string, binary: string, seed?: string, match = fals
     const command = Bun.spawn(
       [
         ...(observe
-          ? debuggerArgs
+          ? debuggerArgs()
           : ["strace", "-ff", "-qq", "-yy", "-s", "0", "-e", "trace=read,write,openat", "-o", "io"]),
         binary,
         "--debug",

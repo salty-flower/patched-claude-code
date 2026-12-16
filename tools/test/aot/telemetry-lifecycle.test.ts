@@ -64,7 +64,7 @@ async function session(binary: string, observe = false) {
   const start = Date.now()
   const child = Bun.spawn(
     [
-      ...(observe ? debuggerArgs : []),
+      ...(observe ? debuggerArgs() : []),
       binary,
       "--print",
       "--input-format",
@@ -210,14 +210,15 @@ test("paired SDK shutdown flush of buffered events and Bash trace-context inheri
   await session(patched, true)
 }, 50000)
 
-async function entrypoint(binary: string, auth: boolean) {
+async function entrypoint(binary: string, scenario: "status" | 400 | 401) {
+  const auth = scenario === "status"
+  const denied = scenario === 401
+  const error = denied
+    ? { type: "authentication_error", message: "LOCAL_AUTH_DENIED" }
+    : { type: "invalid_request_error", message: "LOCAL_INVALID_REQUEST" }
   const home = mkdtempSync(resolve(suite, "entry-"))
   const stub = await startClaudeApiStub({
-    responder: () =>
-      Response.json(
-        { type: "error", error: { type: "invalid_request_error", message: "LOCAL_INVALID_REQUEST" } },
-        { status: 400 },
-      ),
+    responder: () => Response.json({ type: "error", error }, { status: denied ? 401 : 400 }),
   })
   const exports: string[] = []
   const collector = Bun.serve({
@@ -248,7 +249,7 @@ async function entrypoint(binary: string, auth: boolean) {
           "-p",
           prompt,
         ]
-    const child = Bun.spawn([...debuggerArgs, binary, "--debug-file", debug, ...args], {
+    const child = Bun.spawn([...debuggerArgs(), binary, "--debug-file", debug, ...args], {
       cwd: home,
       timeout: 20000,
       stdout: "pipe",
@@ -259,6 +260,7 @@ async function entrypoint(binary: string, auth: boolean) {
         SHELL: "/bin/bash",
         DISABLE_AUTOUPDATER: "1",
         ANTHROPIC_BASE_URL: stub.baseUrl,
+        ...(denied ? { CLAUDE_CODE_MAX_RETRIES: "1" } : {}),
         ANTHROPIC_API_KEY: "sk-ant-local-dummy",
         HTTP_PROXY: proxy.url.origin,
         HTTPS_PROXY: proxy.url.origin,
@@ -291,7 +293,7 @@ async function entrypoint(binary: string, auth: boolean) {
             "recorder 96f42b6",
             "recorder 97e2250",
             "recorder 97f182c",
-            "recorder bc150a1",
+            denied ? "recorder cf57057" : "recorder bc150a1",
             "recorder cf56e6e",
           ],
     )
@@ -307,12 +309,13 @@ async function entrypoint(binary: string, auth: boolean) {
       expect(stub.requests).toEqual([])
     } else {
       expect(result.is_error).toBe(true)
-      expect(result.api_error_status).toBe(400)
-      expect(result.result).toContain("LOCAL_INVALID_REQUEST")
+      expect(result.api_error_status).toBe(scenario)
+      expect(result.result).toContain(error.message)
+      if (denied) expect(result.result).toContain("Failed to authenticate")
       expect(log).toContain('MCP server "local" Connection failed')
       expect(log).toContain("Hooks: UserPromptSubmit [echo AOT_HOOK_RAN] finished with status 0")
       const messages = stub.requests.filter((r) => r.path === "/v1/messages")
-      expect(messages).toHaveLength(4)
+      expect(messages).toHaveLength(denied ? 2 : 4)
       for (const message of messages) {
         expect(message.headers["x-api-key"]).toBe("sk-ant-local-dummy")
         expect(message.rawBody).toContain("AOT_HOOK_RAN")
@@ -324,7 +327,7 @@ async function entrypoint(binary: string, auth: boolean) {
           "mcp_server_connection",
           "hook_execution_start",
           "hook_execution_complete",
-          "internal_error",
+          denied ? "api_retries_exhausted" : "internal_error",
           "api_error",
         ])
           expect(exports.join("\n")).toContain(`claude_code.${name}`)
@@ -338,10 +341,131 @@ async function entrypoint(binary: string, auth: boolean) {
   }
 }
 
-for (const auth of [true, false]) {
-  test(auth
+for (const scenario of ["status", 400, 401] as const) {
+  test(scenario === "status"
     ? "native queue controls for API-key auth status"
-    : "hook, MCP failure and API error preserve business effects without recording", async () => {
-    for (const binary of [stock, patched]) await entrypoint(binary, auth)
+    : `hook, MCP failure and HTTP ${scenario} preserve business effects without recording`, async () => {
+    for (const binary of [stock, patched]) await entrypoint(binary, scenario)
   }, 50000)
+}
+
+// The early analytics queue is reachable even in workers that never start a batch processor.
+const workers = [
+  {
+    args: ["--daemon-worker", "heartbeat"],
+    exit: 0,
+    message: "heartbeat worker started",
+    witnesses: ["settings-builder", "feature-builder"],
+  },
+  {
+    args: ["--daemon-worker", "remoteControl"],
+    exit: 78,
+    message: "worker kind 'remoteControl' is not available",
+    witnesses: ["settings-builder", "feature-builder"],
+  },
+  { args: ["--bg-spare"], exit: 2, message: "missing claim sock path", witnesses: ["settings-builder"] },
+  { args: ["--attach-serve"], exit: 1, message: "argument missing", witnesses: ["feature-builder"] },
+  {
+    args: ["--claude-in-chrome-mcp"],
+    exit: 0,
+    message: "Claude in Chrome",
+    witnesses: ["settings-builder", "dispatch"],
+  },
+  {
+    args: ["--chrome-native-host"],
+    exit: 0,
+    message: "Socket server listening for connections",
+    witnesses: ["feature-builder"],
+  },
+]
+
+async function workerRun(binary: string, worker: (typeof workers)[number]) {
+  const home = mkdtempSync(resolve(suite, "worker-"))
+  const mcp = worker.args[0] === "--claude-in-chrome-mcp"
+  const heartbeat = worker.args[1] === "heartbeat"
+  const input = resolve(home, "input")
+  const init = {
+    jsonrpc: "2.0",
+    id: 101,
+    method: "initialize",
+    params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "local", version: "1" } },
+  }
+  await Bun.write(input, mcp ? `${JSON.stringify(init)}\n` : heartbeat ? '{"config":{}}\n' : "")
+  const requests: string[] = []
+  const receiver = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req) {
+      requests.push(req.url)
+      return new Response(null, { status: 403 })
+    },
+  })
+  const browserDir =
+    worker.args[0] === "--chrome-native-host" ? mkdtempSync("/tmp/claude-mcp-browser-bridge-") : undefined
+  try {
+    const child = Bun.spawn([...debuggerArgs(), binary, ...worker.args], {
+      cwd: home,
+      stdin: Bun.file(input),
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 12000,
+      killSignal: "SIGKILL",
+      env: {
+        HOME: home,
+        PATH: process.env.PATH,
+        SHELL: "/bin/bash",
+        DISABLE_AUTOUPDATER: "1",
+        USER: browserDir?.slice("/tmp/claude-mcp-browser-bridge-".length) ?? `fixture-${crypto.randomUUID()}`,
+        ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+        ANTHROPIC_BASE_URL: receiver.url.origin,
+        HTTP_PROXY: receiver.url.origin,
+        HTTPS_PROXY: receiver.url.origin,
+        NO_PROXY: "127.0.0.1",
+        CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+        OTEL_LOGS_EXPORTER: "otlp",
+        OTEL_METRICS_EXPORTER: "otlp",
+        OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+        OTEL_EXPORTER_OTLP_ENDPOINT: receiver.url.origin,
+      },
+    })
+    const stderr = new Response(child.stderr).text()
+    let out = ""
+    let terminated = false
+    for await (const chunk of child.stdout) {
+      out += Buffer.from(chunk).toString()
+      if (heartbeat && !terminated && out.includes(worker.message)) {
+        // Only signal the debugger's single direct inferior once the worker is ready.
+        const children = await Bun.file(`/proc/${child.pid}/task/${child.pid}/children`).text()
+        expect(children.trim()).toMatch(/^[1-9]\d+$/)
+        process.kill(Number(children), "SIGTERM")
+        terminated = true
+      }
+    }
+    const err = await stderr
+    const exit = await child.exited
+    expect(exit, err).toBe(worker.exit)
+    expect(terminated).toBe(heartbeat)
+    expect(out + err).toContain(worker.message)
+    if (mcp) {
+      const frame = JSON.parse(out)
+      expect(frame.id).toBe(init.id)
+      expect(frame.result.protocolVersion).toBe(init.params.protocolVersion)
+      expect(frame.result.capabilities.tools).toBeDefined()
+    }
+    checkNative(home, binary === stock, "worker", exit, worker.witnesses)
+    if (binary === patched) {
+      expect(requests).toEqual([])
+      expect(out + err).not.toContain("Event dropped")
+      expect([...new Bun.Glob(".claude/telemetry/**").scanSync({ cwd: home, dot: true })]).toEqual([])
+    }
+  } finally {
+    receiver.stop(true)
+    if (browserDir) rmSync(browserDir, { recursive: true, force: true })
+  }
+}
+
+for (const worker of workers) {
+  test(`early analytics queue on ${worker.args.join(" ")} startup and exit`, async () => {
+    for (const binary of [stock, patched]) await workerRun(binary, worker)
+  }, 30000)
 }

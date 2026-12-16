@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{xe,Bs}from"./chunk-e54b0xqx.js";import{r}from"./chunk-yqe5b9pc.js";import{v}from"./chunk-942w3q9z.js";import{Koe}from"./chunk-rnbmy5h3.js";import{hostname as s}from"os";import{basename as l}from"path";function Nge(t){return t.trim().toLowerCase().replace(/(\.(local|lan|home|localdomain))+$/,"")}var i=40;function hA(){let t=r.CLAUDE_CODE_REMOTE_TOOLS_MCP_ONLY;return t!==void 0&&!Bs(t)}function E3d(t,o){let e=r.CLAUDE_CODE_REMOTE_TOOLS_MCP_ONLY?.trim()??"";return!hA()||e===""||xe(e)||e.split(",").map((n)=>n.trim()).some((n)=>n!==""&&(t===n&&(o||!t.startsWith("plugin:"))||o&&/^plugin:[^:]+$/.test(n)&&t.startsWith(`${n}:`)))}function v3d(){return(r.CLAUDE_CODE_REMOTE_TOOLS_MCP_ONLY??"").split(",").map((t)=>t.trim()).filter((t)=>t!=="")}function T3d(t){return t||!hA()}function k8e(t){if(!hA()||v()!=="linux"||l(r.CLAUDE_CONFIG_DIR??"")!=="only-plugins")return t;let o=Nge(s()).replace(/[^a-z0-9-]/g,"-"),e=o.length>i?`${o.slice(0,i-8)}-${Math.abs(Koe(o)).toString(36)}`:o;return`${t}-on-${e}`}
+export{Nge,hA,E3d,v3d,T3d,k8e};

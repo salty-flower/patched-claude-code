@@ -1,0 +1,9 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{xt}from"./chunk-s91452mx.js";import{bS}from"./chunk-tece53qa.js";import{mk}from"./chunk-6zsez082.js";import{zSn}from"./chunk-9fdfdass.js";import{u_}from"./chunk-n4y2rq2z.js";import{gx}from"./chunk-e87mrgwm.js";var FS="MEMORY.md",_8=200,AOe=25000,jHi=4*AOe,_it=200,i$e=4096;function J0t(t){let r=t.trim();return{trimmed:r,lineCount:xt(r,`
+`)+1,byteCount:r.length}}function LD(t){return mk(t).toLowerCase()}function K_e(t){let r=t?.lastIndexOf("/")??-1;if(t===void 0||r<=0)return"";let o=t.slice(0,r+1);return o.split("/").some((e)=>e.startsWith("."))?"":o}var v8t="This directory already exists \u2014 write to it directly with the Write tool (do not run mkdir or check for its existence).",WHi="Both directories already exist \u2014 write to them directly with the Write tool (do not run mkdir or check for their existence).";function F2(t){let r="";for(let o of zSn(bS(t.replace(/\r\n?|[\u2028\u2029]/g,`
+`)))){let e=gx(o,0),n=e!==9&&e!==10&&(e<32||e>=127&&e<=159);r+=n?"\uFFFD":o}return r}function YX(t){return u_(u(t))}function jCs(t){return Ixo(t)||/[\p{Cc}\u2028\u2029]/u.test(t)}function ISn(t){return YX(t.replace(/[\t\n\r\u2028\u2029]/g,""))}var Wml=new Set([8204,8205,65038,65039]),i=/^[\p{Cf}\p{Co}\p{Cn}\p{Cs}\p{DI}]$/u;function Ixo(t){let r=t.codePointAt(0);if(Wml.has(r)||r===9||r===10||r===13)return!1;return i.test(t)||r<32||r>=127&&r<=159}var s=/(?![\u200c\u200d\ufe0e\ufe0f])[\0-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\p{Cf}\p{Co}\p{Cn}\p{Cs}\p{DI}]/gu;function u(t){let r=t.replace(/\r\n?|[\u2028\u2029]/g,`
+`).replace(s,"");return Buffer.from(r).toString()}
+export{FS,_8,AOe,jHi,_it,i$e,J0t,LD,K_e,v8t,WHi,F2,YX,jCs,ISn,Wml,Ixo};

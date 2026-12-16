@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{LS}from"./chunk-r9kjm04t.js";import{RNe,pxe}from"./chunk-2h1gpv7f.js";import{mO,GHs}from"./chunk-q8d637gw.js";import{V_}from"./chunk-kqyqnk48.js";import{readdir as a,stat as c}from"fs/promises";import{join as s,sep as p}from"path";function aNe(){if(!V_())return!1;let r=RNe()+p;return process.execPath.startsWith(r)}function Jc(r={}){return dZ(jHe(r))}function jHe(r={}){if(!r.pinToCurrentBinary&&aNe()){let t=GHe();return{cmd:t,prefixArgs:[],target:t}}if(V_())return{cmd:process.execPath,prefixArgs:[],target:process.execPath};let e=process.argv[1];if(!e)return{cmd:process.execPath,prefixArgs:[],target:process.execPath};return{cmd:process.execPath,prefixArgs:[e],target:e}}function GHe(){return s(pxe(),"claude")}function dZ(r){let e=LS();if(e.length===0||r.cmd===e[0])return r;return{cmd:e[0],prefixArgs:[...e.slice(1),r.cmd,...r.prefixArgs],target:r.target}}async function Dko(){let r=RNe(),e;try{e=await a(r)}catch{return null}let t=e.filter((n)=>!/\.tmp\.\d+\.\d+(\.\d+)?$/.test(n)&&mO(n)).sort(GHs);for(let n of t){let o=s(r,n);try{let i=await c(o);if(i.isFile()&&i.size>0)return o}catch{}}return null}
+export{aNe,Jc,jHe,GHe,dZ,Dko};

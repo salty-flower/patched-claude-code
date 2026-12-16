@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{t}from"./chunk-6h7haswc.js";import{v}from"./chunk-942w3q9z.js";function OZo(r){if(v()==="windows")return null;let n=i(r);if(n<0)return null;try{return Bun.ant.getPeerUid(n)}catch(e){return t(`[daemon] peer uid lookup failed: ${e instanceof Error?e.message:String(e)}`,{level:"warn"}),null}}function vLd(r,n=OZo){let e=process.getuid?.();if(e==null)return null;let o=n(r);if(o==null)return null;if(o===e)return null;let u=`permission denied: connecting uid ${o} != daemon uid ${e} (retry without sudo, or as the daemon owner)`;return t(`[daemon] rejecting control connection: ${u}`,{level:"error"}),u}function hdn(r){if(v()==="windows")return;let n=i(r);try{let e=n<0?null:Bun.ant.getPeerPid(n);if(e!==null&&e>0)return e;t(`[peer-cred] peer pid unavailable (fd=${n}, got=${e})`,{level:"warn"});return}catch(e){t(`[peer-cred] peer pid lookup failed: ${e instanceof Error?e.message:String(e)}`,{level:"warn"});return}}function i(r){let n=r._handle;return typeof n?.fd==="number"?n.fd:-1}
+export{OZo,vLd,hdn};

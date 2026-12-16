@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{wo,dIe}from"./chunk-0tke9r7c.js";import{dc}from"./chunk-h9ph5vmq.js";import{fe,Fd,td}from"./chunk-whq6dad7.js";import{$vt,j7}from"./chunk-872997pb.js";function d(e){return e?.extraKnownMarketplaces?.[wo]?.autoUpdate!==void 0}function yXn(e){let i=dc.filter((t)=>j7(Fd(t),e)).map((t)=>({source:t,scope:dIe(t)})),s=e===wo&&d(Fd("userSettings")),r=Boolean(j7(fe("policySettings"),e)),n=i.map((t)=>t.scope);return{editableSources:i,removableSources:i.filter(({source:t})=>!(s&&t==="userSettings")),isInPolicy:r,declaredScopes:r?[...n,"managed"]:n}}async function A3i(e,i,s,r){for(let{source:n}of i){let t=await $vt(n,(o)=>!r&&o.endsWith(`@${e}`),"person",s);await td(n,(o)=>{if(!o)return null;let a={},p=r&&n==="userSettings"&&e===wo&&d(o);if(j7(o,e)&&!p)a.extraKnownMarketplaces={...o.extraKnownMarketplaces,[e]:void 0};if(o.enabledPlugins&&!r){let f=`@${e}`,u=!1,c={...o.enabledPlugins};for(let l in c)if(l.endsWith(f)&&(c[l]!==!1||t(l)))c[l]=void 0,u=!0;if(u)a.enabledPlugins=c}return Object.keys(a).length>0?a:null},void 0,s)}}
+export{yXn,A3i};

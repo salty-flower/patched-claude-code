@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{OJ}from"./chunk-jwg2sevj.js";import{ze}from"./chunk-cjqmq6zc.js";import{W$t,wJn,no,g,NI}from"./chunk-7p0wxkb1.js";import{DF}from"./chunk-r8smt0mn.js";import{e}from"./chunk-md9kes28.js";import{_e,lt,I,y,q}from"./chunk-bg0pb9w3.js";q();function VB({children:x,lock:o="always",restartKey:i,maxRows:R=Number.POSITIVE_INFINITY}){let[w,{isVisible:H},d]=NI(),{rows:r,columns:s}=ze(),m=I(null),[t,u]=y({minHeight:0,rows:r,columns:s,restartKey:i}),f=o==="always"&&(t.rows!==r||t.columns!==s||t.restartKey!==i),N=_e(DF),P=_e(W$t),l=(o==="always"||!H&&!(N&&wJn(P)==="fullscreen"))&&!f,a=I(0),p=Math.max(t.minHeight,a.current),E=_e(OJ)!==null;return lt(()=>{if(!m.current)return;let{height:h}=no(m.current),n=Math.min(h,r);if(f){u({minHeight:n,rows:r,columns:s,restartKey:i});return}if(h>p){if(E&&o==="offscreen"&&!l&&n>=t.minHeight&&d()){a.current=n;return}a.current=0,u((c)=>c.minHeight===n?c:{...c,minHeight:n})}}),e(g,{minHeight:l?Math.min(p,R):void 0,ref:w,children:e(g,{ref:m,flexDirection:"column",children:x})})}
+export{VB};

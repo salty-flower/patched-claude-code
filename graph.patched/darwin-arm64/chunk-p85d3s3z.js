@@ -1,0 +1,5 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{M}from"./chunk-gxs6n6hw.js";import{jf}from"./chunk-fq96j556.js";import{i}from"./chunk-9yd6jbks.js";import{J}from"./chunk-84rxvz0x.js";import{SW}from"./chunk-5k0bdsyv.js";import{nX}from"./chunk-hzffgjcb.js";import{Ri}from"./chunk-bmac7bg5.js";import{Wpi,IQ}from"./chunk-061h7v6w.js";function Eh(){try{let o=J(),r=o.organizationAsk,e=o.hookRegistrationsInFlight.size>0||o.hookModulesAwaitTrust||r.isHeld||r.isCommandHeld||r.isMarketplaceHeld||r.heldReresolve!==null;return IQ()||o.hooksRespawns.size>0||e&&nX()&&Wpi()}catch(o){return i(M(o)),!0}}function ILd(){let o=J(),r=o.hookRegistrationsInFlight.size+o.hooksRespawns.size;return(o.hookRegistrationOwed||r>0)&&Eh()}var SDe=(o,r,e)=>{try{return r===void 0||Ri(o,r,e)||jf()!==void 0||SW()||Eh()}catch{return!0}};var Hj=(o,r,e)=>Ri(o,void 0,e)&&SDe(o,r,e);export{Eh,ILd,SDe,Hj};

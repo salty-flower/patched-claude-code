@@ -1,0 +1,5 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{jo,Ffe}from"./chunk-bqg2h0cm.js";import{Lt,ZOe}from"./chunk-e87mrgwm.js";import{J}from"./chunk-09r5vyfa.js";import{ePo,tPo,Whl,A5n,Ghl,RRs,zhl}from"./chunk-m08fj29n.js";import{hy,WZ,fx}from"./chunk-qzxj00db.js";var Klr=jo();function r(e){return e.servedSnapshot||e.settings!==null&&!ZOe()}function Kot(e){if(Ffe())return;let t=WZ();if(r(t))return RRs(hy(),e);let n=RRs(fx(),e);if(n===void 0||zhl(t.settings,e))return n;let o=hy();return A5n(Whl(o),e)?Ghl(o,e):void 0}var s=(e)=>Object.entries(Klr.get()?.().plugins??{}).some(([t,n])=>Lt(t)===Lt(e)&&n.some((o)=>o.copyHash!==void 0&&o.version!==void 0)),Vlr=(e)=>tPo(e).filter((t)=>RRs(e,t)!==void 0&&s(t)),Aue=(e)=>A5n(ePo(r(WZ())?hy():fx()),e),Uzn=(e)=>Kot(e)!==void 0&&!Aue(e);function Bxe(e){let t=Kot(e);return t!==void 0&&(s(e)||Aue(e))?t:void 0}function tH(e){let t=Bxe(e),n=J().listedCopyProofs.get(Lt(e))==="matched";return t!==void 0&&(n||Aue(e))?t:void 0}export{Klr,Kot,Vlr,Aue,Uzn,Bxe,tH};

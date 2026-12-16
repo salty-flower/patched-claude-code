@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{dst,Bks}from"./chunk-q37jgjmt.js";import{ihn,E6t,IEo}from"./chunk-q0ewvxs4.js";import{tcr,sEe}from"./chunk-a7pqp0dj.js";function rVr(e){return e.reason==="request_rejected"&&e.status===403&&dst(e.source)}function b4e(e,{freshSession:r}={freshSession:!1}){switch(e.reason){case"untrusted_device":return sEe(e.refusal,{justEnrolled:e.justEnrolled===!0});case"session_stale_relogin":return tcr;case"session_security_tier_below_org_policy":return IEo;case"invalid_session_id":return"session id contains unsupported characters \u2014 check the --session-id value";case"request_rejected":if(rVr(e))return`${Bks(e.source)} \u2014 run /remote-control to retry`;if(!r){if(e.sessionNotBridge)return E6t;if(e.status===400||e.status===404||e.status===409)return`Remote Control server rejected the request (HTTP ${e.status}). Run /remote-control to retry, or start a new session if it fails again.`}return`Remote Control server rejected the request (HTTP ${e.status}) \u2014 run /remote-control to retry`;case"malformed_response":return ihn}}
+export{rVr,b4e};

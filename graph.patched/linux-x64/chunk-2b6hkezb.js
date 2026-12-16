@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{WS,aUe,kIo,Qkr,$Er,A1i,bAl,C1i,$bt}from"./chunk-jrabtc4a.js";import{ZO,gX,N8e,eVn,mM}from"./chunk-v1kyay09.js";import{t}from"./chunk-6h7haswc.js";import{Ee}from"./chunk-n4mqz0z6.js";import{St,Xlc}from"./chunk-e87mrgwm.js";import{FQa}from"./chunk-ak8ftncr.js";import{X}from"./chunk-tgpf61y4.js";import{TTs}from"./chunk-xg4zx1cv.js";import{rwl,Pn}from"./chunk-7vwxrsmt.js";function E_c(){return[Ee(),...Xlc.map((e)=>TTs(e)??process.env[e])]}function xIc(e){if(!St(E_c(),e))dnn(Ee())}function dnn(e){if(Qkr(),gX(),Pn().providerCache=rwl(),bAl(),C1i(),A1i(),$bt().clear(),N8e(),eVn(),FQa(),e==="firstParty")mM()}async function PIc({newModel:e,permissions:o}){if(!o)return null;if(ZO(e))return null;let r=await import("./chunk-2p0eg2hy.js"),i=X(o).mode;if(!r.isAutoModeActive()&&i!=="auto")return null;r.setAutoModeActive(!1),$Er(i,"default"),o.setToolPermissionContext((n)=>({...n,mode:"default",prePlanMode:void 0}));let s="Auto mode is unavailable for this model; reverted to default permissions.";return t(`[3p-switch] ${s}`),s}function OIc(e,o){aUe(),WS(e),kIo(e),o?.(e)}
+export{E_c,xIc,dnn,PIc,OIc};

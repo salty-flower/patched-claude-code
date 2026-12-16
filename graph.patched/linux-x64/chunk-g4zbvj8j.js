@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{CEe,Ye,Ch}from"./chunk-v1kyay09.js";import{C}from"./chunk-sk87xpes.js";function PBe(){let{accountUUID:o,deviceID:t}=CEe();return o??t}function Kqe(o,t,n){let e=(r=[])=>C([...r,t]);Ye((r)=>({...r,...o.includes("answer")&&{lowerAutoWindowAnsweredBy:e(r.lowerAutoWindowAnsweredBy)},...o.includes("dialog")&&{lowerAutoWindowAskedOf:e(r.lowerAutoWindowAskedOf)},...o.includes("first_try")&&{lowerAutoWindowTriedOn:e(r.lowerAutoWindowTriedOn)},...o.includes("line")&&{lowerAutoWindowToldTo:e(r.lowerAutoWindowToldTo)}}),n)}async function c7l(o,t,n){if(o.length===0)return;await Ch((e)=>{let{lowerAutoWindowKeptProfiles:r=[]}=e,i=t?C([...r,...o]):r.filter((d)=>!o.includes(d));return i.length===r.length?e:{...e,lowerAutoWindowKeptProfiles:i}},n)}function tPn(o){return o==="keep"?["answer","dialog"]:["answer","dialog","line"]}function u7l(o,t){Ye((n)=>({...n,lowerAutoWindowAskedOf:n.lowerAutoWindowAskedOf?.filter((e)=>e!==o),lowerAutoWindowAnsweredBy:n.lowerAutoWindowAnsweredBy?.filter((e)=>e!==o)}),t)}
+export{PBe,Kqe,c7l,tPn,u7l};

@@ -1,0 +1,8 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{YL}from"./chunk-e87mrgwm.js";var FWa="You are Claude Code, Anthropic's official CLI for Claude.",KHd="You are Claude Code, Anthropic's official CLI for Claude, running within the Claude Agent SDK.",VHd="You are a Claude agent, built on Anthropic's Claude Agent SDK.",l=["You are Claude Code, Anthropic's official CLI for Claude.","You are Claude Code, Anthropic's official CLI for Claude, running within the Claude Agent SDK.","You are a Claude agent, built on Anthropic's Claude Agent SDK."],kis=new Set(l);function Eis(n){return kis.has(n)}var e_o="__SYSTEM_PROMPT_STATIC_BREAKPOINT__";function t_o(n){return/[^\s\u001c-\u001f\u0085]/.test(n)}function n_o(n,e=YL){let r=n.indexOf(e);while(r!==-1){let i=r===0?0:n.lastIndexOf(`
+`,r-1)+1,t=n.indexOf(`
+`,r),s=t===-1?n.length:t;if(n.slice(i,s).trim()===e){let d=n.slice(0,i),a=n.slice(s);return[...d.trim()?[d]:[],e,...a.trim()?[a]:[]]}if(t===-1)break;r=n.indexOf(e,t+1)}return[n]}function rhi(n){if(!n.includes(e_o))return[n];return n_o(n,e_o).filter((e)=>e!==e_o)}function ocn(n,e){return typeof n==="string"?n_o(n):Array.isArray(n)?n:e}function Ver(n,e,r){let i=r?n.indexOf(YL):-1;if(i===-1)return[...n,...o(e)];return[...n.slice(0,i),...o(e.filter(([t])=>t==="shared")),...n.slice(i),...o(e.filter(([t])=>t==="session"))]}function o(n){return n.flatMap(([,e])=>e?[e]:[])}function Dd(n){return n}
+export{FWa,KHd,VHd,kis,Eis,e_o,t_o,n_o,rhi,ocn,Ver,Dd};

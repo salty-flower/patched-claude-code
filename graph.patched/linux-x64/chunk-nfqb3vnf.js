@@ -1,0 +1,5 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{L}from"./chunk-dw4qt6hy.js";import{Bf}from"./chunk-jrabtc4a.js";import{i}from"./chunk-j9mjsar2.js";import{J}from"./chunk-09r5vyfa.js";import{mj}from"./chunk-644hw00f.js";import{q7}from"./chunk-6sqn551m.js";import{Ai}from"./chunk-fmkx09tw.js";import{Fui,TQ}from"./chunk-c358ex7d.js";function bh(){try{let o=J(),r=o.organizationAsk,e=o.hookRegistrationsInFlight.size>0||o.hookModulesAwaitTrust||r.isHeld||r.isCommandHeld||r.isMarketplaceHeld||r.heldReresolve!==null;return TQ()||o.hooksRespawns.size>0||e&&q7()&&Fui()}catch(o){return i(L(o)),!0}}function wOd(){let o=J(),r=o.hookRegistrationsInFlight.size+o.hooksRespawns.size;return(o.hookRegistrationOwed||r>0)&&bh()}var i0e=(o,r,e)=>{try{return r===void 0||Ai(o,r,e)||Bf()!==void 0||mj()||bh()}catch{return!0}};var vW=(o,r,e)=>Ai(o,void 0,e)&&i0e(o,r,e);export{bh,wOd,i0e,vW};

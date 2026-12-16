@@ -1,0 +1,14 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{yc}from"./chunk-qdzts6q2.js";import{kn}from"./chunk-a4717akb.js";var K$="SendFile",Wjd="Send one or more files to another Claude Code session";function jjd(e,s){return`Send files to another Claude Code session \u2014 a peer session on this machine, or a Remote Control / cloud session on another machine. The receiving Claude gets the files on its own filesystem with @path references, plus your message.
+
+Use this when a file is the thing to hand over \u2014 a doc with figures, a screenshot, a report, a build artifact. For plain text, use ${kn} instead. For agents inside this session (subagents, teammates), also use ${kn} \u2014 they share your filesystem and can read the file at its path directly.
+
+\`to\` accepts a peer session name from ${yc}, or an explicit \`uds:<socket>\` / \`bridge:<session id>\` address.
+
+Each file is capped at ${s} MiB, at most ${e} files per send. Files must exist on the local filesystem \u2014 write content to a file first if needed. The receiver verifies each file against a sha256 digest of what was sent (where the transport carries it) and refuses a mismatch with a visible note.
+
+Example: ${K$}({ to: "devbox", files: ["report.pdf", "figures/plot.png"], message: "Here's the doc with figures." })`}
+export{K$,Wjd,jjd};

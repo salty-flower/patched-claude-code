@@ -1,0 +1,9 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{ie}from"./chunk-085g9rp2.js";import{ld}from"./chunk-jrabtc4a.js";import{Fe}from"./chunk-1vd5sbwa.js";import{r}from"./chunk-yqe5b9pc.js";import{bO}from"./chunk-vef8k11y.js";import{Q}from"./chunk-w3wc579h.js";import{F_n,hst}from"./chunk-0d86ct25.js";import{Qbs}from"./chunk-dmn0x3x7.js";import{yM}from"./chunk-vww85dzv.js";import{Us}from"./chunk-9j5sk072.js";import{Xl}from"./chunk-ctkgc8xs.js";function _Eo(e,t,i="now"){if(e<=0||e>=128)return;try{Q("error","cli_exit_cause",{exit_code:e,cause:t,spawned_by_session:Boolean(r.CLAUDE_CODE_CHILD_SESSION||r.CLAUDECODE)},i)}catch{}}function vh(e){console.error(Fe.red(e))}function Zn(e,t="cli_error",i="unnamed_cli_error",n=1){if(e)vh(e);if(!ld())bO(t);_Eo(n,i),process.exit(n);return}function cD(e){if(e)process.stdout.write(e+`
+`);process.exit(0);return}function art(e){process.exit(e);return}async function Cu(e){await new Promise((t)=>{process.stdout.write(e,()=>t())})}function F1(e){process.stderr.write(Fe.yellow(Us(e))+`
+`)}var KTi=2000,VTi=250;async function sX({waitForOAuthRefresh:e=!0,exitsNext:t=!1}={}){let i=F_n();if(e&&!i)await hst();if(await ie(yM(),KTi),t&&!i)Qbs();try{let{flushAnalyticsSinks:n}=await import("./chunk-0tfc3rh3.js");await n()}catch{}if(e&&i)await hst(),await ie(yM(),VTi)}async function is(e){await sX({exitsNext:!0}),process.exit(e);return}function yJa(e){let t=Xl(()=>void is(0));e.on("end",t),e.on("error",t)}async function Ss(e,t,i){if(e)vh(e);return await sX({exitsNext:!0}),Zn(void 0,void 0,t,i)}async function tE(e){if(e)process.stdout.write(e+`
+`);return await sX({exitsNext:!0}),cD()}
+export{_Eo,vh,Zn,cD,art,Cu,F1,KTi,VTi,sX,is,yJa,Ss,tE};

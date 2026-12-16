@@ -1,0 +1,5 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{Pl}from"./chunk-rebja8se.js";import{uL}from"./chunk-e6tajm8b.js";import{x6t}from"./chunk-4emvr1d8.js";import{joo}from"./chunk-aessmtnc.js";import{aLe,A7,Hca,xca,Noo}from"./chunk-5y9s6s8q.js";function T$t(){return joo()||x6t("auto_mode_off")||Noo()||x6t("unattended_serving_off")}function MQn(n){try{if(joo())return uL()==="settings"?"settings":"breaker";if(x6t("auto_mode_off"))return"settings";let e=x6t("unattended_serving_off");if(!Noo(n)&&!e)return"none";if(A7()||e)return"consent_forced_off";let t=aLe();if(t==="declined")return"consent_declined";if(t==="accepted"||Hca())return"consent_unknown";return xca()?"sandbox_off":"consent_unset"}catch{return"consent_unknown"}}function P9i(n){let e=MQn();if(e==="none")return;return{key:`served-auto-off-${e==="consent_unset"||e==="consent_declined"?"consent":e}`,text:Pl.auto_off_notice(n,Pl[`auto_off.reason.${e}`])}}export{T$t,MQn,P9i};

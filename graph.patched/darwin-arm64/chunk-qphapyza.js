@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{_tn,pqs}from"./chunk-h8fn484w.js";import{Nr}from"./chunk-svk5bqjy.js";function $Do(e,f,u,o){let t={};for(let n of e){let i=u[n],r=dXn(Nr(f,n)??"");if(r===""){if(i?.sensitive===!0&&Nr(o??{},n)!==void 0)continue;if(i?.type==="number")continue;if(i?.required!==!0&&Nr(o??{},n)===void 0)continue}let p=Nr(o??{},n);if(i?.type==="string"&&i.multiple===!0&&Array.isArray(p)&&r===dXn(String(p)))t[n]=p;else if(i?.type==="number"){let s=Number(r);t[n]=Number.isNaN(s)?r:s}else if(i?.type==="boolean"){let s=_tn(r);if(s!==void 0)t[n]=s}else t[n]=r}return t}function UDo(e,f){let u={};for(let o of Object.keys(e)){let t=e[o],n=t?.sensitive===!0?void 0:Nr(f??{},o),i=lXn(t);if(t?.type==="boolean"){u[o]=String(pqs(Nr(f??{},o)??t.default));continue}u[o]=i===void 0?n===void 0?"":String(n):[n,t?.default].find((r)=>typeof r==="string"&&i.includes(r))??i[0]??""}return u}function lXn(e){if(e?.type==="boolean")return d;return e?.type==="string"&&e.multiple!==!0?e.options:void 0}var d=["true","false"];function dXn(e){return(e.split(/\r\n|\r|\n/,1)[0]??"").trim()}
+export{$Do,UDo,lXn,dXn};

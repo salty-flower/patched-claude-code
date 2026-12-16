@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{St}from"./chunk-e87mrgwm.js";import{yY,fT,BDe,nL,FK,pl}from"./chunk-e7v5b1rc.js";function UWl(n){return async(r,t,o,i,m,a)=>a??BDe(r,t,o,i,m,n,void 0)}async function iCn({tool:n,input:r,id:t,toolUseContext:o,canUseTool:i=fT,recordsRefusal:m=!1,synthesizedBy:a}){let d=structuredClone(r),c={type:"tool_use",id:t,name:n.name,input:r,caller:{type:"direct"}},p,u=!1,f=[];for await(let y of FK(c,pl({content:o.clientRequestedToolUseId===t?[c]:"",isVirtual:!0}),a===void 0?i:(e,s,l,g,T,...h)=>i(e,s,T===t&&St(s,d)?{...l,synthesizedBy:a}:l,g,T,...h),{...o,innerCall:!0,options:{...o.options,tools:o.options.tools.map((e)=>e.name===n.name?{...e,maxResultSizeChars:1/0}:e)},onPermissionDenial:(e,s,l)=>{if(s!==t||o.abortController.signal.aborted)return;if(u=!0,m)o.onPermissionDenial?.(e,s,l)},localDenialTracking:yY()},()=>new Date().toISOString())){if(nL(y))continue;let{message:e}=y;if(e.type==="attachment"){if(e.attachment.type!=="hook_deferred_tool")f.push(e)}else if(e.type==="user"&&Array.isArray(e.message.content)&&e.message.content.some((s)=>s.type==="tool_result"&&s.tool_use_id===t))p=e}return{result:p,attachments:f,checkFailed:u}}
+export{UWl,iCn};

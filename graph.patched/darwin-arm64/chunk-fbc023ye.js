@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{Jl}from"./chunk-0tke9r7c.js";import{Kbl,qbl,Ybl}from"./chunk-xbq2f3fs.js";import{yg}from"./chunk-0cxpjrxc.js";import{CMt,TMt,vMt,g3n}from"./chunk-fchcdshv.js";import{Lq,$n}from"./chunk-yrmeb24j.js";var o={pluginMintedName(e){return yg.minted(e)},grantsEnforced(){return CMt()},legacyGrantHeld(e){return vMt(e)},legacyGrantHeldByAnother(e){return g3n(e)},nameSpellsAnotherServersKey(e){return TMt(e)}};function Sje(e,r,n=o){return $n(e).startsWith(Lq)&&r.scope!=="claudeai"&&!Ogo(e,r,n)}function Xbe(e,r=o){return e.mcpInfo!==void 0&&e.mcpInfo.isAuthStub!==!0&&(e.mcpInfo.toolNameShared===!0||r.grantsEnforced()&&(e.mcpInfo.legacyGrantRefused===!0&&!r.legacyGrantHeld(e.mcpInfo)||r.legacyGrantHeldByAnother(e.mcpInfo)||r.nameSpellsAnotherServersKey(e.mcpInfo))&&(e.mcpInfo.source==="plugin"||!Ogo(e.mcpInfo.serverName,e.mcpInfo,r))||Sje(e.mcpInfo.serverName,e.mcpInfo,r))}function EDd(e){if(e.mcpInfo!==void 0&&Sje(e.mcpInfo.serverName,e.mcpInfo))return Kbl;return e.mcpInfo?.toolNameShared===!0?qbl:Ybl}function Ogo(e,r,n=o){return r.scope==="dynamic"&&!Jl(r)&&!n.pluginMintedName(e)}
+export{Sje,Xbe,EDd,Ogo};

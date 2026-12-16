@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{t}from"./chunk-6h7haswc.js";import{$e}from"./chunk-e7v5b1rc.js";import{uqe}from"./chunk-d8588x7h.js";import{ms}from"./chunk-zq960pzd.js";import{ly,vln}from"./chunk-yvjyd7af.js";import{Zse}from"./chunk-27vz30y0.js";function LGs(e,a,s){if(s.get(e)?.status!=="running")return;s.updateTranscript(e,(n)=>({...n,messages:vln(n.messages,a)}))}function FCn(e,a,s,n,o){let i=s.get(e);if(!i||ms(i.status)){t(`Dropping message for teammate task ${e}: task status is "${i?.status}"`);return}let m=$e({content:a,origin:n,...o&&{promptSource:o}});s.update(e,(r)=>({...r,pendingUserMessages:[...r.pendingUserMessages,{text:a,origin:n,...o&&{inputSource:o},shownAs:m.uuid}]})),s.updateTranscript(e,(r)=>({...r,messages:vln(r.messages,m)}))}function aZi(e,a){let s=a.get(e);if(!ly(s)||!s.awaitingPlanApproval)return;a.update(e,(n)=>({...n,awaitingPlanApproval:!1,pendingPlanApproval:void 0})),FCn(e,"The person moved you out of plan mode. Continue your work.",a,{kind:"task-notification"})}function lZi(e,a,s){let n=uqe(Zse(a,s),e);if(n?.status==="running")n.retryWake?.emit()}
+export{LGs,FCn,aZi,lZi};

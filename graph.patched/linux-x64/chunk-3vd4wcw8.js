@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{k}from"./chunk-dw4qt6hy.js";import{c,a}from"./chunk-dwtesng1.js";import{t}from"./chunk-6h7haswc.js";import{r}from"./chunk-yqe5b9pc.js";import{v}from"./chunk-942w3q9z.js";import*as l from"fs";import{delimiter as u,dirname as m,isAbsolute as S,resolve as g}from"path";var o={notMapRoots:new Set,passingFailures:new Map,reported:new Set};function H2(e){return r.CLAUDE_CODE_AUTOMOUNT_ROOTS?.split(u).some((s)=>S(s)&&g(s)===e)===!0||pq(e)}function pq(e){let s=v();if(s!=="linux"&&s!=="wsl"||e==="/"||m(e)!=="/")return!1;if(o.notMapRoots.has(e))return!1;try{if(l.statfsSync(e).type===A){if(o.passingFailures.delete(e),!o.reported.has(e))o.reported.add(e),c("autofs_map_root");return!0}}catch(f){let n=k(f),i=n===void 0?f instanceof TypeError:T.has(n),p=(o.passingFailures.get(e)??0)+1;if(!i&&p<E)return o.passingFailures.set(e,p),t(`autofs map root check: statfs of ${e} failed (${n??"no code"}); asked again once`),!1;if(!i)a("autofs_map_root","statfs_failed")}return o.notMapRoots.add(e),!1}var T=new Set(["ENOENT","ENOTDIR","EACCES","EPERM","ENOSYS","ENOTSUP","EOPNOTSUPP"]),E=2,A=391;
+export{H2,pq};

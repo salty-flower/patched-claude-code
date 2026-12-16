@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{Ds}from"./chunk-a47n0g33.js";import{pe,r_,Mu,Wn}from"./chunk-jrabtc4a.js";import{r}from"./chunk-yqe5b9pc.js";import{pt}from"./chunk-j9mjsar2.js";import{dpe,Fbn,lw}from"./chunk-rj7j1d01.js";import{NN}from"./chunk-as9tw47w.js";import{f2}from"./chunk-v1kyay09.js";function MMd(){return t()===void 0}function t(){if(f2())return{term:"cloud_container"};if(pe())return{term:"non_interactive"};let e=r.CLAUDE_CODE_SESSION_KIND;if(e!==void 0)return{term:"unattended",by:"CLAUDE_CODE_SESSION_KIND",value:e};if(!lw())return n();if(NN())return o();if(Wn())return{term:"remote_mode"};if(Ds())return{term:"safe_mode"};if(r_())return{term:"restricted"};if(r.CLAUDE_CODE_SIMPLE)return{term:"bare"};if(pt())return{term:"essential_traffic"};return}function n(){if(Mu()!==void 0)return{term:"unattended",by:"teammate"};return{term:"unattended",by:"entrypoint"}}function o(){if(r.CLAUDE_CODE_CHILD_SESSION)return{term:"claude_code_surface",by:"CLAUDE_CODE_CHILD_SESSION"};return{term:"claude_code_surface",by:"CLAUDECODE",with:r.CLAUDE_CODE_SKIP_PROMPT_HISTORY?"CLAUDE_CODE_SKIP_PROMPT_HISTORY":"no_tty"}}function i(){return!1}function Zos(){return dpe()||Fbn()||i()}
+export{MMd,Zos};

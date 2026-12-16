@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{uO,k7e,gRs}from"./chunk-0gdyj03p.js";var l=["dev","engine","aot"];function JBn(n){return l.find((e)=>n.includes(`-${e}.`))??null}function ptr(n){return JBn(n)!==null}function QBn(n,e){if(!n)return!1;let t=JBn(n),r=JBn(e);return t!==null&&r!==null&&t!==r}var u=new RegExp(`-(?:${l.join("|")})\\.(\\d{8})\\.t(\\d{6})(?:\\.|$)`,"g");function ZBn(n){let e;for(let i of n.matchAll(u))e=i;let t=e?.[1],r=e?.[2];if(!t||!r)return null;let s=Date.UTC(Number(t.slice(0,4)),Number(t.slice(4,6))-1,Number(t.slice(6,8)),Number(r.slice(0,2)),Number(r.slice(2,4)),Number(r.slice(4,6)));return new Date(s).toISOString().slice(0,19).replace(/[-:]/g,"").replace("T","t")===`${t}t${r}`?s:null}function qNd(n,e){let t=ZBn(n),r=ZBn(e);return t!==null&&r!==null&&r<t}function Ztt(n,e){let t=ZBn(n),r=ZBn(e);if(t!==null&&r!==null){if(JBn(n)!==JBn(e))return!1;return t>r}if(ptr(n)||ptr(e))return!1;return uO(n)!==null&&uO(e)!==null&&k7e(n,e)}function mtr(n,e,t){if(!n)return!1;if(n===t)return!0;let r=ZBn(n);if(r!==null)return r>=e.commitMs;if(ptr(n))return!1;return uO(n)!==null&&gRs(n,e.release)}
+export{JBn,ptr,QBn,ZBn,qNd,Ztt,mtr};

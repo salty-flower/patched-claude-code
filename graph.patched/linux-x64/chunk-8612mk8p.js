@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+var por="claude/endTurn",mor="claude/endTurnHonorsStopHooks";function hor(e){if(e?._meta?.["claude/endTurn"]!==!0)return!1;return e._meta["claude/endTurnHonorsStopHooks"]===!0?"mcp_meta_blockable":"mcp_meta"}function VWe(e){if(e.type!=="user")return!1;let t=e.toolEndsTurn?"tool":hor(e.mcpMeta);if(!t||FVt(e))return!1;return t}var n=[!1,"mcp_meta_blockable","mcp_meta","tool"];function GBd(e,t){return n.indexOf(t)>n.indexOf(e)?t:e}function FVt(e){return e.type==="user"&&Array.isArray(e.message.content)&&e.message.content.some((t)=>t.type==="tool_result"&&t.is_error===!0)}var r=Object.freeze({_meta:Object.freeze({["claude/endTurn"]:!0})}),_=Object.freeze({_meta:Object.freeze({["claude/endTurn"]:!0,["claude/endTurnHonorsStopHooks"]:!0})}),dun=Object.freeze({_meta:Object.freeze({"claude/endTurnIfAlone":!0})});function KYe(e){switch(hor(e)){case"mcp_meta":return r;case"mcp_meta_blockable":return _;case!1:return}}function Tds(e,t){return KYe(hor(e)==="mcp_meta"||!hor(t)?e:t)}
+export{por,mor,hor,VWe,GBd,FVt,dun,KYe,Tds};

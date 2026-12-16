@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{FJ}from"./chunk-6fg826nf.js";import{Ks,I,kt,q}from"./chunk-1h3emvay.js";q();var eme=()=>r,r=()=>{},u=()=>{return};function Pe(t,s){let n=I(null);if(n.current===null)n.current=new i(Ks(FJ));let e=n.current;if(e.select=s,e.source!==t)e.bind(t);return kt(e.subscribe,e.get,e.get)}function u5i(t,s,n){let e=I(null);if(e.current===null){let d=Ks(t)??n?.();e.current=new i(Ks(FJ)),e.current.bind(d)}let o=e.current;return o.select=s,kt(o.subscribe,o.get,o.get)}class i{notifier;lastSelect=void 0;lastSnapshot=void 0;lastSelected=void 0;source=null;get=u;subscribe=eme;select=void 0;constructor(t){this.notifier=t}bind(t){this.source=t,this.lastSelect=void 0,this.lastSnapshot=void 0,this.lastSelected=void 0,this.subscribe=t?this.notifier?.paced(t.subscribe)??t.subscribe:eme,this.get=t?()=>{let s=t.getSnapshot(),n=this.select;if(!n)return s;if(this.lastSelect===n&&this.lastSnapshot===s)return this.lastSelected;let e=n(s);return this.lastSelect=n,this.lastSnapshot=s,this.lastSelected=e,e}:u}}
+export{eme,Pe,u5i};

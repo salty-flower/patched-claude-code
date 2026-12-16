@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{ee}from"./chunk-6h7haswc.js";import{tec}from"./chunk-pnfbdpdd.js";import{v}from"./chunk-942w3q9z.js";import{readlinkSync as e}from"fs";import{hostname as u}from"os";class o{pidSpace=null;pidDomain=void 0;uidsCollapse=null}var EYt=new o;function PZ(){if(EYt.pidSpace===null){let n="";try{n=e("/proc/self/ns/pid")}catch{n=""}EYt.pidSpace=`${u()}${n===""?"":"#"+n}`}return EYt.pidSpace}function rG(){return EYt.pidDomain??=(async()=>tec(v()))().catch((n)=>{throw EYt.pidDomain=void 0,n}),EYt.pidDomain}import{timingSafeEqual as f}from"crypto";import{readFile as a}from"fs/promises";async function dqn(n){try{let t=ee(await a(n,"utf8"));if(t===null||typeof t!=="object")return;let i={};if("rvAuth"in t&&typeof t.rvAuth==="string")i.rvAuth=t.rvAuth;if("ptyAuth"in t&&typeof t.ptyAuth==="string")i.ptyAuth=t.ptyAuth;if("claimAuth"in t&&typeof t.claimAuth==="string")i.claimAuth=t.claimAuth;return i}catch{return}}function j6(n,t){if(typeof n!=="string"||!t||n.length===0)return!1;let i=Buffer.from(n),r=Buffer.from(t);if(i.length!==r.length)return!1;return f(i,r)}
+export{EYt,PZ,rG,dqn,j6};

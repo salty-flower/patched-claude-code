@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{ec}from"./chunk-v8g81cg2.js";import{D}from"./chunk-pr6csj8w.js";function*i(n){for(let s of n)if(s.type==="assistant"&&Array.isArray(s.message.content)){for(let e of s.message.content)if(e.type==="tool_use"&&ec.includes(e.name)){let{input:t}=e;if(typeof t==="object"&&t!==null&&"command"in t&&typeof t.command==="string")yield t.command}}}function RZr(n){let s=new Set;for(let e of i(n)){let t=m(e);if(t)s.add(t)}return s}var a=/https?:\/\/([^\s/?#'"`<>\\)\];&|(,]+)/gi;function c(n){if(!n)return[];let s=[];for(let e of n.matchAll(a)){let t=D(e,1).toLowerCase(),o=t.lastIndexOf("@");if(o!==-1)t=t.slice(o+1);let r=t.indexOf(":");if(r!==-1)t=t.slice(0,r);if(t)s.push(t)}return s}function HZr(n){let s=new Set;for(let e of i(n))for(let t of c(e))s.add(t);return s}function s6t(n){let s=new Set;for(let e of n){if(e.type!=="assistant")continue;let{content:t}=e.message;if(Array.isArray(t)){for(let o of t)if(o.type==="tool_use")s.add(o.name)}}return s}var f=new Set(["sudo"]);function m(n){if(!n)return;let s=n.trim().split(/\s+/);for(let e of s){if(/^[A-Za-z_]\w*=/.test(e))continue;if(f.has(e))continue;return e}return}
+export{RZr,HZr,s6t};

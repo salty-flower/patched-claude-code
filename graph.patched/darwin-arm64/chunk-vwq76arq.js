@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{mO,LYe,zHs}from"./chunk-q8d637gw.js";var l=["dev","engine","aot"];function zIn(n){return l.find((e)=>n.includes(`-${e}.`))??null}function _3o(n){return zIn(n)!==null}function VIn(n,e){if(!n)return!1;let t=zIn(n),r=zIn(e);return t!==null&&r!==null&&t!==r}var u=new RegExp(`-(?:${l.join("|")})\\.(\\d{8})\\.t(\\d{6})(?:\\.|$)`,"g");function KIn(n){let e;for(let i of n.matchAll(u))e=i;let t=e?.[1],r=e?.[2];if(!t||!r)return null;let s=Date.UTC(Number(t.slice(0,4)),Number(t.slice(4,6))-1,Number(t.slice(6,8)),Number(r.slice(0,2)),Number(r.slice(2,4)),Number(r.slice(4,6)));return new Date(s).toISOString().slice(0,19).replace(/[-:]/g,"").replace("T","t")===`${t}t${r}`?s:null}function Lsd(n,e){let t=KIn(n),r=KIn(e);return t!==null&&r!==null&&r<t}function MQe(n,e){let t=KIn(n),r=KIn(e);if(t!==null&&r!==null){if(zIn(n)!==zIn(e))return!1;return t>r}if(_3o(n)||_3o(e))return!1;return mO(n)!==null&&mO(e)!==null&&LYe(n,e)}function y3o(n,e,t){if(!n)return!1;if(n===t)return!0;let r=KIn(n);if(r!==null)return r>=e.commitMs;if(_3o(n))return!1;return mO(n)!==null&&zHs(n,e.release)}
+export{zIn,_3o,VIn,KIn,Lsd,MQe,y3o};

@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{hdn}from"./chunk-h6bfaprc.js";import{t}from"./chunk-nr4akrds.js";import{NC,Jd}from"./chunk-nde8x6v1.js";import{Hyn}from"./chunk-mxtn9y3z.js";import{ZJs}from"./chunk-872997pb.js";import{la}from"./chunk-aafpx6xe.js";import{readFile as c}from"fs/promises";function xha(r){let e=hdn(),o=e?.serves?.(r)?e.answers:void 0;return o&&((n,i)=>o(new Request(n,i)))}async function ezr(r,e){let o=await Oha(r);return e&&o.tls?{...o,tls:la(o.tls,"ca")}:o}function Utd(r){return ZJs(r)?{proxy:!1,redirect:"error"}:void 0}async function Oha(r){if(hdn()?.serves?.(r))return{...Jd({url:r}),proxy:!1,redirect:"error"};if(!NC()){let e=Hyn();if(e.HTTPS_PROXY&&URL.parse(r)?.protocol==="https:"){let o={url:e.HTTPS_PROXY,noProxy:e.NO_PROXY},n=Jd({url:r,fallbackProxy:o});if(n.proxy===void 0||!e.SSL_CERT_FILE)return n;let i;try{i=await c(e.SSL_CERT_FILE,"utf8")}catch(s){t(`MCP agent-proxy fallback: failed to read CA bundle: ${s instanceof Error?s.message:String(s)}`,{level:"warn"})}return Jd({url:r,fallbackProxy:{...o,ca:i}})}}return Jd({url:r})}
+export{xha,ezr,Utd,Oha};

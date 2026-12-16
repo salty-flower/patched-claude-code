@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{Ie}from"./chunk-9wjmp5tb.js";import{jCe,Fw,at}from"./chunk-23k6rn55.js";var r="3ab19d7e-9f35-45c2-926e-75e271cc60b3";function WCe(s){return Fw(s.trim(),r)}function g7n(){let s=process.env.CLAUDE_CODE_REMOTE_SESSION_ID?.trim();return s?Fw(s,r):null}function ALo(){if(!Ie(process.env.CLAUDE_CODE_CHILD_SESSION)||g7n()===null)return!1;let s=process.argv??[],n=s.indexOf("--");return!s.slice(0,n===-1?void 0:n).some((e,l)=>e==="--sdk-url"?Boolean(s[l+1]):e.startsWith("--sdk-url=")&&e!=="--sdk-url=")&&!(s[2]==="mcp"&&s[3]==="serve")}function RCr(){return ALo()&&!Ie(process.env.CLAUDE_CODE_DISABLE_NESTED_SESSION_ID)?null:g7n()}function ELo(s){if(s.toLowerCase().endsWith(".jsonl"))return{sessionId:jCe(),ingressUrl:null,isUrl:!1,jsonlFile:s,isJsonlFile:!0};if(at(s))return{sessionId:s,ingressUrl:null,isUrl:!1,jsonlFile:null,isJsonlFile:!1};try{let n=new URL(s);if(n.host==="")return null;return{sessionId:g7n()??Fw(n.href,r),ingressUrl:n.href,isUrl:!0,jsonlFile:null,isJsonlFile:!1}}catch{}return null}
+export{WCe,g7n,ALo,RCr,ELo};

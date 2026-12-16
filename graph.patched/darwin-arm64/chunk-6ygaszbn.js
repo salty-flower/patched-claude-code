@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{ee}from"./chunk-nr4akrds.js";import{Znc}from"./chunk-j3nyg5me.js";import{E}from"./chunk-sqsdnyej.js";import{hostname as e}from"os";class o{pidSpace=null;pidDomain=void 0;uidsCollapse=null}var Z5t=new o;function $Z(){if(Z5t.pidSpace===null){let n="";Z5t.pidSpace=`${e()}${n===""?"":"#"+n}`}return Z5t.pidSpace}function d2(){return Z5t.pidDomain??=(async()=>Znc(E()))().catch((n)=>{throw Z5t.pidDomain=void 0,n}),Z5t.pidDomain}import{timingSafeEqual as u}from"crypto";import{readFile as a}from"fs/promises";async function Y3n(n){try{let t=ee(await a(n,"utf8"));if(t===null||typeof t!=="object")return;let i={};if("rvAuth"in t&&typeof t.rvAuth==="string")i.rvAuth=t.rvAuth;if("ptyAuth"in t&&typeof t.ptyAuth==="string")i.ptyAuth=t.ptyAuth;if("claimAuth"in t&&typeof t.claimAuth==="string")i.claimAuth=t.claimAuth;return i}catch{return}}function QK(n,t){if(typeof n!=="string"||!t||n.length===0)return!1;let i=Buffer.from(n),r=Buffer.from(t);if(i.length!==r.length)return!1;return u(i,r)}
+export{Z5t,$Z,d2,Y3n,QK};

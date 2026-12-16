@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{Ul}from"./chunk-x9aty54y.js";import{W8}from"./chunk-cnbfcsa0.js";var l=200000,m=1000;function q1t(n){try{if(!p(n)||Array.isArray(n))return;let i={},s=[[n,i,1]],a=l,y=(e,t)=>{if(a--<=0)return c;if(e===null||e===void 0||typeof e==="string"||typeof e==="number"||typeof e==="boolean")return e;if(t>m||!p(e))return c;let f=Array.isArray(e)?[]:{};return s.push([e,f,t]),f};while(s.length>0){let[e,t,f]=W8(s),d=Object.getOwnPropertyDescriptors(e);if(Array.isArray(e)){let u=d.length?.value;if(typeof u!=="number")return;for(let r=0;r<u;r++){let o=d[r];if(o!==void 0&&!("value"in o))return;let b=y(o?.value,f+1);if(b===c)return;t[r]=b}Object.freeze(t);continue}if(Object.getOwnPropertySymbols(e).length>0)return;for(let[u,r]of Object.entries(d)){if(!("value"in r))return;if(!r.enumerable)continue;let o=y(r.value,f+1);if(o===c)return;Object.defineProperty(t,u,{value:o,writable:!0,enumerable:!0,configurable:!0})}Object.freeze(t)}return i}catch{return}}var c=Symbol("not plain data");function p(n){if(typeof n!=="object"||n===null||Ul(n))return!1;if(Array.isArray(n))return!0;let i=Object.getPrototypeOf(n);return i===Object.prototype||i===null}
+export{q1t};

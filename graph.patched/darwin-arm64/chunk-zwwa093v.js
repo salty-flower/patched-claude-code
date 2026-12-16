@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{A}from"./chunk-3rv0y69m.js";import{g,o,jy}from"./chunk-nqete1ph.js";import{NF}from"./chunk-hf1688mr.js";import{XU}from"./chunk-jatrtgns.js";import{e,s}from"./chunk-md9kes28.js";import{hn,_e,q}from"./chunk-1h3emvay.js";import{R}from"./chunk-mzagynaj.js";q();q();var h=5;function co(u){let c=A(8),{children:t,height:n,settled:i}=u,S=i===void 0?!1:i;if(_e(r)){return t}let x;if(c[0]===R)x=e(jy,{fromLeftEdge:!0,flexShrink:0,children:s(o,{"aria-hidden":!0,dimColor:!0,children:["  ","\u23BF \xA0"]})}),c[0]=x;else x=c[0];let d;if(c[1]!==t)d=e(g,{flexShrink:1,flexGrow:1,children:e(NF,{count:h,children:t})}),c[1]=t,c[2]=d;else d=c[2];let N;if(c[3]!==n||c[4]!==d)N=e(f,{children:s(g,{flexDirection:"row",height:n,overflowY:"hidden",children:[x,d]})}),c[3]=n,c[4]=d,c[5]=N;else N=c[5];let l=N;if(n!==void 0||S){return l}let k;if(c[6]!==l)k=e(XU,{lock:"offscreen",children:l}),c[6]=l,c[7]=k;else k=c[7];return k}var r=hn(!1);function sTe(){return _e(r)}function f(u){let n=A(2),{children:t}=u,i;if(n[0]!==t)i=e(r.Provider,{value:!0,children:t}),n[0]=t,n[1]=i;else i=n[1];return i}
+export{co,sTe};

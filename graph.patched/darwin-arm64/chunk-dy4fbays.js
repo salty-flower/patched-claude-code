@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{V}from"./chunk-fq96j556.js";import{Rgr}from"./chunk-qtezsymf.js";import{O_}from"./chunk-y6pr6mpy.js";import{D}from"./chunk-pr6csj8w.js";import{randomBytes as l}from"crypto";var i={local_bash:"b",local_agent:"a",remote_agent:"r",in_process_teammate:"t",local_workflow:"w",monitor_mcp:"m",monitor_ws:"s",mcp_task:"k",dream:"d",auto_mode_scan:"e",post_turn_memory:"p"},o="0123456789abcdefghijklmnopqrstuvwxyz";function pG(t,e){let s=i[t];return s!==void 0&&e.length===9&&e.startsWith(s)&&e.slice(s.length).split("").every((r)=>o.includes(r))}function pLa(t){return t.length<=1024&&/^(?:\/(?!\.{1,2}(?:\/|$))[A-Za-z0-9_.-]+)+$/.test(t)}function dNn(t,e){return pLa(e)&&e.endsWith(`/${t}.output`)}function jR(t){let e=i[t]??"x",s=l(8),r=e;for(let a=0;a<8;a++)r+=o[D(s,a)%o.length];return r}function bk(t,e,s,r,a=t){let n=Rgr();return{id:t,type:e,status:"pending",description:s,toolUseId:r,startTime:Date.now(),...!V()&&{outputFile:O_(a)},outputOffset:0,notified:!1,...n!==void 0&&{startedUnderUseCase:n}}}
+export{pG,pLa,dNn,jR,bk};

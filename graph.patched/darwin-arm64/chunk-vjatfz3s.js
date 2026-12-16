@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{$Ae,Ye,xh}from"./chunk-zcwbv349.js";import{v}from"./chunk-shk5kwby.js";function jUe(){let{accountUUID:o,deviceID:t}=$Ae();return o??t}function n4e(o,t,n){let e=(r=[])=>v([...r,t]);Ye((r)=>({...r,...o.includes("answer")&&{lowerAutoWindowAnsweredBy:e(r.lowerAutoWindowAnsweredBy)},...o.includes("dialog")&&{lowerAutoWindowAskedOf:e(r.lowerAutoWindowAskedOf)},...o.includes("first_try")&&{lowerAutoWindowTriedOn:e(r.lowerAutoWindowTriedOn)},...o.includes("line")&&{lowerAutoWindowToldTo:e(r.lowerAutoWindowToldTo)}}),n)}async function oJl(o,t,n){if(o.length===0)return;await xh((e)=>{let{lowerAutoWindowKeptProfiles:r=[]}=e,i=t?v([...r,...o]):r.filter((d)=>!o.includes(d));return i.length===r.length?e:{...e,lowerAutoWindowKeptProfiles:i}},n)}function Cxn(o){return o==="keep"?["answer","dialog"]:["answer","dialog","line"]}function rJl(o,t){Ye((n)=>({...n,lowerAutoWindowAskedOf:n.lowerAutoWindowAskedOf?.filter((e)=>e!==o),lowerAutoWindowAnsweredBy:n.lowerAutoWindowAnsweredBy?.filter((e)=>e!==o)}),t)}
+export{jUe,n4e,oJl,Cxn,rJl};

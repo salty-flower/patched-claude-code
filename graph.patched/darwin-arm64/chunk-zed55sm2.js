@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{PXd,oR,xZ,nn}from"./chunk-zcwbv349.js";import{Z}from"./chunk-mkx8sqzs.js";import{a7}from"./chunk-9qe0j8gj.js";import{Sh}from"./chunk-vqg647sz.js";import{e5o,t5o}from"./chunk-872997pb.js";import{L,re,Uw,kt,q}from"./chunk-1h3emvay.js";import{bCe,YIo}from"./chunk-razxq9n2.js";q();function s(){let[o,e]=Uw((n)=>n+1,0);return L(()=>PXd(e),[]),o}function G1s(o,e){return e5o(o)??e5o(e)??oR()}function MI(o){return nn(G1s(o.mainLoopModelForSession,o.mainLoopModel))}function z1s(o,e){let n=a7(),r=s(),t=Sh();return re(()=>t5o(o,e),[o,e,n,t,r])}function QJt(){let o=Z((n)=>n.mainLoopModel),e=Z((n)=>n.mainLoopModelForSession);return z1s(e,o)}function Y1t(o){return kt(YIo,()=>xZ(o))}function X1t(){return kt(YIo,l)}function l(){return bCe().flatMap((o)=>o.runs?[o.known.id]:[]).join(" ")}function J1t(){let o=Z((i)=>i.mainLoopModel),e=Z((i)=>i.mainLoopModelForSession),n=a7(),r=s(),t=Sh();return re(()=>G1s(e,o),[e,o,n,t,r])}function Pm(){let o=Z((i)=>i.mainLoopModel),e=Z((i)=>i.mainLoopModelForSession),n=a7(),r=s(),t=Sh();return re(()=>MI({mainLoopModel:o,mainLoopModelForSession:e}),[e,o,n,t,r])}
+export{G1s,MI,z1s,QJt,Y1t,X1t,J1t,Pm};

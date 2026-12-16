@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{t}from"./chunk-nr4akrds.js";import{$e}from"./chunk-872997pb.js";import{k3e}from"./chunk-t94xrcvb.js";import{ms}from"./chunk-zq960pzd.js";import{uy,Jln}from"./chunk-kzm3wva9.js";import{die}from"./chunk-642f80fg.js";function o6s(e,a,s){if(s.get(e)?.status!=="running")return;s.updateTranscript(e,(n)=>({...n,messages:Jln(n.messages,a)}))}function fRn(e,a,s,n,o){let i=s.get(e);if(!i||ms(i.status)){t(`Dropping message for teammate task ${e}: task status is "${i?.status}"`);return}let m=$e({content:a,origin:n,...o&&{promptSource:o}});s.update(e,(r)=>({...r,pendingUserMessages:[...r.pendingUserMessages,{text:a,origin:n,...o&&{inputSource:o},shownAs:m.uuid}]})),s.updateTranscript(e,(r)=>({...r,messages:Jln(r.messages,m)}))}function Bea(e,a){let s=a.get(e);if(!uy(s)||!s.awaitingPlanApproval)return;a.update(e,(n)=>({...n,awaitingPlanApproval:!1,pendingPlanApproval:void 0})),fRn(e,"The person moved you out of plan mode. Continue your work.",a,{kind:"task-notification"})}function Wea(e,a,s){let n=k3e(die(a,s),e);if(n?.status==="running")n.retryWake?.emit()}
+export{o6s,fRn,Bea,Wea};

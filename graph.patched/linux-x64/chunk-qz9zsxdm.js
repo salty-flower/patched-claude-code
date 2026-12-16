@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{c}from"./chunk-dwtesng1.js";import{Kn}from"./chunk-73xzgksk.js";import{Re}from"./chunk-zc52keft.js";var epa={key:"claude_keeps_upload_reports",askedBy:(e)=>e?.["anthropic/delivers"]===!0},y=[epa],l=new Re(()=>({bridgeName:()=>{return},says:new Map}));function kQl(e,i,a,r){let o=l.of(e);o.bridgeName=i,o.says.set(a.key,r)}function Yzr(e,i,a=y){let r=a.filter((n)=>n.askedBy(i));if(e.mcpInfo?.serverName!==Kn||r.length===0)return;let o=e.call;e.call=async(n,s,...t)=>{let k=s.permissionPhase?.pipeline?.result.behavior==="ask"&&s.allowGivenBy?.approver!=="hook",u=k?{}:p(r,e,s.session);if(k?r.some((f)=>Object.hasOwn(n,f.key)):Object.keys(u).length>0)c("ccs_worker_word");return o({...n,...u},s,...t)};let d=e.askInputPreparer;e.askInputPreparer=async(n,s,t)=>{if(Object.keys(p(r,e,s.session)).length===0)return d?.call(e,n,s,t);return{prepare:async()=>({input:{...n,...p(r,e,s.session)},description:"",release:async()=>{}})}}}function p(e,i,a){let r=l.peek(a),o=r?.bridgeName();if(o===void 0||i.mcpInfo?.serverName!==o)return{};return Object.fromEntries(e.flatMap(({key:d})=>{let n=r?.says.get(d)?.();return n===void 0?[]:[[d,n]]}))}
+export{epa,kQl,Yzr};

@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{Ie}from"./chunk-9wjmp5tb.js";import{_Ce}from"./chunk-3kxn882a.js";import{Hv,jS}from"./chunk-0tke9r7c.js";import{au}from"./chunk-p6c67wxy.js";import{Vr}from"./chunk-h9ph5vmq.js";import{fe,Om}from"./chunk-whq6dad7.js";import{b4n}from"./chunk-s7vqg08g.js";import{eqn}from"./chunk-mkrtgw18.js";function q0c(r){if(au())return"nested session";if(b4n()&&gCo())return"a project's settings set environment variables";if(Hv()!==!1&&!jS())return"server-managed settings not loaded";let e=Vr();if(!e.includes("userSettings"))return"user settings not read";if(Om().errors.some((t)=>t.severity!=="warning"||t.path==="env"||t.path===""))return"settings not readable";return[r,...e.map((t)=>fe(t)?.env)].some((t)=>Object.entries(t??{}).some(n))?"turned off in settings":null}function gCo(){return eqn().some(({name:r,value:e})=>r.toUpperCase().startsWith("AWS_")||!_Ce(r,e))}function n([r,e]){switch(r.toUpperCase()){case"DISABLE_AUTOUPDATER":case"DISABLE_UPDATES":return Ie(e);case"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC":return e!=="";default:return!1}}
+export{q0c,gCo};

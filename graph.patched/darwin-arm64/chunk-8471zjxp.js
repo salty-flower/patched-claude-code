@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{p}from"./chunk-xw6rnqhx.js";import{l}from"./chunk-8b9dd5cn.js";import{ar}from"./chunk-j5yspwp5.js";import{D6n,rys}from"./chunk-x77ygq6h.js";import{wt}from"./chunk-veaqfq9b.js";import{ke}from"./chunk-97j5kf7x.js";var S=["userSettings","projectSettings","localSettings","flagSettings","cliArg","session"];function i(r){if(r===ke)return ke;if(r===wt)return wt;return null}function m(r,e){let o=i(r);if(o===null)return null;if(e===void 0||e===""||/^[\s*]+$/.test(e))return"bare";return(o===ke?D6n(o,e):rys(o,e))?"dangerous_prefix":"scoped"}function y(r){let e={},o=0;for(let t of S)for(let n of r[t]??[]){let{toolName:c,ruleContent:f}=ar(n),s=i(c);if(s===null)continue;let u=m(s,f);if(u===null)continue;let a=`${t}_${s}_${u}`;e[a]=(e[a]??0)+1,o++}return e.total_shell_allow_rules=o,e}function H3l(r){l("tengu_shell_allow_rules_at_init",y(r))}function YGs(r){for(let e of r){if(e.type!=="addRules"||e.behavior!=="allow")continue;for(let o of e.rules){let t=i(o.toolName);if(t===null)continue;let n=m(o.toolName,o.ruleContent);if(n===null)continue;l("tengu_shell_allow_rule_added",{toolName:p(t),category:p(n),destination:p(e.destination)})}}}
+export{H3l,YGs};

@@ -1,0 +1,577 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{vac}from"./chunk-x9aty54y.js";import{e_,u7e,rSr,Z0t,C8t,zCs,NSn}from"./chunk-tv2xjaa4.js";import{$o}from"./chunk-ctkgc8xs.js";import{qh}from"./chunk-fhm3gmap.js";import{Vt}from"./chunk-2h8j9ypx.js";import*as o from"vm";function hq(e){if(qh())Vt("bun:jsc").noInline(e);return e}var zHi=(e,t="all")=>`(() => {
+    Object.defineProperty(Error, 'prepareStackTrace', {
+      value: (err) => { const s = err.stack; return typeof s === 'string' ? ${e} : '' },
+      writable: false, configurable: false,
+    });
+    for (const g of ['ShadowRealm', 'WebAssembly', 'FinalizationRegistry',
+                     'WeakRef', 'Atomics', 'SharedArrayBuffer',
+                     'queueMicrotask',
+                     // JSC debug/shell globals \u2014 present only if
+                     // JSC_useDollarVM=1 or similar, but $vm is a full
+                     // escape (createGlobalObject, addressOf, runScript).
+                     '$vm', 'gc', 'edenGC', 'fullGC', 'print', 'readFile',
+                     'Loader']) {
+      delete globalThis[g];
+    }
+    delete Function.prototype.arguments;
+    delete Function.prototype.caller;
+    // SES-style enable-property-override: convert common shadowed data props
+    // to accessors whose setter defineProperty's onto the receiver. Otherwise
+    // freezing makes them non-writable, and [[Set]] on an instance (e.g.
+    // "this.name='X'" in an Error subclass ctor) throws in strict / no-ops in
+    // sloppy \u2014 the TC39 "override mistake".
+    function enableOverride(proto, key) {
+      const d = Object.getOwnPropertyDescriptor(proto, key);
+      if (!d || 'get' in d) return;
+      const v = d.value;
+      Object.defineProperty(proto, key, {
+        get() { return v },
+        set(nv) {
+          'use strict';
+          if (this === proto || (typeof this !== 'object' && typeof this !== 'function')) return;
+          Object.defineProperty(this, key, { value: nv, writable: true, enumerable: true, configurable: true });
+        },
+        enumerable: d.enumerable, configurable: true,
+      });
+    }
+    {
+      const { apply, defineProperty, getOwnPropertyDescriptor } = Reflect;
+      const standInFor = builtin => {
+        const { standIn } = {
+          standIn() { 'use strict'; const result = apply(builtin, this, arguments); return result },
+        };
+        for (const k of ['length', 'name']) defineProperty(standIn, k, getOwnPropertyDescriptor(builtin, k));
+        return standIn;
+      };
+      for (const [proto, keys] of [
+        [RegExp.prototype, ['test', Symbol.match, Symbol.matchAll, Symbol.replace, Symbol.search, Symbol.split]],
+        [globalThis.Iterator?.prototype ?? {}, ['forEach', 'toArray', 'constructor', Symbol.toStringTag]],
+      ]) for (const k of keys) {
+        const d = Object.getOwnPropertyDescriptor(proto, k);
+        const part = d?.set ? 'set' : 'value';
+        if (typeof d?.[part] !== 'function') continue;
+        Object.defineProperty(proto, k, { [part]: standInFor(d[part]) });
+      }
+    }
+    const errorCtors = [Error, EvalError, RangeError, ReferenceError, SyntaxError, TypeError, URIError, AggregateError, globalThis.SuppressedError].filter(Boolean);
+    const errorProtos = errorCtors.map(C => C.prototype);
+    for (const [proto, keys] of [
+      // All Object.prototype data props \u2014 Object.assign({}, {propertyIsEnumerable:x})
+      // and friends would otherwise throw post-freeze. Accessor props (__proto__,
+      // __define/lookupGetter__) are skipped by the 'get' in d guard above.
+      [Object.prototype, Object.getOwnPropertyNames(Object.prototype)],
+      [Function.prototype, ['toString', 'constructor', 'name', 'length']],
+      [Array.prototype, ['toString', 'constructor']],
+      [Date.prototype, ['toString', 'toLocaleString', 'valueOf', 'constructor']],
+      ...errorProtos.map(p => [p, ['name', 'message', 'toString', 'constructor']]),
+    ]) for (const k of keys) enableOverride(proto, k);
+    // Error subclasses each have their own .prototype; freezing only Error
+    // leaves TypeError.prototype.then etc. writable. SuppressedError is
+    // from the explicit-resource-management proposal (bun/JSC ship it).
+    for (const C of [Promise, Object, Array, Function, globalThis.Iterator,
+                     Map, Set, WeakMap, WeakSet,
+                     String, Number, Boolean, Symbol, BigInt,
+                     Date, RegExp, ArrayBuffer, DataView,
+                     ...errorCtors,
+                     typeof URL !== 'undefined' ? URL : undefined,
+                    ].filter(Boolean)) {
+      Object.freeze(C);
+      Object.freeze(C.prototype);
+    }
+    // %TypedArray% (shared prototype of all typed arrays) + each concrete.
+    for (const C of [Object.getPrototypeOf(Int8Array),
+                     Int8Array, Uint8Array, Uint8ClampedArray,
+                     Int16Array, Uint16Array, Int32Array, Uint32Array,
+                     globalThis.Float16Array, Float32Array, Float64Array,
+                     BigInt64Array, BigUint64Array].filter(Boolean)) {
+      Object.freeze(C);
+      Object.freeze(C.prototype);
+    }
+    // %AsyncFunction%, %GeneratorFunction%, %AsyncGeneratorFunction% and
+    // their .prototype are not reachable as globals \u2014 walk from instances.
+    for (const f of [async()=>{}, function*(){}, async function*(){}]) {
+      Object.freeze(f.constructor);
+      Object.freeze(f.constructor.prototype);
+    }
+    for (const C of [globalThis.DisposableStack, globalThis.AsyncDisposableStack,
+                     globalThis.Intl].filter(Boolean)) {
+      Object.freeze(C);
+      if (C.prototype) Object.freeze(C.prototype);
+    }
+    // Namespace objects (no .prototype) \u2014 VM code could otherwise set
+    // JSON.then/Math.then/Reflect.then and any host await on the namespace
+    // object (or on a VM value that aliases it) becomes a thenable escape.
+    // Proxy has no .prototype but freeze closes Proxy.revocable tampering.
+    for (const ns of [JSON, Math, Reflect, Proxy]) Object.freeze(ns);
+    Object.defineProperty(globalThis, 'then', {
+      value: undefined, writable: false, configurable: false,
+    });
+    Object.defineProperty(globalThis, 'Error', {
+      value: Error, writable: false, enumerable: false, configurable: false,
+    });
+    // Intl.* sub-constructors each have their own .prototype \u2014 freezing the
+    // Intl namespace above does NOT freeze Intl.Collator.prototype etc.
+    // Same own-property-.then escape shape as Promise.prototype.then if any
+    // host code ever awaits an Intl.* instance.
+    if (typeof Intl !== 'undefined') {
+      for (const k of Object.getOwnPropertyNames(Intl)) {
+        const C = Intl[k];
+        if (typeof C === 'function') {
+          Object.freeze(C);
+          if (C.prototype) Object.freeze(C.prototype);
+        }
+      }
+    }
+    for (const it of [
+      [][Symbol.iterator](),
+      ''[Symbol.iterator](),
+      new Map()[Symbol.iterator](),
+      new Set()[Symbol.iterator](),
+      'a'.matchAll(/a/g),
+      // Iterator helpers (map/from) are stage-4 but guard for older runtimes.
+      ...(typeof Iterator !== 'undefined' && Iterator.from ? [
+        [].values().map(x=>x),
+        // %WrapForValidIteratorPrototype% \u2014 Iterator.from(non-Iterator) wraps
+        // via a distinct intrinsic prototype not reachable from any other path.
+        Iterator.from({next:()=>({done:true})}),
+      ] : []),
+      (function*(){})(),
+      (async function*(){})(),
+      // %SegmentsPrototype% + %SegmentIteratorPrototype% \u2014 host for..of on a
+      // VM Segments object would otherwise see a writable .then on the chain.
+      ...(typeof Intl !== 'undefined' && Intl.Segmenter ? (s => [s, s[Symbol.iterator]()])(new Intl.Segmenter().segment('a')) : []),
+    ]) {
+      for (let p = Object.getPrototypeOf(it); p; p = Object.getPrototypeOf(p)) {
+        Object.freeze(p);
+      }
+    }
+    const freezeChain = o => {
+      for (let p = o; p && !Object.isFrozen(p); p = Object.getPrototypeOf(p)) Object.freeze(p);
+    };
+    const freezeHeldBy = holder => {
+      for (const k of Object.getOwnPropertyNames(holder)) {
+        const { value } = Object.getOwnPropertyDescriptor(holder, k);
+        if (!(value instanceof Object) || value === globalThis) continue;
+        if (typeof value === 'function' && !value.prototype) continue;
+        freezeChain(value);
+        freezeChain(value.prototype);
+        if (holder === globalThis && typeof value === 'object') freezeHeldBy(value);
+      }
+    };
+    ${t==="all"?"freezeHeldBy(globalThis);":""}
+    })()`,f=zHi("s"),y=zHi("s","listed");var KHi=`((weights, framed) => {
+      'use strict';
+      const R = { __proto__: null };
+      for (const k of Object.getOwnPropertyNames(Reflect)) R[k] = Reflect[k];
+      const { apply, construct, defineProperty } = R;
+      const builtinBind = Function.prototype.bind;
+      const BuiltinProxy = Proxy;
+      const _RangeError = RangeError, _TypeError = TypeError;
+      const { get, set } = WeakMap.prototype;
+      const _Set = Set, { has, add } = Set.prototype, { trunc } = Math;
+      const weigh = (target, added) => {
+        if (weights === undefined) return 0;
+        const weight = (apply(get, weights, [target]) ?? 0) + added;
+        if (weight > 4096) throw new _RangeError('This value is bound or wrapped too much. Use a plain function, or wrap the original value.');
+        return weight;
+      };
+      const keep = (made, weight) => { if (weights !== undefined) apply(set, weights, [made, weight]); return made };
+      const isObject = v => (typeof v === 'object' && v !== null) || typeof v === 'function';
+      const forward = {
+        __proto__: null,
+        get: (t, k, r) => R.get(t, k, r),
+        set: (t, k, v, r) => R.set(t, k, v, r),
+        has: (t, k) => R.has(t, k),
+        apply: (t, self, a) => { const result = apply(t, self, a); return result },
+        construct: (t, a, made) => { const result = construct(t, a, made); return result },
+      };
+      const copies = {
+        __proto__: null,
+        construct: made => {
+          if (!isObject(made)) throw new _TypeError("Result from Proxy handler's 'construct' method should be an object");
+          return made;
+        },
+        ownKeys: keys => {
+          if (!isObject(keys)) return keys;
+          const copy = [], seen = new _Set();
+          for (let i = 0, n = trunc(keys.length); i < n; i++) {
+            const key = copy[i] = keys[i];
+            if ((typeof key !== 'string' && typeof key !== 'symbol') || apply(has, seen, [key])) break;
+            apply(add, seen, [key]);
+          }
+          return copy;
+        },
+        getOwnPropertyDescriptor: found => {
+          if (!isObject(found)) return found;
+          const copy = { __proto__: null };
+          for (const k of ['enumerable', 'configurable', 'value', 'writable', 'get', 'set']) {
+            if (k in found) copy[k] = found[k];
+          }
+          return copy;
+        },
+      };
+      const traps = { __proto__: null };
+      for (const k in R) {
+        const plain = copies[k] ?? (result => result);
+        defineProperty(traps, k, { __proto__: null, get() {
+          const { handler } = this;
+          if (handler === null) throw new _TypeError('Proxy has already been revoked. No more operations are allowed to be performed on it');
+          const trap = handler[k];
+          if (trap === undefined || trap === null) return forward[k];
+          if (typeof trap !== 'function') throw new _TypeError("'" + k + "' property of a Proxy's handler should be callable");
+          return function standInTrap(...a) { return plain(apply(trap, handler, a)) };
+        } });
+      }
+      const everyTrap = handler => isObject(handler) ? { __proto__: traps, handler } : handler;
+      for (const spreads of [Function.prototype.apply, Function.prototype.call, apply, construct]) {
+        const { [spreads.name]: frame } = {
+          [spreads.name](...a) { const result = apply(spreads, this, a); return result },
+        };
+        defineProperty(frame, 'length', { __proto__: null, value: spreads.length });
+        apply(set, framed, [spreads, frame]);
+      }
+      const standIns = {
+        bind(self, ...args) {
+          const weight = weigh(this, 4 + args.length);
+          return keep(apply(builtinBind, apply(get, framed, [this]) ?? this, arguments), weight);
+        },
+        revocable(target, handler) {
+          const weight = weigh(target, 64);
+          const standing = everyTrap(handler);
+          const made = keep(construct(BuiltinProxy, [target, standing]), weight);
+          return { proxy: made, revoke: (0, () => { standing.handler = null }) };
+        },
+      };
+      const StandIn = class Proxy extends null {
+        constructor(target, handler) {
+          const weight = weigh(target, 64);
+          return keep(construct(BuiltinProxy, [target, everyTrap(handler)]), weight);
+        }
+        static [Symbol.hasInstance](value) {
+          if (isObject(value)) throw new _TypeError('instanceof called on an object with an invalid prototype property.');
+          return false;
+        }
+      };
+      const proxy = apply(builtinBind, StandIn, []);
+      const hidden = value => ({ __proto__: null, value, writable: true, enumerable: false, configurable: true });
+      defineProperty(proxy, 'name', { __proto__: null, value: 'Proxy' });
+      defineProperty(proxy, 'revocable', hidden(standIns.revocable));
+      delete globalThis.Proxy;
+      if ('Proxy' in globalThis) throw new _TypeError('Proxy could not be replaced');
+      defineProperty(globalThis, 'Proxy', hidden(proxy));
+      defineProperty(Function.prototype, 'bind', hidden(standIns.bind));
+    })`,d=`(e => {
+      let name = 'Error', message = '', stack = ''
+      try { const v = e?.name; if (typeof v === 'string') name = v } catch {}
+      try {
+        const v = e?.message
+        if (typeof v === 'string') message = v
+        else if (typeof e === 'string') message = e
+        else if (typeof e === 'number' || typeof e === 'boolean' || typeof e === 'bigint') {
+          const s = \`\${e}\`
+          if (typeof s === 'string') message = s
+        }
+      } catch {}
+      try { const v = e?.stack; if (typeof v === 'string') stack = v } catch {}
+      return { __proto__: null, name, message, stack }
+    })`,h=`(e) => {
+  let name = 'Error', message = '', stack
+  try { const v = e?.name; if (typeof v === 'string') name = v } catch {}
+  try {
+    const v = e?.message
+    if (typeof v === 'string') message = v
+    else if (typeof e === 'string') message = e
+  } catch {}
+  try { const v = e?.stack; if (typeof v === 'string') stack = v } catch {}
+  const toStr = () => name + ': ' + message
+  _setProto(toStr, null)
+  _freeze(toStr)
+  return _freeze({
+    __proto__: null,
+    name,
+    message,
+    stack: stack === undefined ? name + ': ' + message : stack,
+    toString: toStr,
+  })
+}`,g=`(() => {
+      const _freeze = Object.freeze
+      const _setProto = Object.setPrototypeOf
+      const _getProto = Object.getPrototypeOf
+      const _ObjectProto = Object.prototype
+      const reseal = (e) => {
+  let name = 'Error', message = '', stack
+  try { const v = e?.name; if (typeof v === 'string') name = v } catch {}
+  try {
+    const v = e?.message
+    if (typeof v === 'string') message = v
+    else if (typeof e === 'string') message = e
+  } catch {}
+  try { const v = e?.stack; if (typeof v === 'string') stack = v } catch {}
+  const toStr = () => name + ': ' + message
+  _setProto(toStr, null)
+  _freeze(toStr)
+  return _freeze({
+    __proto__: null,
+    name,
+    message,
+    stack: stack === undefined ? name + ': ' + message : stack,
+    toString: toStr,
+  })
+}
+      // Prebuilt at build time (full stack headroom): the last-resort reason
+      // when laundering itself throws at the stack ceiling. Throwing it
+      // allocates nothing and calls nothing.
+      const SENTINEL = reseal({
+        name: 'Error',
+        message: 'host call failed at the VM boundary (details unavailable)',
+      })
+      // true only for an object whose prototype chain reaches this realm's
+      // Object.prototype within 64 hops (far beyond any real chain; the cap
+      // stops a Proxy whose getPrototypeOf trap returns a fresh object each
+      // hop from spinning this microtask forever). A null-terminated, foreign,
+      // throwing or over-long chain is not this realm's.
+      const ownRealm = e => {
+        let p = e
+        for (let i = 0; i < 64; i++) {
+          p = _getProto(p)
+          if (p === _ObjectProto) return true
+          if (p === null) return false
+        }
+        return false
+      }
+      const launder = e => {
+        if (e === null || (typeof e !== 'object' && typeof e !== 'function')) return e
+        try { if (ownRealm(e)) return e } catch {}
+        return reseal(e)
+      }
+      return (hostFn) => async (...a) => {
+        try {
+          return await hostFn(...a)
+        } catch (e) {
+          // No call or allocation between a failed launder and the throw.
+          let reason = SENTINEL
+          try { reason = launder(e) } catch {}
+          throw reason
+        }
+      }
+    })()`;var b=o.runInContext,k=EvalError;function yit(e,t){let r=o.createContext(e,t),n;try{n=b("this",r)}catch(s){if(!(s instanceof k))throw s;n=void 0}return vac(r,n),r}function LSn(e){let t=yit(o.constants.DONT_CONTEXTIFY,e);if(b("this",t)!==t)throw Error("This Bun is too old to run scripts. Update Claude Code or Bun.");return t}function VHi(e,t){let r=LSn(t);for(let[n,s]of Object.entries(e))Object.defineProperty(r,n,{value:s,writable:!0,enumerable:!0,configurable:!0});return r}var m,_=Symbol("compile with no import() hook"),awt=Object.freeze({importModuleDynamically:_});function c(e){let t=e?.importModuleDynamically;if(t===_)return;if(typeof t!=="function")throw TypeError("The options argument of hardenVMIntrinsics and createVMIntakeWalkers must be either { importModuleDynamically: <function> } or COMPILE_WITHOUT_IMPORT_HOOK, which src/utils/vmHardening.ts exports");return{importModuleDynamically:t}}function Mxo(e,t){if(t!=null)return{timeout:t};return{timeout:e}}function a$e(e,t,r="scripts"){m??=o.runInContext("[new WeakMap(), new WeakMap()]",yit({__proto__:null},{codeGeneration:{strings:!1,wasm:!1}}));let[n,s]=m;if(o.runInContext(KHi,e,c(t))(r==="mods"?void 0:n,s),r==="no scripts")o.runInContext("delete Function.prototype.bind",e,c(t));if(o.runInContext(r==="mods"?y:f,e,c(t)),r!=="mods"&&qh()&&o.runInContext("(f => 'arguments' in f || 'caller' in f)(function () {})",e,c(t))!==!1)throw Error("Can't run scripts on this JavaScript engine. Update Claude Code.")}function X6n(e){o.runInContext("'use strict'; delete Error.captureStackTrace",e)}function tSr(e){return hq(o.runInContext("(async v => ({__proto__: null, v: await v}))",e))}function WCs(e){return hq(o.runInContext("'use strict'; (fn, ...args) => { const result = fn(...args); return result }",e))}function T8t(e){return hq(o.runInContext(d,e))}function Dxo(e,{arrayLengthCap:t,protoKey:r}={arrayLengthCap:e_,protoKey:"left-out"}){let n=o.runInContext(`(() => {
+      'use strict';
+      ${l({arrayLengthCap:t,isLeaving:!1,isListSeenFirst:!1,protoKey:r})}
+      return copy
+    })()`,e);return hq(n)}function qHi(e){return o.runInContext(`(() => {
+      const _freeze = Object.freeze
+      const _setProto = Object.setPrototypeOf
+      const reseal = ${h}
+      return (hostFn) => (...args) => {
+        try {
+          return hostFn(...args)
+        } catch (e) {
+          throw reseal(e)
+        }
+      }
+    })()`,e)}function GCs(e){return o.runInContext(g,e)}function wac(e,t){return o.runInContext(`((onRejection) => {
+      const _apply = Reflect.apply
+      const _then = Promise.prototype.then
+      const rejected = (e) => { try { onRejection(e) } catch {} }
+      return (fn) => (...a) => {
+        const p = _apply(fn, undefined, a)
+        try { _apply(_then, p, [undefined, rejected]) } catch {}
+        return p
+      }
+    })`,e)(Sit(t))}function nSr(e,t="Error",r){let n=()=>`${t}: ${e}`;Object.setPrototypeOf(n,null),Object.freeze(n);let s=Object.freeze({__proto__:null,name:t,message:e,stack:r??`${t}: ${e}`,toString:n});return s}var u;function O(){if(!u){let e=yit({__proto__:null},{codeGeneration:{strings:!1,wasm:!1}});X6n(e),a$e(e,awt);let t=o.runInContext(`(e => {
+        // Independent try blocks \u2014 a throwing .name getter must not discard
+        // an already-validated .message (and vice versa).
+        let msg, name = 'Error', stack
+        try {
+          const m = e?.message
+          msg = typeof m === 'string' ? m : typeof e === 'string' ? e : '<non-string error>'
+        } catch { msg = '<unprintable thrown value>' }
+        try {
+          const n = e?.name
+          if (typeof n === 'string') name = n
+        } catch {}
+        try {
+          const s = e?.stack
+          if (typeof s === 'string') stack = s
+        } catch {}
+        return { __proto__: null, msg, name, stack }
+      })`,e);u=hq(t)}return u}function Q0t(e){try{let t=O()(e);return{msg:typeof t.msg==="string"?t.msg:"<unprintable thrown value>",name:typeof t.name==="string"?t.name:"Error",stack:typeof t.stack==="string"?t.stack:void 0}}catch{return{msg:"<unprintable thrown value>",name:"Error"}}}function A8t(e){if(e==null||typeof e!=="object"&&typeof e!=="function")return String(e);return`[${typeof e}]`}function Sit(e){let t=(...r)=>{try{return e(...r)}catch(n){let{msg:s,name:a,stack:i}=Q0t(n);throw nSr(s,a,i)}};return Object.setPrototypeOf(t,null),t}function YHi(e){let t=async(...r)=>{try{return await e(...r)}catch(n){let{msg:s,name:a,stack:i}=Q0t(n);throw nSr(s,a,i)}};return Object.setPrototypeOf(t,null),t}function S(e){let t;try{t=e.length}catch(r){throw p().lost(r),Error("unable to read array length across the workflow VM boundary")}if(typeof t!=="number"||!Number.isSafeInteger(t))throw Error("array length is not a safe integer across the workflow VM boundary");if(t>e_)throw Error(`array length ${t} exceeds the maximum of ${e_} supported across the workflow VM boundary`);return t}function HSn(e){return p().copy(e)}var p=$o(()=>o.runInThisContext(`(() => {
+        'use strict';
+        ${l({arrayLengthCap:e_,isLeaving:!0,isListSeenFirst:!0,protoKey:"left-out"})}
+        return { __proto__: null, copy, lost }
+      })()`,{filename:"primitivizeDeep"}));function XHi(e){if(e===null||typeof e!=="object")return[];let t=S(e),r=[];for(let n=0;n<t;n++)try{r[n]=e[n]}catch(s){p().lost(s),r[n]=void 0}return r}function JHi(e){let t=o.runInContext(`((S, JS) => ({
+      vmToStr: v => { try { return S(v) } catch { return '<unprintable>' } },
+      vmStringify: v => JS(v),
+      vmOwnString: (o, k) => {
+        try { const v = o == null ? undefined : o[k]; return typeof v === 'string' ? v : undefined }
+        catch { return undefined }
+      },
+    }))(String, JSON.stringify)`,e);return Object.values(t).forEach(hq),t}function QHi(e,t){let r=o.runInContext(x(),e,c(t));return Object.values(r).forEach(hq),r}function oSr(e){if(typeof e==="string")return e;if(e===null||typeof e!=="object"&&typeof e!=="function")return String(e);return typeof e==="function"?"[function]":"[object]"}var E=`
+      const _capSet = new _WeakSet()
+      function capErr(msg) {
+        const e = new _Error(msg)
+        _capSet.add(e)
+        return e
+      }
+      function isCap(e) {
+        try { return _capSet.has(e) } catch { return false }
+      }`,C=`
+      function isStackEnd(e) {
+        if (_isError === null || !_isError(e)) return false
+        const said = _ownDescriptor(e, 'message')
+        return said !== undefined && (said.value === '${NSn[0]}' || said.value === '${NSn[1]}')
+      }
+      function lost(e) {
+        if (isCap(e)) throw e
+        if (isStackEnd(e)) throw capErr('${zCs}')
+      }`;function l({arrayLengthCap:e,isLeaving:t,isListSeenFirst:r,longItemsCap:n,protoKey:s}){let a=e===void 0?"":`if (len > ${e}) {
+          throw capErr('array length ' + len + ' exceeds the maximum of ${e} supported across the workflow VM boundary')
+        }`,[i,w,v]=n===void 0?["","",""]:[`let room = ${n}
+           const take = (n) => { if ((room -= n) < 0) throw capErr('${c7e.longItems}') }`,`if (len > ${e_}) { take(len); found.hasLongList = true }`,"if (_isView(v) && _apply(_typedName, v, []) !== undefined) take(_apply(_typedLength, v, []))"],I="const out = []; seen.set(v, out)";return`
+      const _WeakMap = WeakMap, _WeakSet = WeakSet, _isArray = Array.isArray,
+            _keys = Object.keys, _defineProperty = Object.defineProperty,
+            _Error = Error, _isSafeInteger = Number.isSafeInteger,
+            _isError = typeof Error.isError === 'function' ? Error.isError : null,
+            _ownDescriptor = Object.getOwnPropertyDescriptor
+      ${E}
+      ${C}
+      function checkedLength(v) {
+        let len
+        try { len = v.length } catch (e) {
+          lost(e)
+          throw new _Error('unable to read array length across the workflow VM boundary')
+        }
+        if (typeof len !== 'number' || !_isSafeInteger(len)) {
+          throw capErr('array length is not a safe integer across the workflow VM boundary')
+        }
+        ${a}
+        return len
+      }
+      const copy = (rootVal, found) => {
+        if (typeof rootVal === 'function') return undefined
+        if (rootVal === null || typeof rootVal !== 'object') return rootVal
+        const seen = new _WeakMap()
+        let childKeys = null, childLength = 0
+        ${i}
+        function make(v, depth) {
+          if (depth > ${t?rSr:u7e}) {
+            throw capErr('${t?C8t:Z0t}')
+          }
+          if (_isArray(v)) {
+            ${r?"const out = []; seen.set(v, out)":""}
+            const len = checkedLength(v)
+            ${w}
+            ${r?"":"const out = []; seen.set(v, out)"}
+            childKeys = null; childLength = len
+            return out
+          }
+          const out = {}; seen.set(v, out)
+          childLength = 0
+          ${v}
+          let ks; try { ks = _keys(v) } catch (e) { lost(e); return out }
+          childKeys = ks; childLength = ks.length
+          return out
+        }
+        const root = make(rootVal, 1)
+        let src = rootVal, out = root, keys = childKeys, len = childLength, i = 0, depth = 1
+        let own = null, below = null
+        for (;;) {
+          if (i >= len) {
+            if (below === null) return root
+            own = below; below = own.below
+            src = own.src; out = own.out; keys = own.keys; len = own.len; i = own.i; depth = own.depth
+            continue
+          }
+          const at = i++
+          let down = null, made
+          if (keys === null) {
+            try {
+              const vi = src[at]
+              if (vi === null || typeof vi !== 'object') { out[at] = typeof vi === 'function' ? undefined : vi; continue }
+              const hit = seen.get(vi)
+              if (hit !== undefined) { out[at] = hit; continue }
+              made = out[at] = make(vi, depth + 1)
+              down = vi
+            } catch (e) { lost(e); out[at] = undefined; continue }
+          } else {
+            const k = keys[at]
+            ${s==="carried"?"":"if (k === '__proto__') continue"}
+            try {
+              const vk = src[k]
+              if (typeof vk === 'function') continue
+              made = vk
+              if (vk !== null && typeof vk === 'object') {
+                const hit = seen.get(vk)
+                if (hit !== undefined) made = hit
+                else { made = make(vk, depth + 1); down = vk }
+              }
+              _defineProperty(out, k, { value: made, writable: true, enumerable: true, configurable: true })
+            } catch (e) { lost(e); continue }
+          }
+          if (down === null || childLength === 0) continue
+          if (own === null) own = { src, out, keys, len, i, depth, below }
+          else own.i = i
+          below = own; own = null
+          src = down; out = made; keys = childKeys; len = childLength; i = 0; depth = depth + 1
+        }
+      }`}function x(){return`(() => {
+      'use strict';
+      ${l({arrayLengthCap:e_,isLeaving:!0,isListSeenFirst:!0,protoKey:"left-out"})}
+      return { __proto__: null,
+        sanitize: copy,
+        snapshot: (v) => {
+          if (v === null || typeof v !== 'object') return []
+          const len = checkedLength(v)
+          const out = []
+          for (let i = 0; i < len; i++) {
+            try { out[i] = v[i] } catch (e) { lost(e); out[i] = undefined }
+          }
+          return out
+        },
+        getProp: (o, k) => {
+          try { return o === null || o === undefined ? undefined : o[k] } catch (e) { lost(e); return undefined }
+        },
+      }
+    })()`}var ZHi="!",c7e={longItems:"too many items in long lists",textChars:"too much text",textLevels:"text nests too deep",textObjects:"text has too many lists and objects"};function bac(e){return`(() => {
+      'use strict';
+      const _stringify = JSON.stringify, _apply = Reflect.apply, _isView = ArrayBuffer.isView,
+            _typed = Object.getPrototypeOf(Int8Array.prototype),
+            _typedName = Object.getOwnPropertyDescriptor(_typed, Symbol.toStringTag).get,
+            _typedLength = Object.getOwnPropertyDescriptor(_typed, 'length').get
+      ${l({arrayLengthCap:void 0,isLeaving:!0,isListSeenFirst:!0,longItemsCap:e.longItems,protoKey:"left-out"})}
+      // A value that comes many times is written each time, so the limits are read as the text is written.
+      // The copy is data under frozen prototypes, so this runs no code of a user's.
+      function textOf(made) {
+        const levels = new _WeakMap()
+        let left = ${e.textChars}, objectsLeft = ${e.textObjects}, itemsLeft = ${e.longItems}
+        const text = _stringify(made, function (key, value) {
+          left -= 1 + (_isArray(this) ? 0 : key.length) + (typeof value === 'string' ? value.length : 1)
+          if (left < 0) throw capErr('${c7e.textChars}')
+          if (value !== null && typeof value === 'object') {
+            if (--objectsLeft < 0) throw capErr('${c7e.textObjects}')
+            if (_isArray(value) && value.length > ${e_} && (itemsLeft -= value.length) < 0) throw capErr('${c7e.longItems}')
+            const level = (levels.get(this) ?? 0) + 1
+            if (level > ${e.textLevels}) throw capErr('${c7e.textLevels}')
+            levels.set(value, level)
+          }
+          return value
+        })
+        if (text.length > ${e.textChars}) throw capErr('${c7e.textChars}')
+        return text
+      }
+      return (v) => {
+        try {
+          const found = { __proto__: null, hasLongList: false }
+          const made = copy(v, found)
+          return typeof made === 'string' || found.hasLongList ? textOf(made) : made
+        } catch (e) {
+          // Only the walk's and the engine's own errors get here.
+          return '${ZHi}' + _ownDescriptor(e, 'message').value
+        }
+      }
+    })()`}
+export{hq,zHi,KHi,yit,LSn,VHi,awt,Mxo,a$e,X6n,tSr,WCs,T8t,Dxo,qHi,GCs,wac,nSr,Q0t,A8t,Sit,YHi,HSn,XHi,JHi,QHi,oSr,ZHi,c7e,bac};

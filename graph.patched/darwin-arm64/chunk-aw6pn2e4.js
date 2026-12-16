@@ -1,0 +1,7 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{QQ}from"./chunk-72bw02zg.js";import{me}from"./chunk-dwrnzgxv.js";var yB="WaitForMcpServers";function Q$a(){return["Wait for MCP servers that are still connecting and whose tools are not","yet in your tool list. Pass `servers` to wait for specific ones, or omit","it to wait for all pending servers (once none is pending, a call without","`servers` reports any server that failed to connect or is not configured).","",...me()&&QQ()?["If the user's request needs tools from a still-connecting server, call this","tool to wait for it. Once it connects, its tools become callable inside","the REPL environment (this surface routes MCP tools through the REPL","rather than advertising them as top-level tools). Returns ready=true when","servers are ready, ready=false if they failed to connect, need","authentication, or are disabled."]:["If the user's request needs tools from a still-connecting server, call this","tool to wait for it. Once it connects, its tools will be added to your tool","list and you can use them directly. Returns ready=true when servers are","ready, ready=false if they failed to connect, need authentication, or are","disabled."],"","You do not need to ask the user for confirmation to use this tool."].join(`
+`)}
+export{yB,Q$a};

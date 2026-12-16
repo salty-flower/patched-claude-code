@@ -1,0 +1,5 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{Il}from"./chunk-d6jc6gxq.js";import{aD}from"./chunk-2dje7dvs.js";import{qzt}from"./chunk-bdv2j0gp.js";import{loo}from"./chunk-3ts67bcr.js";import{QMe,_9,oda,rda,noo}from"./chunk-nz8qb7n3.js";function nUt(){return loo()||qzt("auto_mode_off")||noo()||qzt("unattended_serving_off")}function XJn(n){try{if(loo())return aD()==="settings"?"settings":"breaker";if(qzt("auto_mode_off"))return"settings";let e=qzt("unattended_serving_off");if(!noo(n)&&!e)return"none";if(_9()||e)return"consent_forced_off";let t=QMe();if(t==="declined")return"consent_declined";if(t==="accepted"||oda())return"consent_unknown";return rda()?"sandbox_off":"consent_unset"}catch{return"consent_unknown"}}function Y5i(n){let e=XJn();if(e==="none")return;return{key:`served-auto-off-${e==="consent_unset"||e==="consent_declined"?"consent":e}`,text:Il.auto_off_notice(n,Il[`auto_off.reason.${e}`])}}export{nUt,XJn,Y5i};

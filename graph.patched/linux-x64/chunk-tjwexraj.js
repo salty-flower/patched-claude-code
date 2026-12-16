@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{IS}from"./chunk-j77sv5rj.js";import{mNe,Xxe}from"./chunk-0na8v2xy.js";import{uO,hRs}from"./chunk-0gdyj03p.js";import{Fg}from"./chunk-fhm3gmap.js";import{readdir as a,stat as c}from"fs/promises";import{join as s,sep as p}from"path";function VHe(){if(!Fg())return!1;let r=mNe()+p;return process.execPath.startsWith(r)}function Xc(r={}){return ZQ(Axe(r))}function Axe(r={}){if(!r.pinToCurrentBinary&&VHe()){let t=Cxe();return{cmd:t,prefixArgs:[],target:t}}if(Fg())return{cmd:process.execPath,prefixArgs:[],target:process.execPath};let e=process.argv[1];if(!e)return{cmd:process.execPath,prefixArgs:[],target:process.execPath};return{cmd:process.execPath,prefixArgs:[e],target:e}}function Cxe(){return s(Xxe(),"claude")}function ZQ(r){let e=IS();if(e.length===0||r.cmd===e[0])return r;return{cmd:e[0],prefixArgs:[...e.slice(1),r.cmd,...r.prefixArgs],target:r.target}}async function _bo(){let r=mNe(),e;try{e=await a(r)}catch{return null}let t=e.filter((n)=>!/\.tmp\.\d+\.\d+(\.\d+)?$/.test(n)&&uO(n)).sort(hRs);for(let n of t){let o=s(r,n);try{let i=await c(o);if(i.isFile()&&i.size>0)return o}catch{}}return null}
+export{VHe,Xc,Axe,Cxe,ZQ,_bo};

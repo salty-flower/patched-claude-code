@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{t}from"./chunk-6h7haswc.js";import{r}from"./chunk-yqe5b9pc.js";import{c,a}from"./chunk-dwtesng1.js";import{nI}from"./chunk-v1kyay09.js";import{iI,_St,bfe}from"./chunk-73xzgksk.js";import{qxe}from"./chunk-rnhy3ths.js";function nar(e){return nI(e.config)&&qxe(e,{path:_St,serverId:iI})}function n(e){return typeof e==="object"&&e!==null&&"scope"in e}function Jzd(e,o){return o!==void 0&&nI(e)&&n(e)?{config:e,name:o}:void 0}function Qzd(e){if(nar(e)){c("artifact_mcp_hosted_hooks");return}let o=r.CLAUDE_CODE_ENVIRONMENT_KIND;if(nI(e.config)&&(!o||o==="anthropic_cloud")){let i=bfe(e.config)===iI;t(`[MCP] "${e.name}" has the address of Claude Code Remote's Artifacts entry, but ${i?"an Anthropic-hosted container's host did not deliver it":"its X-MCP-Server-ID header does not name that server"}: hooks on the built-in Artifact tools will not fire for its tools. Hooks that match its own mcp__ names still fire.`,{level:"warn"}),a("artifact_mcp_hosted_hooks",i?"not_from_host":"server_id_not_artifacts")}}
+export{nar,Jzd,Qzd};

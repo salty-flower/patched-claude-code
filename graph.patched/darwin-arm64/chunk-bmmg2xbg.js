@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{Lu}from"./chunk-p6c67wxy.js";import{c,a}from"./chunk-g34f0fj3.js";import{zt}from"./chunk-zcwbv349.js";import{eQr,nQr,uli}from"./chunk-m6wjmy94.js";import{aUn}from"./chunk-hqwzvg6g.js";import{Nr}from"./chunk-svk5bqjy.js";import{b}from"./chunk-qyjf3j8y.js";function u7s(e,t){if(t)return"program";return eQr(e)?"modelOfAppTool":"model"}function m(){return zt("tengu_expressive_quail",!1)===!0}function p(e){if(e==="modelOfAppTool"&&m())return!0;return Lu()}function gWt(){return p("program")}function d(e){return typeof e==="object"&&e!==null&&"type"in e&&e.type==="text"}async function r_a(e,t,f){let o=typeof t==="function"?t():t;if(!p(o))return;if(o==="modelOfAppTool"&&!p("model")&&(uli(e.structuredContent,nQr)!==void 0||b(e._meta)&&Nr(e._meta,aUn)!==void 0))return;let n=await f([...e.content.filter((r)=>!d(r)),...e.content.filter(d)]),i=o==="modelOfAppTool",u=n.content.filter((r)=>r.type!=="text"||r.text.trim()!=="");if(u.length===0){if(n.content.length>0)a("mcp_content_over_structured","blank_text",{isAppTool:i});return}return c("mcp_content_over_structured",{isAppTool:i}),o!=="program"&&m()?{...n,content:u}:n}
+export{u7s,gWt,r_a};

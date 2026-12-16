@@ -1,0 +1,5 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{to}from"./chunk-a47n0g33.js";import{a0,Wn}from"./chunk-jrabtc4a.js";import{r}from"./chunk-yqe5b9pc.js";import{pt}from"./chunk-j9mjsar2.js";import{Ee}from"./chunk-n4mqz0z6.js";import{Pi,RC,Ng}from"./chunk-rj7j1d01.js";import{tu,Zue,ll}from"./chunk-v1kyay09.js";import{On}from"./chunk-ydtc05rq.js";import{Leo}from"./chunk-9gnmzrag.js";import{wln}from"./chunk-p53ndaqq.js";function d(){let{source:o}=ll();return o==="CLAUDE_CODE_OAUTH_TOKEN"||o==="CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"}var p=()=>ll().source==="CCR_OAUTH_TOKEN_FILE"&&a0()&&tu();var u=()=>RC()&&!Ng()&&tu()&&(d()||p());var OFr=()=>Zue()&&!Wn()&&(Pi()&&ll().source==="CLAUDE_CODE_OAUTH_TOKEN"||u());var vta=(o)=>o.find((m)=>m!==!1)||void 0;var l=()=>wln()||OFr();var Mql=()=>r.CLAUDE_CODE_REMOTE?"cloud-session":"signed-out";var IFr=()=>vta([Ee()!=="firstParty"&&"third-party",to()&&"bare",pt()&&"traffic-off",!On(Leo)&&"policy",!l()&&Mql()]);export{vta,OFr,Mql,IFr};

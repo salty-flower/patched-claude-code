@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{VT,K,Et}from"./chunk-jrabtc4a.js";import{r}from"./chunk-yqe5b9pc.js";import{lw}from"./chunk-rj7j1d01.js";import{c_r}from"./chunk-n4mqz0z6.js";import{Vrc}from"./chunk-qzxj00db.js";import{eln}from"./chunk-7m4h2daz.js";import{tMt}from"./chunk-a0mk13cb.js";import{mpl}from"./chunk-0e0855hr.js";function C5e(e){let o={CLAUDECODE:"1",CLAUDE_CODE_SESSION_ID:e.sessionId,CLAUDE_CODE_CHILD_SESSION:"1",CLAUDE_CODE_SESSION_ATTENDED:lw()?"1":"0",CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS:Vrc()?"1":"0",CLAUDE_PID:String(process.pid),...!e.isDisplayOnly&&tMt(e.sessionId)};if(Et().lastingConnectorDownloads()!==void 0)o.CLAUDE_CODE_STARTER_MAY_HOLD_CONNECTOR_FILE="1";if(VT()||K())o.CLAUDE_CODE_STARTER_SAVES_NOTHING="1";if(e.source==="agent")o.AI_AGENT=mpl("agent");if(e.effortLevel!==void 0)o.CLAUDE_EFFORT=e.effortLevel;if(c_r()){let s=eln();if(s!==void 0)o.TRACEPARENT=s}return o}function n0e(e){return{sessionId:e.session_id,effortLevel:e.effort?.level,source:"harness"}}function wW(){return Boolean(r.CLAUDE_CODE_CHILD_SESSION||r.CLAUDECODE)}
+export{C5e,n0e,wW};

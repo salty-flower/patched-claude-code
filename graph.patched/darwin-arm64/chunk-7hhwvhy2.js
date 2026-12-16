@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{dt,Va,jn}from"./chunk-fq96j556.js";import{Ns}from"./chunk-n9rrw51h.js";import{Ot,gn,Ro,sI,Gt}from"./chunk-zcwbv349.js";import{FH,Nx}from"./chunk-872997pb.js";import{_Ur}from"./chunk-nhetf328.js";import{randomUUID as r}from"crypto";var n="You can continue now. Continue the task you were working on when the usage limit was reached; do not repeat work that is already complete.";function H5l(e){return e===n}function ATe(){return Ot()&&gn()?.billingType!=="usage_based"&&Ns()&&Va()&&!jn()&&!Gt()}function xen(e){return FH(e)&&e.rateLimitType==="five_hour"&&ATe()}var o=["five_hour","seven_day","seven_day_overage_included","seven_day_opus","seven_day_sonnet"];function ijo(e){return FH(e)&&e.rateLimitType!==void 0&&o.includes(e.rateLimitType)&&ATe()}function x5l(e,i=Date.now()){let t=e.rateLimitType;return e.status==="rejected"&&t!==void 0&&t!=="five_hour"&&o.includes(t)&&(e.resetsAt===void 0||e.resetsAt*1000>i)?t:void 0}function lct(){return _Ur(Ro(),sI())}function dct(){Nx({agentId:dt(),mode:"prompt",priority:"later",value:n,uuid:r(),origin:{kind:"auto-continuation"},isMeta:!0,skipSlashCommands:!0})}
+export{H5l,ATe,xen,ijo,x5l,lct,dct};

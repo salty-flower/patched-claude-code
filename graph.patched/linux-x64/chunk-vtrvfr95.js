@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{Bq}from"./chunk-e54b0xqx.js";import{Nt}from"./chunk-mwmz1mec.js";import{ET}from"./chunk-dcvr4a6c.js";import{bge}from"./chunk-s71xzb8s.js";import{pje}from"./chunk-75x5jcxz.js";import{ent}from"./chunk-dnk6xd05.js";import{he}from"./chunk-2tnpszee.js";var pUo=48;function xRc(t){if(!ent())return null;let n=t.get(bge);return{subscribe:(e)=>n.onRunningScriptsChange(e),getSnapshot:()=>n.runningScripts(ET)}}function PRc(t){if(!ent())return null;let n=t.get(bge);return{subscribe:(e)=>n.onScriptTicksChange(Bq(e)),getSnapshot:()=>n.scriptTicks(ET)}}function eJi(t,n){if(!he())return null;let e=[...t.values()].sort((r,u)=>i(r)-i(u)||r.evalId-u.evalId),c=e[0]===void 0?0:i(e[0]),o=e.map((r)=>({phase:i(r),text:pje(r.description,n)})).filter(({text:r})=>r!==""),s=o[0];if(s===void 0||s.phase!==c)return null;let p=Nt(s.text,pUo);return o.length===1?p:`${p} +${o.length-1} more`}function tJi(t){if(!he())return!1;return[...t.values()].some((n)=>i(n)===0)}function i(t){return t.late?2:t.startedAt===void 0?1:0}
+export{pUo,xRc,PRc,eJi,tJi};

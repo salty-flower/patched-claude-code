@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{sc,Rx,om,Zq}from"./chunk-gjwxd6ta.js";import{t}from"./chunk-nr4akrds.js";import{r}from"./chunk-3sgya0kt.js";import{delimiter as l,isAbsolute as u,resolve as s}from"path";var $Dn="CLAUDE_CODE_PLUGIN_DIRS",Yxa="Unset CLAUDE_CODE_PLUGIN_DIRS (in the environment, or in the settings `env` block that sets it) to run without those folders.";function V8o(n){return Object.entries(n??{}).filter(([i])=>i.toUpperCase()===$Dn).map(([,i])=>i).join(l)}function Mve(n=r.CLAUDE_CODE_PLUGIN_DIRS??""){let i=n.split(l).map((e)=>om(e.trim())).filter((e)=>e!==""),o=i.filter((e)=>!a(e));if(o.length>0)t(`${$Dn}: skipped ${o.join(", ")}: a plugin folder here is an absolute local path or starts with ~`,{level:"warn"});return i.filter(a).map((e)=>s(e))}function Xxa(){let n=Mve();if(r.CLAUDE_CODE_PLUGIN_DIRS!==void 0)r.set("CLAUDE_CODE_PLUGIN_DIRS",n.join(l));return n}function qz(...n){let i=new Map;for(let o of n.flat()){let e=s(o);if(!i.has(e))i.set(e,o)}return[...i.values()]}function tWe(n,i){let o=new Set(i.map((e)=>s(e)));return n.filter((e)=>!o.has(s(e)))}function a(n){return u(n)&&!Zq(n)&&!sc(n)&&!Rx(n)}
+export{$Dn,Yxa,V8o,Mve,Xxa,qz,tWe};

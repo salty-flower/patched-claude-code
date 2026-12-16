@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{w,he}from"./chunk-xw6rnqhx.js";import{r}from"./chunk-3sgya0kt.js";import{Rn}from"./chunk-n9rrw51h.js";import{S,Ym,n8}from"./chunk-zcwbv349.js";import{l}from"./chunk-8b9dd5cn.js";import{c}from"./chunk-g34f0fj3.js";import{pA}from"./chunk-xbq2f3fs.js";import{On}from"./chunk-3nvd5yhw.js";import{B5}from"./chunk-14qggy3j.js";import{ve}from"./chunk-b86fe5yd.js";var JUo="tengu_curious_shore",v3l="permission_request_unwanted",e="HeldPeerMessage";function Oea(){return Rn()&&!Ym()&&!n8()&&!r.CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY&&On("allow_product_feedback")}function RFr(){return S("tengu_proud_wren",!1)&&Oea()}function HFr(o){l("tengu_permission_request_unwanted",o),c("permission_prompt_report_unwanted")}function R3l({toolUseID:o,toolName:n,permissionMode:i}){let t=w("sdk_host");if(n===e)return{toolName:w(e),permissionMode:he(pA.find((m)=>m===i)),promptSurface:t};if(n===B5)return{toolName:w(B5),promptSurface:t};return typeof o==="string"?{toolUseID:ve(o),promptSurface:t}:void 0}
+export{JUo,v3l,Oea,RFr,HFr,R3l};

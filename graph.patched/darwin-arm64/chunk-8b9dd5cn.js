@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{To}from"./chunk-fq96j556.js";import{j}from"./chunk-q3r3pmdc.js";function zIo(e){let t;for(let n in e)if(n.startsWith("_PROTO_")){if(t===void 0)t={...e};delete t[n]}return t??e}var u=1000;function c(){return{eventQueue:[],sink:null,droppedEventCount:0}}function i(e,t){if(e.eventQueue.length>=u)e.eventQueue.shift(),e.droppedEventCount++;e.eventQueue.push(t)}class s{state=c()}var v=new j(()=>new s);function r(){return To(v)}function kAl(e){let t=r().state;if(t.sink!==null)return!1;if(t.sink=e,t.eventQueue.length>0){let n=t.eventQueue;t.eventQueue=[],queueMicrotask(()=>{for(let o of n)if(o.async)e.logEventAsync(o.eventName,o.metadata);else e.logEvent(o.eventName,o.metadata)})}return!0}function AAl(){try{return r().state.sink?.keepsWholeEvents?.()??!0}catch{return!0}}function l(e,t){let n=r().state;if(n.sink===null){i(n,{eventName:e,metadata:t,async:!1});return}n.sink.logEvent(e,t)}async function Hl(e,t){let n=r().state;if(n.sink===null){i(n,{eventName:e,metadata:t,async:!0});return}await n.sink.logEventAsync(e,t)}var a;function EAl(e,t){let n=a;a=e;try{t()}finally{a=n}}function CAl(){return a}
+export{zIo,kAl,AAl,l,Hl,EAl,CAl};

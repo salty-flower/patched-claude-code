@@ -1,0 +1,6 @@
+// @bun @bytecode
+// (c) Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+// Version: 2.1.337
+import{N}from"./chunk-fq96j556.js";import{t}from"./chunk-nr4akrds.js";import{i}from"./chunk-9yd6jbks.js";import{Ad}from"./chunk-4bng30xk.js";import{j}from"./chunk-q3r3pmdc.js";var Tls="in-process";class fUd{captured=null;cliOverride=null;setCliOverride(e){this.cliOverride=e}capture(e){this.captured=e}replaceWith(e){this.captured=e,this.cliOverride=null}}var lEc=new j(()=>new fUd);function o(){return lEc.of(N().host)}function VDc(e){o().setCliOverride(e)}function cza(){return o().cliOverride}function uza(e){o().replaceWith(e),t(`[TeammateModeSnapshot] CLI override cleared, new mode: ${e}`)}function fza(){return o().captured!==null}function I_i(){let e=o();if(e.cliOverride)e.capture(e.cliOverride),t(`[TeammateModeSnapshot] Captured from CLI override: ${e.captured}`);else e.capture(Ad("teammateMode",Tls).value),t(`[TeammateModeSnapshot] Captured from config: ${e.captured}`)}function hyo(){let e=o();if(e.captured===null)i(Error("getTeammateModeFromSnapshot called before capture - this indicates an initialization bug")),I_i();return e.captured??Tls}
+export{Tls,fUd,lEc,VDc,cza,uza,fza,I_i,hyo};

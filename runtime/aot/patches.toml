@@ -1,0 +1,20 @@
+[[patches]]
+name = "anti-trace"
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"
+locator_pattern = "compileExecArgv"
+replacement = "anti-trace.js"
+expected_matches = 1
+
+[[patches]]
+name = "system-prompt-section-overrides"
+rationale_ref = "reference/v2.1.88/sources/src/constants/prompts.ts#L444-L576"
+locator_pattern = "prompt.compose"
+replacement = "mods/hooks/system-prompt-section-overrides.js"
+expected_matches = 1
+
+[[patches]]
+name = "file-read-path-context"
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L118-L127"
+locator_pattern = "ui.render"
+replacement = "mods/hooks/file-read-path-context.js"
+expected_matches = 1

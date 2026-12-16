@@ -84,6 +84,11 @@ When writing or editing docs, apply the `doc-style` skill if available.
 
 See [`docs/guides/Adding-Patches.md`](docs/guides/Adding-Patches.md).
 
+### Build experimental AOT packages
+
+Use [the Linux guide](docs/guides/AOT-Linux.md) and [AOT contract](docs/rules/AOT-Patches.md) for the pinned 2.1.347 experiment.
+Keep AOT artifacts outside the JS release path.
+
 ### Bump the target Claude Code version (the version we patch)
 
 See [`docs/guides/Bumping-Target.md`](docs/guides/Bumping-Target.md).

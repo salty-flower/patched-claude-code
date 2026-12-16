@@ -469,3 +469,83 @@ for (const worker of workers) {
     for (const binary of [stock, patched]) await workerRun(binary, worker)
   }, 30000)
 }
+
+test("async analytics on local logout and MCP list with and without a sink", async () => {
+  const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+  try {
+    for (const action of ["logout", "list", "pending"] as const) {
+      for (const binary of [stock, patched]) {
+        const home = mkdtempSync(resolve(suite, "transition-"))
+        const credentials = resolve(home, ".claude/.credentials.json")
+        await Bun.write(
+          resolve(home, ".claude.json"),
+          JSON.stringify({
+            oauthAccount: { accountUuid: "fake", emailAddress: "test@example.invalid" },
+          }),
+        )
+        await Bun.write(
+          credentials,
+          JSON.stringify({
+            claudeAiOauth: {
+              accessToken: "dummy",
+              refreshToken: "dummy",
+              expiresAt: Date.now() + 3600000,
+              scopes: ["user:inference"],
+            },
+          }),
+        )
+        const logout = action === "logout"
+        const args = logout ? ["auth", "logout"] : ["mcp", "list"]
+        const child = Bun.spawn(
+          [...debuggerArgs("native.log", action === "pending" ? "pending" : undefined), binary, ...args],
+          {
+            cwd: home,
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: 15000,
+            env: {
+              PATH: process.env.PATH,
+              HOME: home,
+              SHELL: "/bin/bash",
+              ANTHROPIC_BASE_URL: proxy.url.origin,
+              HTTP_PROXY: proxy.url.origin,
+              HTTPS_PROXY: proxy.url.origin,
+              NO_PROXY: "127.0.0.1",
+              DISABLE_AUTOUPDATER: "1",
+              CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+            },
+          },
+        )
+        const [exit, out, err] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ])
+        expect(exit, err).toBe(0)
+        expect(out).toContain(
+          logout
+            ? "Logged out on this computer, but Anthropic didn't confirm the login was revoked"
+            : "No MCP servers configured",
+        )
+        expect(await Bun.file(credentials).exists()).toBe(!logout)
+        checkNative(home, binary === stock, "transition", exit, [
+          ...(logout
+            ? ["argument a78976a", "argument a7897af"]
+            : [
+                "argument 94cfb1b",
+                "argument 94cfb46",
+                "argument 10c0b6dc",
+                "argument 10c0b6f9",
+                "argument 905e8a1",
+                "argument 905e8c9",
+              ]),
+          ...(action === "pending"
+            ? ["async no-sink", "argument 8f5ce2d", "append 8f5ce4e 0 1", "append 8f5ce4e 1 2"]
+            : ["argument 8f5ce78"]),
+        ])
+      }
+    }
+  } finally {
+    proxy.stop(true)
+  }
+}, 90000)

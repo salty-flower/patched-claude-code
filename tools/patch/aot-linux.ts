@@ -41,9 +41,46 @@ const headerEdits = [
   { name: "compile_inspector", fileOffset: aotFileOffset + 0x5c, original: "00", patched: "01" },
 ]
 const producerEdits = [
+  // Initialize detailed and sampled profiling to tagged false before the
+  // environment read and random draw. Keep both native stores and their flags.
+  { name: "analytics.profiler.detailed", fileOffset: 0x8cc8f8f, original: "498b852013d3ff", patched: "b806000000eb05" },
+  {
+    name: "analytics.profiler.sample",
+    fileOffset: 0x8cc8faa,
+    original: "4889c1e8b311e2ff",
+    patched: "4889c3eb29909090",
+  },
   // Prevent the analytics wrapper from building a pending record or dispatching
   // to an installed sink. This does not eliminate its callers' arguments.
   { name: "analytics.pending_and_dispatch", fileOffset: 0x8e68732, original: "4157535548", patched: "418d460ac3" },
+  // Preserve the async frame and resume with the original completion token.
+  // The three observed callers also skip construction and their analytics await.
+  {
+    name: "analytics.async.pending_and_dispatch",
+    fileOffset: 0x8f5ce00,
+    original: "e891000000",
+    patched: "e949000000",
+  },
+  {
+    name: "analytics.async.feature_ok",
+    fileOffset: 0x905e896,
+    original: "31c989ca488b75f8",
+    patched: "e93e000000909090",
+  },
+  {
+    name: "analytics.async.feature_sad",
+    fileOffset: 0xa78975f,
+    original: "31c989ca488b75d0",
+    patched: "e95b000000909090",
+  },
+  { name: "analytics.async.mcp_list", fileOffset: 0x10c0b6d7, original: "bf7c100100", patched: "e92d000000" },
+  // MCP list with a stored account takes a separate eligibility branch.
+  {
+    name: "analytics.claudeai_mcp_eligibility.list",
+    fileOffset: 0x94cfb16,
+    original: "bf23190000",
+    patched: "e930000000",
+  },
   // Two startup producers observed before sink registration.
   { name: "analytics.feature_ok", fileOffset: 0x8e689a6, original: "5531c989ca", patched: "418d460ac3" },
   {
@@ -51,6 +88,185 @@ const producerEdits = [
     fileOffset: 0x8ede75a,
     original: "488b75a8488b7dc8",
     patched: "e91a000000909090",
+  },
+  // Caller blocks and dedicated helpers in docs/records/2026-12-17-aot-analytics.tsv.
+  // Split edits below keep shared values live across the skipped builders.
+  { name: "analytics.shell_set_cwd", fileOffset: 0x8fe45ec, original: "bfab0c0000", patched: "e91c000000" },
+  { name: "analytics.uds_startup_bind", fileOffset: 0x8ffbfde, original: "488b742430", patched: "e95a000000" },
+  { name: "analytics.started", fileOffset: 0x8ffd6b9, original: "498b952013d3ff", patched: "e9aa0000009090" },
+  { name: "analytics.plugin_skills_dir_loaded", fileOffset: 0x90e1b4f, original: "488b442450", patched: "e97a000000" },
+  { name: "analytics.feature_ok_90fb8f9", fileOffset: 0x90fb8b1, original: "4889c631c9", patched: "e943000000" },
+  { name: "analytics.config_cache_stats", fileOffset: 0x9282ea2, original: "4157535549", patched: "418d460ac3" },
+  { name: "analytics.managed_config_ready", fileOffset: 0x9283f00, original: "e839040000", patched: "e90d000000" },
+  {
+    name: "analytics.org_config_gate_shadow",
+    fileOffset: 0x928425f,
+    original: "498bbda8f6d3ff",
+    patched: "e97a0000009090",
+  },
+  { name: "analytics.cache_eviction_hint", fileOffset: 0x93d964c, original: "e8604662ff", patched: "418d460ac3" },
+  { name: "analytics.single_word_prompt", fileOffset: 0x9422fb7, original: "488b4308a801", patched: "e90a00000090" },
+  { name: "analytics.dir_search", fileOffset: 0x94b7c61, original: "e8568c68ff", patched: "e989000000" },
+  { name: "analytics.claudeai_mcp_eligibility", fileOffset: 0x94cd6c1, original: "bf23190000", patched: "e930000000" },
+  { name: "analytics.mcp_sdk_generation", fileOffset: 0x9598401, original: "bf6a1e0000", patched: "e905000000" },
+  { name: "analytics.prompt_suggestion_init", fileOffset: 0x95f9561, original: "bf6a0d0000", patched: "e926000000" },
+  { name: "analytics.startup_timer", fileOffset: 0x963f6aa, original: "f20f1085f8fcffff", patched: "e948000000909090" },
+  {
+    name: "analytics.mcp_server_connection_failed",
+    fileOffset: 0x9707e18,
+    original: "bfea1e0000",
+    patched: "e90c050000",
+  },
+  { name: "analytics.claudemd__initial_load", fileOffset: 0x97d9bee, original: "bf03230000", patched: "e9af000000" },
+  { name: "analytics.run_hook", fileOffset: 0x97e1d24, original: "bf4b220000", patched: "e91f010000" },
+  { name: "analytics.headless_mcp_prewait", fileOffset: 0x98b3c1e, original: "4c8b442478", patched: "e99b100000" },
+  {
+    name: "analytics.headless_mcp_first_turn_join",
+    fileOffset: 0x9a39930,
+    original: "bf7a494101",
+    patched: "e9ca000000",
+  },
+  { name: "analytics.attachments", fileOffset: 0x9ad3e90, original: "488b73784889d7", patched: "e9190000009090" },
+  {
+    name: "analytics.attachment_compute_duration",
+    fileOffset: 0x9b0f5d3,
+    original: "4989d9bf63664100",
+    patched: "e97f000000909090",
+  },
+  { name: "analytics.input_prompt", fileOffset: 0x9b4c108, original: "488d442450", patched: "e9f4020000" },
+  {
+    name: "analytics.auto_compact_window_in_force",
+    fileOffset: 0x9b942db,
+    original: "49855d6875e8",
+    patched: "e93f01000090",
+  },
+  {
+    name: "analytics.feature_ok_9c5903f",
+    fileOffset: 0x9c58ffe,
+    original: "31c989ca418d760a",
+    patched: "e93c000000909090",
+  },
+  {
+    name: "analytics.api_before_normalize",
+    fileOffset: 0x9cb171a,
+    original: "498b4f084889c8",
+    patched: "e9240000009090",
+  },
+  {
+    name: "analytics.api_after_normalize",
+    fileOffset: 0x9cb4a29,
+    original: "488b95b0fdffff",
+    patched: "e9cf0100009090",
+  },
+  {
+    name: "analytics.reminder_fold_replayed",
+    fileOffset: 0x9d02514,
+    original: "49855d6875b6",
+    patched: "e99e00000090",
+  },
+  {
+    name: "analytics.wire_tool_input_echo_replayed",
+    fileOffset: 0x9d02818,
+    original: "49855d6875b6",
+    patched: "e99e00000090",
+  },
+  { name: "analytics.tool_search_mode_decision", fileOffset: 0x9d580d1, original: "bfcd2e0000", patched: "e9e7000000" },
+  {
+    name: "analytics.reminder_fold_recorded",
+    fileOffset: 0x9d695c4,
+    original: "488b501831c0",
+    patched: "e91801000090",
+  },
+  {
+    name: "analytics.wire_tool_input_echo_recorded",
+    fileOffset: 0x9d697a2,
+    original: "488b501831c0",
+    patched: "e91801000090",
+  },
+  { name: "analytics.sysprompt_block", fileOffset: 0x9dcc8cc, original: "554889e548", patched: "418d460ac3" },
+  {
+    name: "analytics.api_cache_breakpoints",
+    fileOffset: 0x9deac09,
+    original: "4889d8e88dede1fe",
+    patched: "e96c000000909090",
+  },
+  {
+    name: "analytics.feature_ok_9dfbb37",
+    fileOffset: 0x9dfbaee,
+    original: "31c989ca418d760a",
+    patched: "e944000000909090",
+  },
+  { name: "analytics.api_query", fileOffset: 0x9e23934, original: "4157534883", patched: "418d460ac3" },
+  { name: "analytics.shell_allow_rules_at_init", fileOffset: 0x9e62234, original: "55e81a0000", patched: "418d460ac3" },
+  { name: "analytics.timer", fileOffset: 0x9e69dfe, original: "e8056acdfe", patched: "e978000000" },
+  { name: "analytics.turn_first_text", fileOffset: 0x9f6d8c7, original: "4c8b8380000000", patched: "e93e0700009090" },
+  // Skip success and schema sizes together. Resume at 9fe99d8 for the [rbp-60] update.
+  { name: "analytics.api_success", fileOffset: 0x9fe8442, original: "e8239859ff", patched: "e991150000" },
+  { name: "analytics.feature_sad", fileOffset: 0xa0808e2, original: "5357564989", patched: "418d460ac3" },
+  { name: "analytics.repl_hook_finished", fileOffset: 0xa11a9e0, original: "4157535752", patched: "418d460ac3" },
+  { name: "analytics.turn_end", fileOffset: 0xa14b9de, original: "554889e548", patched: "418d460ac3" },
+  { name: "analytics.memdir_loaded", fileOffset: 0xa6966d6, original: "498b701055", patched: "418d460ac3" },
+  {
+    name: "analytics.context_rendering_recorded",
+    fileOffset: 0xa70c9e0,
+    original: "4889f8bfaf460000",
+    patched: "e91f000000909090",
+  },
+  { name: "analytics.sdk_memory_summary", fileOffset: 0xa8a251a, original: "49855d687517", patched: "e97e00000090" },
+  { name: "analytics.config_fallback_write", fileOffset: 0xb90916e, original: "bfc7710000", patched: "e920000000" },
+  // Keep the R15 reload at 9422fc6 and the SDK generation returned in RBX at 9598430.
+  {
+    name: "analytics.single_word_prompt.payload",
+    fileOffset: 0x9422fcd,
+    original: "49034560bf3e080000",
+    patched: "e91c00000090909090",
+  },
+  {
+    name: "analytics.mcp_sdk_generation.payload",
+    fileOffset: 0x9598415,
+    original: "48895e18488b0424",
+    patched: "e916000000909090",
+  },
+  // Initialize the saved object slot [rbp-70] to undefined even without the
+  // allocation. Preserve R15 = RDX across the second counter update.
+  {
+    name: "analytics.headless_plugin_install.counts",
+    fileOffset: 0x912fe90,
+    original: "bfd30f0000e811458bff4c897d90",
+    patched: "48c745900a000000e90d00000090",
+  },
+  {
+    name: "analytics.headless_plugin_install.first",
+    fileOffset: 0x91302de,
+    original: "488b4590488b7588",
+    patched: "e90e000000909090",
+  },
+  {
+    name: "analytics.headless_plugin_install.second",
+    fileOffset: 0x9130546,
+    original: "488b45904989d741ba20000000",
+    patched: "4989d7e90a0000009090909090",
+  },
+  {
+    name: "analytics.headless_plugin_install.finish",
+    fileOffset: 0x91307df,
+    original: "488b7598e8ee1b8aff",
+    patched: "e92f00000090909090",
+  },
+  { name: "analytics.init", fileOffset: 0x963336d, original: "498b952013d3ff", patched: "e9e00900009090" },
+  { name: "analytics.skill_loaded", fileOffset: 0x9e66d7b, original: "31c989ca488b7590", patched: "e9eaffffff909090" },
+  // Reload the boolean at [rbp-5c] before the existing R15 reload and pair construction.
+  {
+    name: "analytics.wire_shape_recorded",
+    fileOffset: 0xa0708e8,
+    original: "488b55a8bf26154301",
+    patched: "8b45a4e9b102000090",
+  },
+  {
+    name: "analytics.shutdown_pending_state",
+    fileOffset: 0xa175b04,
+    original: "4c8b7df041817f0c49cbffff",
+    patched: "e9e200000090909090909090",
   },
   // Omit the notification after settings resolution, preserving the result in rbx.
   { name: "managed_settings_resolved", fileOffset: 0x95f7882, original: "e81b070000", patched: "0f1f440000" },

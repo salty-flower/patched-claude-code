@@ -7,6 +7,14 @@ const routes = new Map([
   ["anti-trace", "compileExecArgv"],
   ["system-prompt-section-overrides", "prompt.compose"],
   ["file-read-path-context", "ui.render"],
+  ["later-command", "session.start"],
+  ["per-model-endpoint", "http.fetch"],
+  ["local-prompt-ablation", "session.start"],
+  ["per-model-context-window", "turn.step"],
+  ["resume-1m-model-defaults", "http.fetch"],
+  ["signature-block-custom-endpoint", "http.fetch"],
+  ["web-search-model", "http.fetch"],
+  ["account-email-context", "prompt.context"],
 ])
 const root = resolve(import.meta.dir, "../../runtime/aot")
 const read = (path: string) => readFileSync(resolve(root, path))
@@ -63,5 +71,24 @@ export async function verifyRegistrations() {
   const { register } = await import(resolve(root, "mods/hooks/register.js"))
   const events: string[] = []
   register((name: string) => events.push(name), { sectionId: "test", expectedSha256: "test", replacement: "test" })
-  assert.deepEqual(events.sort(), ["prompt.compose", "ui.render"])
+  assert.deepEqual(events.sort(), expectedEvents)
 }
+
+const expectedEvents = [
+  "command.run",
+  "command.run",
+  "http.fetch",
+  "http.fetch",
+  "http.fetch",
+  "http.fetch",
+  "http.fetch",
+  "prompt.compose",
+  "prompt.compose",
+  "prompt.context",
+  "prompt.section",
+  "session.start",
+  "session.start",
+  "session.start",
+  "turn.step",
+  "ui.render",
+].sort()

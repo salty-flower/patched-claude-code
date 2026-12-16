@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { chmodSync, copyFileSync, cpSync, mkdtempSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
+import { report } from "../../debug/aot-image"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
@@ -277,3 +278,126 @@ for (const mode of modes) {
     }
   }, 90000)
 }
+
+let inlineProbes: string | undefined
+async function inlineQueueProbes() {
+  if (inlineProbes) return inlineProbes
+  const image = report(Buffer.from(await Bun.file(stock).arrayBuffer()), true)
+  const allocations = image.calls.flatMap(({ pending, sites }) =>
+    pending && sites?.[0].inlineFrame ? [pending.call] : [],
+  )
+  expect(new Set(allocations).size).toBe(179)
+  inlineProbes = allocations.map((pc) => `argument ${pc}\n`).join("")
+  return inlineProbes
+}
+
+// Disabling nonessential traffic on stock exposes the two replay builders.
+// Keep this independent of the exporter-positive matrix above.
+for (const enabled of [false, true])
+  test(`hook and failed MCP analytics builders with telemetry ${enabled ? "enabled" : "disabled"}`, async () => {
+    const rows = (await Bun.file(resolve(root, "docs/records/2026-12-17-aot-analytics.tsv")).text())
+      .trim()
+      .split("\n")
+      .slice(1)
+    expect(rows).toHaveLength(52)
+    const witnesses = rows.flatMap((row) => {
+      const [pc, , builder] = row.split("\t")
+      if (enabled && (pc === "9d025b7" || pc === "9d028bb")) return []
+      return [`argument ${builder}`, `argument ${(Number.parseInt(pc, 16) - 5).toString(16)}`, `wrapper ${pc}`]
+    })
+    for (const binary of [stock, patched]) {
+      const home = mkdtempSync(resolve(suite, "analytics-"))
+      await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
+      const stub = await startClaudeApiStub({ text: answer })
+      const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+      try {
+        const debug = resolve(home, "debug.log")
+        const child = Bun.spawn(
+          [
+            ...debuggerArgs("native.log", "analytics"),
+            binary,
+            "--debug-file",
+            debug,
+            "--settings",
+            JSON.stringify({
+              hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "echo AOT_HOOK_RAN" }] }] },
+            }),
+            "--strict-mcp-config",
+            "--mcp-config",
+            JSON.stringify({ mcpServers: { local: { type: "stdio", command: "/bin/false" } } }),
+            "--tools",
+            "",
+            "--output-format",
+            "json",
+            "-p",
+            "canary",
+          ],
+          {
+            cwd: home,
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: 20000,
+            env: {
+              HOME: home,
+              PATH: process.env.PATH,
+              SHELL: "/bin/bash",
+              ANTHROPIC_BASE_URL: stub.baseUrl,
+              ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+              HTTP_PROXY: proxy.url.origin,
+              HTTPS_PROXY: proxy.url.origin,
+              NO_PROXY: "127.0.0.1",
+              DISABLE_AUTOUPDATER: "1",
+              ENABLE_TOOL_SEARCH: "false",
+              ...(enabled
+                ? {
+                    CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+                    OTEL_EXPORTER_OTLP_ENDPOINT: proxy.url.origin,
+                    OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+                    OTEL_METRICS_EXPORTER: "otlp",
+                    OTEL_LOGS_EXPORTER: "otlp",
+                  }
+                : {
+                    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+                    DISABLE_TELEMETRY: "1",
+                    OTEL_SDK_DISABLED: "true",
+                  }),
+            },
+          },
+        )
+        const [exit, out, err] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ])
+        expect(exit, err).toBe(0)
+        const result = JSON.parse(out)
+        expect(result.result).toBe(answer)
+        expect(result.total_cost_usd).toBeGreaterThan(0)
+        expect(result.usage.input_tokens).toBeGreaterThan(0)
+        expect(result.usage.output_tokens).toBeGreaterThan(0)
+        const messages = stub.requests.filter((r) => r.path === "/v1/messages")
+        expect(messages).toHaveLength(1)
+        expect(messages[0].headers["x-api-key"]).toBe("sk-ant-local-dummy")
+        expect(messages[0].rawBody).toContain("AOT_HOOK_RAN")
+        const log = await Bun.file(debug).text()
+        expect(log).toContain('MCP server "local" Connection failed')
+        if (binary === patched) expect(log).not.toContain("Event dropped")
+        checkNative(home, binary === stock, "analytics", exit, [
+          "profiler draw",
+          "argument 8cc8f96",
+          "argument 9a76f0f",
+          "argument a087ded",
+          "wrapper 9a76f35",
+          "wrapper a0882ed",
+          "pending-push",
+          "pending-length 0 1",
+          "pending-length 1 2",
+          ...witnesses,
+          ...(enabled ? ["wrapper 8ae81f9", "argument 9fe99ad", "wrapper 9fe99d8"] : []),
+        ])
+      } finally {
+        proxy.stop(true)
+        stub.stop()
+      }
+    }
+  }, 45000)

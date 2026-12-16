@@ -1,53 +1,53 @@
-return_pc	event
-8fe460d	tengu_shell_set_cwd
-8ffc03d	tengu_uds_startup_bind
-8ffd768	tengu_started
-90e1bce	tengu_plugin_skills_dir_loaded
-90fb8f9	tengu_feature_ok
-9130813	tengu_headless_plugin_install
-9282f83	tengu_config_cache_stats
-9283f12	tengu_managed_config_ready
-92842de	tengu_org_config_gate_shadow
-93d9686	tengu_cache_eviction_hint
-9422fee	tengu_single_word_prompt
-94b7cef	tengu_dir_search
-94cd6f6	tengu_claudeai_mcp_eligibility
-9598430	tengu_mcp_sdk_generation
-95f958c	tengu_prompt_suggestion_init
-9633d52	tengu_init
-963f6f7	tengu_timer
-9708329	tengu_mcp_server_connection_failed
-97d9ca2	tengu_claudemd__initial_load
-97e1e48	tengu_run_hook
-98b4cbe	tengu_headless_mcp_prewait
-9a399ff	tengu_headless_mcp_first_turn_join
-9ad3eae	tengu_attachments
-9b0f657	tengu_attachment_compute_duration
-9b4c401	tengu_input_prompt
-9b9441f	tengu_auto_compact_window_in_force
-9c5903f	tengu_feature_ok
-9cb1743	tengu_api_before_normalize
-9cb4bfd	tengu_api_after_normalize
-9d025b7	tengu_reminder_fold_replayed
-9d028bb	tengu_wire_tool_input_echo_replayed
-9d581bd	tengu_tool_search_mode_decision
-9d696e1	tengu_reminder_fold_recorded
-9d698bf	tengu_wire_tool_input_echo_recorded
-9dcc9db	tengu_sysprompt_block
-9deac7a	tengu_api_cache_breakpoints
-9dfbb37	tengu_feature_ok
-9e23c97	tengu_api_query
-9e6224c	tengu_shell_allow_rules_at_init
-9e677e8	tengu_skill_loaded
-9e69e7b	tengu_timer
-9f6e00a	tengu_turn_first_text
-9fe988a	tengu_api_success
-a070b34	tengu_wire_shape_recorded
-a080936	tengu_feature_sad
-a11aac2	tengu_repl_hook_finished
-a14c080	tengu_turn_end
-a175beb	tengu_shutdown_pending_state
-a6968f0	tengu_memdir_loaded
-a70ca04	tengu_context_rendering_recorded
-a8a259d	tengu_sdk_memory_summary
-b909193	tengu_config_fallback_write
+return_pc	event	builder_pc	call_pc	body	root_id	site_function_id	start	end	edit_ranges	metadata_observation
+8fe460d	tengu_shell_set_cwd	8fe45f1	8fe4608	6901	126284	126284	8fe445c	8fe461e	8fe45ec-8fe45f1	cab object, tagged true at +18
+8ffc03d	tengu_uds_startup_bind	8ffc021	8ffc038	7033	492856	492856	8ffb89a	8ffe0c0	8ffbfde-8ffbfe3	c1e object, rounded time and tagged bind result
+8ffd768	tengu_started	8ffd733	8ffd763	7033	492856	492856	8ffb89a	8ffe0c0	8ffd6b9-8ffd6c0	c24 object, three saved inputs, tagged flag and optional value
+90e1bce	tengu_plugin_skills_dir_loaded	90e1ba3	90e1bc9	8377	486269	486269	90e03f0	90e2392	90e1b4f-90e1b54	d36 object, five numeric fields including two boxed doubles
+90fb8f9	tengu_feature_ok	90fb8bb	90fb8f4	8491	487478	6556	90fa3fa	90ffd32	90fb8b1-90fb8b6	8ab6ed2 then 8aa2026 with cached key e22bc
+9130813	tengu_headless_plugin_install	912fea2	913080e	8730	491960	491960	912fc16	9130c08	912fe90-912fe9e,91302de-91302e6,9130546-9130553,91307df-91307e8	fd3 object, two zero counts, later writes and final duration
+9282f83	tengu_config_cache_stats	9282f63	9282f7e	10506	30337	30337	9282ea2	9282fb6	9282ea2-9282ea7	14a4 object, two counters and arithmetic result
+9283f12	tengu_managed_config_ready	928433e	9283f0d	10523	34490	34490	9283ec0	9283f50	9283f00-9283f05	928433e helper on settings and resolved value, result passed in RSI
+92842de	tengu_org_config_gate_shadow	9284290	92842d9	10525	34492	34492	9284194	928433e	928425f-9284266	14ad object from +20 and +18, merged through 8aa23ca
+93d9686	tengu_cache_eviction_hint	93d965c	93d9681	12720	128460	128460	93d964c	93d968e	93d964c-93d9651	14e0 object, saved argument and 8f83e46 result
+9422fee	tengu_single_word_prompt	9422fd6	9422fe9	13175	492902	492902	94227c4	943ae42	9422fb7-9422fbd,9422fcd-9422fd6	83e object, boxed string length
+94b7cef	tengu_dir_search	94b7cb4	94b7cea	14211	480115	480115	94b6a40	94b7fbe	94b7c61-94b7c66	1999 object, elapsed time and four lengths plus RBX
+94cd6f6	tengu_claudeai_mcp_eligibility	94cd6c6	94cd6f1	14355	482823	482823	94cd49c	94d121c	94cd6c1-94cd6c6	1923 object, literal 38fa
+9598430	tengu_mcp_sdk_generation	9598406	959842b	15706	43546	43546	95981c0	9598460	9598401-9598406,9598415-959841d	1e6a object, generation literal 1ebd3 and stack argument
+95f958c	tengu_prompt_suggestion_init	95f9566	95f9587	16712	171764	171764	95f94ee	95f9708	95f9561-95f9566	d6a object, tagged false and literal 275a
+9633d52	tengu_init	963339e	9633d4d	16929	492931	492931	9632e08	9633ea4	963336d-9633374	1c6f object on stack with literal 21573 and merged settings
+963f6f7	tengu_timer	963f6c3	963f6f2	17005	499688	499688	963effc	964fa56	963f6aa-963f6b2	1cff object, literal 212db, boxed time, flag and two values
+9708329	tengu_mcp_server_connection_failed	9707e1d	9708324	18249	482409	482409	9701cec	970a5bc	9707e18-9707e1d	1eea object at rbp-1e8, server fields and 96fffee result
+97d9ca2	tengu_claudemd__initial_load	97d9bf3	97d9c9d	19278	487057	487057	97d6a00	97da7b4	97d9bee-97d9bf3	2303 object, numeric counts and elapsed time through +68
+97e1e48	tengu_run_hook	97e1d29	97e1e43	19298	487900	487900	97e0286	97f6736	97e1d24-97e1d29	224b object, saved hook fields and optional 8af8f5f update
+98b4cbe	tengu_headless_mcp_prewait	98b3c65	98b4cb9	20297	499717	499717	98b2c7c	98b4efc	98b3c1e-98b3c23	2524 object at rsp+30, wait measurements through +f0
+9a399ff	tengu_headless_mcp_first_turn_join	9a39959	9a399fa	21724	500093	500093	9a387d2	9a39e30	9a39930-9a39935	2826 object, two boxed times and saved join fields through +60
+9ad3eae	tengu_attachments	9ad3e97	9ad3ea9	23004	486633	486633	9ad3b90	9ad42a8	9ad3e90-9ad3e97	9b19670 helper on collection and [rbx+78]
+9b0f657	tengu_attachment_compute_duration	9b0f62f	9b0f652	23179	487815	487815	9b0f492	9b0f7b4	9b0f5d3-9b0f5db	2a09 object, label, elapsed time, size and item count
+9b4c401	tengu_input_prompt	9b4c14b	9b4c3fc	23764	212920	212920	9b4bbd2	9b4c908	9b4c108-9b4c10d	2ad4 input to 9aadb32, 2ad5 object with two merges
+9b9441f	tengu_auto_compact_window_in_force	9b9436b	9b9441a	24152	95511	95511	9b93ff8	9b9446a	9b942db-9b942e1	89e1dd5 object with window attributes and optional +50
+9c5903f	tengu_feature_ok	9c59009	9c5903a	24522	494692	6556	9c4a1de	9c65ab0	9c58ffe-9c59006	8ab6ed2 then 8aa2026 with cached key e20fc
+9cb1743	tengu_api_before_normalize	9cb1721	9cb173e	24972	483221	483221	9cae05a	9cf936c	9cb171a-9cb1721	2e0f object, length from [r15+8]
+9cb4bfd	tengu_api_after_normalize	9cb4a39	9cb4bf8	24972	483221	483221	9cae05a	9cf936c	9cb4a29-9cb4a30	2e1e object, length and boxed aggregate over normalized items
+9d025b7	tengu_reminder_fold_replayed	9d0258c	9d025b2	25059	125476	125476	9d02400	9d02642	9d02514-9d0251a	2dca object, saved fold, replay value, equality flag and property
+9d028bb	tengu_wire_tool_input_echo_replayed	9d02890	9d028b6	25061	125535	125535	9d026a2	9d02958	9d02818-9d0281e	2ecf object, saved echo, replay value, equality flag and property
+9d581bd	tengu_tool_search_mode_decision	9d580d6	9d581b8	25233	140111	140111	9d580c0	9d58224	9d580d1-9d580d6	2ecd object with decision inputs, literal 2072d and merge
+9d696e1	tengu_reminder_fold_recorded	9d695d6	9d696dc	25310	209121	209121	9d6959e	9d6977c	9d695c4-9d695ca	2dc1 object, presence flags, optional fold and properties
+9d698bf	tengu_wire_tool_input_echo_recorded	9d697b4	9d698ba	25311	209123	209123	9d6977c	9d6995a	9d697a2-9d697a8	2dc3 object, presence flags, optional echo and properties
+9dcc9db	tengu_sysprompt_block	9dcc8f5	9dcc9d6	25944	70813	70813	9dcc8cc	9dcca32	9dcc8cc-9dcc8d1	2f7d object, first block length and derived value
+9deac7a	tengu_api_cache_breakpoints	9deac49	9deac75	26061	100474	100474	9dea76e	9deaf30	9deac09-9deac11	305e object, length, stored breakpoint fields and adjusted count
+9dfbb37	tengu_feature_ok	9dfbaf9	9dfbb32	26091	483170	6556	9dedd16	9e1dcee	9dfbaee-9dfbaf6	8ab6ed2 then 8aa2026 with cached key e2654
+9e23c97	tengu_api_query	9e239af	9e23c92	26102	100920	100920	9e23934	9e23d14	9e23934-9e23939	30a3 object in R8, request fields and merged 9e23696 result
+9e6224c	tengu_shell_allow_rules_at_init	9e62275	9e62247	26415	163601	163601	9e62234	9e62254	9e62234-9e62239	9e62254 helper starts with 30fb object
+9e677e8	tengu_skill_loaded	9e66d86	9e677e3	26440	492929	179058	9e6654c	9e67ab2	9e66d7b-9e66d83	8ab6ed2 then 3124 object, skill fields and merged attributes
+9e69e7b	tengu_timer	9e69e09	9e69e76	26454	492949	492949	9e69ddc	9e69eb4	9e69dfe-9e69e03	311a object, literal 250a0, rounded elapsed time and saved input
+9f6e00a	tengu_turn_first_text	9f6da38	9f6e005	27749	225347	225347	9f6d894	9f6e1aa	9f6d8c7-9f6d8ce	3200 object at rbp-38, first-text measurements
+9fe988a	tengu_api_success	9fe8460	9fe9885	28548	100931	100931	9fe7e3c	9fea1dc	9fe8442-9fe8447	3531 object at rbp-80, response fields, merges and optional property
+a070b34	tengu_wire_shape_recorded	a070919	a070b2f	29159	209122	209122	a070500	a070c82	a0708e8-a0708f1	35cc and 35cd objects, merged wire data and boolean at +18
+a080936	tengu_feature_sad	a0808f2	a080931	29330	6553	6553	a0808e2	a080940	a0808e2-a0808e7	8ab6ed2 and two 8aa2026 updates including 9a6f992 result
+a11aac2	tengu_repl_hook_finished	a11aa53	a11aabd	30359	145940	145940	a11a9d0	a11ab16	a11a9e0-a11a9e5	3830 object with hook fields at +40..+70 and two merges
+a14c080	tengu_turn_end	a14bfea	a14c07b	30731	209147	209147	a14b9de	a14c150	a14b9de-a14b9e3	3843 object, saved turn fields, flags and boxed duration
+a175beb	tengu_shutdown_pending_state	a175bb8	a175be6	30996	500300	500300	a17554e	a175c16	a175b04-a175b10	393c object, six pending-state fields including tagged flag
+a6968f0	tengu_memdir_loaded	a69685d	a6968eb	38802	57343	57343	a6966d6	a696916	a6966d6-a6966db	two numeric inputs and keys 550e and 550f via 89d2119 or chained setters
+a70ca04	tengu_context_rendering_recorded	a70c9e8	a70c9ff	39434	209124	209124	a70c9ca	a70ca1e	a70c9e0-a70c9e8	46af object, saved RSI and RDI
+a8a259d	tengu_sdk_memory_summary	a8a2560	a8a2598	42343	475709	475709	a8a24f8	a8a25b3	a8a251a-a8a2520	async summary result via 8ae363a
+b909193	tengu_config_fallback_write	b909173	b90918e	79156	475472	475472	b908c62	b909454	b90916e-b909173	71c7 object, saved input and tagged write result

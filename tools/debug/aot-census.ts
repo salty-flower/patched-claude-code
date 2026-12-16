@@ -6,7 +6,20 @@ const code = 0x89d2000
 const end = 0x120ea000
 const wrapper = 0x9586390
 const body = 0x95863ba
-const targets = [wrapper, body, 0x8e68732, 0x8e6880a, 0x8efba84, 0x8fa9814]
+// Include the separate async pending producer and upstream recorder helpers.
+const targets = [
+  wrapper,
+  body,
+  0x8e68732,
+  0x8e6880a,
+  0x8f5cde2,
+  0x8efba84,
+  0x8fa9814,
+  0x9587938,
+  0xbc1526c,
+  0xc71d36e,
+  0xcf57a2a,
+]
 const hex = (n: number) => n.toString(16)
 
 // The native resolver at 0x89f90cb indexes a table of packed short strings

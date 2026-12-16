@@ -2,6 +2,9 @@
 
 ## Admission remains blocked
 
+The [caller follow-up](2026-12-17-aot-analytics-callers.md) supersedes the 21-edit result below.
+It covers the 52 sampled construction paths and identifies further live callers on other turns.
+
 The [pinned input](../rules/AOT-Patches.md) still builds analytics arguments on the patched path.
 For example, the API success path calls `0x8e68732` at `0x9fe9885` with the event name and metadata already in registers.
 Returning there prevents pending-record allocation and sink dispatch through that function.
@@ -107,7 +110,7 @@ The census lists 3,580 direct analytics wrapper candidates and 181 pending queue
 ## Remaining live counterexample
 
 A separate breakpoint at the patched `8e68732` entry captured the following distinct return PCs during a successful loopback turn with a UserPromptSubmit command and a failed stdio MCP connection.
-The [sample](2026-12-17-aot-analytics.tsv) records names and return PCs only.
+The [sample](2026-12-17-aot-analytics.tsv) now pairs the original names and return PCs with construction probes and image ownership.
 Subtract five for each E8 call site.
 These are live argument paths even though the queue probes passed.
 They include startup, input, API normalization, MCP, hooks, response, turn completion and shutdown.

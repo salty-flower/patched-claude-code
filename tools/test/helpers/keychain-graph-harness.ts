@@ -91,9 +91,11 @@ try {
   if(action==="legacy-read"){finish({sync:legacyReadSync()?.key===env.CLAUDE_KEYCHAIN_LEGACY_KEY,async:(await legacyReadAsync())?.key===env.CLAUDE_KEYCHAIN_LEGACY_KEY})}
   if(action==="legacy-guard"){finish({sync:legacyReadSyncPublic()===null,async:await legacyReadAsyncPublic()===null})}
   if(action==="session-resume"){
-    const dir=await resume({load:async()=>[{}]},crypto.randomUUID(),process.cwd(),process.env);
+    const resumed=await resume({load:async()=>[{}]},crypto.randomUUID(),process.cwd(),process.env);
+    const dir=typeof resumed==="string"?resumed:resumed?.configDir;
+    const root=typeof resumed==="string"?resumed:resumed?.root??dir;
     if(!dir)throw Error("SessionStore resume did not materialize");
-    let result;try{const value=await Bun.file(dir+"/.credentials.json").json();result={selected:value?.claudeAiOauth?.accessToken===env.CLAUDE_KEYCHAIN_SELECTED_ACCESS,plaintext:value?.claudeAiOauth?.accessToken===env.CLAUDE_KEYCHAIN_PLAINTEXT_ACCESS,refreshStripped:value?.claudeAiOauth?.refreshToken===undefined}}finally{await cleanup(dir)}finish(result);
+    let result;try{const value=await Bun.file(dir+"/.credentials.json").json();result={selected:value?.claudeAiOauth?.accessToken===env.CLAUDE_KEYCHAIN_SELECTED_ACCESS,plaintext:value?.claudeAiOauth?.accessToken===env.CLAUDE_KEYCHAIN_PLAINTEXT_ACCESS,refreshStripped:value?.claudeAiOauth?.refreshToken===undefined}}finally{await cleanup(root)}finish(result);
   }
   if(action==="doctor-probe")finish({healthy:await doctor()===null});
   if(action==="plugin-eval"){

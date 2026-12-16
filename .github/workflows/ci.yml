@@ -142,7 +142,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         if: needs.changes.outputs.typecheck == 'true'
         with:
-          bun-version: "1.3.13"
+          bun-version: "1.4.5"
 
       - name: Install tool dependencies
         if: needs.changes.outputs.typecheck == 'true'
@@ -197,7 +197,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.3.13"
+          bun-version: "1.4.5"
 
       - name: Install missing Ubuntu tools
         run: |
@@ -280,7 +280,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.3.13"
+          bun-version: "1.4.5"
 
       - name: Install missing macOS tools
         run: brew install just
@@ -376,7 +376,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.3.13"
+          bun-version: "1.4.5"
 
       - name: Install missing Ubuntu tool-test tools
         run: |
@@ -421,7 +421,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.3.13"
+          bun-version: "1.4.5"
 
       - name: Install missing macOS tools
         run: |
@@ -460,7 +460,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.3.13"
+          bun-version: "1.4.5"
 
       - name: Install missing macOS tools
         run: |
@@ -504,7 +504,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.3.13"
+          bun-version: "1.4.5"
 
       - name: Install missing Ubuntu tools for Linux evidence
         run: |
@@ -550,7 +550,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.3.13"
+          bun-version: "1.4.5"
 
       - name: Install missing Ubuntu audit tools
         run: |
@@ -620,7 +620,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.3.13"
+          bun-version: "1.4.5"
 
       - name: Install missing Ubuntu tools
         run: |

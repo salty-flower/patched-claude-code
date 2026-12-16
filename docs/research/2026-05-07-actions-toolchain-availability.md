@@ -5,7 +5,7 @@
 | Item | Decision |
 | --- | --- |
 | Runner | Pin `runs-on: ubuntu-24.04`; do not use `ubuntu-latest`. |
-| Bun | Install with `oven-sh/setup-bun@v2`, pinned to `bun-version: "1.3.13"`. |
+| Bun | Install with `oven-sh/setup-bun@v2`, pinned to `bun-version: "1.4.5"`. |
 | Missing tool install | Install only `just` with apt. |
 | Preinstalled tools | Rely on runner `jq`, `gh`, `git`, `tar`, `curl`, `sha256sum`, `node`, `npm`, and `script(1)`. |
 | Guardrail | Print versions in a tool-availability step before any expensive work. |

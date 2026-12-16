@@ -428,7 +428,7 @@ function releasePackageJson(version: string, releaseId: string): Record<string, 
       "claude-patched": "bin/claude-patched",
     },
     engines: {
-      bun: ">=1.3.13",
+      bun: ">=1.4.4",
     },
   }
 }

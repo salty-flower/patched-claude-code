@@ -68,6 +68,21 @@ test("clean offline build matches the package and verification rejects producer 
     const bytes = readFileSync(binary)
     const { aotEdits, releaseEligible } = await Bun.file(receipt).json()
     expect(releaseEligible).toBe(false)
+    const sample = readFileSync(resolve(root, "docs/records/2026-12-17-aot-analytics.tsv"), "utf8")
+    const ranges = sample
+      .trim()
+      .split("\n")
+      .slice(1)
+      .flatMap((row) => row.split("\t")[9].split(","))
+    expect(new Set(ranges).size).toBe(57)
+    const recorded = new Map<string, string>()
+    for (const { name, fileOffset, patched } of aotEdits) {
+      if (!name.startsWith("analytics.")) continue
+      const end = fileOffset + patched.length / 2
+      expect(bytes.toString("hex", fileOffset, end)).toBe(patched)
+      recorded.set(`${fileOffset.toString(16)}-${end.toString(16)}`, name)
+    }
+    for (const range of ranges) expect(recorded.has(range)).toBe(true)
     const prompt = aotEdits.find((edit: { name: string }) => edit.name === "user_prompt")
     expect(prompt.fileOffset).toBe(0x9aba7c4)
     expect(bytes.toString("hex", prompt.fileOffset, prompt.fileOffset + 5)).toBe(prompt.patched)

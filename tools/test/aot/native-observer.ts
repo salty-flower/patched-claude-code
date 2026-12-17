@@ -2,13 +2,15 @@ import { expect } from "bun:test"
 import { readFileSync, renameSync } from "node:fs"
 import { resolve } from "node:path"
 
-export const debuggerArgs = (log: "host.log" | "native.log" = "native.log") => [
+export const debuggerArgs = (log: "host.log" | "native.log" = "native.log", analytics = false) => [
   "gdb",
   "-nx",
   "-batch",
   "--return-child-result",
   "-iex",
   `set logging file ${log}`,
+  "-iex",
+  `set $analytics = ${Number(analytics)}`,
   "-x",
   resolve(import.meta.dir, "observe.gdb"),
   "--args",
@@ -17,6 +19,7 @@ export const debuggerArgs = (log: "host.log" | "native.log" = "native.log") => [
 export function checkNative(home: string, stock: boolean, run: string, exit: number, witnesses: string[]) {
   const path = resolve(home, run === "pty-host" ? "host.log" : "native.log")
   const log = readFileSync(path, "utf8")
+  if (run === "analytics") expect(log).toContain("attachment sampling selected\n")
   // GDB appends by default. Never let a previous process satisfy a resume control.
   renameSync(path, resolve(home, `native-${run}.log`))
   const events = log.split("\n").filter((line) => line.startsWith("AOT "))
@@ -27,7 +30,7 @@ export function checkNative(home: string, stock: boolean, run: string, exit: num
     return
   }
   const queue =
-    run === "worker"
+    run === "worker" || run === "analytics"
       ? ["pending-allocation", "early-queue"]
       : run === "pty-host"
         ? ["settings-builder", "pending-allocation", "early-queue"]

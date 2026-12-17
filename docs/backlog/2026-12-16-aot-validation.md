@@ -34,7 +34,7 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 
 ## Linux acceptance evidence
 
-The strict producer matrix passed all eight cases on Linux x64 with Bun 1.4.5.
+The strict producer matrix passed all ten cases on Linux x64 with Bun 1.4.5.
 The 46 AOT tests include two additional analytics controls, async logout and MCP checks, rendered PTY interactions and rejection of a reverted producer edit.
 Paired PTY runs cover text, image, notebook, parts and PDF Read rows with native grouping, narrow wrapping and Ctrl+O expansion plus one `/later` suggestion row.
 Paired routing and context runs cover per-model endpoint/credentials, context-window fallback, resume 1m headers, custom-endpoint thinking normalization, WebSearch model selection, local prompt-ablation admission and account email context omission.

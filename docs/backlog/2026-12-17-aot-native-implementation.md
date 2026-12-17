@@ -67,3 +67,8 @@ See [the routing-context family map](../records/2026-12-17-aot-routing-context-f
 See [the native tools policy family map](../records/2026-12-17-aot-native-tools-policy.md) for the 12 assigned obligations, prior anchors, 2.1.347 seams, paired observables and recorded losses.
 `tools/test/aot/native-tools.test.ts` pairs stock and patched binaries for standard and extended `AskUserQuestion` schemas and descriptions, a six-question PTY call, channel feature and provider gates, and the `AskUserQuestion` `tool.offer` hook.
 Eleven rows propose `portable`; `auto-mode-local-classifier/per-call-classifier-fallback` remains `native-required` with the inspected resolver addresses and missing-verdict probe recorded in the family map and ledger.
+
+## Native agent history status
+
+The `aot-347/native-agent-history` workstream added the verified Ctrl+C guard pair in `tools/patch/aot-linux.ts` and paired stock/patched PTY coverage in `tools/test/aot/native-agent-history.test.ts`.
+The subagent tool-result preservation, REPL transcript preservation and Workflow history rows remain open with exact inspected seams recorded in [the family map](../records/2026-12-17-aot-native-agent-history.md); do not claim parity for those rows until a verified edit and paired observable land.

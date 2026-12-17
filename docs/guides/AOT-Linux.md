@@ -48,6 +48,7 @@ just check
 
 The smoke test compares stock and patched startup, rebuilds offline in an empty directory and checks rejection of drift.
 The full AOT suite rebuilds both artifacts and uses loopback receivers, dummy credentials and temporary homes.
+The interrupt PTY test in [the AOT suite](../../tools/test/aot/native-agent-history.test.ts) pairs stock and patched Escape and Ctrl+C gestures: Escape still hands synchronous agents to the background, while the packaged guard keeps double Ctrl+C from emitting `agents_killed`.
 The ordinary Linux x64 check and Linux tool-test CI include this suite.
 The repository's Nix development shell provides actionlint for the full check.
 

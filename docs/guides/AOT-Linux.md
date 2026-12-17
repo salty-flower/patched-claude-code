@@ -59,6 +59,9 @@ Expanded Read result rows include the basename for text, image, notebook, parts 
 The Mod resolves each Read basename from the matching Read input in session messages by `tool_use_id`, falling back to the stored result path; image results omit their own path.
 At narrow widths the suffix wraps with the row instead of being clipped; paired stock comparisons cover grouping, wrapping and Ctrl+O expansion.
 The Mod also registers `/later` with the reviewed description through `$.command.register` at `session.start`, and one native suggestion row appears without duplicates.
+Packaged Mods also carry reviewed routing and context hooks for per-model endpoints and credentials, per-model context-window fallback, default 1m resume headers, custom-endpoint thinking normalization, independent WebSearch model selection, local prompt-ablation admission, and account email context omission.
+`tools/test/aot/routing-context.test.ts` checks those paths in paired stock and patched runs with temporary homes, loopback stubs and dummy credentials.
+The [family map](../records/2026-12-17-aot-routing-context-family-map.md) records the remaining host-boundary losses and the native privacy proposal.
 To replace one reviewed shared prompt section, set the following in the isolated home's `.claude/settings.json`.
 
 ```json

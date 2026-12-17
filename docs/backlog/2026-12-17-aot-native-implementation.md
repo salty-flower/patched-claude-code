@@ -56,3 +56,8 @@ No worktree changes `releaseEligible` or the existing privacy enforcement (`runt
 
 `releaseEligible` remains `false` until the host privacy stream resolves the remaining analytics argument construction and worker/exporter coverage in [the native privacy audit](../records/2026-12-17-aot-native-privacy.md).
 This workstream plan closes feature obligations; it does not itself admit a release.
+
+## Routing and context workstream record
+
+See [the routing-context family map](../records/2026-12-17-aot-routing-context-family-map.md) for all 14 assigned obligations, prior anchors, 2.1.347 seams, paired observables and recorded losses.
+`tools/test/aot/routing-context.test.ts` exercises the reviewed hooks against stock and patched binaries; `local-prompt-ablation/telemetry-unreachable` remains a privacy-boundary probe and `per-model-context-window` remains partial for known models.

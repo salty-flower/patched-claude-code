@@ -23,12 +23,21 @@ Use the reviewed `locator_pattern` and repository-relative replacement within `r
 | system-prompt-section-overrides | prompt.compose | One shared section with matching ID and digest changes once per request |
 | file-read-path-context | ui.render | One Read result row preserves the native summary and adds the basename for text, image, notebook, parts and PDF; grouped, narrow and expanded views match stock |
 | later-command | session.start | One `/later` command with the reviewed name and description registered through `$.command.register` and shown once in native suggestions |
+| per-model-endpoint | http.fetch | Model request URLs and credentials follow sanitized model env values before send; paired beta create and beta count_tokens move while the model body is preserved |
+| local-prompt-ablation | session.start | One literal local admission write supplies an empty local list when local JSON is absent unless the exact served-text opt-in is 1 |
+| per-model-context-window | turn.step | One model-specific token declaration updates the global fallback before measurement; known-model catalog policy remains host-owned |
+| resume-1m-model-defaults | http.fetch | A matching configured default alias adds the 1m beta unless disabled; paired resume keeps the model and disable policy |
+| signature-block-custom-endpoint | http.fetch | Custom endpoints strip signed and redacted thinking while official first-party endpoints keep them |
+| web-search-model | http.fetch | A WebSearch side query uses the reviewed env override model while main turns keep their model |
+| account-email-context | prompt.context | Core userEmail context and replayed core sections are omitted while explicit user text, project instructions, auth and login remain |
 
 Keep the registration module limited to dispatch.
 Resolve Read basenames from the matching Read input in `session.messages` by `tool_use_id`, falling back to `output.file.filePath`; image results omit `filePath`.
 Verify all hook registrations with a configured witness.
+Several records may share a hook event when each file registers one matcher; the witness checks the exact event multiset.
 Reject duplicate, missing, misrouted or unanchored records.
 Extend the reviewed route set, receipt and paired runtime tests together when adding a feature.
+Record remaining loss after native client, history or restore boundaries in the [routing-context family map](../records/2026-12-17-aot-routing-context-family-map.md).
 
 ## Verification and admission
 

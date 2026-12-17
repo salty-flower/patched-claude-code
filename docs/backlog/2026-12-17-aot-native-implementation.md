@@ -61,3 +61,26 @@ This workstream plan closes feature obligations; it does not itself admit a rele
 
 See [the routing-context family map](../records/2026-12-17-aot-routing-context-family-map.md) for all 14 assigned obligations, prior anchors, 2.1.347 seams, paired observables and recorded losses.
 `tools/test/aot/routing-context.test.ts` exercises the reviewed hooks against stock and patched binaries; `local-prompt-ablation/telemetry-unreachable` remains a privacy-boundary probe and `per-model-context-window` remains partial for known models.
+
+## Native tools policy workstream record
+
+See [the native tools policy family map](../records/2026-12-17-aot-native-tools-policy.md) for the 12 assigned obligations, prior anchors, 2.1.347 seams, paired observables and recorded losses.
+`tools/test/aot/native-tools.test.ts` pairs stock and patched binaries for standard and extended `AskUserQuestion` schemas and descriptions, a six-question PTY call, channel feature and provider gates, and the `AskUserQuestion` `tool.offer` hook.
+Eleven rows propose `portable`; `auto-mode-local-classifier/per-call-classifier-fallback` remains `native-required` with the inspected resolver addresses and missing-verdict probe recorded in the family map and ledger.
+
+## Native agent history status
+
+The `aot-347/native-agent-history` workstream added the verified Ctrl+C guard pair in `tools/patch/aot-linux.ts` and paired stock/patched PTY coverage in `tools/test/aot/native-agent-history.test.ts`.
+The subagent tool-result preservation, REPL transcript preservation and Workflow history rows remain open with exact inspected seams recorded in [the family map](../records/2026-12-17-aot-native-agent-history.md); do not claim parity for those rows until a verified edit and paired observable land.
+
+## Native picker and effort workstream record
+
+See [the native picker and effort family map](../records/2026-12-19-aot-native-picker-effort.md) for all 24 assigned obligations, prior anchors, 2.1.347 seams, paired observables and recorded losses.
+The `aot-347/native-picker-effort` workstream added the additive `ultracode_opus46_max.capability_fallback` edit pair (`0x9863e49` -> `0x114c2100`) in `tools/patch/aot-linux.ts`, the reviewed `model-effort-capabilities` Mod hook (`runtime/aot/mods/hooks/model-effort-capabilities.js`), and paired stock/patched PTY and CLI coverage in `tools/test/aot/native-picker-effort.test.ts`.
+Of the 24 assigned rows, 5 Ultracode rows propose `portable`, 3 rows (`ultracode-model-picker-max-fallback`, `ultracode-model-picker-persist-max-fallback`, `custom-model-slot-capabilities`) propose `partial` with explicit losses, 4 prior `upstream_equivalent` recheck rows (`oauth-primary-picker-shows-local-fable`, `oauth-standard-picker-shows-local-fable`, `ultracode-effort-notification-max-fallback`, `ultracode-settings-report-max-fallback`) propose `retirement-proposed` pending maintainer review under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md), and 12 rows (4 `custom-model-slots` picker/recognition/validation/default-effort rows and all 8 `model-effort-ui` rows) remain `native-required` with exact inspected function IDs and offsets recorded in the family map and ledger.
+
+## Native statusline workstream record
+
+See [the native statusline family map](../records/2026-12-19-aot-native-statusline.md) for the 16 active `statusline-footer-control` obligations, prior 2.1.337 anchors, 2.1.347 seams, paired observables and recorded losses.
+`statuslineFooterControlEdits` in `tools/patch/aot-linux.ts` (`0x114c2200` cave) and paired PTY/GDB controls in `tools/test/aot/native-statusline.test.ts` cover four `portable` rows: `statusline-footer-control-command-length-mount`, `statusline-footer-control-command-length-update`, `statusline-json-permission-mode` and `statusline-json-effort-level`.
+The remaining twelve CLI, Zod schema and React compiler memo-cache footer-hide rows stay `native-required` with inspected function IDs, file offsets and negative probes recorded in the family map and obligation ledger.

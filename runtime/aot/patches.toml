@@ -74,3 +74,24 @@ rationale_ref = "reference/v2.1.88/sources/src/context.ts#L152-L189"
 locator_pattern = "prompt.context"
 replacement = "mods/hooks/account-email-context.js"
 expected_matches = 1
+
+[[patches]]
+name = "ask-user-question-unlimited"
+rationale_ref = "reference/v2.1.88/sources/src/tools/AskUserQuestionTool/prompt.ts#L32-L44"
+locator_pattern = "tool.describe"
+replacement = "mods/hooks/ask-user-question-unlimited.js"
+expected_matches = 1
+
+[[patches]]
+name = "channel-access"
+rationale_ref = "reference/v2.1.88/sources/src/tools/AskUserQuestionTool/AskUserQuestionTool.tsx#L135-L146"
+locator_pattern = "tool.offer"
+replacement = "mods/hooks/channel-access.js"
+expected_matches = 1
+
+[[patches]]
+name = "model-effort-capabilities"
+rationale_ref = "reference/v2.1.88/sources/src/utils/model/modelSupportOverrides.ts#L11-L50"
+locator_pattern = "session.start"
+replacement = "mods/hooks/model-effort-capabilities.js"
+expected_matches = 1

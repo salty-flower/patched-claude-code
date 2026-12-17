@@ -295,6 +295,157 @@ const producerEdits = [
   { name: "api_request.merge", fileOffset: 0x9febc7a, original: "41f6470f80", patched: "e9ba010000" },
   { name: "assistant_response", fileOffset: 0x9febe46, original: "488b75b849857568", patched: "e983010000909090" },
   { name: "subagent_completed", fileOffset: 0xac259d1, original: "498b952013d3ff", patched: "e9c40300009090" },
+  // Keep global Ctrl+C on the cancel-only path: when the gesture is
+  // "ctrl_c", return false from the stop-background-work dispatcher before
+  // the handler runs. The guard lives in verified zero padding because the
+  // dispatcher's 47-byte validation block has no room for the check.
+  {
+    name: "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard",
+    fileOffset: 0x1077dead,
+    original: "498bb5386cd5ff",
+    patched: "e94e41d4009090",
+  },
+  {
+    name: "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard_cave",
+    fileOffset: 0x114c2000,
+    original: "00000000000000000000000000000000000000000000000000000000000000000000",
+    patched: "4c8b4da04c8b1565c0d400e8b7de61f70f84f6c12bff498bb5386cd5ffe992be2bff",
+  },
+]
+
+const nativeToolsPolicyEdits = [
+  { name: "ask_user_question_unlimited.host_description_length", fileOffset: 0x5dc034c, original: "c7", patched: "ad" },
+  {
+    name: "ask_user_question_unlimited.extended_description_length",
+    fileOffset: 0x5dc837c,
+    original: "d3",
+    patched: "c3",
+  },
+  { name: "ask_user_question_unlimited.tool_description_length", fileOffset: 0x5dba694, original: "8f", patched: "89" },
+  {
+    name: "ask_user_question_unlimited.host_description_text",
+    fileOffset: 0x6296fd2,
+    original:
+      "5100750065007300740069006f006e007300200074006f002000610073006b002000740068006500200075007300650072002000280031002d00340020007100750065007300740069006f006e00730029002e002000540068006500200031002d00340020007100750065007300740069006f006e007300200061006e006400200032002d00340020006f007000740069006f006e007300200062006f0075006e0064007300200061007200650020006800610072006400200073006300680065006d006100200063006f006e00730074007200610069006e00740073003b00200064006f0020006e006f007400200065007800630065006500640020007400680065006d0020006500760065006e0020006900660020007400680065002000750073006500720020007200650071007500650073007400730020006d006f0072006500200014202000730070006c0069007400200069006e00",
+    patched:
+      "5100750065007300740069006f006e007300200074006f002000610073006b00200074006800650020007500730065007200200028006f006e00650020006f00720020006d006f00720065003b0020006e006f0020006600690078006500640020006d006100780069006d0075006d0029002e002000470072006f00750070002000720065006c00610074006500640020007100750065007300740069006f006e007300200069006e0020006f006e0065002000630061006c006c0020007700680065006e00200074006800610074002000690073002000650061007300690065007200200074006f00200061006e0073007700650072002e00200045006100630068002000630068006f0069006300650020007100750065007300740069006f006e0020007300740069006c006c0020006100630063006500700074007300200032002d00340020006f007000740069006f006e0073002e00",
+  },
+  {
+    name: "ask_user_question_unlimited.extended_description_text",
+    fileOffset: 0x6496298,
+    original:
+      "5100750065007300740069006f006e007300200074006f002000610073006b002000740068006500200075007300650072002000280031002d0034002c0020006d006f0073007400200069006d0070006f007200740061006e00740020006600690072007300740029002e002000540068006500200031002d00340020007100750065007300740069006f006e007300200061006e006400200032002d00340020006f007000740069006f006e007300200062006f0075006e0064007300200061007200650020006800610072006400200073006300680065006d006100200063006f006e00730074007200610069006e00740073003b00200064006f0020006e006f007400200065007800630065006500640020007400680065006d0020006500760065006e0020006900660020007400680065002000750073006500720020007200650071007500650073007400730020006d006f0072006500200014202000730070006c0069007400200069006e0074006f0020006d0075006c007400690070006c00",
+    patched:
+      "5100750065007300740069006f006e007300200074006f002000610073006b00200074006800650020007500730065007200200028006f006e00650020006f00720020006d006f00720065003b0020006e006f0020006600690078006500640020006d006100780069006d0075006d002c0020006d006f0073007400200069006d0070006f007200740061006e00740020006600690072007300740029002e002000470072006f00750070002000720065006c00610074006500640020007100750065007300740069006f006e007300200069006e0020006f006e0065002000630061006c006c0020007700680065006e00200074006800610074002000690073002000650061007300690065007200200074006f00200061006e0073007700650072002e00200045006100630068002000630068006f0069006300650020007100750065007300740069006f006e0020007300740069006c006c0020006100630063006500700074007300200032002d00340020006f007000740069006f006e0073002e00",
+  },
+  {
+    name: "ask_user_question_unlimited.sdk_description_text",
+    fileOffset: 0x6297160,
+    original: "5175657374696f6e7320746f2061736b2074686520757365722028312d34207175657374696f6e7329",
+    patched: "5175657374696f6e7320286f6e65206f72206d6f72653b206e6f206669786564206d6178696d756d29",
+  },
+  {
+    name: "ask_user_question_unlimited.tool_description_text",
+    fileOffset: 0x607940b,
+    original:
+      "41736b73207468652075736572206d756c7469706c652063686f696365207175657374696f6e7320746f2067617468657220696e666f726d6174696f6e2c20636c617269667920616d626967756974792c20756e6465727374616e6420707265666572656e6365732c206d616b65206465636973696f6e73206f72206f66666572207468656d206368",
+    patched:
+      "41736b73207468652075736572206d756c7469706c652063686f696365207175657374696f6e7320696e206f6e652063616c6c20746f2067617468657220696e666f726d6174696f6e2c20636c617269667920616d626967756974792c206f72206465636964652e204e6f206669786564207175657374696f6e2d636f756e74206d6178696d756d2e",
+  },
+  {
+    name: "ask_user_question_unlimited.standard_question_cap",
+    fileOffset: 0xa6aca62,
+    original: "e84e2f3efe",
+    patched: "9090909090",
+  },
+  {
+    name: "ask_user_question_unlimited.extended_question_cap",
+    fileOffset: 0xcb96943,
+    original: "e86d90effb",
+    patched: "9090909090",
+  },
+  { name: "channel_access.feature_predicate", fileOffset: 0xcb0e5f8, original: "55e8dc", patched: "31c0c3" },
+  { name: "channel_access.feature_js", fileOffset: 0xcb0e47a, original: "55bfe31402", patched: "418d4607c3" },
+  { name: "channel_access.provider_gate", fileOffset: 0x9982eae, original: "743b", patched: "eb3b" },
+]
+
+const nativePickerEffortEdits = [
+  // Extend supportsUltracode (40336, 0x9863e20) to accept max-capable models
+  // when xhigh is unavailable and getOrgEffortCap(model, undefined) === null,
+  // preserving workflow-disabled (40282), xhigh preference (40337), and
+  // locked-effort (40334) gates. Cave lives in verified executable zero padding
+  // disjoint from ctrl_c_guard_cave (0x114c2000..0x114c2022).
+  {
+    name: "ultracode_opus46_max.capability_fallback",
+    fileOffset: 0x9863e49,
+    original: "e8c09c19ff742f",
+    patched: "e9b2e2c5079090",
+  },
+  {
+    name: "ultracode_opus46_max.capability_fallback_cave",
+    fileOffset: 0x114c2100,
+    original:
+      "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    patched:
+      "e809ba53f70f85451d3af84889dfe8b3d4ccf8e8f6b953f70f845d1d3af84889df418d760ae8d856dcf74883f8020f841c1d3af8e9421d3af8",
+  },
+]
+
+// Guard nullish statusLine.command.length reads in mount/update telemetry and
+// emit permission_mode plus flat effort_level in buildStatusLineCommandInput.
+// Cave lives in verified executable zero padding at 0x114c2200..0x114c228f,
+// disjoint from ctrl_c_guard_cave (0x114c2000) and capability_fallback_cave (0x114c2100).
+const statuslineFooterControlEdits = [
+  {
+    name: "statusline_footer_control.json_permission_mode_save",
+    fileOffset: 0xb196ee3,
+    original: "488b4770488945e0",
+    patched: "e94ab33206909090",
+  },
+  {
+    name: "statusline_footer_control.json_permission_mode_pass",
+    fileOffset: 0xb1977c3,
+    original: "418d4e0a4889ca",
+    patched: "e97baa32069090",
+  },
+  {
+    name: "statusline_footer_control.json_effort_level_unsupported_1",
+    fileOffset: 0xb197bd8,
+    original: "0f84fb000000",
+    patched: "0f8472a63206",
+  },
+  {
+    name: "statusline_footer_control.json_effort_level_unsupported_2",
+    fileOffset: 0xb197bfe,
+    original: "0f84d5000000",
+    patched: "0f844ca63206",
+  },
+  {
+    name: "statusline_footer_control.json_effort_level_set",
+    fileOffset: 0xb197ccb,
+    original: "4889d841bad4030000e84da390fd",
+    patched: "e997a53206909090909090909090",
+  },
+  {
+    name: "statusline_footer_control.command_length_mount",
+    fileOffset: 0xb19bbd8,
+    original: "e8c1dda6fd",
+    patched: "e923663206",
+  },
+  {
+    name: "statusline_footer_control.command_length_update",
+    fileOffset: 0xb1a00c6,
+    original: "e8d398a6fd",
+    patched: "e94e213206",
+  },
+  {
+    name: "statusline_footer_control.cave",
+    fileOffset: 0x114c2200,
+    original:
+      "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    patched:
+      "498545d8740ae8937774f7e9cd99cdf9498b4560e9c499cdf9498545d8740ae87a7774f7e9a8decdf9498b4560e99fdecdf9488b4770488945e048890424e9a84ccdf9418d4e0a488b1424e97a55cdf94889d8418d760241ba2a2f0000e8c4fd5df7e9725acdf94989f74889d841bad4030000e8aefd5df7498b77184889d841ba2a2f0000e89cfd5df7e94a5acdf9",
+  },
 ]
 
 // Fixed, harmless marker only. No imports, no hooks, no interception.
@@ -576,7 +727,16 @@ function buildPatchedBlob(blob: Blob, source: Buffer, preloadName: string) {
     argvBytes.length > 0 ? Buffer.concat([argvBytes, Buffer.from(" ", "ascii"), preloadFlag]) : preloadFlag
 
   const arena = Buffer.from(blob.data.subarray(0, blob.tableOff))
-  const edits = preloadName === probeName ? headerEdits : [...headerEdits, ...producerEdits]
+  const edits =
+    preloadName === probeName
+      ? headerEdits
+      : [
+          ...headerEdits,
+          ...producerEdits,
+          ...nativeToolsPolicyEdits,
+          ...nativePickerEffortEdits,
+          ...statuslineFooterControlEdits,
+        ]
   for (const edit of edits) {
     const offset = aotOff + edit.fileOffset - aotFileOffset
     const before = Buffer.from(edit.original, "hex")

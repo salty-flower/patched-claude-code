@@ -48,6 +48,7 @@ just check
 
 The smoke test compares stock and patched startup, rebuilds offline in an empty directory and checks rejection of drift.
 The full AOT suite rebuilds both artifacts and uses loopback receivers, dummy credentials and temporary homes.
+The interrupt PTY test in [the AOT suite](../../tools/test/aot/native-agent-history.test.ts) pairs stock and patched Escape and Ctrl+C gestures: Escape still hands synchronous agents to the background, while the packaged guard keeps double Ctrl+C from emitting `agents_killed`.
 The ordinary Linux x64 check and Linux tool-test CI include this suite.
 The repository's Nix development shell provides actionlint for the full check.
 
@@ -62,6 +63,12 @@ The Mod also registers `/later` with the reviewed description through `$.command
 Packaged Mods also carry reviewed routing and context hooks for per-model endpoints and credentials, per-model context-window fallback, default 1m resume headers, custom-endpoint thinking normalization, independent WebSearch model selection, local prompt-ablation admission, and account email context omission.
 `tools/test/aot/routing-context.test.ts` checks those paths in paired stock and patched runs with temporary homes, loopback stubs and dummy credentials.
 The [family map](../records/2026-12-17-aot-routing-context-family-map.md) records the remaining host-boundary losses and the native privacy proposal.
+The package removes the standard and extended `AskUserQuestion` question caps, replaces the host, extended and SDK descriptions with unbounded wording, and appends batching guidance through `tool.describe`.
+Paired tests in [`native-tools.test.ts`](../../tools/test/aot/native-tools.test.ts) compare stock and patched request schemas, render and submit six questions in one PTY tool call, and check channel feature and provider admission plus the `AskUserQuestion` `tool.offer` override.
+Auto-mode missing server verdicts still retain stock manual approval; the local classifier fallback remains native-required in the [obligation ledger](../research/2026-12-16-aot-obligations.tsv).
+The package also extends the native `supportsUltracode` capability predicate (`40336` at `0x9863e49` via executable cave `0x114c2100`) to accept max-capable uncapped models such as Opus 4.6, and includes a reviewed `model-effort-capabilities` Mod hook (`runtime/aot/mods/hooks/model-effort-capabilities.js`) translating custom slot and tier capability declarations into `CLAUDE_CODE_MODEL_CAPABILITIES`.
+Paired tests in [`native-picker-effort.test.ts`](../../tools/test/aot/native-picker-effort.test.ts) compare stock and patched runs across synthetic OAuth primary/standard Fable pickers, Ultracode CLI usage, argument hints, `/effort help`, valid options, `/effort` slider, `/model` picker, `settings.json` persistence, negative controls (Haiku, disabled workflows, `-max_effort`), and custom-slot capability translation; see the [native picker and effort family map](../records/2026-12-19-aot-native-picker-effort.md) for verified edits and remaining native-required seams.
+Paired tests in [`native-statusline.test.ts`](../../tools/test/aot/native-statusline.test.ts) verify `permission_mode` and flat `effort_level` in statusline command JSON across interactive `Shift+Tab` mode switches and non-effort models, exercise the mount and update `statusLine.command.length` nullish cave guards (`0x114c2200`) under GDB, and confirm the remaining CLI/schema footer-hide rows stay unported as recorded in [the statusline family map](../records/2026-12-19-aot-native-statusline.md).
 To replace one reviewed shared prompt section, set the following in the isolated home's `.claude/settings.json`.
 
 ```json

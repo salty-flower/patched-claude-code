@@ -33,10 +33,11 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 ## Linux acceptance evidence
 
 The strict producer matrix passed all eight cases on Linux x64 with Bun 1.4.5.
-The 34 AOT tests include strict paired controls, rendered PTY interactions and rejection of a reverted producer edit.
+The 43 AOT tests include strict paired controls, rendered PTY interactions and rejection of a reverted producer edit.
 Paired PTY runs cover text, image, notebook, parts and PDF Read rows with native grouping, narrow wrapping and Ctrl+O expansion plus one `/later` suggestion row.
+Paired routing and context runs cover per-model endpoint/credentials, context-window fallback, resume 1m headers, custom-endpoint thinking normalization, WebSearch model selection, local prompt-ablation admission and account email context omission.
 The clean offline rebuild matched the packaged receipt.
 The executable SHA-256 was `d876415f30977f5db8486e4dfaa4450251cc39cec131492dcafec837d1e62261`.
-The receipt SHA-256 was `fb96fecdc0607119913709beccd21cbd4031fc494f3cdc22cce09b3011ed2d93`.
+The receipt SHA-256 was `09d75408f56dae8744161b3d44527cfc3f32050dbff7c46b401efb7d04af2e96`.
 The [new controls](../guides/AOT-Linux.md#interpret-privacy-results) now exercise startup replay and shutdown flush separately.
 Keep release admission blocked.

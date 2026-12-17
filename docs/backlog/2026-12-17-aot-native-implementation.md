@@ -61,3 +61,9 @@ This workstream plan closes feature obligations; it does not itself admit a rele
 
 See [the routing-context family map](../records/2026-12-17-aot-routing-context-family-map.md) for all 14 assigned obligations, prior anchors, 2.1.347 seams, paired observables and recorded losses.
 `tools/test/aot/routing-context.test.ts` exercises the reviewed hooks against stock and patched binaries; `local-prompt-ablation/telemetry-unreachable` remains a privacy-boundary probe and `per-model-context-window` remains partial for known models.
+
+## Native tools policy workstream record
+
+See [the native tools policy family map](../records/2026-12-17-aot-native-tools-policy.md) for the 12 assigned obligations, prior anchors, 2.1.347 seams, paired observables and recorded losses.
+`tools/test/aot/native-tools.test.ts` pairs stock and patched binaries for standard and extended `AskUserQuestion` schemas and descriptions, a six-question PTY call, channel feature and provider gates, and the `AskUserQuestion` `tool.offer` hook.
+Eleven rows propose `portable`; `auto-mode-local-classifier/per-call-classifier-fallback` remains `native-required` with the inspected resolver addresses and missing-verdict probe recorded in the family map and ledger.

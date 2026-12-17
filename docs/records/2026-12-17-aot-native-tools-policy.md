@@ -5,7 +5,7 @@
 This map covers the twelve Linux x64 obligations assigned to `aot-347/native-tools-policy`: `ask-user-question-unlimited` (8), `channel-access` (3 active rows), and `auto-mode-local-classifier` (1).
 Stock offsets are hexadecimal ELF file offsets in the pinned 2.1.347 Linux x64 binary (`staging/2.1.347/platform-merge/linux-x64/claude`, SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`).
 Runtime AOT code addresses equal file offsets plus `0x542c000`.
-Routes below are implementation proposals pending paired verification.
+Routes below are implemented and paired-tested except the recorded auto-mode blocker; the obligation ledger carries the proposal updates.
 
 ## AskUserQuestion unlimited
 
@@ -44,10 +44,12 @@ Stock server-missing response path does not reach the local classifier and treat
 
 | Obligation | 2.1.347 seam | Chosen route | Paired stock/patched observable | Proposed loss |
 | --- | --- | --- | --- | --- |
-| `per-call-classifier-fallback` | Per-call verdict resolver functions listed above; concrete call boundary between missing server verdict and local classifier `0x91eb2a2` is timeboxed and not yet isolated. | Proposed native in-image branch/latch edit to invoke the existing local classifier on missing/unsupported server verdict, or a reviewed hook only if it can reach the same native classifier; no edit committed until seam is proven. | Stock first-party missing-verdict fixture requests manual approval; planned patched fixture runs local classifier request, honors local allow/block, fails closed when unavailable, and still gives precedence to the next valid server verdict. | If the native seam cannot be proven, record a partial route explicitly: server-present verdicts remain native and missing-verdict calls retain the stock manual-approval fallback; no false claim of local fallback. |
+| `per-call-classifier-fallback` | Inspected native resolvers: server verdict mapper ID `67898` at `0xa9d860e`, verdict helper ID `67868` at `0xa9d71ea`, reason mapper ID `68063` at `0x9eb052c`, per-call gate ID `488204` at `0x9f2a656`, and local classifier ID `124964` at `0x91eb2a2`. | Blocked: no verified branch or latch connects a missing or unsupported server verdict to the native local classifier. No edit committed. | Stock first-party MITM probes show `not_flagged` allows and `flagged` blocks; a response missing `safeguard_results` triggers `Auto mode can't check actions in this session` and asks for manual approval without invoking `0x91eb2a2`. | Proposed loss: missing or unsupported server verdicts retain stock fail-closed manual approval; local fallback is not claimed until the native seam is proven. |
 
 ## Verification gate
 
-Additive in-image edits must be appended as family-named entries in `tools/patch/aot-linux.ts`, recorded in the receipt `aotEdits`, and verified against stock originals.
-The hook route must be registered through `runtime/aot/patches.toml`, `runtime/aot/mods/hooks/register.js`, and `tools/patch/aot-package.ts`.
+Additive in-image edits live in `nativeToolsPolicyEdits` in `tools/patch/aot-linux.ts` and are covered by the generated receipt `aotEdits` against stock originals.
+The hook routes are registered through `runtime/aot/patches.toml`, `runtime/aot/mods/hooks/register.js`, and `tools/patch/aot-package.ts`.
+`tools/test/aot/native-tools.test.ts` pairs stock and patched standard and extended schemas, host/tool description reads, hook registration, six-question PTY submission, channel feature/provider gates, and the AskUserQuestion offer override.
+`just aot-test` runs this suite with the existing AOT checks.
 Run `just aot-verify`, `just aot-producer-check`, `just aot-test`, `just typecheck`, Biome and `just check` before final reporting.

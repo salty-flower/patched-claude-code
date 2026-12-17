@@ -30,12 +30,15 @@ Use the reviewed `locator_pattern` and repository-relative replacement within `r
 | signature-block-custom-endpoint | http.fetch | Custom endpoints strip signed and redacted thinking while official first-party endpoints keep them |
 | web-search-model | http.fetch | A WebSearch side query uses the reviewed env override model while main turns keep their model |
 | account-email-context | prompt.context | Core userEmail context and replayed core sections are omitted while explicit user text, project instructions, auth and login remain |
+| ask-user-question-unlimited | tool.describe | One `AskUserQuestion` description addition preserves native prompt text and exposes unbounded batching alongside paired standard/extended schema controls |
+| channel-access | tool.offer | One `AskUserQuestion` offer override preserves normal offers and restores `isOffered: true` when the native offer hides the tool |
 
 Keep the registration module limited to dispatch.
 Resolve Read basenames from the matching Read input in `session.messages` by `tool_use_id`, falling back to `output.file.filePath`; image results omit `filePath`.
 Verify all hook registrations with a configured witness.
 Several records may share a hook event when each file registers one matcher; the witness checks the exact event multiset.
 Reject duplicate, missing, misrouted or unanchored records.
+In-image family policy edits are additive, family-named receipt entries with equal-length stock originals and paired stock/patched runtime probes; they do not alter existing producer edits or privacy checks.
 Extend the reviewed route set, receipt and paired runtime tests together when adding a feature.
 Record remaining loss after native client, history or restore boundaries in the [routing-context family map](../records/2026-12-17-aot-routing-context-family-map.md).
 

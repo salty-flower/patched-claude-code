@@ -1,0 +1,57 @@
+# Implement native-required 2.1.347 obligations by workstream
+
+## Scope and ownership split
+
+Scope: the 88 active Linux x64 `native-required` rows in [the obligation ledger](../research/2026-12-16-aot-obligations.tsv) across 23 families.
+Excluded: 13 darwin-only `explicit-macos-keychain` rows.
+Each family belongs to one worktree so no two branches edit the same family TOML or obligation rows.
+
+## Workstreams
+
+| Branch | Rows | Families | Wave | Primary seam |
+| --- | ---: | --- | --- | --- |
+| `aot-347/native-routing-context` | 14 | per-model-endpoint (5), local-prompt-ablation (2), per-model-context-window (1), resume-1m-model-defaults (1), signature-block-custom-endpoint (1), web-search-model (1), account-email-context (1), agent-memory-discovery (1), file-read-path-context (1 recheck) | 1 | request/prompt/context resolution and host request surfaces |
+| `aot-347/native-tools-policy` | 12 | ask-user-question-unlimited (8), channel-access (3), auto-mode-local-classifier (1) | 1 | tool schema/descriptions, provider admission, native verdict resolver |
+| `aot-347/native-agent-history` | 8 | workflow-history (4), disable-background-agent-kill-on-global-interrupt (2), subagent-preserve-tool-results (1), transcript-preserve-repl-history (1) | 1 | worker state, persisted history, interrupt ordering |
+| `aot-347/native-picker-effort` | 24 | model-effort-ui (8), ultracode-opus46-max (9), custom-model-slots (5), fable-model-picker (2 recheck) | 2 | native picker/slider/effort/session state; one owner required |
+| `aot-347/native-statusline` | 16 | statusline-footer-control (16) | 2 | native footer state, layout and status JSON |
+| `aot-347/native-thinking` | 9 | thinking-display (9) | 2 | native live and expanded thinking rows |
+| `aot-347/native-privacy-telemetry` | 5 | anti-trace (5) | gated | recorder and analytics producer boundaries; depends on the ADR-0014 caller map |
+
+Wave 1 starts together from the current `research/aot-347-validation` tip.
+Wave 2 starts after Wave 1 integration, or earlier only when GPT seam scouting has supplied exact addresses for that subsystem.
+`aot-347/native-privacy-telemetry` waits for the host privacy stream to finish the analytics caller map so both lines do not edit `anti-trace.js`, `aot-linux.ts` and privacy tests at once.
+
+## Per-worktree procedure
+
+1. Produce a family map before editing behavior.
+   For each assigned obligation record: the prior 2.1.337 anchor from `patches/<family>.toml`, the 2.1.347 seam (hook event, or image function ID/range from [the AOT image parser](../../tools/debug/aot-image.ts), census or disassembly/probe), chosen route, paired stock/patched observable, and any proposed loss.
+2. Choose the smallest reviewed route.
+   - Existing Mod hook or host preload surface when it runs before the decision being patched.
+   - New `[[patches]]` record following [the AOT patch contract](../rules/AOT-Patches.md): `name` equals the owning TOML stem, exact `rationale_ref` line range, one logical feature.
+   - Verified in-image byte edit in `tools/patch/aot-linux.ts` with original and patched hex, exact `verifyOutput` check, and receipt `aotEdits`, when no JS surface exists before the decision.
+   - If the requirement cannot be met without loss, record the exact function IDs, offsets, probes and proposed partial or native-required wording; never claim success.
+3. Prove with paired controls.
+   Stock must show the positive trigger; the patched artifact must show the new behavior and preserve unrelated behavior. Use temporary homes, dummy credentials, loopback receivers and stubs; UI rows require a rendered PTY check.
+   Run `just aot-verify`, `just aot-producer-check`, `just aot-test`, `just typecheck`, Biome and `just check`; `gdb` is supplied through the Nix dev shell.
+4. Update assigned rows in the obligation ledger with evidence-backed proposals and update the affected rule, guide and backlog.
+   Agents propose partial, portable and retirement dispositions; only the maintainer decides equivalence or retirement under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md).
+5. Commit in logical commits on the worktree branch using [the commit rules](../rules/Commit-Messages.md). Never push.
+
+## Escalation to GPT
+
+A worktree raises a seam to GPT only with a concrete blocked item: the obligation key, inspected function IDs/offsets, disassembly or probe output, and the exact missing decision.
+Use GPT for a hard native seam or a cross-family invariant conflict; keep tests, hooks, ledger and documentation work in the deepseek worktree.
+A missing seam is a work item, not a stop point: record the probe result and continue with the remaining obligations in the worktree.
+
+## Integration and shared files
+
+Shared additive files: `runtime/aot/patches.toml`, `runtime/aot/mods/hooks/register.js`, `tools/patch/aot-package.ts`, the obligation ledger, rules, guides and backlog.
+A worktree edits only its assigned family entries, rows and tests, appends without reflowing unrelated records, and avoids unrelated refactors.
+Merge branches sequentially by rebasing onto the updated `research/aot-347-validation`; resolve additive conflicts in family order, rerun the full verification, and refresh the merged receipt hashes and test counts in the backlog.
+No worktree changes `releaseEligible` or the privacy enforcement files unless it owns the gated privacy worktree.
+
+## Boundary with the privacy gate
+
+`releaseEligible` remains `false` until the host privacy stream resolves the remaining analytics argument construction and worker/exporter coverage in [the native privacy audit](../records/2026-12-17-aot-native-privacy.md).
+This workstream plan closes feature obligations; it does not itself admit a release.

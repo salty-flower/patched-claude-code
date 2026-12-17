@@ -2,6 +2,8 @@
 
 ## Linux x64 experiment and release boundary
 
+The 88 Linux `native-required` obligation rows are assigned in the [native workstream plan](2026-12-17-aot-native-implementation.md).
+
 Keep the embedded runtime because public Bun rejects this image.
 Build from the pinned stock ELF with repository sources only.
 Keep 2.1.337 as the JS release target.

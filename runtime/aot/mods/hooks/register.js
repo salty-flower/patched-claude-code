@@ -1,4 +1,6 @@
 import { register as accountEmail } from "./account-email-context.js"
+import { register as askUserQuestionUnlimited } from "./ask-user-question-unlimited.js"
+import { register as channelAccess } from "./channel-access.js"
 import { register as fileRead } from "./file-read-path-context.js"
 import { register as laterCommand } from "./later-command.js"
 import { register as localPromptAblation } from "./local-prompt-ablation.js"
@@ -11,6 +13,8 @@ import { register as webSearchModel } from "./web-search-model.js"
 
 export function register(on, options) {
   accountEmail(on)
+  askUserQuestionUnlimited(on)
+  channelAccess(on)
   fileRead(on)
   laterCommand(on)
   localPromptAblation(on)

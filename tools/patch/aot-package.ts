@@ -15,6 +15,8 @@ const routes = new Map([
   ["signature-block-custom-endpoint", "http.fetch"],
   ["web-search-model", "http.fetch"],
   ["account-email-context", "prompt.context"],
+  ["ask-user-question-unlimited", "tool.describe"],
+  ["channel-access", "tool.offer"],
 ])
 const root = resolve(import.meta.dir, "../../runtime/aot")
 const read = (path: string) => readFileSync(resolve(root, path))
@@ -89,6 +91,8 @@ const expectedEvents = [
   "session.start",
   "session.start",
   "session.start",
+  "tool.describe",
+  "tool.offer",
   "turn.step",
   "ui.render",
 ].sort()

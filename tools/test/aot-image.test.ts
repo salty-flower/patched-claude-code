@@ -134,3 +134,42 @@ test.skipIf(!(await Bun.file(canary).exists()) || process.platform !== "linux" |
   },
   15000,
 )
+
+stockTest(
+  "analytics sample and pending allocations agree with exact stock call sites",
+  async () => {
+    const result = report(Buffer.from(await fixture.arrayBuffer()), true)
+    expect(result.coverage).toEqual([
+      { target: "0x8e68732", calls: 3580, callers: 2271, exact: 3580, preceding: 0 },
+      { target: "0x8e6880a", calls: 181, callers: 104, exact: 181, preceding: 0 },
+    ])
+    const queue = result.calls.filter((c) => c.pending)
+    expect(queue.filter((c) => c.siteFunctionId === 6538 && c.pending?.flag === 6)).toHaveLength(180)
+    expect(queue.filter((c) => c.sites?.[0].inlineFrame === 0).map((c) => c.pc)).toEqual(["0x8e687c4", "0x8f5ce49"])
+    expect(queue.find((c) => c.pending?.flag === 7)).toMatchObject({
+      functionId: 473386,
+      pc: "0x8f5ce49",
+      pending: { call: "0x8f5ce2d" },
+    })
+    const calls = new Map(result.calls.map((c) => [c.pc, c]))
+    const rows = (await Bun.file(resolve(root, "docs/records/2026-12-17-aot-analytics.tsv")).text())
+      .trim()
+      .split("\n")
+      .slice(1)
+    expect(new Set(rows.map((row) => row.split("\t")[0])).size).toBe(52)
+    for (const row of rows) {
+      const [pc, , , call, index, id, owner, start, end] = row.split("\t")
+      expect(Number.parseInt(pc, 16)).toBe(Number.parseInt(call, 16) + 5)
+      expect(calls.get(`0x${call}`)).toMatchObject({
+        target: "0x8e68732",
+        match: "exact",
+        index: Number(index),
+        functionId: Number(id),
+        siteFunctionId: Number(owner),
+        start: `0x${start}`,
+        end: `0x${end}`,
+      })
+    }
+  },
+  30000,
+)

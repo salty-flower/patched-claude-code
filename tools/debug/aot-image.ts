@@ -3,7 +3,7 @@ import { stock } from "../patch/aot-linux"
 import { parseImage } from "./aot/image"
 import { check, flags } from "./aot/streams"
 
-const targets = [0x9586390, 0x95863ba]
+const recorder = [0x9586390, 0x95863ba]
 const hex = (pc: number) => `0x${pc.toString(16)}`
 type Image = ReturnType<typeof parseImage>
 type Body = ReturnType<Image["body"]>
@@ -30,16 +30,31 @@ function attribution(b: Body, pc: number) {
   return prior?.kind === "Plain" ? { match: "preceding", sites: [prior] } : { match: "none" }
 }
 
-export function report(file: Buffer) {
+// The pending record has name, metadata and a tagged boolean at +0x28.
+// Check the allocation and final field store independently of frame attribution.
+function pendingRecord(file: Buffer, pc: number) {
+  const offset = file.subarray(pc - 68, pc).lastIndexOf(Buffer.from("bfb9070000e8", "hex"))
+  check(offset >= 0, "pending record allocation")
+  const call = pc - 68 + offset + 5
+  const allocator = call + 5 + file.readInt32LE(call + 1)
+  check(allocator === 0x89e4184 || allocator === 0x89dce72, "pending allocator")
+  check(file.toString("hex", pc - 11, pc - 7) === "48c74628", "pending flag store")
+  const flag = file.readUInt32LE(pc - 7)
+  check(flag === 6 || flag === 7, "pending flag")
+  return { call: hex(call), allocator: hex(allocator), flag }
+}
+
+export function report(file: Buffer, analytics = false) {
+  const targets = analytics ? [0x8e68732, 0x8e6880a] : recorder
   const sha256 = new Bun.CryptoHasher("sha256").update(file).digest("hex")
   check(sha256 === "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9", "stock SHA-256")
   const image = parseImage(file)
   const { header, program, text } = image
   const targetBodies = targets.map((pc) => {
     const index = image.locate(pc)
-    check(index !== null, "recorder location")
+    check(index !== null, "target location")
     const b = image.body(index)
-    check(b.start === pc, "recorder start")
+    check(b.start === pc, "target start")
     return b
   })
   const ids = new Set(targetBodies.map((b) => b.functionId))
@@ -85,7 +100,14 @@ export function report(file: Buffer) {
     methodEntries++
     if (contains(row.entry)) methods.push(row)
   }
-  const calls: ({ target: string; pc: string } & ReturnType<typeof bounds> & ReturnType<typeof attribution>)[] = []
+  type Call = ReturnType<typeof bounds> &
+    ReturnType<typeof attribution> & {
+      target: string
+      pc: string
+      siteFunctionId?: number
+      pending?: ReturnType<typeof pendingRecord>
+    }
+  const calls: Call[] = []
   const interior = []
   const trailing = []
   const limit = header.codeBase + header.code.functionsEnd
@@ -111,7 +133,16 @@ export function report(file: Buffer) {
     }
     check(index !== null && image.locate(pc + 4) === index, "direct call bounds")
     const b = image.body(index)
-    calls.push({ target: hex(target), pc: hex(pc), ...bounds(b), ...attribution(b, pc + 5) })
+    const site = attribution(b, pc + 5)
+    const frame = site.sites?.[0]?.inlineFrame
+    calls.push({
+      target: hex(target),
+      pc: hex(pc),
+      ...bounds(b),
+      ...site,
+      siteFunctionId: frame === undefined ? undefined : frame ? b.inline[frame - 1].functionId : b.functionId,
+      pending: target === 0x8e6880a ? pendingRecord(file, pc) : undefined,
+    })
   }
   const coverage = targets.map((t) => {
     const rows = calls.filter((r) => r.target === hex(t))
@@ -144,4 +175,7 @@ export function report(file: Buffer) {
   }
 }
 
-if (import.meta.main) console.log(JSON.stringify(report(Buffer.from(await Bun.file(stock).arrayBuffer())), null, 2))
+if (import.meta.main)
+  console.log(
+    JSON.stringify(report(Buffer.from(await Bun.file(stock).arrayBuffer()), Bun.argv.includes("--analytics")), null, 2),
+  )

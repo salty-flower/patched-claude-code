@@ -74,6 +74,7 @@ end
 break *($base+0x8e6880a)
 commands
 silent
+set $queueCaller=*(long*)$rsp-$base
 printf "AOT early-queue\n"
 continue
 end
@@ -219,11 +220,29 @@ break *($base+0x8e68894)
 commands
 silent
 set $array=*(long*)($rbx+0x18)
+printf "AOT append %lx %u %u\n", $queueCaller, $before, *(unsigned int*)(*(long*)($array+8)-8)
 printf "AOT pending-length %u %u\n", $before, *(unsigned int*)(*(long*)($array+8)-8)
 continue
 end
 argument 0x8e68921
 argument 0x8f5ce2d
+argument 0x8f5ce78
+argument 0x905e8a1
+argument 0x905e8c9
+argument 0xa78976a
+argument 0xa7897af
+argument 0x10c0b6dc
+argument 0x10c0b6f9
+if $pending
+# Exercise the no-sink branch after the async lookup, leaving the queue intact.
+break *($base+0x8f5ce22)
+commands
+silent
+set $rax=2
+printf "AOT async no-sink\n"
+continue
+end
+end
 argument 0x9fe99ad
 argument 0x8cc8f96
 argument 0x9a76f0f

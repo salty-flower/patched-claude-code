@@ -314,7 +314,7 @@ for (const enabled of [false, true])
         const debug = resolve(home, "debug.log")
         const child = Bun.spawn(
           [
-            ...debuggerArgs("native.log", true),
+            ...debuggerArgs("native.log", "analytics"),
             binary,
             "--debug-file",
             debug,

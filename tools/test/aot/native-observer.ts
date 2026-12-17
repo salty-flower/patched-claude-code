@@ -2,7 +2,7 @@ import { expect } from "bun:test"
 import { readFileSync, renameSync } from "node:fs"
 import { resolve } from "node:path"
 
-export const debuggerArgs = (log: "host.log" | "native.log" = "native.log", analytics = false) => [
+export const debuggerArgs = (log: "host.log" | "native.log" = "native.log", mode?: "analytics" | "pending") => [
   "gdb",
   "-nx",
   "-batch",
@@ -10,7 +10,9 @@ export const debuggerArgs = (log: "host.log" | "native.log" = "native.log", anal
   "-iex",
   `set logging file ${log}`,
   "-iex",
-  `set $analytics = ${Number(analytics)}`,
+  `set $analytics = ${Number(mode === "analytics")}`,
+  "-iex",
+  `set $pending = ${Number(mode === "pending")}`,
   "-x",
   resolve(import.meta.dir, "observe.gdb"),
   "--args",
@@ -30,7 +32,7 @@ export function checkNative(home: string, stock: boolean, run: string, exit: num
     return
   }
   const queue =
-    run === "worker" || run === "analytics"
+    run === "worker" || run === "analytics" || run === "transition"
       ? ["pending-allocation", "early-queue"]
       : run === "pty-host"
         ? ["settings-builder", "pending-allocation", "early-queue"]

@@ -53,6 +53,27 @@ const producerEdits = [
   // Prevent the analytics wrapper from building a pending record or dispatching
   // to an installed sink. This does not eliminate its callers' arguments.
   { name: "analytics.pending_and_dispatch", fileOffset: 0x8e68732, original: "4157535548", patched: "418d460ac3" },
+  // Preserve the async frame and resume with the original completion token.
+  // The three observed callers also skip construction and their analytics await.
+  {
+    name: "analytics.async.pending_and_dispatch",
+    fileOffset: 0x8f5ce00,
+    original: "e891000000",
+    patched: "e949000000",
+  },
+  {
+    name: "analytics.async.feature_ok",
+    fileOffset: 0x905e896,
+    original: "31c989ca488b75f8",
+    patched: "e93e000000909090",
+  },
+  {
+    name: "analytics.async.feature_sad",
+    fileOffset: 0xa78975f,
+    original: "31c989ca488b75d0",
+    patched: "e95b000000909090",
+  },
+  { name: "analytics.async.mcp_list", fileOffset: 0x10c0b6d7, original: "bf7c100100", patched: "e92d000000" },
   // Two startup producers observed before sink registration.
   { name: "analytics.feature_ok", fileOffset: 0x8e689a6, original: "5531c989ca", patched: "418d460ac3" },
   {

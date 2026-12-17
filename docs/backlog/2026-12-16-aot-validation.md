@@ -20,9 +20,11 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 - [x] Run `bun test tools/test/aot/replay.test.ts` to check a matching prior batch against an unmatched batch and the patched process.
 - [x] Run `bun test tools/test/aot/telemetry-lifecycle.test.ts` to check buffered stock records, EOF flush and Bash trace propagation.
 - [x] Require [native recorder and queue controls](../records/2026-12-17-aot-native-privacy.md) on the paired Linux fixtures, including the background PTY child.
+- [x] Pair the [52 analytics callers](../records/2026-12-17-aot-analytics-callers.md) with live builder and wrapper controls and map all 181 pending queue calls.
 - [ ] Extend `bun test tools/test/aot/privacy.test.ts` to prove internal producer and queue suppression across all host-owned workers before admitting host privacy.
   Silent receivers alone cannot pass this gate.
-  Remove argument construction before `0x8e68732` and account for the direct queue callers at `0x8e6880a`.
+  Remove argument construction at the [remaining live callers](../records/2026-12-17-aot-analytics-open.tsv) and resolve other direct and computed paths.
+  Prove the 179 inline pending paths and remaining 51 async caller candidates cannot construct, enqueue or dispatch records.
   Cover the remaining recorder sites, independent exporters, authentication transitions and worker mappings listed in the native audit.
 - [x] Run `bun test tools/test/aot/mods.test.ts` to compare prompt composition, every Read result row and the `/later` suggestion surface in a PTY against stock.
 - [x] Run `bun test tools/test/aot-obligations.test.ts` to check the complete [proposal ledger](../research/2026-12-16-aot-obligations.tsv) against the legacy obligations.
@@ -33,11 +35,11 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 ## Linux acceptance evidence
 
 The strict producer matrix passed all eight cases on Linux x64 with Bun 1.4.5.
-The 43 AOT tests include strict paired controls, rendered PTY interactions and rejection of a reverted producer edit.
+The 46 AOT tests include two additional analytics controls, async logout and MCP checks, rendered PTY interactions and rejection of a reverted producer edit.
 Paired PTY runs cover text, image, notebook, parts and PDF Read rows with native grouping, narrow wrapping and Ctrl+O expansion plus one `/later` suggestion row.
 Paired routing and context runs cover per-model endpoint/credentials, context-window fallback, resume 1m headers, custom-endpoint thinking normalization, WebSearch model selection, local prompt-ablation admission and account email context omission.
 The clean offline rebuild matched the packaged receipt.
-The executable SHA-256 was `d876415f30977f5db8486e4dfaa4450251cc39cec131492dcafec837d1e62261`.
-The receipt SHA-256 was `09d75408f56dae8744161b3d44527cfc3f32050dbff7c46b401efb7d04af2e96`.
+The executable SHA-256 was `6b6d1828e39f5b6a2025233a2b958a735dc92e26726b3935ac3e946259cd7856`.
+The receipt SHA-256 was `16658cfc2e5801cd95487c9e88a00692c2137272417677f1094af0902d6293d2`.
 The [new controls](../guides/AOT-Linux.md#interpret-privacy-results) now exercise startup replay and shutdown flush separately.
 Keep release admission blocked.

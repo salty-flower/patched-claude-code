@@ -57,6 +57,10 @@ Pair the uninstrumented runs with [native probes](../records/2026-12-17-aot-nati
 Require a live mapping witness, stock producer and queue hits, and a complete exit trace for every negative observation.
 Check both recorder entries because compiled callers can bypass the wrapper.
 Account separately for arguments prepared before the analytics dispatch guard and for processes outside debugger coverage.
+For each [sampled analytics caller](../records/2026-12-17-aot-analytics-callers.md), verify its body, inline owner, edit ranges and live construction and call PCs.
+Require paired controls with telemetry enabled and disabled because the two replay builders appear on the disabled path.
+Check pending allocation in inline copies as well as queue entry and length growth.
+Treat a sampled branch without a positive witness as untested.
 Treat undecoded calls, unobserved workers and missing queue controls as open evidence.
 Keep `releaseEligible` false while any [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) obligation is unresolved.
 The [inventory](../research/2026-12-16-aot-obligations.tsv) records proposals only.

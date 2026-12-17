@@ -104,10 +104,17 @@ The Bash tool checks inherited trace context and workspace paths against an unre
 The host strips those telemetry inputs before the tool starts.
 Absence from the receiver cannot rule out internal discarded records.
 
-Run `just aot-producer-check` to repeat the eight strict pairs against the verified package.
-Each case runs directly and under [GDB](../../tools/test/aot/observe.gdb).
+Run `just aot-producer-check` to repeat the eight strict pairs and two analytics controls against the verified package.
+The original eight run directly and under [GDB](../../tools/test/aot/observe.gdb).
+The two additional GDB turns use a one-word prompt, successful hook and failing stdio MCP.
+They force the attachment sampling branch and select profiling when the random draw remains reachable.
+Stock must grow the pending queue and hit the [sampled builders](../records/2026-12-17-aot-analytics.tsv).
+Patched must miss every sampled builder, call and wrapper entry in both turns.
+Other turns still have [live callers](../records/2026-12-17-aot-analytics-open.tsv).
 The missing-Mod case traces the `--bg-pty-host` parent and its CLI child separately and checks trace inheritance between them.
 The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400 and 401 responses.
+The async controls check local logout with dummy credentials and an empty MCP list.
+One additional list run forces the missing-sink branch after lookup to verify pending insertion independently of dispatch.
 The worker controls exercise heartbeat startup and SIGTERM, browser MCP initialization, native messaging startup and rejected worker arguments.
 They require Linux procfs for the heartbeat PID and a temporary Unix socket directory for native messaging.
 The SDK case keeps the observed process alive for the retention sweep.
@@ -116,6 +123,14 @@ GDB can report the pinned ELF's unmapped `.bun` section.
 Require the live code breakpoint and exit witness even when the CLI produces a valid result.
 
 Run `bun tools/debug/aot-census.ts > staging/aot-census.tsv` to list candidate calls, bytes and nearby literals.
+Use the [caller audit](../records/2026-12-17-aot-analytics-callers.md) to interpret the queue and inline frame report.
+
+```sh
+bun test tools/test/aot-image.test.ts
+bun tools/debug/aot-image.ts --analytics > staging/analytics.json
+jq -r '.calls[] | select(.pending) | [.pc,.functionId,.siteFunctionId,.pending.call,.pending.allocator,.pending.flag] | @tsv' staging/analytics.json
+```
+
 Filter the first column for `9586390` and `95863ba` to review both recorder entries.
 Treat nearby literals as leads until disassembly and runtime argument checks agree.
 The [native audit](../records/2026-12-17-aot-native-privacy.md) lists remaining analytics callers and untested entrypoints.

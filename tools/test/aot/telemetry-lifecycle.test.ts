@@ -531,7 +531,14 @@ test("async analytics on local logout and MCP list with and without a sink", asy
         checkNative(home, binary === stock, "transition", exit, [
           ...(logout
             ? ["argument a78976a", "argument a7897af"]
-            : ["argument 10c0b6dc", "argument 10c0b6f9", "argument 905e8a1", "argument 905e8c9"]),
+            : [
+                "argument 94cfb1b",
+                "argument 94cfb46",
+                "argument 10c0b6dc",
+                "argument 10c0b6f9",
+                "argument 905e8a1",
+                "argument 905e8c9",
+              ]),
           ...(action === "pending"
             ? ["async no-sink", "argument 8f5ce2d", "append 8f5ce4e 0 1", "append 8f5ce4e 1 2"]
             : ["argument 8f5ce78"]),

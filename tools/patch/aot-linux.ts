@@ -74,6 +74,13 @@ const producerEdits = [
     patched: "e95b000000909090",
   },
   { name: "analytics.async.mcp_list", fileOffset: 0x10c0b6d7, original: "bf7c100100", patched: "e92d000000" },
+  // MCP list with a stored account takes a separate eligibility branch.
+  {
+    name: "analytics.claudeai_mcp_eligibility.list",
+    fileOffset: 0x94cfb16,
+    original: "bf23190000",
+    patched: "e930000000",
+  },
   // Two startup producers observed before sink registration.
   { name: "analytics.feature_ok", fileOffset: 0x8e689a6, original: "5531c989ca", patched: "418d460ac3" },
   {

@@ -308,10 +308,8 @@ const producerEdits = [
   {
     name: "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard_cave",
     fileOffset: 0x114c2000,
-    original:
-      "00000000000000000000000000000000000000000000000000000000000000000000",
-    patched:
-      "4c8b4da04c8b1565c0d400e8b7de61f70f84f6c12bff498bb5386cd5ffe992be2bff",
+    original: "00000000000000000000000000000000000000000000000000000000000000000000",
+    patched: "4c8b4da04c8b1565c0d400e8b7de61f70f84f6c12bff498bb5386cd5ffe992be2bff",
   },
 ]
 

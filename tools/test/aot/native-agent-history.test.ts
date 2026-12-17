@@ -14,10 +14,12 @@ chmodSync(control, 0o700)
 afterAll(() => rmSync(suite, { recursive: true, force: true }))
 
 function runInterrupt(binary: string, interrupt: "escape" | "ctrl_c") {
-  const result = Bun.spawnSync(
-    [process.execPath, pty, "--binary", binary, "--interrupt", interrupt],
-    { cwd: root, timeout: 65000, stdout: "pipe", stderr: "pipe" },
-  )
+  const result = Bun.spawnSync([process.execPath, pty, "--binary", binary, "--interrupt", interrupt], {
+    cwd: root,
+    timeout: 65000,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
   return {
     code: result.exitCode,
     output: `${result.stdout.toString()}\n${result.stderr.toString()}`,

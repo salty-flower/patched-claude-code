@@ -46,10 +46,11 @@ A missing seam is a work item, not a stop point: record the probe result and con
 
 ## Integration and shared files
 
-Shared additive files: `runtime/aot/patches.toml`, `runtime/aot/mods/hooks/register.js`, `tools/patch/aot-package.ts`, the obligation ledger, rules, guides and backlog.
+Shared additive files: `runtime/aot/patches.toml`, `runtime/aot/mods/hooks/register.js`, `tools/patch/aot-package.ts`, `tools/patch/aot-linux.ts`, the obligation ledger, rules, guides and backlog.
 A worktree edits only its assigned family entries, rows and tests, appends without reflowing unrelated records, and avoids unrelated refactors.
+New in-image edits are additive family-named records with their own original/patched hex and verification; existing entries and checks stay unchanged.
 Merge branches sequentially by rebasing onto the updated `research/aot-347-validation`; resolve additive conflicts in family order, rerun the full verification, and refresh the merged receipt hashes and test counts in the backlog.
-No worktree changes `releaseEligible` or the privacy enforcement files unless it owns the gated privacy worktree.
+No worktree changes `releaseEligible` or the existing privacy enforcement (`runtime/aot/anti-trace.js`, the existing producer edits in `tools/patch/aot-linux.ts`, privacy tests) unless it owns the gated privacy worktree.
 
 ## Boundary with the privacy gate
 

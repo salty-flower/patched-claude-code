@@ -295,6 +295,24 @@ const producerEdits = [
   { name: "api_request.merge", fileOffset: 0x9febc7a, original: "41f6470f80", patched: "e9ba010000" },
   { name: "assistant_response", fileOffset: 0x9febe46, original: "488b75b849857568", patched: "e983010000909090" },
   { name: "subagent_completed", fileOffset: 0xac259d1, original: "498b952013d3ff", patched: "e9c40300009090" },
+  // Keep global Ctrl+C on the cancel-only path: when the gesture is
+  // "ctrl_c", return false from the stop-background-work dispatcher before
+  // the handler runs. The guard lives in verified zero padding because the
+  // dispatcher's 47-byte validation block has no room for the check.
+  {
+    name: "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard",
+    fileOffset: 0x1077dead,
+    original: "498bb5386cd5ff",
+    patched: "e94e41d4009090",
+  },
+  {
+    name: "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard_cave",
+    fileOffset: 0x114c2000,
+    original:
+      "00000000000000000000000000000000000000000000000000000000000000000000",
+    patched:
+      "4c8b4da04c8b1565c0d400e8b7de61f70f84f6c12bff498bb5386cd5ffe992be2bff",
+  },
 ]
 
 const nativeToolsPolicyEdits = [

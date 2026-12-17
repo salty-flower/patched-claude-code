@@ -6,11 +6,13 @@ import { createCommand, runCli } from "../lib/cli"
 import { type ClaudeApiRequest, type ClaudeApiStub, startClaudeApiStub } from "./helpers/claude-api-stub"
 import { makeScriptCommand, normalizeTuiOutput, shellEnvironment, shellQuote } from "./helpers/pty"
 
-type Args = { bundle: string; timeoutSeconds: number }
+type Args = { bundle?: string; binary?: string; timeoutSeconds: number; interrupt: string }
 
 function parseArgs(argv: string[]): Args {
   const program = createCommand("background-agent-interrupt-pty")
-    .requiredOption("--bundle <cli.patched.js>", "rendered patched Claude Code bundle")
+    .option("--bundle <cli.patched.js>", "rendered patched Claude Code bundle")
+    .option("--binary <claude>", "native executable directly")
+    .option("--interrupt <gesture>", "escape or ctrl_c", "escape")
     .option("--timeout-seconds <seconds>", "PTY timeout", (value) => Number.parseInt(value, 10), 45)
     .parse(argv, { from: "user" })
   return program.opts<Args>()
@@ -143,10 +145,21 @@ function hangingSse(frames: SseFrame[], onCancel?: () => void): Response {
 
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2))
-  if (!existsSync(args.bundle)) {
-    console.error(`bundle missing: ${args.bundle}`)
+  if (!args.bundle === !args.binary) {
+    console.error("pass exactly one of --bundle or --binary")
     return 2
   }
+  if (args.interrupt !== "escape" && args.interrupt !== "ctrl_c") {
+    console.error(`unknown interrupt gesture: ${args.interrupt}`)
+    return 2
+  }
+  const target = resolve(args.binary ?? args.bundle ?? "")
+  if (!existsSync(target)) {
+    console.error(`target missing: ${target}`)
+    return 2
+  }
+  const signal = args.interrupt === "ctrl_c" ? "\\003" : "\\033"
+  const gesture = args.interrupt === "ctrl_c" ? "Ctrl+C" : "Esc"
 
   const home = realpathSync(mkdtempSync(join(tmpdir(), "patched-cc-agent-pty-home-")))
   const configDir = join(home, ".claude")
@@ -286,7 +299,9 @@ async function main(): Promise<number> {
       TERM: "xterm-256color",
     }
     const envPrefix = shellEnvironment(commandEnv)
-    const bundle = resolve(args.bundle)
+    const runner = args.binary
+      ? shellQuote(target)
+      : `bun --preload ${shellQuote(resolve(import.meta.dir, "..", "..", "runtime", "bun-ant-cell-segmenter.ts"))} ${shellQuote(target)}`
     const timeoutSeconds = Math.max(30, Math.min(args.timeoutSeconds, 75))
     const command = [
       "timeout",
@@ -295,10 +310,7 @@ async function main(): Promise<number> {
       "-u",
       "ANTHROPIC_AUTH_TOKEN",
       envPrefix,
-      "bun",
-      "--preload",
-      shellQuote(resolve(import.meta.dir, "..", "..", "runtime", "bun-ant-cell-segmenter.ts")),
-      shellQuote(bundle),
+      runner,
       "--permission-mode",
       "acceptEdits",
       "--thinking-display",
@@ -320,10 +332,10 @@ async function main(): Promise<number> {
       `printf %b ${shellQuote(enter)}`,
       waitForFiles(foregroundReadyFiles),
       "sleep 1",
-      `printf '\\033'`,
+      `printf '${signal}'`,
       waitForFiles([parentFollowupReadyFile]),
       "sleep 0.5",
-      `printf '\\033'`,
+      `printf '${signal}'`,
       waitForOutput("What should Claude"),
       "sleep 0.5",
       `touch ${shellQuote(exitStartedFile)}`,
@@ -353,6 +365,22 @@ async function main(): Promise<number> {
       console.error(output)
       return 1
     }
+    const transcriptFiles: string[] = []
+    const projectsDir = join(home, ".claude", "projects")
+    const findJsonl = async (directory: string): Promise<void> => {
+      for await (const entry of new Bun.Glob("**/*.jsonl").scan({ cwd: directory, absolute: true }))
+        transcriptFiles.push(entry)
+    }
+    if (existsSync(projectsDir)) await findJsonl(projectsDir)
+    const transcriptText = transcriptFiles.map((file) => readFileSync(file, "utf8")).join("\n")
+    if (
+      transcriptText.includes('"subtype":"agents_killed"') ||
+      transcriptText.includes("background agents were stopped by the user")
+    ) {
+      console.error(`double-${gesture} killed a background agent`)
+      console.error(normalized)
+      return 1
+    }
     if (!existsSync(parentFollowupReadyFile) || !normalized.includes("What should Claude do instead?")) {
       console.error("PTY did not observe the parent follow-up stream open and return to the composer")
       console.error(output)
@@ -378,33 +406,18 @@ async function main(): Promise<number> {
       return 1
     }
     if (!normalized.includes("agents launched")) {
-      console.error("Escape did not render the three-agent background handoff")
+      console.error(`${gesture} did not render the three-agent background handoff`)
       console.error(output)
       return 1
     }
     if (prematureAgentDisconnects !== 0) {
-      console.error(`Esc disconnected ${prematureAgentDisconnects} handed-off agent streams`)
+      console.error(`${gesture} disconnected ${prematureAgentDisconnects} handed-off agent streams`)
       console.error(output)
       return 1
     }
-
-    const transcriptFiles: string[] = []
-    const projectsDir = join(home, ".claude", "projects")
-    const findJsonl = async (directory: string): Promise<void> => {
-      for await (const entry of new Bun.Glob("**/*.jsonl").scan({ cwd: directory, absolute: true }))
-        transcriptFiles.push(entry)
-    }
-    if (existsSync(projectsDir)) await findJsonl(projectsDir)
-    const transcriptText = transcriptFiles.map((file) => readFileSync(file, "utf8")).join("\n")
-    if (
-      transcriptText.includes('"subtype":"agents_killed"') ||
-      transcriptText.includes("background agents were stopped by the user")
-    ) {
-      console.error("double-Esc killed a background agent")
-      console.error(normalized)
-      return 1
-    }
-    console.log("ok: Esc handed off three synchronous agents; a second Esc left all background streams connected")
+    console.log(
+      `ok: ${gesture} handed off three synchronous agents; a second ${gesture} left all background streams connected`,
+    )
     return 0
   } finally {
     stub?.stop()

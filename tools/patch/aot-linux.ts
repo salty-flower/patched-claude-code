@@ -654,6 +654,24 @@ const statuslineFooterControlEdits = [
   },
 ]
 
+// Preserve structured toolUseResult on every subagent runAgent (fn#485579)
+// regardless of interactive host opt-in, and return filtered messages in
+// cleanMessagesForLogging (fn#125250) before transformMessagesForExternalTranscript.
+const nativeAgentHistoryEdits = [
+  {
+    name: "subagent_preserve_tool_results.enable_all_subagents",
+    fileOffset: 0xaaef8e7,
+    original: "488b9568feffff",
+    patched: "418d5607909090",
+  },
+  {
+    name: "transcript_preserve_repl_history.skip_external_rewrite",
+    fileOffset: 0x9ac105d,
+    original: "e8787292ff",
+    patched: "eb23909090",
+  },
+]
+
 // Fixed, harmless marker only. No imports, no hooks, no interception.
 const MARKER = "__FLASH_347_PRELOAD_OK__"
 const probeName = "/$bunfs/root/__flash_347_probe.js"
@@ -942,6 +960,7 @@ function buildPatchedBlob(blob: Blob, source: Buffer, preloadName: string) {
           ...nativeToolsPolicyEdits,
           ...nativePickerEffortEdits,
           ...statuslineFooterControlEdits,
+          ...nativeAgentHistoryEdits,
         ]
   for (const edit of edits) {
     const offset = aotOff + edit.fileOffset - aotFileOffset

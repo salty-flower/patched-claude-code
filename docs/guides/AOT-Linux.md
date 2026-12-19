@@ -78,6 +78,7 @@ Auto-mode missing server verdicts still retain stock manual approval; the local 
 The package also extends the native `supportsUltracode` capability predicate (`40336` at `0x9863e49` via executable cave `0x114c2100`) to accept max-capable uncapped models such as Opus 4.6, adds native `custom_model_slots.*` (`0x114c2300..0x114c295e`) and `model_effort_ui.*` (`0x114c2a00..0x114c354d`, backed by a 16-slot ASCII table in stock-zero RW `.data` alignment padding `0x0a3e8800..0x0a3e8fff`) edits for custom slots 2..10, per-slot default effort, per-model session effort isolation, CLI `--effort` slider/command guards, non-persisting effort commits, and `/model` and `/effort current` effort echoes, and includes the reviewed `model-effort-capabilities` Mod hook (`runtime/aot/mods/hooks/model-effort-capabilities.js`) translating custom slot and tier capability declarations into `CLAUDE_CODE_MODEL_CAPABILITIES`.
 Paired tests in [`native-picker-effort.test.ts`](../../tools/test/aot/native-picker-effort.test.ts) compare stock and patched runs across synthetic OAuth primary/standard Fable pickers, Ultracode CLI usage, argument hints, `/effort help`, valid options, `/effort` slider, `/model` picker, `settings.json` persistence, negative controls (Haiku, disabled workflows, `-max_effort`), custom-slot capability translation, slots 2..10 picker insertion with alias deduplication, probe-free validation against 404 stubs, per-slot default effort precedence, per-model effort isolation (`A -> B -> custom -> A`), CLI `--effort` and Haiku slider guards, non-persisting slider/picker scope, and inline/picker/current effort echoes; see the [native picker and effort family map](../records/2026-12-19-aot-native-picker-effort.md) for verified edits and recorded partial losses.
 Paired tests in [`native-statusline.test.ts`](../../tools/test/aot/native-statusline.test.ts) verify `permission_mode` and flat `effort_level` in statusline command JSON across interactive `Shift+Tab` mode switches and non-effort models, exercise the mount and update `statusLine.command.length` nullish cave guards (`0x114c2200`) under GDB, and confirm the remaining CLI/schema footer-hide rows stay unported as recorded in [the statusline family map](../records/2026-12-19-aot-native-statusline.md).
+Paired tests in [`native-thinking.test.ts`](../../tools/test/aot/native-thinking.test.ts) compare stock and patched runs across the seven additive `thinkingDisplayEdits` (`0x9579f25`, `0xa751424`, `0xb01af35`/`0xb01af3b`/`0xb01b001`, `0xa29a9fd`, `0xa6e2310`): interactive `showThinkingSummaries` default (`"summarized"` when unset while preserving explicit `false`, `--thinking-display omitted`, and `-p`), expanded normal-chat completed thinking blocks with multiline preservation and whitespace-only omission, Read/Search collapse-group boundary preservation with intact signed thinking history, GDB verification of `onStreamingThinking(() => null)` completion cleanup (`0xa6e2312` vs 30s mirror `0xa6e2338`), and a held `thinking_delta` witness for the four blocked live-streaming rows recorded in [the native thinking display family map](../records/2026-12-19-aot-native-thinking.md).
 To replace one reviewed shared prompt section, set the following in the isolated home's `.claude/settings.json`.
 
 ```json
@@ -116,20 +117,21 @@ This establishes an attempted replay without delivering telemetry to a remote se
 
 The [SDK lifetime test](../../tools/test/aot/telemetry-lifecycle.test.ts) holds stdin open after the model result.
 Stock exports earlier timestamped records and metrics after EOF.
-The Bash tool checks inherited trace context and workspace paths against an unrelated environment variable.
+The Bash tool checks inherited trace context, workspace paths, and frame-timing variables (`CLAUDE_CODE_FRAME_TIMING_LOG`, `CLAUDE_CODE_FRAME_TIMING_SAMPLE_EVERY`) against an unrelated environment variable.
 The host strips those telemetry inputs before the tool starts.
+The [Tier-1 surface suite](../../tools/test/aot/tier1-surfaces.test.ts) pairs stock and patched binaries under GDB across all 16 `claude_code.*` metric/span literals and provider/reader/processor constructors, local startup/Perfetto/diagnostics/GC/CPU/PTY-frame-timing/query profilers, inbound/outbound `traceparent`/`tracestate`/`baggage` propagation (API, HTTP MCP, and `Bash`), console and Prometheus `/metrics` exporters, BigQuery/Datadog gates, `.claude/telemetry/1p_failed_events.*.json` spool write and startup replay, and error-reporting dispatchers as recorded in [the Tier-1 surface closure record](../records/2026-12-20-aot-tier1-surfaces.md).
 Absence from the receiver cannot rule out internal discarded records.
 
-Run `just aot-producer-check` to repeat the eight strict pairs and two analytics controls against the verified package.
+Run `just aot-producer-check` to repeat the eight strict pairs and two choke-point/profiler controls against the verified package.
 The original eight run directly and under [GDB](../../tools/test/aot/observe.gdb).
-The two additional GDB turns use a one-word prompt, successful hook and failing stdio MCP.
+The two additional GDB turns use a one-word prompt, successful hook and failing stdio MCP under telemetry-disabled and telemetry-enabled environments.
 They force the attachment sampling branch and select profiling when the random draw remains reachable.
-Stock must grow the pending queue and hit the [sampled builders](../records/2026-12-17-aot-analytics.tsv).
-Patched must miss every sampled builder, call and wrapper entry in both turns.
-The [lifecycle suite](../../tools/test/aot/telemetry-lifecycle.test.ts) extends wrapper-wide `$analytics` checks across all [23 follow-up callers](../records/2026-12-17-aot-analytics-open.tsv) in delegation, function-hook, resume, HTTP 400 and delayed SDK Bash/retention-sweep turns.
+Stock must hit the Tier-1 profiler draw/builders, shared feature helpers, OS settings builder, sink attachment, pending queue pushes (growing from 0 to 1 and 1 to 2), and sink dispatch.
+Patched must emit zero Tier-1 hits and zero post-guard queue/sink/dispatch/OTel events (`AOT live` and `AOT exit <n>` only) while positively witnessing `AOT-T2` structural choke-point entries (`attach-sink-entry`, `wrapper-entry`).
+The [lifecycle suite](../../tools/test/aot/telemetry-lifecycle.test.ts) extends paired Tier-1 pre-construction and Tier-2 choke-point controls across delegation, function-hook, resume, HTTP 400, HTTP 401, delayed SDK Bash/retention-sweep, interactive PTY startup, `Shift+Tab` mode cycling, `/logout`, `@mention`, and non-streaming refusal fallback turns.
 The missing-Mod case traces the `--bg-pty-host` parent and its CLI child separately and checks trace inheritance between them.
-The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400, HTTP 401 and streaming `stop_reason: "refusal"` responses, plus skipped-plugin, beta-tracing `system_prompt`/`tool` and interactive PTY `/logout` recorder controls.
-The async and inline queue controls check CLI `auth logout`, `mcp list`, `mcp get absent`, unknown-command suggestions, rejected `--sdk-url` hosts, `--continue -p` print turns, untrusted project `bypassPermissions`/`auto` settings, plugin command hooks and malformed plugin manifests, including `$pending` absent-sink runs that verify pending-array growth independently of dispatch.
+The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400, HTTP 401, streaming `stop_reason: "refusal"` and non-streaming fallback `stop_reason: "refusal"` responses, plus skipped-plugin, `@mention`, inline `OTEL_LOG_RAW_API_BODIES=true`, beta-tracing `system_prompt`/`tool`, outbound HTTP MCP `traceparent` helper and interactive PTY `permission_mode_changed`/`auth` Tier-1 recorder controls.
+The async (`0x8f5cde2`) and inline (`0x8e6880a` + `0x8f5cc94`) choke-point controls check CLI `auth logout`, `mcp list`, `mcp get absent`, `mcp add`, `mcp add-json`, `mcp remove`, `mcp reset-project-choices`, unknown-command suggestions, rejected `--sdk-url` hosts, `--continue -p` print turns, untrusted project `bypassPermissions`/`auto` settings, plugin command hooks, duplicate `--plugin-dir` collisions and malformed plugin manifests: stock hits `inline-had-sink` and grows the pending array, while patched hits `AOT-T2 inline-null-sink` (proving `attach_sink` kept `state.sink === null`) and `AOT-T2 queue-entry` / `async-entry` with zero pending-queue pushes and zero inline or async sink dispatches.
 The worker controls exercise heartbeat startup and SIGTERM, browser MCP initialization, native messaging startup and rejected worker arguments.
 They require Linux procfs for the heartbeat PID and a temporary Unix socket directory for native messaging.
 The SDK case keeps the observed process alive for the retention sweep.
@@ -141,10 +143,13 @@ Run `bun tools/debug/aot-census.ts > staging/aot-census.tsv` to list candidate c
 Use the [caller audit](../records/2026-12-17-aot-analytics-callers.md) to interpret the queue and inline frame report.
 
 ```sh
-bun test tools/test/aot-image.test.ts
+bun test tools/test/aot-image.test.ts tools/test/aot-seam-finder.test.ts
 bun tools/debug/aot-image.ts --analytics > staging/analytics.json
+bun tools/debug/aot-seam-finder.ts --validate-oracle 2.1.347 --output staging/aot-seam-manifest.json --summary
 jq -r '.calls[] | select(.pending) | [.pc,.functionId,.siteFunctionId,.pending.call,.pending.allocator,.pending.flag] | @tsv' staging/analytics.json
 ```
+
+Use [the seam-finder record](../records/2026-12-20-aot-seam-finder.md) to rediscover Tier-1 and Tier-2 privacy seams on future `BUNAOT01` targets (`--expected-sha256 <sha256>`) and review the resulting candidate manifest under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md).
 
 Filter the first column for `9586390` and `95863ba` to review both recorder entries.
 Treat nearby literals as leads until disassembly and runtime argument checks agree.

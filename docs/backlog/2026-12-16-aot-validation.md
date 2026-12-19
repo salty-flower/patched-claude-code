@@ -35,17 +35,17 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 ## Linux acceptance evidence
 
 The strict producer matrix passed all ten cases on Linux x64 with Bun 1.4.5.
-The 74 AOT tests across 170 `aotEdits` and 14 patches include strict producer controls, open-caller/async/inline-queue/direct-recorder lifecycle checks, rendered PTY interactions and rejection of a reverted producer edit.
+The 76 AOT tests across 190 `aotEdits` and 14 patches include strict producer controls, open-caller/async/inline-queue/direct-recorder lifecycle checks, rendered PTY interactions and rejection of a reverted producer edit.
 The packaging suite checks fail-closed admission while `releaseEligible` is false, deterministic experimental archives, manifest hashes and drift rejection.
 Paired history runs cover subagent `toolUseResult` preservation and REPL transcript preservation across stock and patched binaries.
 Paired PTY runs cover text, image, notebook, parts and PDF Read rows with native grouping, narrow wrapping and Ctrl+O expansion plus one `/later` suggestion row.
 Paired native-tools runs cover standard and extended `AskUserQuestion` schema and description controls, a six-question PTY submission, channel feature and provider admission gates, and the `AskUserQuestion` `tool.offer` override.
-Paired picker and effort runs cover Ultracode max fallback, custom-slot capabilities and synthetic OAuth Fable picker rows.
+Paired picker and effort runs cover Ultracode max fallback, custom-slot capabilities and slot 2..10 picker/validation/default-effort behavior, synthetic OAuth Fable picker rows, and per-model slider/echo/JSON state.
 Paired statusline runs cover flat `permission_mode`/`effort_level` JSON fields, nullish command-length guards and stock rejection controls.
 Paired interrupt runs cover Escape handoff and Ctrl+C cancel-only behavior across stock and patched binaries.
 Paired routing and context runs cover per-model endpoint/credentials, context-window fallback, resume 1m headers, custom-endpoint thinking normalization, WebSearch model selection, local prompt-ablation admission and account email context omission.
 The clean offline rebuild matched the packaged receipt.
-The executable SHA-256 was `5fffef4eb3d2ec65b2265764c8fc519d54a9ad55603291dc20a8d5dd1920854f`.
-The receipt SHA-256 was `bba3b77df0af971f2810cf85206cb38ea02dc5a2e18c7baf0a0eb825a526ed5c`.
+The executable SHA-256 was `ba4589203540a99175f3324ad89828e1fde4e817585cc5d3186b70ac7e22faad`.
+The receipt SHA-256 was `b9db4029df17cd6c64b870608cc96d0eb9b9ab76d6e0da6f9efac40632c015ab`.
 The [new controls](../guides/AOT-Linux.md#interpret-privacy-results) now exercise startup replay and shutdown flush separately.
 Keep release admission blocked.

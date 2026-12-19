@@ -32,6 +32,7 @@ Use the reviewed `locator_pattern` and repository-relative replacement within `r
 | account-email-context | prompt.context | Core userEmail context and replayed core sections are omitted while explicit user text, project instructions, auth and login remain |
 | ask-user-question-unlimited | tool.describe | One `AskUserQuestion` description addition preserves native prompt text and exposes unbounded batching alongside paired standard/extended schema controls |
 | channel-access | tool.offer | One `AskUserQuestion` offer override preserves normal offers and restores `isOffered: true` when the native offer hides the tool |
+| model-effort-capabilities | session.start | Custom slot `SUPPORTED_CAPABILITIES`, `EFFORT_LEVEL`-implied effort caps, and tier declarations translate into `CLAUDE_CODE_MODEL_CAPABILITIES` before native capability checks while preserving explicit user overrides |
 
 Keep the registration module limited to dispatch.
 Resolve Read basenames from the matching Read input in `session.messages` by `tool_use_id`, falling back to `output.file.filePath`; image results omit `filePath`.
@@ -40,7 +41,7 @@ Several records may share a hook event when each file registers one matcher; the
 Reject duplicate, missing, misrouted or unanchored records.
 In-image family policy edits are additive, family-named receipt entries with equal-length stock originals and paired stock/patched runtime probes; they do not alter existing producer edits or privacy checks.
 Extend the reviewed route set, receipt and paired runtime tests together when adding a feature.
-Record remaining loss after native client, history or restore boundaries in the [routing-context family map](../records/2026-12-17-aot-routing-context-family-map.md).
+Record remaining loss after native client, history or restore boundaries in the [routing-context family map](../records/2026-12-17-aot-routing-context-family-map.md) and picker/effort boundaries in the [native picker and effort family map](../records/2026-12-19-aot-native-picker-effort.md).
 
 ## Verification and admission
 

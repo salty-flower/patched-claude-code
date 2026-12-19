@@ -2740,6 +2740,50 @@ const producerTailEdits = [
   },
 ]
 
+const thinkingDisplayEdits = [
+  // Default interactive showThinkingSummaries nullish fallback to JS true
+  // in function 29466 (0x9579eb4-0x9579f44); preserves explicit false,
+  // --thinking-display overrides, and noninteractive arms.
+  { name: "thinking_display.interactive_default", fileOffset: 0x9579f25, original: "06", patched: "07" },
+  // Bypass (!isTranscriptMode && !verbose) return-null gate in AssistantMessage
+  // case "thinking" (function 222128, 0xa74ff32-0xa751e0c) while keeping
+  // narration (0xa751224) and redacted_thinking intact.
+  { name: "thinking_display.render_blocks", fileOffset: 0xa751424, original: "7517", patched: "eb17" },
+  // Force expanded Markdown rendering in AssistantThinkingMessage (function
+  // 221852, 0xb01ad60-0xb01b712) and return null when W.trim() === "" using
+  // the dead collapsed-branch slot at 0xb01af3b.
+  {
+    name: "thinking_display.render_expanded_force",
+    fileOffset: 0xb01af35,
+    original: "0f85af000000",
+    patched: "90e9af000000",
+  },
+  {
+    name: "thinking_display.render_expanded_trim_guard",
+    fileOffset: 0xb01af3b,
+    original: "4d8b8550eed6ff4c89442448498bbde0f2d6ff48897c2440",
+    patched: "493b45f80f8473ffffffbffb5a0000e9b700000090909090",
+  },
+  {
+    name: "thinking_display.render_expanded_trim_jump",
+    fileOffset: 0xb01b001,
+    original: "bffb5a0000",
+    patched: "e935ffffff",
+  },
+  // Flush the active Read/Search collapse group whenever P !== void 0 in
+  // collapseReadSearch (function 115426, 0xa28fb32-0xa29bfb4) instead of
+  // requiring Axn(P.message) narration.
+  {
+    name: "thinking_display.preserve_summary_boundaries",
+    fileOffset: 0xa29a9fd,
+    original: "488b5010bfe4f44301",
+    patched: "e9c000000090909090",
+  },
+  // Clear onStreamingThinking(() => null) on every completed thinking block in
+  // function 127385 (0xa6e1fe0-0xa6e26e2) instead of mirroring streamingEndedAt.
+  { name: "thinking_display.render_live_complete", fileOffset: 0xa6e2310, original: "7426", patched: "9090" },
+]
+
 // Fixed, harmless marker only. No imports, no hooks, no interception.
 const MARKER = "__FLASH_347_PRELOAD_OK__"
 const probeName = "/$bunfs/root/__flash_347_probe.js"
@@ -3030,6 +3074,7 @@ function buildPatchedBlob(blob: Blob, source: Buffer, preloadName: string) {
           ...statuslineFooterControlEdits,
           ...nativeAgentHistoryEdits,
           ...producerTailEdits,
+          ...thinkingDisplayEdits,
         ]
   for (const edit of edits) {
     const offset = aotOff + edit.fileOffset - aotFileOffset

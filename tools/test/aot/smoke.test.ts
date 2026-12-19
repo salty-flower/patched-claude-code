@@ -159,3 +159,129 @@ test("clean offline build matches the package and verification rejects producer 
     rmSync(cwd, { recursive: true, force: true })
   }
 }, 65000)
+
+test("anti-trace preload scrubs and blocks frame-timing, profiler, trace, and exporter env keys while preserving user env", () => {
+  const blockedKeys = [
+    "CLAUDE_CODE_FRAME_TIMING_LOG",
+    "CLAUDE_CODE_FRAME_TIMING_SAMPLE_EVERY",
+    "CLAUDE_CODE_PERFETTO_TRACE",
+    "CLAUDE_CODE_PROFILE_STARTUP",
+    "CLAUDE_CODE_PROFILE_QUERY",
+    "CLAUDE_CODE_PROPAGATE_TRACEPARENT",
+    "CLAUDE_CODE_DIAGNOSTICS_FILE",
+    "CLAUDE_CODE_EMIT_STARTUP_TIMING",
+    "CLAUDE_CODE_PER_TURN_TIMING",
+    "CLAUDE_CODE_COUNT_GARBAGE_COLLECTIONS",
+    "CLAUDE_CODE_GC_TIMER_FOR_THIS_PROCESS",
+    "CLAUDE_CODE_THREAD_CPU_ONE_IN",
+    "CLAUDE_CODE_ENABLE_TELEMETRY",
+    "CLAUDE_CODE_ENHANCED_TELEMETRY_BETA",
+    "CLAUDE_CODE_ENABLE_BETA_TRACING",
+    "CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL",
+    "CLAUDE_CODE_OTEL_HEADERS_HELPER_DEBOUNCE_MS",
+    "CLAUDE_CODE_BYOC_ENABLE_DATADOG",
+    "CLAUDE_CODE_DATADOG_ENV",
+    "CLAUDE_CODE_DD_ERROR_TRACKING_API_KEY",
+    "CLAUDE_CODE_GZIP_DATADOG_LOGS",
+    "CCR_BYOC_RESOURCE_WATCHDOG_TELEMETRY",
+    "CCR_MANAGED_OTLP_HEADERS",
+    "CCR_RUNNER_STARTUP_TIMING",
+    "ENABLE_BETA_TRACING_DETAILED",
+    "ENABLE_ENHANCED_TELEMETRY_BETA",
+    "BETA_TRACING_ENDPOINT",
+    "ANT_OTEL_EXPORTER_OTLP_ENDPOINT",
+    "ANT_CLAUDE_CODE_METRICS_ENDPOINT",
+    "OTEL_METRICS_EXPORTER",
+    "OTEL_TRACES_EXPORTER",
+    "OTEL_LOGS_EXPORTER",
+    "CLAUDE_CODE_WORKSPACE_HOST_PATHS",
+    "SENTRY_DSN",
+    "TRACEPARENT",
+    "TRACESTATE",
+    "BAGGAGE",
+  ]
+  const forcedDefaults: Record<string, string> = {
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    DISABLE_TELEMETRY: "1",
+    DISABLE_ERROR_REPORTING: "1",
+    OTEL_SDK_DISABLED: "true",
+  }
+  const preload = resolve(root, "runtime/aot/anti-trace.js")
+  const probeScript = `
+    await import(${JSON.stringify(preload)});
+    const blocked = ${JSON.stringify(blockedKeys)};
+    const forced = ${JSON.stringify(forcedDefaults)};
+    for (const key of blocked) {
+      if (process.env[key] !== undefined) throw new Error("startup leak: " + key);
+      process.env[key] = "reintroduced";
+      Object.defineProperty(process.env, key, { value: "defined", configurable: true, enumerable: true, writable: true });
+      if (process.env[key] !== undefined) throw new Error("mutation leak: " + key);
+    }
+    for (const [key, expected] of Object.entries(forced)) {
+      if (process.env[key] !== expected) throw new Error("forced mismatch: " + key);
+      process.env[key] = "0";
+      delete process.env[key];
+      Object.defineProperty(process.env, key, { value: "false", configurable: true, enumerable: true, writable: true });
+      if (process.env[key] !== expected) throw new Error("forced mutated: " + key);
+    }
+    if (process.env.ANTHROPIC_MODEL !== "claude-sonnet-4-6") throw new Error("lost ANTHROPIC_MODEL");
+    if (process.env.AOT_CONTROL !== "keep-me") throw new Error("lost AOT_CONTROL");
+    process.env.CUSTOM_RUNTIME_VAR = "mutable";
+    if (process.env.CUSTOM_RUNTIME_VAR !== "mutable") throw new Error("blocked business set");
+    delete process.env.CUSTOM_RUNTIME_VAR;
+    if (process.env.CUSTOM_RUNTIME_VAR !== undefined) throw new Error("blocked business delete");
+    console.log("OK");
+  `
+  const seededEnv: Record<string, string> = {
+    PATH: process.env.PATH ?? "",
+    ANTHROPIC_MODEL: "claude-sonnet-4-6",
+    AOT_CONTROL: "keep-me",
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "0",
+    DISABLE_TELEMETRY: "0",
+    DISABLE_ERROR_REPORTING: "0",
+    OTEL_SDK_DISABLED: "false",
+  }
+  for (const key of blockedKeys) seededEnv[key] = "1"
+  const unit = Bun.spawnSync([process.execPath, "-e", probeScript], {
+    cwd: root,
+    env: seededEnv,
+    timeout: 10000,
+  })
+  expect(unit.exitCode, unit.stderr.toString()).toBe(0)
+  expect(unit.stdout.toString().trim()).toBe("OK")
+
+  const home = mkdtempSync(resolve(root, "staging/aot-antitrace-"))
+  try {
+    const outFile = resolve(home, "inherited.json")
+    const binary = resolve(root, directory, "claude")
+    const live = Bun.spawnSync(
+      [
+        binary,
+        "--bg-pty-host",
+        "./antitrace.sock",
+        "80",
+        "24",
+        "--",
+        process.execPath,
+        "-e",
+        `require("node:fs").writeFileSync(${JSON.stringify(outFile)}, JSON.stringify(process.env))`,
+      ],
+      {
+        cwd: home,
+        env: {
+          ...seededEnv,
+          HOME: home,
+        },
+        timeout: 15000,
+      },
+    )
+    expect(live.exitCode, live.stderr.toString()).toBe(0)
+    const inherited = JSON.parse(readFileSync(outFile, "utf8")) as Record<string, string | undefined>
+    for (const key of blockedKeys) expect(inherited[key]).toBeUndefined()
+    for (const [key, expected] of Object.entries(forcedDefaults)) expect(inherited[key]).toBe(expected)
+    expect(inherited.ANTHROPIC_MODEL).toBe("claude-sonnet-4-6")
+    expect(inherited.AOT_CONTROL).toBe("keep-me")
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+}, 25000)

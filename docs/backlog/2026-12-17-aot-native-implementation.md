@@ -70,8 +70,9 @@ Eleven rows propose `portable`; `auto-mode-local-classifier/per-call-classifier-
 
 ## Native agent history status
 
-The `aot-347/native-agent-history` workstream added the verified Ctrl+C guard pair in `tools/patch/aot-linux.ts` and paired stock/patched PTY coverage in `tools/test/aot/native-agent-history.test.ts`.
-The subagent tool-result preservation, REPL transcript preservation and Workflow history rows remain open with exact inspected seams recorded in [the family map](../records/2026-12-17-aot-native-agent-history.md); do not claim parity for those rows until a verified edit and paired observable land.
+See [the native agent history family map](../records/2026-12-17-aot-native-agent-history.md) for all 8 assigned obligations, prior 2.1.337 anchors, 2.1.347 seams, paired observables and recorded losses.
+The `aot-347/native-agent-history` workstream added the verified Ctrl+C guard pair (`0x1077dead` -> `0x114c2000`), `subagent_preserve_tool_results.enable_all_subagents` (`0xaaef8e7` in `fn#485579`), and `transcript_preserve_repl_history.skip_external_rewrite` (`0x9ac105d` in `fn#125250`) in `tools/patch/aot-linux.ts`, with paired stock/patched `--print` and interactive PTY coverage in `tools/test/aot/native-agent-history.test.ts`.
+Four rows (`disable-background-agent-kill-on-global-interrupt` foreground handoff and cancel-only global interrupt, `subagent-preserve-tool-results`, and `transcript-preserve-repl-history`) propose `portable`; the four `workflow-history` rows (`advisory-preflight`, `assignment-provenance`, `bounded-human-history`, and `classifier-answer-provenance`) remain `native-required` with exact inspected function IDs (`fn#120554`, `fn#120555`, `fn#120557`, `fn#120558`, `fn#120829`, `fn#485743`, `fn#485747`, `fn#130578`), file offsets, Mod hook boundaries and paired interactive PTY Workflow witness recorded in the family map and obligation ledger.
 
 ## Native picker and effort workstream record
 

@@ -50,6 +50,8 @@ The stock input is `staging/2.1.347/platform-merge/linux-x64/claude` with SHA-25
 - Paired observable:
   Paired stock and patched subagent runs delegate a child `Read` call on a local fixture file across non-interactive `--print` `Agent` execution and interactive PTY `Workflow` / `Agent` TUI execution ending with `/exit`.
   Whenever stock omits or passes `false` for `preserveToolUseResults`, stock child JSONL (`subagents/agent-*.jsonl`) omits top-level `toolUseResult` while retaining `CHILD_FILE_CONTENT` in message content, whereas patched child JSONL preserves structured `toolUseResult` (`file.filePath` and `file.content`) while preserving parent `toolUseResult`.
+- Status:
+  Implemented in `tools/patch/aot-linux.ts` as verified additive edit `subagent_preserve_tool_results.enable_all_subagents` at `0xaaef8e7` (`488b9568feffff` -> `418d5607909090`) and covered in `tools/test/aot/native-agent-history.test.ts` across paired `--print` `Agent` and interactive PTY `Workflow` worker `Read` executions.
 - Proposed loss:
   None (`portable`).
 
@@ -67,6 +69,8 @@ The stock input is `staging/2.1.347/platform-merge/linux-x64/claude` with SHA-25
 - Paired observable:
   Seed a project session JSONL containing `REPL` `tool_use` and `tool_result` wrapper rows, `"isVirtual": true` child `Read` `tool_use` and `tool_result` rows, and a non-loggable `progress` row, then run interactive PTY `--resume <id> --fork-session`, submit a stubbed follow-up turn, and exit with `/exit`.
   Stock 2.1.347 strips the `REPL` `tool_use`/`tool_result` blocks and deletes `isVirtual` from the virtual child rows in the forked session JSONL; patched 2.1.347 preserves both the `REPL` wrapper rows and `"isVirtual": true` while still filtering out `progress` rows.
+- Status:
+  Implemented in `tools/patch/aot-linux.ts` as verified additive edit `transcript_preserve_repl_history.skip_external_rewrite` at `0x9ac105d` (`e8787292ff` -> `eb23909090`) and verified in `tools/test/aot/native-agent-history.test.ts` via paired interactive PTY `--resume <id> --fork-session` and forked-session reload controls.
 - Proposed loss:
   None for the `cleanMessagesForLogging` obligation (`portable`; live `REPL` tool registration remains upstream-disabled in external builds and was outside `patches/transcript-preserve-repl-history.toml`).
 
@@ -96,7 +100,7 @@ The stock input is `staging/2.1.347/platform-merge/linux-x64/claude` with SHA-25
   Embedded 2.1.347 Mod SDK inspection (`claude-code.d.ts-ca86dd51.txt.zst`) confirms `agent.spawn` receives `{ tool_use_id, prompt, description, workflow: { runId, agentIndex } }` without script `opts` (already stripped by `fn#120829` and excluded from `fn#485747` journal keys), rewrites only the inner coordinator task `prompt` while `fn#485743` still prepends single-turn `fn#120558` output from live `e.messages`, and cannot set `origin` metadata on internal `promptMessages`.
   `fn#130578` executes inside native permission classification with no Mod hook surface, and appending `advisory-preflight` via `tool.describe` (`{ tool: "Workflow" }`) alone would instruct the coordinator to pass `{ userHistoryTurns }` and rely on `AskUserQuestion` relay that `fn#120829` and `fn#120558` drop while missing the skill-deferred `# Workflow authoring reference` (`0x6b3f550`).
 - Paired observable:
-  Interactive PTY Workflow execution against a loopback API stub calling `agent(prompt, { userHistoryTurns: 3 })` after multi-turn human history and an `AskUserQuestion` exchange shows both stock and patched 2.1.347 dropping `userHistoryTurns`, omitting earlier human turns and `AskUserQuestion` answers from the worker request body, and omitting `origin: { kind: "human" | "coordinator" }` provenance.
+  Interactive PTY Workflow execution against a loopback API stub calling `agent(prompt, { userHistoryTurns: 2 })` after multi-turn human history shows both stock and patched 2.1.347 omitting `userHistoryTurns` from `Workflow` tool guidance, dropping `userHistoryTurns` in `fn#120829`, and relaying only the single latest human turn via `fn#120558` in `tools/test/aot/native-agent-history.test.ts`.
 - Proposed loss:
   `native-required` for `advisory-preflight`, `assignment-provenance`, `bounded-human-history`, and `classifier-answer-provenance` until native or host hooks expose workflow-start message snapshots, `agent()` option pass-through, `promptMessages` provenance, and classifier normalization inputs.
 

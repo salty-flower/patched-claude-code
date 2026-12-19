@@ -1245,10 +1245,11 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
       }
     }
 
-    // 3. Interactive PTY /logout auth transition recorder (0xbc153a9 via 0x100e5da2).
+    // 3. Interactive PTY Shift+Tab mode cycle + /logout under wrapper-wide pty-analytics observation.
     for (const binary of [ptyStock, patched]) {
       exports.length = 0
       const home = mkdtempSync(resolve(ptyRoot, "home-"))
+      await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
       mkdirSync(resolve(home, ".claude"), { recursive: true })
       await Bun.write(
         resolve(home, ".claude.json"),
@@ -1276,6 +1277,7 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
       const terminal = new Terminal({ allowProposedApi: true, cols: 100, rows: 32 })
       const row = (n: number) =>
         terminal.buffer.active.getLine(n)?.translateToString(true).replaceAll("\u00a0", " ") ?? ""
+      const screen = () => Array.from({ length: 32 }, (_, i) => row(terminal.buffer.active.viewportY + i)).join("\n")
       const line = () => row(terminal.buffer.active.baseY + terminal.buffer.active.cursorY)
       const pty = new Bun.Terminal({
         cols: 100,
@@ -1285,7 +1287,7 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
         },
       })
       const child = Bun.spawn(
-        [...debuggerArgs("native.log", "pty"), binary, "--setting-sources", "user", "--strict-mcp-config"],
+        [...debuggerArgs("native.log", "pty-analytics"), binary, "--setting-sources", "user", "--strict-mcp-config"],
         {
           terminal: pty,
           cwd: home,
@@ -1311,6 +1313,11 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
       )
       try {
         await cond.waitFor(() => emptyPrompt(line()), "interactive prompt")
+        pty.write("\x1b[Z")
+        await cond.waitFor(
+          () => screen().includes("manual mode on") || screen().includes("accept edits on"),
+          "Shift+Tab permission mode cycle",
+        )
         pty.write("/logout")
         await cond.waitFor(() => line().includes("/logout"), "typed /logout")
         pty.write("\r")
@@ -1318,6 +1325,29 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
         expect(exit).toBe(0)
         expect(await Bun.file(credentials).exists()).toBe(false)
         checkNative(home, binary === ptyStock, "pty-logout", exit, [
+          "argument a8cd229",
+          "argument a8cd249",
+          "wrapper 959ae6b",
+          "wrapper 94ad4af",
+          "wrapper a1dc8b2",
+          "wrapper a27386d",
+          "wrapper a275648",
+          "wrapper a4a2559",
+          "wrapper a51c710",
+          "wrapper a5653c0",
+          "wrapper a580bac",
+          "wrapper a5d5385",
+          "wrapper a677f02",
+          "wrapper a687504",
+          "argument 107b1f30",
+          "argument 107b1f5d",
+          "wrapper 107b1f62",
+          "argument ae5d9ee",
+          "argument ae5da01",
+          "wrapper ae5da06",
+          "argument add49be",
+          "argument add4a52",
+          "recorder add4a57",
           "argument 100e5d73",
           "argument 100e5da2",
           "argument bc15271",
@@ -1325,7 +1355,9 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
           "recorder bc153ae",
         ])
         if (binary === ptyStock) {
-          expect(exports.join("\n")).toContain("claude_code.auth")
+          const payload = exports.join("\n")
+          expect(payload).toContain("claude_code.permission_mode_changed")
+          expect(payload).toContain("claude_code.auth")
         } else {
           expect(exports).toEqual([])
         }
@@ -1339,5 +1371,466 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
     refusalStub.stop()
     collector.stop(true)
     proxy.stop(true)
+  }
+}, 120000)
+
+test("non-streaming refusal fallback, at_mention, inline raw API body recorders and outbound traceparent helpers", async () => {
+  const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+  const exports: string[] = []
+  const collector = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      exports.push(await req.text())
+      return Response.json({})
+    },
+  })
+  const nonStreamRefusalStub = await startClaudeApiStub({
+    responder(req) {
+      const body = JSON.parse(req.rawBody)
+      if (body.stream) {
+        return new Response("", {
+          status: 200,
+          headers: { "content-type": "text/event-stream", "request-id": "req_empty_sse" },
+        })
+      }
+      return Response.json(
+        {
+          id: "msg_nonstream_refusal",
+          type: "message",
+          role: "assistant",
+          model: body.model ?? "claude-sonnet-4-6",
+          content: [],
+          stop_reason: "refusal",
+          stop_sequence: null,
+          usage: { input_tokens: 12, output_tokens: 1 },
+        },
+        { headers: { "request-id": "req_nonstream_refusal" } },
+      )
+    },
+  })
+  const okStub = await startClaudeApiStub({ text: answer })
+  const mcpTraceparents: (string | null)[] = []
+  const mcpStub = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      mcpTraceparents.push(req.headers.get("traceparent"))
+      const body = req.method === "POST" ? await req.json().catch(() => null) : null
+      if (body?.method === "initialize") {
+        return Response.json({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: {
+            protocolVersion: "2025-03-26",
+            capabilities: { tools: {} },
+            serverInfo: { name: "tplocal", version: "1.0" },
+          },
+        })
+      }
+      if (body?.method === "tools/list") {
+        return Response.json({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: {
+            tools: [{ name: "ping", description: "ping", inputSchema: { type: "object", properties: {} } }],
+          },
+        })
+      }
+      if (body?.method === "tools/call") {
+        return Response.json({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: { content: [{ type: "text", text: "AOT_MCP_PONG" }] },
+        })
+      }
+      return new Response(null, { status: 202 })
+    },
+  })
+  const mcpToolStub = await startClaudeApiStub({
+    responder(req) {
+      if (!hasToolResult(req, "toolu_mcp_ping")) {
+        return respond(
+          req,
+          [{ type: "tool_use", id: "toolu_mcp_ping", name: "mcp__tplocal__ping", input: {} }],
+          "tool_use",
+        )
+      }
+      return respond(req, [{ type: "text", text: answer }])
+    },
+  })
+  try {
+    const baseOtelEnv = (home: string, baseUrl: string) => ({
+      HOME: home,
+      PATH: process.env.PATH,
+      SHELL: "/bin/bash",
+      ANTHROPIC_BASE_URL: baseUrl,
+      ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+      HTTP_PROXY: proxy.url.origin,
+      HTTPS_PROXY: proxy.url.origin,
+      NO_PROXY: "127.0.0.1",
+      DISABLE_AUTOUPDATER: "1",
+      ENABLE_TOOL_SEARCH: "false",
+      CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+      OTEL_EXPORTER_OTLP_ENDPOINT: collector.url.origin,
+      OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+      OTEL_METRICS_EXPORTER: "otlp",
+      OTEL_LOGS_EXPORTER: "otlp",
+    })
+
+    // 1. Non-streaming stop_reason: "refusal" fallback (0xcfb0f1a via 0x9ce16d8) under wrapper-wide $analytics.
+    for (const binary of [stock, patched]) {
+      exports.length = 0
+      const home = mkdtempSync(resolve(suite, "nonstream-refusal-"))
+      await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
+      const debug = resolve(home, "debug.log")
+      const child = Bun.spawn(
+        [
+          ...debuggerArgs("native.log", "analytics"),
+          binary,
+          "--debug-file",
+          debug,
+          "--tools",
+          "",
+          "--output-format",
+          "json",
+          "-p",
+          prompt,
+        ],
+        {
+          cwd: home,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 25000,
+          env: baseOtelEnv(home, nonStreamRefusalStub.baseUrl),
+        },
+      )
+      const [exit, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ])
+      expect(exit, err).toBe(1)
+      expect(JSON.parse(out).stop_reason).toBe("refusal")
+      checkNative(home, binary === stock, "nonstream-refusal", exit, [
+        "argument 9cd8273",
+        "argument 9cd8425",
+        "wrapper 9cd842a",
+        "argument cfe6b18",
+        "argument cfe6b43",
+        "wrapper cfe6b48",
+        "argument 9b2999b",
+        "argument 9b299aa",
+        "wrapper 9b299af",
+        "argument 9ce16c8",
+        "argument 9ce16d8",
+        "argument cfb0f2c",
+        "recorder cf57e73",
+      ])
+      if (binary === stock) {
+        expect(exports.join("\n")).toContain("claude_code.api_refusal")
+      } else {
+        expect(exports).toEqual([])
+        expect(await Bun.file(debug).text()).not.toContain("Event dropped")
+      }
+    }
+
+    // 2. @mention (0xadd4ad3) and inline OTEL_LOG_RAW_API_BODIES=true (0xcf434c4) under wrapper-wide $analytics.
+    const mentionCanary = "AOT_MENTIONED_FILE_CANARY"
+    for (const binary of [stock, patched]) {
+      exports.length = 0
+      const beforeReqs = okStub.requests.length
+      const home = mkdtempSync(resolve(suite, "mention-raw-"))
+      await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
+      await Bun.write(resolve(home, "sample.txt"), `${mentionCanary}\n`)
+      const debug = resolve(home, "debug.log")
+      const child = Bun.spawn(
+        [
+          ...debuggerArgs("native.log", "analytics"),
+          binary,
+          "--debug-file",
+          debug,
+          "--tools",
+          "",
+          "--output-format",
+          "json",
+          "-p",
+          "inspect @sample.txt",
+        ],
+        {
+          cwd: home,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 25000,
+          env: {
+            ...baseOtelEnv(home, okStub.baseUrl),
+            OTEL_LOG_RAW_API_BODIES: "true",
+          },
+        },
+      )
+      const [exit, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ])
+      expect(exit, err).toBe(0)
+      expect(JSON.parse(out).result).toBe(answer)
+      const turnMessages = okStub.requests.slice(beforeReqs).filter((r) => r.path === "/v1/messages")
+      expect(turnMessages).toHaveLength(1)
+      expect(turnMessages[0].rawBody).toContain(mentionCanary)
+      checkNative(home, binary === stock, "mention-raw", exit, [
+        "argument a014530",
+        "argument a014682",
+        "wrapper a014687",
+        "argument a01d50d",
+        "argument a01d7a8",
+        "wrapper a01d7ad",
+        "argument ae291d8",
+        "argument ae291e1",
+        "wrapper ae291e6",
+        "argument add4ab2",
+        "argument add4ad3",
+        "recorder add4ad8",
+        "argument cf434c4",
+        "recorder cf434c9",
+      ])
+      if (binary === stock) {
+        const payload = exports.join("\n")
+        expect(payload).toContain("claude_code.at_mention")
+        expect(payload).toContain(mentionCanary)
+      } else {
+        expect(exports).toEqual([])
+        expect(await Bun.file(debug).text()).not.toContain("Event dropped")
+      }
+    }
+
+    // 3. Outbound W3C traceparent helpers across loopback HTTP MCP tool execution (0x9710260, 0x9fe2e69).
+    for (const binary of [stock, patched]) {
+      exports.length = 0
+      mcpTraceparents.length = 0
+      const beforeReqs = mcpToolStub.requests.length
+      const home = mkdtempSync(resolve(suite, "mcp-traceparent-"))
+      await Bun.write(
+        resolve(home, ".claude.json"),
+        JSON.stringify({ cachedGrowthBookFeatures: { tengu_trace_lantern: true, enhanced_telemetry_beta: true } }),
+      )
+      const debug = resolve(home, "debug.log")
+      const child = Bun.spawn(
+        [
+          ...debuggerArgs("native.log"),
+          binary,
+          "--debug-file",
+          debug,
+          "--strict-mcp-config",
+          "--mcp-config",
+          JSON.stringify({ mcpServers: { tplocal: { type: "http", url: `${mcpStub.url.origin}/mcp` } } }),
+          "--allowedTools",
+          "mcp__tplocal__ping",
+          "--output-format",
+          "json",
+          "-p",
+          "call ping",
+        ],
+        {
+          cwd: home,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 25000,
+          env: {
+            ...baseOtelEnv(home, mcpToolStub.baseUrl),
+            CLAUDE_CODE_ENHANCED_TELEMETRY_BETA: "1",
+            ENABLE_BETA_TRACING_DETAILED: "1",
+            BETA_TRACING_ENDPOINT: collector.url.origin,
+            OTEL_TRACES_EXPORTER: "otlp",
+          },
+        },
+      )
+      const [exit, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ])
+      expect(exit, err).toBe(0)
+      expect(JSON.parse(out).result).toBe(answer)
+      const turnMessages = mcpToolStub.requests.slice(beforeReqs).filter((r) => r.path === "/v1/messages")
+      expect(turnMessages).toHaveLength(2)
+      expect(conversationText(turnMessages[1])).toContain("AOT_MCP_PONG")
+      expect(mcpTraceparents.length).toBeGreaterThanOrEqual(4)
+      if (binary === patched) {
+        expect(mcpTraceparents.every((h) => h === null)).toBe(true)
+        expect(turnMessages.every((m) => m.headers.traceparent === undefined)).toBe(true)
+        expect(exports).toEqual([])
+        expect(await Bun.file(debug).text()).not.toContain("Event dropped")
+      }
+      checkNative(home, binary === stock, "mcp-traceparent", exit, ["argument 9710260", "argument 9fe2e69"])
+    }
+  } finally {
+    mcpToolStub.stop()
+    mcpStub.stop(true)
+    okStub.stop()
+    nonStreamRefusalStub.stop()
+    collector.stop(true)
+    proxy.stop(true)
+  }
+}, 120000)
+
+test("async MCP config mutations and duplicate-plugin inline pending queue controls", async () => {
+  const stub = await startClaudeApiStub({ text: answer })
+  const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+  try {
+    // 1. Newly covered async 0x8f5cde2 callers across mcp add, add-json, remove and reset-project-choices.
+    const steps = [
+      {
+        name: "add",
+        args: ["mcp", "add", "srv1", "--", "/bin/true"],
+        output: "Added stdio MCP server srv1",
+        witnesses: ["async 10d3087f", "async no-sink", "argument 8f5ce2d", "append 8f5ce4e 0 1"],
+      },
+      {
+        name: "add-json",
+        args: ["mcp", "add-json", "srv2", '{"type":"stdio","command":"/bin/true"}'],
+        output: "Added stdio MCP server srv2",
+        witnesses: [
+          "argument 10c0a5d0",
+          "argument 10c0a600",
+          "async 10c0a605",
+          "async no-sink",
+          "argument 8f5ce2d",
+          "append 8f5ce4e 0 1",
+          "append 8f5ce4e 1 2",
+        ],
+      },
+      {
+        name: "remove",
+        args: ["mcp", "remove", "srv1"],
+        output: 'Removed MCP server "srv1"',
+        witnesses: ["async 10c0c32f", "async no-sink", "argument 8f5ce2d", "append 8f5ce4e 0 1", "append 8f5ce4e 1 2"],
+      },
+      {
+        name: "reset-project-choices",
+        args: ["mcp", "reset-project-choices"],
+        output: "Project-scoped (.mcp.json) server approvals and rejections",
+        witnesses: [
+          "argument 10c0c7ab",
+          "argument 10c0c7c5",
+          "async 10c0c7ca",
+          "async no-sink",
+          "argument 8f5ce2d",
+          "append 8f5ce4e 0 1",
+          "append 8f5ce4e 1 2",
+        ],
+      },
+    ] as const
+    for (const binary of [stock, patched]) {
+      const home = mkdtempSync(resolve(suite, "mcp-mutations-"))
+      for (const step of steps) {
+        const child = Bun.spawn([...debuggerArgs("native.log", "pending"), binary, ...step.args], {
+          cwd: home,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 15000,
+          env: {
+            HOME: home,
+            PATH: process.env.PATH,
+            SHELL: "/bin/bash",
+            HTTP_PROXY: proxy.url.origin,
+            HTTPS_PROXY: proxy.url.origin,
+            NO_PROXY: "127.0.0.1",
+            DISABLE_AUTOUPDATER: "1",
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          },
+        })
+        const [exit, out, err] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ])
+        expect(exit, err).toBe(0)
+        expect(out + err).toContain(step.output)
+        checkNative(home, binary === stock, "transition", exit, [...step.witnesses])
+        if (binary === patched) expect(out + err).not.toContain("Event dropped")
+      }
+      const config = await Bun.file(resolve(home, ".claude.json")).json()
+      const projects = Object.values(config.projects ?? {}) as { mcpServers?: Record<string, { command?: string }> }[]
+      expect(projects).toHaveLength(1)
+      expect(projects[0].mcpServers?.srv1).toBeUndefined()
+      expect(projects[0].mcpServers?.srv2?.command).toBe("/bin/true")
+    }
+
+    // 2. Newly covered inline 6538 pending-queue caller (64357 at 0x94acdca) on duplicate --plugin-dir collision.
+    const dup1 = resolve(suite, "dup-plugin-1")
+    const dup2 = resolve(suite, "dup-plugin-2")
+    for (const dir of [dup1, dup2]) {
+      mkdirSync(resolve(dir, ".claude-plugin"), { recursive: true })
+      await Bun.write(
+        resolve(dir, ".claude-plugin/plugin.json"),
+        JSON.stringify({ name: "dup-collision-plugin", version: "0.0.1", description: "Collision witness" }),
+      )
+    }
+    for (const binary of [stock, patched]) {
+      const home = mkdtempSync(resolve(suite, "dup-inline-"))
+      const debug = resolve(home, "debug.log")
+      const child = Bun.spawn(
+        [
+          ...debuggerArgs("native.log", "pending-tail"),
+          binary,
+          "--debug-file",
+          debug,
+          "--plugin-dir",
+          dup1,
+          "--plugin-dir",
+          dup2,
+          "--tools",
+          "",
+          "--output-format",
+          "json",
+          "-p",
+          prompt,
+        ],
+        {
+          cwd: home,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 20000,
+          env: {
+            HOME: home,
+            PATH: process.env.PATH,
+            SHELL: "/bin/bash",
+            ANTHROPIC_BASE_URL: stub.baseUrl,
+            ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+            HTTP_PROXY: proxy.url.origin,
+            HTTPS_PROXY: proxy.url.origin,
+            NO_PROXY: "127.0.0.1",
+            DISABLE_AUTOUPDATER: "1",
+            ENABLE_TOOL_SEARCH: "false",
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          },
+        },
+      )
+      const [exit, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ])
+      expect(exit, err).toBe(0)
+      expect(JSON.parse(out).result).toBe(answer)
+      checkNative(home, binary === stock, "transition", exit, [
+        "argument 94acc4d",
+        "inline no-sink 94acd8d",
+        "argument 94acd98",
+        "argument 94acdca",
+        "append 94acdcf 0 1",
+        "append 94acdcf 1 2",
+      ])
+      if (binary === patched) expect(await Bun.file(debug).text()).not.toContain("Event dropped")
+    }
+  } finally {
+    proxy.stop(true)
+    stub.stop()
   }
 }, 120000)

@@ -432,7 +432,9 @@ for (const enabled of [false, true])
           "pending-length 0 1",
           "pending-length 1 2",
           ...witnesses,
-          ...(enabled ? ["wrapper 8ae81f9", "argument 9fe99ad", "wrapper 9fe99d8"] : []),
+          ...(enabled
+            ? ["argument a9804a5", "argument a9804c2", "wrapper 8ae81f9", "argument 9fe99ad", "wrapper 9fe99d8"]
+            : []),
         ])
       } finally {
         proxy.stop(true)

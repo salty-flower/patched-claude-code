@@ -2,7 +2,10 @@ import { expect } from "bun:test"
 import { readFileSync, renameSync } from "node:fs"
 import { resolve } from "node:path"
 
-export const debuggerArgs = (log: "host.log" | "native.log" = "native.log", mode?: "analytics" | "pending" | "pty") => [
+export const debuggerArgs = (
+  log: "host.log" | "native.log" = "native.log",
+  mode?: "analytics" | "pending" | "pending-tail" | "pty" | "pty-analytics",
+) => [
   "gdb",
   "-nx",
   "-batch",
@@ -10,11 +13,13 @@ export const debuggerArgs = (log: "host.log" | "native.log" = "native.log", mode
   "-iex",
   `set logging file ${log}`,
   "-iex",
-  `set $analytics = ${Number(mode === "analytics")}`,
+  `set $analytics = ${Number(mode === "analytics" || mode === "pty-analytics")}`,
   "-iex",
-  `set $pending = ${Number(mode === "pending")}`,
+  `set $pending = ${Number(mode === "pending" || mode === "pending-tail")}`,
   "-iex",
-  `set $pty = ${Number(mode === "pty")}`,
+  `set $pending_tail = ${Number(mode === "pending-tail")}`,
+  "-iex",
+  `set $pty = ${Number(mode === "pty" || mode === "pty-analytics")}`,
   "-x",
   resolve(import.meta.dir, "observe.gdb"),
   "--args",

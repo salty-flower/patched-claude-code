@@ -40,8 +40,9 @@ Verify all hook registrations with a configured witness.
 Several records may share a hook event when each file registers one matcher; the witness checks the exact event multiset.
 Reject duplicate, missing, misrouted or unanchored records.
 In-image family policy edits are additive, family-named receipt entries with equal-length stock originals and paired stock/patched runtime probes; they do not alter existing producer edits or privacy checks.
+Executable caves live in disjoint verified stock-zero padding ranges, and any static RW state table must use verified stock-zero RW alignment padding storing plain non-GC bytes rather than mutating sealed AOT JS object shapes.
 Extend the reviewed route set, receipt and paired runtime tests together when adding a feature.
-Record remaining loss after native client, history or restore boundaries in the [routing-context family map](../records/2026-12-17-aot-routing-context-family-map.md), picker/effort boundaries in the [native picker and effort family map](../records/2026-12-19-aot-native-picker-effort.md), and footer/statusline boundaries in the [native statusline family map](../records/2026-12-19-aot-native-statusline.md).
+Record remaining loss after native client, history or restore boundaries in the [routing-context family map](../records/2026-12-17-aot-routing-context-family-map.md), agent/workflow history boundaries in the [native agent history family map](../records/2026-12-17-aot-native-agent-history.md), picker/effort boundaries in the [native picker and effort family map](../records/2026-12-19-aot-native-picker-effort.md), and footer/statusline boundaries in the [native statusline family map](../records/2026-12-19-aot-native-statusline.md).
 
 ## Verification and admission
 

@@ -369,6 +369,28 @@ const nativeToolsPolicyEdits = [
   { name: "channel_access.provider_gate", fileOffset: 0x9982eae, original: "743b", patched: "eb3b" },
 ]
 
+const nativePickerEffortEdits = [
+  // Extend supportsUltracode (40336, 0x9863e20) to accept max-capable models
+  // when xhigh is unavailable and getOrgEffortCap(model, undefined) === null,
+  // preserving workflow-disabled (40282), xhigh preference (40337), and
+  // locked-effort (40334) gates. Cave lives in verified executable zero padding
+  // disjoint from ctrl_c_guard_cave (0x114c2000..0x114c2022).
+  {
+    name: "ultracode_opus46_max.capability_fallback",
+    fileOffset: 0x9863e49,
+    original: "e8c09c19ff742f",
+    patched: "e9b2e2c5079090",
+  },
+  {
+    name: "ultracode_opus46_max.capability_fallback_cave",
+    fileOffset: 0x114c2100,
+    original:
+      "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    patched:
+      "e809ba53f70f85451d3af84889dfe8b3d4ccf8e8f6b953f70f845d1d3af84889df418d760ae8d856dcf74883f8020f841c1d3af8e9421d3af8",
+  },
+]
+
 // Fixed, harmless marker only. No imports, no hooks, no interception.
 const MARKER = "__FLASH_347_PRELOAD_OK__"
 const probeName = "/$bunfs/root/__flash_347_probe.js"
@@ -648,7 +670,10 @@ function buildPatchedBlob(blob: Blob, source: Buffer, preloadName: string) {
     argvBytes.length > 0 ? Buffer.concat([argvBytes, Buffer.from(" ", "ascii"), preloadFlag]) : preloadFlag
 
   const arena = Buffer.from(blob.data.subarray(0, blob.tableOff))
-  const edits = preloadName === probeName ? headerEdits : [...headerEdits, ...producerEdits, ...nativeToolsPolicyEdits]
+  const edits =
+    preloadName === probeName
+      ? headerEdits
+      : [...headerEdits, ...producerEdits, ...nativeToolsPolicyEdits, ...nativePickerEffortEdits]
   for (const edit of edits) {
     const offset = aotOff + edit.fileOffset - aotFileOffset
     const before = Buffer.from(edit.original, "hex")

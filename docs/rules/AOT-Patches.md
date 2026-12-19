@@ -54,6 +54,7 @@ Keep the marker probe limited to the two header edits and its original preload.
 Reject alternate inputs, pre-existing preloads and unexpected plugin files.
 Rebuild from pinned stock during verification and compare the binary, packaged plugin and receipt byte for byte.
 Require the [Linux suite](../guides/AOT-Linux.md) with unpatched positive controls.
+Before bumping a Linux x64 `BUNAOT01` target, run the [AOT bump preflight guide](../guides/AOT-Bumping.md); preflight and relocation output are planning evidence only and do not relax these gates.
 
 Keep the executable responsible for mandatory privacy even if functional Mods are missing, disabled or failing.
 Never count configuration suppression, a quiet receiver or a discarded event as proof of producer removal or choke-point isolation.

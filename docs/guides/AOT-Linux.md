@@ -28,6 +28,7 @@ For an offline build with dependencies installed, pass the same absolute stock p
 `just aot-build /path/to/claude` and `just aot-verify /path/to/claude`.
 The full suite takes its stock control from `staging/2.1.347/platform-merge/linux-x64/claude`.
 Place the original there for an offline suite.
+For a new upstream Linux x64 `BUNAOT01` release, start with the [AOT bump guide](AOT-Bumping.md).
 
 ## Package the artifact
 
@@ -133,6 +134,7 @@ The missing-Mod case traces the `--bg-pty-host` parent and its CLI child separat
 The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400, HTTP 401, streaming `stop_reason: "refusal"` and non-streaming fallback `stop_reason: "refusal"` responses, plus skipped-plugin, `@mention`, inline `OTEL_LOG_RAW_API_BODIES=true`, beta-tracing `system_prompt`/`tool`, outbound HTTP MCP `traceparent` helper and interactive PTY `permission_mode_changed`/`auth` Tier-1 recorder controls.
 The async (`0x8f5cde2`) and inline (`0x8e6880a` + `0x8f5cc94`) choke-point controls check CLI `auth logout`, `mcp list`, `mcp get absent`, `mcp add`, `mcp add-json`, `mcp remove`, `mcp reset-project-choices`, unknown-command suggestions, rejected `--sdk-url` hosts, `--continue -p` print turns, untrusted project `bypassPermissions`/`auto` settings, plugin command hooks, duplicate `--plugin-dir` collisions and malformed plugin manifests: stock hits `inline-had-sink` and grows the pending array, while patched hits `AOT-T2 inline-null-sink` (proving `attach_sink` kept `state.sink === null`) and `AOT-T2 queue-entry` / `async-entry` with zero pending-queue pushes and zero inline or async sink dispatches.
 The worker controls exercise heartbeat startup and SIGTERM, browser MCP initialization, native messaging startup and rejected worker arguments.
+The [worker entrypoint suite](../../tools/test/aot/worker-entrypoints.test.ts) pairs stock and patched runs across `--daemon-worker` heartbeat/SIGTERM and the remote-control gate, `--bg-spare`/`--preload` claim handshakes and post-claim turns, `--bg-pty-host` framing, `--chrome-native-host` and `--claude-in-chrome-mcp` traffic, `--session-tunnel`/`--attach-serve` gates, storageV5 hover-rest, and pre-analytics CLI fast-paths; blocked live bridge, relay, and `--voice-call-helper` paths are recorded in the [worker entrypoint audit](../records/2026-12-20-aot-worker-entrypoints.md).
 They require Linux procfs for the heartbeat PID and a temporary Unix socket directory for native messaging.
 The SDK case keeps the observed process alive for the retention sweep.
 Replay uses separate GDB and strace runs because both need exclusive tracing access.
@@ -143,13 +145,14 @@ Run `bun tools/debug/aot-census.ts > staging/aot-census.tsv` to list candidate c
 Use the [caller audit](../records/2026-12-17-aot-analytics-callers.md) to interpret the queue and inline frame report.
 
 ```sh
-bun test tools/test/aot-image.test.ts tools/test/aot-seam-finder.test.ts
+bun test tools/test/aot-image.test.ts tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts tools/test/aot-relocate-edits.test.ts
 bun tools/debug/aot-image.ts --analytics > staging/analytics.json
 bun tools/debug/aot-seam-finder.ts --validate-oracle 2.1.347 --output staging/aot-seam-manifest.json --summary
 jq -r '.calls[] | select(.pending) | [.pc,.functionId,.siteFunctionId,.pending.call,.pending.allocator,.pending.flag] | @tsv' staging/analytics.json
 ```
 
 Use [the seam-finder record](../records/2026-12-20-aot-seam-finder.md) to rediscover Tier-1 and Tier-2 privacy seams on future `BUNAOT01` targets (`--expected-sha256 <sha256>`) and review the resulting candidate manifest under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md).
+For a complete bump preflight with baseline comparison, prior-edit inventory, and relocation triage, follow the [AOT bump guide](AOT-Bumping.md).
 
 Filter the first column for `9586390` and `95863ba` to review both recorder entries.
 Treat nearby literals as leads until disassembly and runtime argument checks agree.

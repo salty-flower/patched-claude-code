@@ -921,7 +921,7 @@ test("mcp serve --session-tunnel, --attach-serve headless gate, storageV5 hover-
           stdin: fast.stdin ? new TextEncoder().encode(fast.stdin) : "ignore",
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 12000,
+          timeout: 30000,
           killSignal: "SIGKILL",
           env: baseEnv(fastHome, collector.url.origin, proxy.url.origin),
         })

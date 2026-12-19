@@ -2,8 +2,9 @@
 
 ## Status
 
-Proposed.
-User requirements locked on 2026-10-05; runtime implementation and evidence are pending.
+Accepted as amended on 2026-12-20.
+Original user requirements locked on 2026-10-05; the sole maintainer approved the [AOT Two-Tier amendment](#aot-two-tier-amendment-2026-12-20) on 2026-12-20 after [the architecture review](../research/2026-12-20-adr14-architecture-review.md).
+Runtime implementation and evidence are pending.
 
 ## Context
 
@@ -43,6 +44,39 @@ Keep Keychain isolation and custom-endpoint thinking normalization as distinct h
 The release contract crosses as requirement IDs, target version,
 artifact/Mod hashes, source-to-sink evidence, and platform-specific receipts.
 The release is ineligible when a required path is unresolved or a required probe was skipped.
+
+## AOT Two-Tier Amendment (2026-12-20)
+
+This amendment applies to compiled native AOT targets such as `BUNAOT01` binaries, where static and runtime analysis establishes that no pre-construction choke point exists for anonymous high-cardinality `tengu_*` analytics callers and that per-call-site construction blocking cannot be sustained across releases. The JS-bundle path retains the original single-tier requirement.
+
+### Tier 1 — strict pre-construction blocking
+
+Keep unconditional pre-construction blocking for every sensitive or low-cardinality producer:
+prompts, assistant responses, API/tool contents, credentials and authentication, local files and settings,
+OTel recorder events, metrics and spans, local profilers and frame timing, outbound trace propagation,
+error reporting, console/Prometheus/OTLP exporters, pending queues, retry spools, and shutdown replay.
+Host-owned child and worker entrypoints and the startup preload environment controls remain covered.
+Tier 1 surfaces must not collect attributes, construct payloads, enqueue, store, or export;
+paired stock/patched controls and structural receipts must evidence that.
+
+### Tier 2 — zero-effect sink, queue, and dispatch isolation
+
+For high-cardinality anonymous `tengu_*` direct analytics callers, enforce unconditional zero-effect isolation at the structural dispatch and queue choke points:
+the sync wrapper `0x8e68732`, async wrapper `0x8f5cde2`, pending enqueue `0x8e6880a`, recorder wrapper/body `0x9586390`/`0x95863ba`, OTel processor constructors/enqueue, and the host preload.
+Each choke point must return or resume before allocation, queue insertion, storage, or sink dispatch, covering all callers without per-call-site edits.
+Transient in-memory evaluation of non-sensitive `{ ... }` arguments at direct `tengu_*` call sites is explicitly surrendered under this tier; those arguments must never be queued, retained, written, or exported.
+Tier 2 does not weaken Tier 1 and does not allow configuration suppression, quiet receivers, or a discarded event to count as evidence.
+
+### Admission under the amendment
+
+For AOT artifacts, release eligibility requires:
+
+- Tier 1 surfaces have pre-construction edits and paired stock/patched evidence, with explicit maintainer acknowledgement for branches that local fixtures cannot reach.
+- Tier 2 structural choke points are entry-guarded, and paired GDB/queue/exporter controls show zero pending-queue pushes, zero spool writes, zero exporter or sink calls, and zero telemetry output or network traffic.
+- All host-owned worker entrypoints and lifecycle paths run the same patched artifact and are covered or explicitly dispositioned by the maintainer.
+- Business model/auth/tool/history/token/cost accounting and user-visible errors are preserved with Mods missing, disabled, throwing, or failing to load.
+
+Only the sole maintainer may adopt or revise this amendment under [ADR-0007](0007-limit-agent-authority-to-proposals.md).
 
 ## Consequences
 

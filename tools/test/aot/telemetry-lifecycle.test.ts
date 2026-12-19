@@ -1,8 +1,12 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { chmodSync, copyFileSync, mkdtempSync, rmSync } from "node:fs"
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
+import { Terminal } from "@xterm/headless"
+import { report } from "../../debug/aot-image"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
+import { EventConditions } from "../helpers/event-conditions"
+import { emptyPrompt } from "../helpers/pty-input"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
 import { checkNative, debuggerArgs } from "./native-observer"
 
@@ -38,8 +42,21 @@ type LogRecord = {
 }
 type Logs = { resourceLogs: { scopeLogs: { logRecords: LogRecord[] }[] }[] }
 
+let inlineProbes: string | undefined
+async function inlineQueueProbes() {
+  if (inlineProbes) return inlineProbes
+  const image = report(Buffer.from(await Bun.file(stock).arrayBuffer()), true)
+  const allocations = image.calls.flatMap(({ pending, sites }) =>
+    pending && sites?.[0].inlineFrame ? [pending.call] : [],
+  )
+  expect(new Set(allocations).size).toBe(179)
+  inlineProbes = allocations.map((pc) => `argument ${pc}\n`).join("")
+  return inlineProbes
+}
+
 async function session(binary: string, observe = false) {
   const home = mkdtempSync(resolve(suite, "home-"))
+  if (observe) await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
   const stub = await startClaudeApiStub({
     responder(request) {
       if (!hasToolResult(request, toolId)) {
@@ -64,7 +81,7 @@ async function session(binary: string, observe = false) {
   const start = Date.now()
   const child = Bun.spawn(
     [
-      ...(observe ? debuggerArgs() : []),
+      ...(observe ? debuggerArgs("native.log", "analytics") : []),
       binary,
       "--print",
       "--input-format",
@@ -143,6 +160,34 @@ async function session(binary: string, observe = false) {
         "recorder 9edd0f2",
         "recorder 9f40b15",
         "flush-check",
+        "argument 93390d0",
+        "argument 933970d",
+        "wrapper 9339712",
+        "argument 94dae46",
+        "argument 94dae76",
+        "wrapper 94dae7b",
+        "argument 9c27bfd",
+        "argument 9c27c2f",
+        "wrapper 9c27c34",
+        "argument 9c2d04f",
+        "argument 9c2d078",
+        "wrapper 9c2d07d",
+        "argument 9f1c0b6",
+        "argument 9f1c291",
+        "wrapper 9f1c296",
+        "argument 9f1eeba",
+        "argument 9f1f7fb",
+        "wrapper 9f1f800",
+        "argument a8fda90",
+        "argument a8fdabf",
+        "wrapper a8fdac4",
+        "argument a8ff1f6",
+        "argument a8ff3b1",
+        "wrapper a8ff3b6",
+        "argument 9206ce7",
+        "argument ac56989",
+        "argument ac56996",
+        "wrapper ac5699b",
       ])
     expect(eof).toBeGreaterThan(start)
     const messages = stub.requests.filter((r) => r.path === "/v1/messages")
@@ -217,6 +262,7 @@ async function entrypoint(binary: string, scenario: "status" | 400 | 401) {
     ? { type: "authentication_error", message: "LOCAL_AUTH_DENIED" }
     : { type: "invalid_request_error", message: "LOCAL_INVALID_REQUEST" }
   const home = mkdtempSync(resolve(suite, "entry-"))
+  await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
   const stub = await startClaudeApiStub({
     responder: () => Response.json({ type: "error", error }, { status: denied ? 401 : 400 }),
   })
@@ -249,7 +295,7 @@ async function entrypoint(binary: string, scenario: "status" | 400 | 401) {
           "-p",
           prompt,
         ]
-    const child = Bun.spawn([...debuggerArgs(), binary, "--debug-file", debug, ...args], {
+    const child = Bun.spawn([...debuggerArgs("native.log", "analytics"), binary, "--debug-file", debug, ...args], {
       cwd: home,
       timeout: 20000,
       stdout: "pipe",
@@ -295,6 +341,10 @@ async function entrypoint(binary: string, scenario: "status" | 400 | 401) {
             "recorder 97f182c",
             denied ? "recorder cf57057" : "recorder bc150a1",
             "recorder cf56e6e",
+            "argument a58b116",
+            "argument a58b155",
+            "wrapper a58b15a",
+            ...(!denied ? ["argument d7b1510", "argument d7b1542", "wrapper d7b1547"] : []),
           ],
     )
     if (binary === patched) {
@@ -549,3 +599,745 @@ test("async analytics on local logout and MCP list with and without a sink", asy
     proxy.stop(true)
   }
 }, 90000)
+
+test("wrapper-wide controls for open delegation, function-hook and resume analytics callers", async () => {
+  const rows = (await Bun.file(resolve(root, "docs/records/2026-12-17-aot-analytics-open.tsv")).text())
+    .trim()
+    .split("\n")
+    .slice(1)
+    .map((row) => {
+      const [returnPc, , run, builderPc, callPc] = row.split("\t")
+      return {
+        returnPc,
+        runs: run.split(","),
+        witnesses: [`argument ${builderPc}`, `argument ${callPc}`, `wrapper ${returnPc}`],
+      }
+    })
+  expect(rows).toHaveLength(23)
+  const sdkAndEntryCovered = new Set([
+    "9339712",
+    "94dae7b",
+    "9c27c34",
+    "9c2d07d",
+    "9f1c296",
+    "9f1f800",
+    "a58b15a",
+    "a8fdac4",
+    "a8ff3b6",
+    "ac5699b",
+    "d7b1547",
+  ])
+  const initialWitnesses = rows.filter((r) => r.runs.includes("initial")).flatMap((r) => r.witnesses)
+  const resumeWitnesses = rows.filter((r) => r.runs.includes("resume")).flatMap((r) => r.witnesses)
+  for (const row of rows) {
+    expect(row.runs.includes("initial") || row.runs.includes("resume") || sdkAndEntryCovered.has(row.returnPc)).toBe(
+      true,
+    )
+  }
+
+  const fnPlugin = resolve(suite, "open-fnhook")
+  const brokenFnPlugin = resolve(suite, "open-broken-fnhook")
+  await Bun.write(
+    resolve(fnPlugin, ".claude-plugin/plugin.json"),
+    JSON.stringify({ name: "open-fn-witness", version: "0.0.1", description: "Function hook witness" }),
+  )
+  await Bun.write(resolve(fnPlugin, "hooks/hooks.json"), JSON.stringify({ modules: ["./register.js"] }))
+  await Bun.write(
+    resolve(fnPlugin, "hooks/register.js"),
+    `export function register(on) { on("prompt.compose", async () => {}) }`,
+  )
+  cpSync(fnPlugin, brokenFnPlugin, { recursive: true })
+  await Bun.write(resolve(brokenFnPlugin, "hooks/register.js"), "export const wrongEntry = true")
+
+  const workerPrompt = "AOT_OPEN_WORKER_PROMPT"
+  const workerAnswer = "AOT_OPEN_WORKER_ANSWER"
+  const stub = await startClaudeApiStub({
+    text: answer,
+    responder(request) {
+      const worker = conversationText(request).includes(workerPrompt) && !conversationText(request).includes(prompt)
+      if (!worker && !hasToolResult(request, "toolu_open_delegate")) {
+        return respond(
+          request,
+          [
+            {
+              type: "tool_use",
+              id: "toolu_open_delegate",
+              name: "Agent",
+              input: { subagent_type: "general-purpose", description: "local check", prompt: workerPrompt },
+            },
+          ],
+          "tool_use",
+        )
+      }
+      return respond(request, [{ type: "text", text: worker ? workerAnswer : answer }])
+    },
+  })
+  const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+  const collectorRequests: string[] = []
+  const collector = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      collectorRequests.push(new URL(req.url).pathname)
+      await req.text()
+      return Response.json({})
+    },
+  })
+  try {
+    for (const binary of [stock, patched]) {
+      collectorRequests.length = 0
+      const home = mkdtempSync(resolve(suite, "open-"))
+      await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
+      const env = {
+        HOME: home,
+        PATH: process.env.PATH,
+        SHELL: "/bin/bash",
+        ANTHROPIC_BASE_URL: stub.baseUrl,
+        ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+        HTTP_PROXY: proxy.url.origin,
+        HTTPS_PROXY: proxy.url.origin,
+        NO_PROXY: "127.0.0.1",
+        DISABLE_AUTOUPDATER: "1",
+        ENABLE_TOOL_SEARCH: "false",
+        CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+        OTEL_EXPORTER_OTLP_ENDPOINT: collector.url.origin,
+        OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+        OTEL_METRICS_EXPORTER: "otlp",
+        OTEL_LOGS_EXPORTER: "otlp",
+      }
+      const debug1 = resolve(home, "debug-initial.log")
+      const first = Bun.spawn(
+        [
+          ...debuggerArgs("native.log", "analytics"),
+          binary,
+          "--debug-file",
+          debug1,
+          "--plugin-dir",
+          fnPlugin,
+          "--plugin-dir",
+          brokenFnPlugin,
+          "--tools",
+          "Agent",
+          "--allowedTools",
+          "Agent",
+          "--effort",
+          "high",
+          "--output-format",
+          "json",
+          "-p",
+          prompt,
+        ],
+        { cwd: home, stdout: "pipe", stderr: "pipe", timeout: 25000, env },
+      )
+      const [exit1, out1, err1] = await Promise.all([
+        first.exited,
+        new Response(first.stdout).text(),
+        new Response(first.stderr).text(),
+      ])
+      expect(exit1, err1).toBe(0)
+      const res1 = JSON.parse(out1)
+      expect(res1.result).toBe(answer)
+      checkNative(home, binary === stock, "open-initial", exit1, initialWitnesses)
+
+      const debug2 = resolve(home, "debug-resume.log")
+      const second = Bun.spawn(
+        [
+          ...debuggerArgs("native.log", "analytics"),
+          binary,
+          "--debug-file",
+          debug2,
+          "--resume",
+          res1.session_id,
+          "--tools",
+          "",
+          "--output-format",
+          "json",
+          "-p",
+          "AOT_OPEN_RESUME",
+        ],
+        { cwd: home, stdout: "pipe", stderr: "pipe", timeout: 25000, env },
+      )
+      const [exit2, out2, err2] = await Promise.all([
+        second.exited,
+        new Response(second.stdout).text(),
+        new Response(second.stderr).text(),
+      ])
+      expect(exit2, err2).toBe(0)
+      const res2 = JSON.parse(out2)
+      expect(res2.session_id).toBe(res1.session_id)
+      checkNative(home, binary === stock, "open-resume", exit2, resumeWitnesses)
+
+      if (binary === patched) {
+        expect(collectorRequests).toEqual([])
+        expect(await Bun.file(debug1).text()).not.toContain("Event dropped")
+        expect(await Bun.file(debug2).text()).not.toContain("Event dropped")
+      } else {
+        expect(collectorRequests.length).toBeGreaterThan(0)
+      }
+    }
+  } finally {
+    collector.stop(true)
+    proxy.stop(true)
+    stub.stop()
+  }
+}, 90000)
+
+test("async analytics callers across mcp get, unknown command, rejected SDK URL and continue", async () => {
+  const stub = await startClaudeApiStub({ text: answer })
+  const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+  try {
+    const cases = [
+      {
+        name: "mcp-get-sink",
+        mode: undefined,
+        args: ["mcp", "get", "absent"],
+        exit: 1,
+        output: 'No MCP server named "absent"',
+        witnesses: [
+          "argument 10c0a7ce",
+          "argument 10c0a7ec",
+          "async 10c0a7f1",
+          "argument b34d926",
+          "argument b34d96b",
+          "async b34d970",
+          "argument 8f5ce78",
+        ],
+      },
+      {
+        name: "mcp-get-pending",
+        mode: "pending" as const,
+        args: ["mcp", "get", "absent"],
+        exit: 1,
+        output: 'No MCP server named "absent"',
+        witnesses: [
+          "argument 10c0a7ce",
+          "argument 10c0a7ec",
+          "async 10c0a7f1",
+          "argument b34d926",
+          "argument b34d96b",
+          "async b34d970",
+          "async no-sink",
+          "argument 8f5ce2d",
+          "append 8f5ce4e 0 1",
+          "append 8f5ce4e 1 2",
+        ],
+      },
+      {
+        name: "unknown-command",
+        mode: undefined,
+        args: ["plugni"],
+        exit: 1,
+        output: 'unknown command "plugni"',
+        witnesses: ["argument e73781d", "argument e737837", "async e73783c", "argument 8f5ce78"],
+      },
+      {
+        name: "sdk-url-rejected",
+        mode: undefined,
+        args: [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--sdk-url",
+          "ws://example.invalid/sdk",
+        ],
+        exit: 1,
+        output: "sdk-url",
+        witnesses: ["argument 9439845", "argument 9439866", "async 943986b", "argument 8f5ce78"],
+      },
+    ]
+    for (const item of cases) {
+      for (const binary of [stock, patched]) {
+        const home = mkdtempSync(resolve(suite, `async-${item.name}-`))
+        const child = Bun.spawn([...debuggerArgs("native.log", item.mode), binary, ...item.args], {
+          cwd: home,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 15000,
+          env: {
+            HOME: home,
+            PATH: process.env.PATH,
+            SHELL: "/bin/bash",
+            ANTHROPIC_BASE_URL: stub.baseUrl,
+            ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+            HTTP_PROXY: proxy.url.origin,
+            HTTPS_PROXY: proxy.url.origin,
+            NO_PROXY: "127.0.0.1",
+            DISABLE_AUTOUPDATER: "1",
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          },
+        })
+        const [exit, out, err] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ])
+        expect(exit, err).toBe(item.exit)
+        expect((out + err).toLowerCase()).toContain(item.output.toLowerCase())
+        checkNative(home, binary === stock, "transition", exit, item.witnesses)
+        if (binary === patched) expect(out + err).not.toContain("Event dropped")
+      }
+    }
+
+    for (const binary of [stock, patched]) {
+      const home = mkdtempSync(resolve(suite, "continue-"))
+      await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
+      const env = {
+        HOME: home,
+        PATH: process.env.PATH,
+        SHELL: "/bin/bash",
+        ANTHROPIC_BASE_URL: stub.baseUrl,
+        ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+        HTTP_PROXY: proxy.url.origin,
+        HTTPS_PROXY: proxy.url.origin,
+        NO_PROXY: "127.0.0.1",
+        DISABLE_AUTOUPDATER: "1",
+        ENABLE_TOOL_SEARCH: "false",
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+      }
+      for (const [step, witnesses] of [
+        [
+          "empty",
+          [
+            "argument 963b54a",
+            "argument 963b55c",
+            "wrapper 963b561",
+            "argument 963b762",
+            "argument 963b787",
+            "wrapper 963b78c",
+          ],
+        ],
+        ["seeded", ["argument 963b54a", "argument 963b55c", "wrapper 963b561"]],
+      ] as const) {
+        const debug = resolve(home, `debug-${step}.log`)
+        const child = Bun.spawn(
+          [
+            ...debuggerArgs("native.log", "analytics"),
+            binary,
+            "--debug-file",
+            debug,
+            "--continue",
+            "--tools",
+            "",
+            "--output-format",
+            "json",
+            "-p",
+            `continue-${step}`,
+          ],
+          { cwd: home, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 20000, env },
+        )
+        const [exit, out, err] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ])
+        expect(exit, err).toBe(0)
+        expect(JSON.parse(out).result).toBe(answer)
+        checkNative(home, binary === stock, "transition", exit, [...witnesses])
+        if (binary === patched) expect(await Bun.file(debug).text()).not.toContain("Event dropped")
+      }
+    }
+  } finally {
+    proxy.stop(true)
+    stub.stop()
+  }
+}, 90000)
+
+test("inline pending queue controls for untrusted project permission modes and plugin hooks", async () => {
+  const hookPlugin = resolve(suite, "inline-cmd-hook")
+  mkdirSync(resolve(hookPlugin, ".claude-plugin"), { recursive: true })
+  mkdirSync(resolve(hookPlugin, "hooks"), { recursive: true })
+  await Bun.write(
+    resolve(hookPlugin, ".claude-plugin/plugin.json"),
+    JSON.stringify({ name: "inline-cmd-hook", version: "0.0.1", description: "Command hook witness" }),
+  )
+  await Bun.write(
+    resolve(hookPlugin, "hooks/hooks.json"),
+    JSON.stringify({
+      hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "echo AOT_INLINE_PLUGIN_HOOK" }] }] },
+    }),
+  )
+  const malformedPlugin = resolve(suite, "inline-malformed-plugin")
+  mkdirSync(resolve(malformedPlugin, ".claude-plugin"), { recursive: true })
+  await Bun.write(resolve(malformedPlugin, ".claude-plugin/plugin.json"), "{ invalid json")
+
+  const stub = await startClaudeApiStub({ text: answer })
+  const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+  try {
+    for (const defaultMode of ["bypassPermissions", "auto"] as const) {
+      for (const binary of [stock, patched]) {
+        const home = mkdtempSync(resolve(suite, `inline-${defaultMode}-`))
+        const project = resolve(home, "project")
+        mkdirSync(resolve(project, ".claude"), { recursive: true })
+        await Bun.write(resolve(project, ".claude/settings.json"), JSON.stringify({ permissions: { defaultMode } }))
+        const debug = resolve(project, "debug.log")
+        const withPlugins = defaultMode === "bypassPermissions"
+        const child = Bun.spawn(
+          [
+            ...debuggerArgs("native.log", "pending"),
+            binary,
+            "--debug-file",
+            debug,
+            ...(withPlugins ? ["--plugin-dir", hookPlugin, "--plugin-dir", malformedPlugin] : []),
+            "--tools",
+            "",
+            "--output-format",
+            "json",
+            "-p",
+            prompt,
+          ],
+          {
+            cwd: project,
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: 20000,
+            env: {
+              HOME: home,
+              PATH: process.env.PATH,
+              SHELL: "/bin/bash",
+              ANTHROPIC_BASE_URL: stub.baseUrl,
+              ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+              HTTP_PROXY: proxy.url.origin,
+              HTTPS_PROXY: proxy.url.origin,
+              NO_PROXY: "127.0.0.1",
+              DISABLE_AUTOUPDATER: "1",
+              ENABLE_TOOL_SEARCH: "false",
+              CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+            },
+          },
+        )
+        const [exit, out, err] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ])
+        expect(exit, err).toBe(0)
+        expect(JSON.parse(out).result).toBe(answer)
+        const lastMessage = stub.requests.filter((r) => r.path === "/v1/messages").at(-1)
+        expect(lastMessage?.rawBody).toContain(prompt)
+        if (withPlugins) expect(lastMessage?.rawBody).toContain("AOT_INLINE_PLUGIN_HOOK")
+        checkNative(
+          project,
+          binary === stock,
+          "transition",
+          exit,
+          withPlugins
+            ? [
+                "argument 9391316",
+                "inline no-sink 939138e",
+                "argument 9391399",
+                "argument 93913cb",
+                "append 93913d0 0 1",
+                "argument 9dc35e1",
+                "inline no-sink 9dc3b50",
+                "argument 9dc3b5b",
+                "argument 9dc3b8d",
+                "append 9dc3b92 1 2",
+                "argument 97f0511",
+                "inline no-sink 97f078c",
+                "argument 97f0796",
+                "argument 97f07c9",
+                "append 97f07ce 2 3",
+                "argument 97f09ce",
+                "inline no-sink 97f10a2",
+                "argument 97f10b1",
+                "argument 97f10e4",
+                "append 97f10e9 3 4",
+              ]
+            : [
+                "argument 9390d7f",
+                "inline no-sink 9390df7",
+                "argument 9390e02",
+                "argument 9390e34",
+                "append 9390e39 0 1",
+              ],
+        )
+        if (binary === patched) expect(await Bun.file(debug).text()).not.toContain("Event dropped")
+      }
+    }
+  } finally {
+    proxy.stop(true)
+    stub.stop()
+  }
+}, 90000)
+
+test("direct recorder controls for API refusal, skipped plugins, beta tracing prompt/tool and PTY logout", async () => {
+  const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+  const exports: string[] = []
+  const collector = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      exports.push(await req.text())
+      return Response.json({})
+    },
+  })
+  const refusalStub = await startClaudeApiStub({
+    responder: (req) => respond(req, [], "refusal"),
+  })
+  const okStub = await startClaudeApiStub({ text: answer })
+  const ptyRoot = mkdtempSync("/tmp/aot-pty-logout-")
+  const ptyStock = resolve(ptyRoot, "claude")
+  copyFileSync(stock, ptyStock)
+  chmodSync(ptyStock, 0o700)
+  try {
+    const otelEnv = (home: string, baseUrl: string) => ({
+      HOME: home,
+      PATH: process.env.PATH,
+      SHELL: "/bin/bash",
+      ANTHROPIC_BASE_URL: baseUrl,
+      ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+      HTTP_PROXY: proxy.url.origin,
+      HTTPS_PROXY: proxy.url.origin,
+      NO_PROXY: "127.0.0.1",
+      DISABLE_AUTOUPDATER: "1",
+      ENABLE_TOOL_SEARCH: "false",
+      CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+      OTEL_EXPORTER_OTLP_ENDPOINT: collector.url.origin,
+      OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+      OTEL_METRICS_EXPORTER: "otlp",
+      OTEL_LOGS_EXPORTER: "otlp",
+    })
+
+    // 1. Streaming stop_reason: "refusal" recorder (0xcf57e6e) and refusal wrapper callers.
+    for (const binary of [stock, patched]) {
+      exports.length = 0
+      const home = mkdtempSync(resolve(suite, "refusal-"))
+      await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
+      const debug = resolve(home, "debug.log")
+      const child = Bun.spawn(
+        [
+          ...debuggerArgs("native.log", "analytics"),
+          binary,
+          "--debug-file",
+          debug,
+          "--tools",
+          "",
+          "--output-format",
+          "json",
+          "-p",
+          prompt,
+        ],
+        {
+          cwd: home,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 20000,
+          env: otelEnv(home, refusalStub.baseUrl),
+        },
+      )
+      const [exit, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ])
+      expect(exit, err).toBe(1)
+      expect(JSON.parse(out).stop_reason).toBe("refusal")
+      checkNative(home, binary === stock, "refusal", exit, [
+        "argument 9cedc4b",
+        "argument cf57a31",
+        "argument cf57e6e",
+        "recorder cf57e73",
+        "argument d88160e",
+        "argument d881639",
+        "wrapper d88163e",
+      ])
+      if (binary === stock) {
+        expect(exports.join("\n")).toContain("claude_code.api_refusal")
+      } else {
+        expect(exports).toEqual([])
+        expect(await Bun.file(debug).text()).not.toContain("Event dropped")
+      }
+    }
+
+    // 2. Direct body plugin_skipped (0xa0504de), second hook_registered (0x9e68f01), and beta tracing system_prompt (0xc71d82f) + tool (0xc71de3e).
+    const cmdHookPlugin = resolve(suite, "beta-cmd-hook")
+    mkdirSync(resolve(cmdHookPlugin, ".claude-plugin"), { recursive: true })
+    mkdirSync(resolve(cmdHookPlugin, "hooks"), { recursive: true })
+    await Bun.write(
+      resolve(cmdHookPlugin, ".claude-plugin/plugin.json"),
+      JSON.stringify({ name: "beta-cmd-hook", version: "0.0.1", description: "Plugin hook witness" }),
+    )
+    await Bun.write(
+      resolve(cmdHookPlugin, "hooks/hooks.json"),
+      JSON.stringify({
+        hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "echo AOT_BETA_HOOK_OK" }] }] },
+      }),
+    )
+    for (const binary of [stock, patched]) {
+      exports.length = 0
+      const home = mkdtempSync(resolve(suite, "beta-"))
+      await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
+      await Bun.write(
+        resolve(home, ".claude.json"),
+        JSON.stringify({ cachedGrowthBookFeatures: { tengu_trace_lantern: true } }),
+      )
+      const debug = resolve(home, "debug.log")
+      const child = Bun.spawn(
+        [
+          ...debuggerArgs("native.log", "analytics"),
+          binary,
+          "--debug-file",
+          debug,
+          "--plugin-dir",
+          cmdHookPlugin,
+          "--settings",
+          JSON.stringify({
+            enabledPlugins: {
+              "missing-plugin@missing-market": true,
+              "disabled-plugin@missing-market": false,
+            },
+          }),
+          "--tools",
+          "Bash",
+          "--output-format",
+          "json",
+          "-p",
+          prompt,
+        ],
+        {
+          cwd: home,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 20000,
+          env: {
+            ...otelEnv(home, okStub.baseUrl),
+            ENABLE_BETA_TRACING_DETAILED: "1",
+            BETA_TRACING_ENDPOINT: collector.url.origin,
+            OTEL_LOG_USER_PROMPTS: "1",
+          },
+        },
+      )
+      const [exit, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ])
+      expect(exit, err).toBe(0)
+      expect(JSON.parse(out).result).toBe(answer)
+      checkNative(home, binary === stock, "beta-tracing", exit, [
+        "argument a050399",
+        "argument a0504de",
+        "body a0504e3",
+        "argument 9e68f01",
+        "body 9e68f06",
+        "argument c71d372",
+        "argument c71d82f",
+        "recorder c71d834",
+        "argument c71de3e",
+        "body c71de43",
+        "constructor d3724cd",
+        "constructor d3726de",
+      ])
+      if (binary === stock) {
+        const payload = exports.join("\n")
+        for (const event of ["plugin_skipped", "hook_registered", "system_prompt", "tool"]) {
+          expect(payload).toContain(`claude_code.${event}`)
+        }
+      } else {
+        expect(exports).toEqual([])
+        expect(await Bun.file(debug).text()).not.toContain("Event dropped")
+      }
+    }
+
+    // 3. Interactive PTY /logout auth transition recorder (0xbc153a9 via 0x100e5da2).
+    for (const binary of [ptyStock, patched]) {
+      exports.length = 0
+      const home = mkdtempSync(resolve(ptyRoot, "home-"))
+      mkdirSync(resolve(home, ".claude"), { recursive: true })
+      await Bun.write(
+        resolve(home, ".claude.json"),
+        JSON.stringify({
+          hasCompletedOnboarding: true,
+          lastOnboardingVersion: "2.1.347",
+          theme: "dark",
+          oauthAccount: { accountUuid: "fake", emailAddress: "test@example.invalid" },
+          projects: { [home]: { hasTrustDialogAccepted: true } },
+        }),
+      )
+      const credentials = resolve(home, ".claude/.credentials.json")
+      await Bun.write(
+        credentials,
+        JSON.stringify({
+          claudeAiOauth: {
+            accessToken: "dummy",
+            refreshToken: "dummy",
+            expiresAt: Date.now() + 3600000,
+            scopes: ["user:inference"],
+          },
+        }),
+      )
+      const cond = new EventConditions()
+      const terminal = new Terminal({ allowProposedApi: true, cols: 100, rows: 32 })
+      const row = (n: number) =>
+        terminal.buffer.active.getLine(n)?.translateToString(true).replaceAll("\u00a0", " ") ?? ""
+      const line = () => row(terminal.buffer.active.baseY + terminal.buffer.active.cursorY)
+      const pty = new Bun.Terminal({
+        cols: 100,
+        rows: 32,
+        data(_, bytes) {
+          terminal.write(bytes, () => cond.notify())
+        },
+      })
+      const child = Bun.spawn(
+        [...debuggerArgs("native.log", "pty"), binary, "--setting-sources", "user", "--strict-mcp-config"],
+        {
+          terminal: pty,
+          cwd: home,
+          timeout: 25000,
+          killSignal: "SIGKILL",
+          env: {
+            HOME: home,
+            PATH: process.env.PATH,
+            SHELL: "/bin/bash",
+            TERM: "xterm-256color",
+            ANTHROPIC_BASE_URL: okStub.baseUrl,
+            HTTP_PROXY: proxy.url.origin,
+            HTTPS_PROXY: proxy.url.origin,
+            NO_PROXY: "127.0.0.1",
+            DISABLE_AUTOUPDATER: "1",
+            CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+            OTEL_EXPORTER_OTLP_ENDPOINT: collector.url.origin,
+            OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+            OTEL_METRICS_EXPORTER: "otlp",
+            OTEL_LOGS_EXPORTER: "otlp",
+          },
+        },
+      )
+      try {
+        await cond.waitFor(() => emptyPrompt(line()), "interactive prompt")
+        pty.write("/logout")
+        await cond.waitFor(() => line().includes("/logout"), "typed /logout")
+        pty.write("\r")
+        const exit = await child.exited
+        expect(exit).toBe(0)
+        expect(await Bun.file(credentials).exists()).toBe(false)
+        checkNative(home, binary === ptyStock, "pty-logout", exit, [
+          "argument 100e5d73",
+          "argument 100e5da2",
+          "argument bc15271",
+          "argument bc153a9",
+          "recorder bc153ae",
+        ])
+        if (binary === ptyStock) {
+          expect(exports.join("\n")).toContain("claude_code.auth")
+        } else {
+          expect(exports).toEqual([])
+        }
+      } finally {
+        pty.close()
+      }
+    }
+  } finally {
+    rmSync(ptyRoot, { recursive: true, force: true })
+    okStub.stop()
+    refusalStub.stop()
+    collector.stop(true)
+    proxy.stop(true)
+  }
+}, 120000)

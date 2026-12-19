@@ -1,24 +1,24 @@
-return_pc	event	run	call_pc	body	root_id	site_function_id	start	end
-9339712	tengu_bash_tool_command_executed	sdk	933970d	11428	489140	489140	9331570	933c95a
-94dae7b	tengu_ant_overly_broad_bash_detected	sdk	94dae76	14500	484743	484743	94da16e	94dda90
-951563e	tengu_plugin_function_hooks_mod_load	initial	9515639	14677	131715	131715	95155b0	95156d6
-963b9b1	tengu_resume_print	resume	963b9ac	17002	499686	499686	963b4d4	963ef10
-963d9d3	tengu_session_resumed	resume	963d9ce	17002	499686	499686	963b4d4	963ef10
-975335e	tengu_session_start	resume	9753359	18575	178968	178968	97532b8	9753380
-97c3107	tengu_resume_first_turn_announcement_census	resume	97c3102	19232	127437	127437	97c1e10	97c3460
-98374e4	tengu_worker_permission_mode_restore	resume	98374df	19507	172582	172582	9837362	98375d6
-9adcbe6	tengu_wire_shape_seeded	resume	9adcbe1	23040	128339	128339	9adc7cc	9adcd9e
-9af5812	tengu_fork_subagent_enabled	initial	9af580d	23099	132001	132001	9af56e0	9af583c
-9c27c34	tengu_query_before_attachments	initial,sdk	9c27c2f	24498	494343	494343	9bea45c	9c45af0
-9c2d07d	tengu_query_after_attachments	initial,sdk	9c2d078	24498	494343	494343	9bea45c	9c45af0
-9f1c296	tengu_tool_use_can_use_tool_allowed	initial,sdk	9f1c291	27432	487422	487422	9f1609c	9f27f44
-9f1f800	tengu_tool_use_success	initial,sdk	9f1f7fb	27432	487422	487422	9f1609c	9f27f44
-a0d4fd4	tengu_plugin_function_hooks_mods_first_turn	initial	a0d4fcf	30000	127853	127853	a0d4dc8	a0d512e
-a58b15a	tengu_feature_bad	initial,entry	a58b155	36906	6557	6557	a58b106	a58b164
-a8fdac4	tengu_retention_sweep	sdk	a8fdabf	43062	483719	483719	a8fd7aa	a8ffa02
-a8ff3b6	tengu_retention_sweep	sdk	a8ff3b1	43062	483719	483719	a8fd7aa	a8ffa02
-ab455a7	tengu_agent_tool_selected	initial	ab455a2	46640	164376	164376	ab45162	ab4567a
-ac2598c	tengu_agent_tool_completed	initial	ac25987	47695	119460	119460	ac24d9c	ac27134
-ac5699b	tengu_bash_ast_too_complex	sdk	ac56996	47970	129748	129748	ac568fa	ac56a00
-b006e97	tengu_resume_model_restore	resume	b006e92	53684	172673	172673	b006e76	b006e9e
-d7b1547	tengu_plain_mode_trial	entry	d7b1542	156961	125189	125189	d7b1470	d7b154e
+return_pc	event	run	builder_pc	call_pc	body	root_id	site_function_id	start	end	edit_ranges	metadata_observation
+9339712	tengu_bash_tool_command_executed	sdk	93390d0	933970d	11428	489140	489140	9331570	933c95a	93390b5-93390be	1625 object at rbp-208, command categorization, code-indexing branch 933977b and execution metrics
+94dae7b	tengu_ant_overly_broad_bash_detected	sdk	94dae46	94dae76	14500	484743	484743	94da16e	94dda90	94dad0f-94dad16	1aa4 object, detected command and broadness flags after feature gate 94dad1d
+951563e	tengu_plugin_function_hooks_mod_load	initial	95155f6	9515639	14677	131715	131715	95155b0	95156d6	95155b0-95155b5	1c5d object, module load status, error presence and elapsed duration
+963b9b1	tengu_resume_print	resume	963b99d	963b9ac	17002	499686	499686	963b4d4	963ef10	963b998-963b99d	1e37 empty object via 89dce72
+963d9d3	tengu_session_resumed	resume	963d923	963d9ce	17002	499686	499686	963b4d4	963ef10	963d91a-963d923	1e5e object, resumed message count and session flags
+975335e	tengu_session_start	resume	975331d	9753359	18575	178968	178968	97532b8	9753380	97532fc-9753304	22dd object, source literal and tagged entrypoint flags after state write 97532ed
+97c3107	tengu_resume_first_turn_announcement_census	resume	97c2e8e	97c3102	19232	127437	127437	97c1e10	97c3460	97c1e10-97c1e15	2499 object, announcement classification across resumed history
+98374e4	tengu_worker_permission_mode_restore	resume	98373be	98374df	19507	172582	172582	9837362	98375d6	9837362-9837367	25eb object, stored and active permission mode comparison
+9adcbe6	tengu_wire_shape_seeded	resume	9adcae4	9adcbe1	23040	128339	128339	9adc7cc	9adcd9e	9adcadf-9adcae4	1b75 object, seeded wire shape flags after session state writes
+9af5812	tengu_fork_subagent_enabled	initial	9af57f7	9af580d	23099	132001	132001	9af56e0	9af583c	9af57e8-9af57ef	2b04 object, tagged boolean result preserved in RBX
+9c27c34	tengu_query_before_attachments	initial,sdk	9c27bfd	9c27c2f	24498	494343	494343	9bea45c	9c45af0	9c27b9a-9c27ba1	2df3 object, message count before attachment expansion
+9c2d07d	tengu_query_after_attachments	initial,sdk	9c2d04f	9c2d078	24498	494343	494343	9bea45c	9c45af0	9c2cdef-9c2cdf6	2e06 object, attachment counts and post-expansion message total
+9f1c296	tengu_tool_use_can_use_tool_allowed	initial,sdk	9f1c0b6	9f1c291	27432	487422	487422	9f1609c	9f27f44	9f1c057-9f1c073	328e object, permission decision fields with [rbp-1b0], [rbp-1ac] and [rbp-22c] zeroed
+9f1f800	tengu_tool_use_success	initial,sdk	9f1eeba	9f1f7fb	27432	487422	487422	9f1609c	9f27f44	9f1eeb5-9f1eeba	32a1 object, tool name, elapsed duration and result size metrics
+a0d4fd4	tengu_plugin_function_hooks_mods_first_turn	initial	a0d4f7f	a0d4fcf	30000	127853	127853	a0d4dc8	a0d512e	a0d4dc8-a0d4dcd	3742 object, active function-hook module count and hook event census
+a58b15a	tengu_feature_bad	initial,entry	a58b116	a58b155	36906	6557	6557	a58b106	a58b164	a58b106-a58b10b	8ab6ed2 then 9a6f992 with feature name and error reason
+a8fdac4	tengu_retention_sweep	sdk	a8fda90	a8fdabf	43062	483719	483719	a8fd7aa	a8ffa02	a8fda8b-a8fda90	4c06 object, skipped sweep outcome literal
+a8ff3b6	tengu_retention_sweep	sdk	a8ff1f6	a8ff3b1	43062	483719	483719	a8fd7aa	a8ffa02	a8ff1f1-a8ff218	4c0c object, deleted counts and elapsed duration with [rbp-50..rbp-20] zeroed before a8a6220
+ab455a7	tengu_agent_tool_selected	initial	ab45204	ab455a2	46640	164376	164376	ab45162	ab4567a	ab451bd-ab451cb	4ee9 object, subagent type, model and isolation attributes with RBX restored from R15
+ac2598c	tengu_agent_tool_completed	initial	ac25854	ac25987	47695	119460	119460	ac24d9c	ac27134	ac25730-ac25735	4f66 object, subagent token totals, tool count and duration
+ac5699b	tengu_bash_ast_too_complex	sdk	ac56989	ac56996	47970	129748	129748	ac568fa	ac56a00	91fb204-91fb20c,9206cc7-9206cd0,ac568fa-ac568ff	tuple emitter called from 91fb22a and 9206cfe after AST complexity objects at 91fb213 and 9206ce7
+b006e97	tengu_resume_model_restore	resume	b006e7f	b006e92	53684	172673	172673	b006e76	b006e9e	b006e76-b006e7b	5794 object, restored model identifier
+d7b1547	tengu_plain_mode_trial	entry	d7b1510	d7b1542	156961	125189	125189	d7b1470	d7b154e	d7b1470-d7b1475	75a6 object, plain-mode feature evaluation and terminal flags

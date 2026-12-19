@@ -3,9 +3,9 @@
 ## Sample covered, admission blocked
 
 The [original counterexample](2026-12-17-aot-native-privacy.md#remaining-live-counterexample)
-now has paired controls for all [52 return PCs](2026-12-17-aot-analytics.tsv).
-Other turns still deliver constructed arguments to the patched wrapper.
-The [open sample](2026-12-17-aot-analytics-open.tsv) alone rules out [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) admission.
+now has paired controls for all [52 return PCs](2026-12-17-aot-analytics.tsv)
+and all [23 follow-up return PCs](2026-12-17-aot-analytics-open.tsv).
+Unexercised wrapper sites (including interactive TUI startup callers), unresolved async and inline queue sites, computed closure dispatch and independent producers still rule out [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) admission.
 Keep `releaseEligible` false.
 
 All offsets below and in both tables are hexadecimal file positions in the [pinned ELF](../rules/AOT-Patches.md).
@@ -30,8 +30,8 @@ For example, the tool-search helper builds the event and a distinct functional r
 A blanket allocator patch would affect ordinary objects.
 An E8 count cannot determine the minimum number of safe edits.
 
-The [builder](../../tools/patch/aot-linux.ts) records exact original and replacement bytes for 57 caller edits, two profiler edits, four async edits and a separate MCP eligibility edit in addition to the earlier 21.
-The [smoke test](../../tools/test/aot/smoke.test.ts) checks the 57 ranges against the receipt and rebuilt bytes.
+The [builder](../../tools/patch/aot-linux.ts) records 168 `aotEdits` in total: two header edits, 21 native tool, picker and statusline edits, two Ctrl+C interrupt guard edits, the earlier 21 producer edits, 57 original caller edits, two profiler edits, one MCP eligibility edit, 25 edit ranges across the 23 follow-up callers plus five adjacent tool/retention/continue branches, five auto-mode and refusal wrapper caller edits, ten async caller edits, six inline pending-queue caller edits, and 13 direct recorder and gate edits.
+The [smoke test](../../tools/test/aot/smoke.test.ts) checks all 168 `aotEdits`, the 57 original ranges and the 25 follow-up ranges against the receipt and rebuilt bytes.
 Important continuations include the following.
 
 | Path | Boundary and preserved result |
@@ -44,6 +44,9 @@ Important continuations include the following.
 | Startup timer | Both `963f6a6` and the branch at `963f646` reach `963f6aa`. Patching the former across the latter target caused an interior landing and a crash. |
 | Hook completion | The closure argument loads at `a11a9d0` precede a second entry at `a11a9e0`. Returning at the former alone still hit `a11aa53` and `a11aabd`. |
 | Skill and wire shape | Use the existing skill-loop skip at `9e66d6a`. Reload the wire boolean from [rbp-5c] and rejoin at `a070ba1` before the result pair. |
+| Tool permission and sweep slots | Edit [9f1c057,9f1c073) zeroes [rbp-1b0], [rbp-1ac] and [rbp-22c] before jumping to `9f1c296`. Edit [a8ff1f1,a8ff218) zeroes [rbp-50], [rbp-30], [rbp-28] and [rbp-20] before jumping to `a8ff543`. |
+| Agent selection and Bash tuple | Edit [ab451bd,ab451cb) restores RBX from R15 before jumping to `ab455a7`. Edit [ac568fa,ac568ff) returns undefined from tuple helper 129748 alongside caller skips [91fb204,91fb20c) and [9206cc7,9206cd0). |
+| Auto-mode and refusal wrappers | Edits [a6cdd64,a6cdd69), [c181e12,c181e17), [d86acda,d86ace2), [d88153b,d881541) and [f6d3920,f6d3926) skip wrapper metadata construction on untrusted `auto` settings and streaming `stop_reason: "refusal"` turns. |
 
 Two more live returns, `9a76f35` and `a0882ed`, depend on the same profiling decision.
 FunctionID 19811 in [8cc8f12,8cc92ee) writes detailed, sampled and combined state at R13 minus 2c7008, 2c7000 and 2c6ff8.
@@ -64,7 +67,7 @@ Both are shared runtime helpers.
 | Caller | Sites | Evidence |
 | --- | ---: | --- |
 | FunctionID 6538, body 4368 [8e68732,8e6880a) | 1 | Allocation `8e687ac`, name and metadata at +18 and +20, flag 6, queue call `8e687c4`. Covered by the prior entry guard. |
-| Inline frames of 6538 | 179 | Same flag 6. Each skips the wrapper entry. The combined turns probe every corresponding allocation PC. No positive inline allocation control, and the installed-sink branches can bypass the queue. |
+| Inline frames of 6538 | 179 | Same flag 6 (174 via `89dce72`, five via `89e4184`). Six callers now skip pre-construction: [9390d7a,9390d7f) and [9391311,9391316) in 40470, [9dc2e14,9dc2e19) in 486600, [97f04fe,97f0505) and [97f09bb,97f09c2) in 487900, and `89e4184` caller [cb586f6,cb586fb) in 87398. Paired `$pending` controls supply absent-sink 2 at `9390df7`, `939138e`, `9dc3b50`, `97f078c` and `97f10a2`, exercising `89dce72` allocations `9390e02`, `9391399`, `9dc3b5b`, `97f0796` and `97f10b1` and growing the stock pending queue from zero to four while patched hits none. The remaining 173 inline sites—including four `89e4184` sites (`108aaff2` in 262161, `109f4d9e` in 499911, `10a1959c` in 266283, `10a8e083` in 268859)—remain unpatched. |
 | FunctionID 473386, body 5786 [8f5cde2,8f5ce96) | 1 | Allocation `8f5ce2d`, flag 7, queue call `8f5ce49`, alternate dispatch `8f5ce78`, async continuation `8ae2fce`. Jump from [8f5ce00,8f5ce05) to `8f5ce4e` to reload the completion token before the continuation. |
 
 The inline table contains 180 frames for 6538.
@@ -79,31 +82,30 @@ The patched turn had no wrapper hit, but the upstream construction boundary for 
 ## Async analytics and local logout
 
 The [extended census](../../tools/debug/aot-census.ts) finds 54 E8 candidates for `8f5cde2`.
-The [lifecycle fixtures](../../tools/test/aot/telemetry-lifecycle.test.ts) exercise three callers that reached installed dispatch even with nonessential traffic disabled.
-Each caller now skips the argument builder and analytics await.
+Ten callers now skip argument construction and the analytics await before `8f5cde2`.
+The [lifecycle fixtures](../../tools/test/aot/telemetry-lifecycle.test.ts) exercise seven of those ten locally (including `mcp get absent` both with an installed sink and under `$pending` queue growth from zero to two), plus `--continue -p` print-mode wrapper callers [963b545,963b54a) and [963b75d,963b762) in FunctionID 499686.
 
 | FunctionID | Entry and edit range | Construction and continuation |
 | --- | --- | --- |
 | 473388 | `905e87c`, [905e896,905e89e) | Feature success through `905e8a1`, call `905e8c9`, resume `905e8d9` |
 | 473389 | `a789738`, [a78975f,a789767) | Feature failure through `a78976a` and `9a6f992`, call `a7897af`, resume `a7897bf` |
 | 500976 | `10c0b6ac`, [10c0b6d7,10c0b6dc) | MCP list object at `10c0b6dc`, call `10c0b6f9`, resume `10c0b709` |
+| 500975 | `10c0a3a8`, [10c0a79f,10c0a7a7) | MCP get missing-server object at `10c0a7ce`, call `10c0a7ec`, resume `10c0a7fc` |
+| 473390 | `b34d908`, [b34d91b,b34d923) | Async feature failure through `b34d926`, call `b34d96b`, resume `b34d97b` |
+| 497351 | `e737708`, [e737818,e73781d) | Unknown command suggestion at `e73781d`, call `e737837`, resume `e737847` |
+| 492902 | `94227c4`, [9439836,943983b) | Rejected `--sdk-url` host object at `9439845`, call `9439866`, resume `943987a` |
+| 499686 | `963b4d4`, [963e996,963e99b), [963ed32,963ed3a) | Interactive TTY `--continue` empty (`963e9ce`) and resumed (`963ed73`) async branches (no non-blocking TTY fixture yet) |
 
-For a second MCP list pair, GDB supplies the native absent-sink value 2 at `8f5ce22` after lookup.
-The two stock pushes returning to `8f5ce4e` grow the array from zero to two after the initial startup queue drained.
+For a second MCP list pair and a second `mcp get absent` pair, GDB supplies the native absent-sink value 2 at `8f5ce22` after lookup.
+The two stock pushes returning to `8f5ce4e` grow the array from zero to two after the initial startup queue drained, while patched hits neither `8f5cde2` nor the queue.
 A stored account also exposed a second eligibility event in FunctionID 482823.
 The edit [`94cfb16`,`94cfb1b`) jumps to `94cfb4b` before allocation `94cfb1b`, literal 38f4 and wrapper call `94cfb46`.
 Five more eligibility candidates in the census have no control.
 Both artifacts report an empty server list and retain the dummy credentials.
-Local logout deletes the file and preserves the warning that revocation was unconfirmed.
-It did not exercise `bc153a9`.
-The logout literal at `d3809e3` belongs to FunctionID 485098, which builds an object at `d3809de` and calls `bc1526c` at `d380a05`.
-Other inbound candidates are `bc1d491`, `fb64c63`, `100c0404` and `100e5da2`.
+CLI `auth logout` deletes the credential file, preserves the unconfirmed-revocation warning and did not exercise `bc153a9` (`d3809d9` in FunctionID 485098 is patched pre-construction at [d3809d9,d3809de)).
+Interactive PTY `/logout` in FunctionID 243800 did exercise `100e5da2 -> bc153a9` (`claude_code.auth`) on stock while deleting `.claude/.credentials.json` on both binaries; edits [bc1526c,bc15271), [100e5d6e,100e5d73) and [100e5d87,100e5d8e) remove both caller object construction and the recorder body, alongside pre-construction caller skips [bc1d461,bc1d466), [fb64c37,fb64c3c) and [100c03d8,100c03dd) for the OAuth, token and callback login branches.
 
-The other 51 async candidates remain unresolved.
-In a separate `mcp get absent` probe both binaries preserved the missing-server error and exit 1.
-Patched still entered `8f5cde2` from `10c0a7ec` (500975) and `b34d96b` (473390).
-Both reached the completion path without dispatch.
-This proves the shared guard alone leaves caller arguments reachable.
+The remaining 44 of 54 async `8f5cde2` candidates lack runtime controls and pre-construction edits.
 
 ## Probe scope and remaining work
 
@@ -121,17 +123,16 @@ The stock queue lengths at `8e6888f` and `8e68894` grow from zero to one and one
 These are instrumented controls. The normal matrix also runs without GDB.
 A successful turn cannot establish that all earlier timing reads, shared settings, feature evaluations or state updates are safe to retain or remove.
 
-A separate wrapper trace on the other fixtures recorded [23 further live return PCs](2026-12-17-aot-analytics-open.tsv).
-For reproduction, break at the mapped wrapper in those runs and read the return from RSP and the length-delimited name as in the [native audit](2026-12-17-aot-native-privacy.md#static-census-and-limits).
-Initial includes plugin and delegation cases, entry includes auth and error controls, SDK includes Bash and delayed shutdown.
-These observations are lower bounds.
+The [23 follow-up return PCs](2026-12-17-aot-analytics-open.tsv) across plugin/delegation, resume, HTTP 400 entry and delayed SDK Bash/retention-sweep turns now have pre-construction edits and wrapper-wide `$analytics` controls in [telemetry-lifecycle.test.ts](../../tools/test/aot/telemetry-lifecycle.test.ts).
+Interactive TUI startup (such as the PTY `/logout` session) runs under standard native observation (`$analytics = 0`) because TUI startup still reaches unpatched `8e68732` wrapper callers outside the headless print/SDK samples.
+These observations remain lower bounds.
 
-| Additional open boundary | Static evidence and proposed control |
+| Recorder or queue boundary | Evidence, edits and remaining scope |
 | --- | --- |
-| Direct recorder body | FunctionID 178755 [a04f8dc,a050670) moves metadata from RCX to RDX at `a0504ce` before `a0504de`. Exercise a skipped plugin and the second registration path `9e68f01`. |
-| Prompt and tool | FunctionID 71630 [c71d36e,c71e794) loads name index 24bb2 before `c71d82f` and cached name +ddf30 before `c71de3e`. Capture both with a local prompt/tool fixture. |
-| Auth and refusal | FunctionID 39272 [bc1526c,bc15436) merges at `bc1538d` before `bc153a9`. FunctionID 100922 [cf57a2a,cf57e92) merges at `cf57e4f` before `cf57e6e`. Require synthetic login, refresh, logout, tenant changes and a refusal distinct from HTTP errors. |
-| Inline recorder queue | FunctionID 39282 [9587938,958828c) compares length with +48 and checks +68 before `9587f1b`. Exercise the store and growth paths near `9587fbe` and `958823a`. The pending-array control proves neither. |
+| Direct recorder body | Closed for `a0504de` (`claude_code.plugin_skipped` in 178755, edit [a05021c,a050224)) and `9e68f01` (second `claude_code.hook_registered` loop in 487904, covered by [9e67b4c,9e67b51)) with paired stock `body a0504e3`/`body 9e68f06` and OTLP controls. |
+| Prompt and tool | Closed for `c71d82f` (`claude_code.system_prompt`) and direct body `c71de3e` (`claude_code.tool`) in FunctionID 71630 via beta-tracing gate edit [92ac14e,92ac153) (30961) and [c71d36e,c71d373) (71630), verified under `ENABLE_BETA_TRACING_DETAILED=1` and `tengu_trace_lantern: true` (including beta `BatchLogRecordProcessor` constructor returns `d3724cd` and `d3726de`). |
+| Auth and refusal | Closed for streaming `stop_reason: "refusal"` (`cf57e6e` in 100922, edits [cf57a2a,cf57a2f), [cfb0f1a,cfb0f1f), [9cedc3a,9cedc3f)) and interactive PTY `/logout` (`bc153a9` in 39272 from `100e5da2` in 243800, edits [bc1526c,bc15271) plus all five caller skips). Non-streaming refusal `cfb0f1a` and synthetic login, refresh, callback and tenant transitions still lack live positive witnesses. |
+| Inline recorder queue | FunctionID 39282 [9587938,958828c) (`Logger.emit`) is structurally unreachable at `9587f1b` in 2.1.347: probing `OTEL_METRICS_INCLUDE_RESOURCE_ATTRIBUTES=true` and `OTEL_RESOURCE_ATTRIBUTES="department=engineering,team=core"` reaches `9587982 -> 9587c5c -> 9587d14 -> 9587eaa`, where `cmp DWORD PTR [rax+0xc], 0xffff494e` always sees `*(uint32*)($rax+0xc) == 0` because `LoggerProvider`'s processor slot holds a `JSFinalObject` `MultiLogRecordProcessor` wrapper rather than a bare `0xffff494e`/`0xffff494f` `BatchLogRecordProcessor` instance, branching at `9587eb1` to `9587c11 -> 8fa9a80 -> 8fa9814` (`AOT enqueue`). |
 
 The [other recorder sites, exporters and worker mappings](2026-12-17-aot-native-privacy.md#limits-and-rejected-alternatives) remain open.
 Include independent error, metric and span producers, console and Prometheus, alternate profiling, outbound trace headers, spool formats, retries and replay.

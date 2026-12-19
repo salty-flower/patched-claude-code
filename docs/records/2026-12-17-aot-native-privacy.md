@@ -3,7 +3,7 @@
 ## Admission remains blocked
 
 The [caller follow-up](2026-12-17-aot-analytics-callers.md) supersedes the 21-edit result below.
-It covers the 52 sampled construction paths and identifies further live callers on other turns.
+It covers the 52 sampled construction paths, the [23 follow-up wrapper callers](2026-12-17-aot-analytics-open.tsv), seven local async callers, five inline `6538` pending-queue paths and six additional recorder/body sites while keeping admission blocked on the remaining open surfaces.
 
 The [pinned input](../rules/AOT-Patches.md) still builds analytics arguments on the patched path.
 For example, the API success path calls `0x8e68732` at `0x9fe9885` with the event name and metadata already in registers.
@@ -53,12 +53,12 @@ Adjacent names share storage without a terminator.
 | cf4363e, cf434c4 | First site observed for raw request and response files, second branch unresolved |
 | 9f10982, a6dca56, de46ba2 | Alternate assistant response, tool decision and managed settings |
 | a9d27f1, add4a52, add4ad3, aebc83d | Skill activation, mode change, mention and compaction |
-| bc153a9, c71d82f, cf57e6e | Auth event, system prompt and API refusal |
+| bc153a9, c71d82f, cf57e6e | Paired controls now cover interactive PTY `/logout` (`bc153a9` via `100e5da2`), beta-tracing `system_prompt` (`c71d82f`) and streaming `stop_reason: "refusal"` (`cf57e6e`); login/refresh/callback/tenant auth callers and non-streaming refusal remain open |
 | d7bf638, da0e032, dafb77a | Plugin installation, safety event and hook plugin metrics |
 | d9746fa, 109bc9b4 | Dynamic name, including host OTLP envelope handling at the latter site |
 | 106c1c8c, 106c1d3e, 106ca72a, 106cb228, 106cb2b2, 106cb32a | Feedback survey |
 | 107901fc, 1079048a, 10790983, 107917a6, 10791906, 10791ac7, 107923bc, 10792672, 107928f8, 107f69c7, 109bd1d7 | Other feedback survey sites |
-| 9e6822c, 9e68f01, a0504de, c71de3e | Direct body calls bypassing the wrapper, respectively two hook registration sites, plugin skip and tool. Only the first had a paired registration witness. |
+| 9e6822c, 9e68f01, a0504de, c71de3e | Direct body calls bypassing the wrapper, respectively two hook registration sites, plugin skip and beta-tracing tool; all four plus wrapper call `95863a8` now have paired stock and patched witnesses |
 
 The last row uses cached names at R13+74384, +74384, +7550c and +ddf30.
 Subtract `60000` and divide by four to obtain the corresponding indices.
@@ -92,12 +92,12 @@ It requires execution at `89f9572` and a completed exit.
 GDB reported the loadable `.bun` section outside ELF segments on both artifacts.
 The probes use the actual mmap and the live breakpoint independently of GDB's section interpretation.
 
-The processor constructor at `8efba84` received OTEL_BLRP from returns `8eebd2d` and `b235c21`.
+The processor constructor at `8efba84` received OTEL_BLRP from returns `8eebd2d` and `b235c21`, and beta tracing added constructor returns `d3724cd` and `d3726de`.
 A hardware watch on the backing pointer of the first processor's array at +28 stopped at `8ad28a0` with return `8fa9a6b`.
 The enqueue helper at `8fa9814` compares length with +48, increments length at `8fa99ec` and stores it at `8fa99ef`.
 Both the growth and fast paths reach `8fa99f3`.
 The probes also check a flush length read at `937e2cb` and a candidate inline append at `9587f1b`.
-The latter lacks a positive hit.
+Live GDB inspection of `Logger.emit` (`39282` at `9587eaa`) proved `*(uint32*)($rax+0xc) == 0` (`MultiLogRecordProcessor` `JSFinalObject` wrapper rather than a bare `0xffff494e`/`0xffff494f` `BatchLogRecordProcessor` instance), so `9587eb1` always takes the polymorphic `9587c11 -> 8fa9a80 -> 8fa9814` enqueue branch and leaves `9587f1b` structurally unreachable under `MultiLogRecordProcessor`.
 Seven constructor calls and 23 enqueue calls are listed in the census.
 These checks do not cover all processor implementations.
 
@@ -123,7 +123,7 @@ The HTTP 400 fixture exercised four local requests.
 The HTTP 401 fixture exhausted one configured model retry and retained the authentication error.
 The collector retry independently exercised an OTLP 503.
 The auth status path had a stock internal queue witness without a positive auth recorder call.
-No sign-in, token refresh, logout, tenant reconfiguration or reinitialization proof follows.
+Interactive PTY `/logout` now provides a paired `claude_code.auth` recorder control (`100e5da2 -> bc153a9`) with clean `SIGTTIN`-safe exit under GDB `$pty` mode, but no sign-in, token refresh, callback, tenant reconfiguration or reinitialization proof follows.
 The retention hit proves the reporting path ran on stock, not retention semantics for old histories.
 
 Two debugger processes observed the PTY host and the CLI child in the same run.

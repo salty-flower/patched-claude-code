@@ -23,9 +23,9 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 - [x] Pair the [52 analytics callers](../records/2026-12-17-aot-analytics-callers.md) with live builder and wrapper controls and map all 181 pending queue calls.
 - [ ] Extend `bun test tools/test/aot/privacy.test.ts` to prove internal producer and queue suppression across all host-owned workers before admitting host privacy.
   Silent receivers alone cannot pass this gate.
-  Remove argument construction at the [remaining live callers](../records/2026-12-17-aot-analytics-open.tsv) and resolve other direct and computed paths.
-  Prove the 179 inline pending paths and remaining 51 async caller candidates cannot construct, enqueue or dispatch records.
-  Cover the remaining recorder sites, independent exporters, authentication transitions and worker mappings listed in the native audit.
+  The [23 follow-up wrapper callers](../records/2026-12-17-aot-analytics-open.tsv), seven local async callers, five inline `6538` pending-queue paths and six additional recorder/body sites now have pre-construction edits and paired controls, but unexercised wrapper callers (including interactive TUI startup sites) and computed closure `8ae81f9` remain open.
+  Prove the remaining 173 inline pending paths and remaining 44 async caller candidates cannot construct, enqueue or dispatch records.
+  Cover the remaining 32 recorder sites, non-logout authentication transitions, independent exporters and worker mappings listed in the native audit.
 - [x] Run `bun test tools/test/aot/mods.test.ts` to compare prompt composition, every Read result row and the `/later` suggestion surface in a PTY against stock.
 - [x] Run `bun test tools/test/aot-obligations.test.ts` to check the complete [proposal ledger](../research/2026-12-16-aot-obligations.tsv) against the legacy obligations.
   Reserve equivalence and retirement decisions for the maintainer.
@@ -35,7 +35,7 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 ## Linux acceptance evidence
 
 The strict producer matrix passed all ten cases on Linux x64 with Bun 1.4.5.
-The 64 AOT tests include strict producer controls, analytics lifecycle checks, rendered PTY interactions and rejection of a reverted producer edit.
+The 68 AOT tests across 168 `aotEdits` and 14 patches include strict producer controls, open-caller/async/inline-queue/direct-recorder lifecycle checks, rendered PTY interactions and rejection of a reverted producer edit.
 Paired PTY runs cover text, image, notebook, parts and PDF Read rows with native grouping, narrow wrapping and Ctrl+O expansion plus one `/later` suggestion row.
 Paired native-tools runs cover standard and extended `AskUserQuestion` schema and description controls, a six-question PTY submission, channel feature and provider admission gates, and the `AskUserQuestion` `tool.offer` override.
 Paired picker and effort runs cover Ultracode max fallback, custom-slot capabilities and synthetic OAuth Fable picker rows.
@@ -43,7 +43,7 @@ Paired statusline runs cover flat `permission_mode`/`effort_level` JSON fields, 
 Paired interrupt runs cover Escape handoff and Ctrl+C cancel-only behavior across stock and patched binaries.
 Paired routing and context runs cover per-model endpoint/credentials, context-window fallback, resume 1m headers, custom-endpoint thinking normalization, WebSearch model selection, local prompt-ablation admission and account email context omission.
 The clean offline rebuild matched the packaged receipt.
-The executable SHA-256 was `ade3b3460574015f8db5c1c2ad224d4dbf7a21a0c01afd881501ac59d8147d56`.
-The receipt SHA-256 was `ff4526f493781dbac13c5061c3c2a1cfda2c64a5cf847e65c3610b1526208b27`.
+The executable SHA-256 was `1e7a90763620bae801d75ec22e0cb5d632fca1493672166d118e48faee019e9b`.
+The receipt SHA-256 was `fae40b813f400cb939a144444f246599a464ed9aafda2551e182be475c3c6673`.
 The [new controls](../guides/AOT-Linux.md#interpret-privacy-results) now exercise startup replay and shutdown flush separately.
 Keep release admission blocked.

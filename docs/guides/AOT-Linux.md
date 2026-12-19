@@ -117,11 +117,10 @@ The two additional GDB turns use a one-word prompt, successful hook and failing 
 They force the attachment sampling branch and select profiling when the random draw remains reachable.
 Stock must grow the pending queue and hit the [sampled builders](../records/2026-12-17-aot-analytics.tsv).
 Patched must miss every sampled builder, call and wrapper entry in both turns.
-Other turns still have [live callers](../records/2026-12-17-aot-analytics-open.tsv).
+The [lifecycle suite](../../tools/test/aot/telemetry-lifecycle.test.ts) extends wrapper-wide `$analytics` checks across all [23 follow-up callers](../records/2026-12-17-aot-analytics-open.tsv) in delegation, function-hook, resume, HTTP 400 and delayed SDK Bash/retention-sweep turns.
 The missing-Mod case traces the `--bg-pty-host` parent and its CLI child separately and checks trace inheritance between them.
-The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400 and 401 responses.
-The async controls check local logout with dummy credentials and an empty MCP list.
-One additional list run forces the missing-sink branch after lookup to verify pending insertion independently of dispatch.
+The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400, HTTP 401 and streaming `stop_reason: "refusal"` responses, plus skipped-plugin, beta-tracing `system_prompt`/`tool` and interactive PTY `/logout` recorder controls.
+The async and inline queue controls check CLI `auth logout`, `mcp list`, `mcp get absent`, unknown-command suggestions, rejected `--sdk-url` hosts, `--continue -p` print turns, untrusted project `bypassPermissions`/`auto` settings, plugin command hooks and malformed plugin manifests, including `$pending` absent-sink runs that verify pending-array growth independently of dispatch.
 The worker controls exercise heartbeat startup and SIGTERM, browser MCP initialization, native messaging startup and rejected worker arguments.
 They require Linux procfs for the heartbeat PID and a temporary Unix socket directory for native messaging.
 The SDK case keeps the observed process alive for the retention sweep.

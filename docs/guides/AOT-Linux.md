@@ -119,6 +119,7 @@ The [SDK lifetime test](../../tools/test/aot/telemetry-lifecycle.test.ts) holds 
 Stock exports earlier timestamped records and metrics after EOF.
 The Bash tool checks inherited trace context, workspace paths, and frame-timing variables (`CLAUDE_CODE_FRAME_TIMING_LOG`, `CLAUDE_CODE_FRAME_TIMING_SAMPLE_EVERY`) against an unrelated environment variable.
 The host strips those telemetry inputs before the tool starts.
+The [Tier-1 surface suite](../../tools/test/aot/tier1-surfaces.test.ts) pairs stock and patched binaries under GDB across all 16 `claude_code.*` metric/span literals and provider/reader/processor constructors, local startup/Perfetto/diagnostics/GC/CPU/PTY-frame-timing/query profilers, inbound/outbound `traceparent`/`tracestate`/`baggage` propagation (API, HTTP MCP, and `Bash`), console and Prometheus `/metrics` exporters, BigQuery/Datadog gates, `.claude/telemetry/1p_failed_events.*.json` spool write and startup replay, and error-reporting dispatchers as recorded in [the Tier-1 surface closure record](../records/2026-12-20-aot-tier1-surfaces.md).
 Absence from the receiver cannot rule out internal discarded records.
 
 Run `just aot-producer-check` to repeat the eight strict pairs and two choke-point/profiler controls against the verified package.

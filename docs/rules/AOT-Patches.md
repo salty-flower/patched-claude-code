@@ -19,7 +19,7 @@ Use the reviewed `locator_pattern` and repository-relative replacement within `r
 
 | Feature | Locator | Required observation |
 | --- | --- | --- |
-| anti-trace | compileExecArgv and pinned AOT offsets | One embedded host module, one preload argument and the [reviewed producer edits](../records/2026-12-16-aot-producers.md) independent of plugin loading |
+| anti-trace | compileExecArgv and pinned AOT offsets | One embedded host module, one preload argument and the [reviewed producer](../records/2026-12-16-aot-producers.md) and [Tier-1 surface edits](../records/2026-12-20-aot-tier1-surfaces.md) independent of plugin loading |
 | system-prompt-section-overrides | prompt.compose | One shared section with matching ID and digest changes once per request |
 | file-read-path-context | ui.render | One Read result row preserves the native summary and adds the basename for text, image, notebook, parts and PDF; grouped, narrow and expanded views match stock |
 | later-command | session.start | One `/later` command with the reviewed name and description registered through `$.command.register` and shown once in native suggestions |
@@ -48,7 +48,7 @@ Record remaining loss after native client, history or restore boundaries in the 
 
 Verify one ELF container, its owning load and AOT mapping, the original entry point, prior module table,
 the two header changes, producer edits, appended module and argument, and all unaffected bytes.
-Record each in-place AOT edit in `receipt.json` under `aotEdits` with its name, absolute ELF file offset and equal-length original and patched hex strings.
+Record each in-place AOT edit in `receipt.json` under `aotEdits` with its unique name, absolute ELF file offset and equal-length original and patched hex strings across strictly disjoint byte intervals.
 Check both byte sequences against stock and output, then compare the entire arena against stock with only those edits applied.
 Keep the marker probe limited to the two header edits and its original preload.
 Reject alternate inputs, pre-existing preloads and unexpected plugin files.

@@ -3,9 +3,10 @@
 ## Admission remains blocked
 
 The [caller follow-up](2026-12-17-aot-analytics-callers.md) supersedes the 21-edit and 512-edit states below under the accepted [ADR-0014 Two-Tier AOT amendment](../decisions/0014-enforce-privacy-outside-functional-mods.md#aot-two-tier-amendment-2026-12-20).
-It now records 139 `aotEdits` (55 non-privacy edits including the seven thinking-display edits, 12 Tier-2 structural choke-point and shared feature-helper edits, and 72 Tier-1 strict pre-construction edits), retiring 387 brittle per-caller `tengu_*` edits while enforcing zero pending-queue pushes, zero sink attachment/dispatch, zero OTel recording, and zero `BatchLogRecordProcessor` buffering/timers across all callers.
-`runtime/aot/anti-trace.js` now also strips and blocks `CLAUDE_CODE_FRAME_TIMING_*`.
-Admission remains blocked on remaining Tier-1 non-analytics surfaces (OTel `claude_code.*` metrics/spans, local profiler writers, remaining outbound trace-propagation bodies, console/Prometheus/error-reporting/spool writers), unwitnessed Tier-1 static branches requiring maintainer acknowledgement, and post-claim/active worker lifecycles.
+It now records 220 `aotEdits` (55 non-privacy edits including the seven thinking-display edits, 12 Tier-2 structural choke-point and shared feature-helper edits, 72 baseline Tier-1 strict pre-construction edits, and 81 added [Tier-1 surface edits](2026-12-20-aot-tier1-surfaces.md)), retiring 387 brittle per-caller `tengu_*` edits while enforcing zero pending-queue pushes, zero sink attachment/dispatch, zero OTel recording, and zero `BatchLogRecordProcessor` buffering/timers across all callers.
+`runtime/aot/anti-trace.js` now strips and blocks frame-timing, profiler, trace-propagation, and Datadog environment keys.
+The 81 Tier-1 surface edits close OTel `claude_code.*` metrics/spans and provider/reader/processor constructors, local profilers, outbound trace propagation, console/Prometheus/BigQuery/Datadog exporters, `1p_failed_events.` spool/replay, and error-reporting dispatchers with paired GDB, wire, file, and PTY controls.
+Admission remains blocked on unwitnessed Tier-1 static branches requiring maintainer acknowledgement and post-claim/active worker lifecycles.
 
 Under Tier 2 of amended [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md#tier-2--zero-effect-sink-queue-and-dispatch-isolation), transient in-memory `{ ... }` argument evaluation at direct anonymous `tengu_*` callers (such as `0x9fe9885` on the API success path) is explicitly surrendered as long as the structural choke points prevent allocation into pending queues, sink attachment, storage, or export.
 

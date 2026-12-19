@@ -49,6 +49,7 @@ It has no host privacy controls.
 ```sh
 just aot-smoke
 just aot-producer-check
+just aot-package-test
 just aot-test
 just typecheck
 just check

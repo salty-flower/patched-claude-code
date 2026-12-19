@@ -56,7 +56,7 @@ cd patched-claude-code-2.1.347-linux-x64-patch.local-experimental
 The patched ELF embeds its runtime; it does not need a separate Bun install.
 
 Mods are optional.
-Run the ELF without them to keep native prompt and Read output behavior while the executable's host edits still apply.
+Run the ELF without them to skip optional Mod hooks while the executable's in-image host edits still apply.
 Claude may write plugin declarations into the loaded plugin directory, so keep the extracted `mods/` pristine and copy it to a writable absolute path when testing plugin loading:
 
 ```sh
@@ -64,7 +64,7 @@ cp -R mods /path/to/writable/patched-mods
 ./claude --plugin-dir /path/to/writable/patched-mods
 ```
 
-The plugin supplies the filename on text Read rows and the optional reviewed shared-prompt section replacement; see [AOT-Linux](AOT-Linux.md#exercise-the-package) for the isolated `pluginConfigs` settings.
+The plugin supplies the reviewed Mod hooks declared in `runtime/aot/patches.toml` (including Read basenames, `/later`, routing/context hooks, `AskUserQuestion` description/offer hooks, model-effort capabilities, and optional shared-prompt section replacement); see [AOT-Patches](../rules/AOT-Patches.md#one-feature-per-record) for the feature inventory and [AOT-Linux](AOT-Linux.md#exercise-the-package) for the isolated `pluginConfigs` settings.
 Do not point `--plugin-dir` at the pristine packaged `mods/` directory.
 
 ## Verify the artifact
@@ -91,8 +91,10 @@ sha256sum ../patched-claude-code-2.1.347-linux-x64-patch.local-experimental.tar.
 ```
 
 The tarball digest must equal the beside manifest's `artifact.sha256Hex` and the `.sha256` file.
-The manifest's `stockInputHash` must equal `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`, and its `executable.sha256Hex` must equal `fe4e1edfd9de7c33cf265ca4e4fb8f8a503ddf982ac15bfc428299d5f6257ad1` for this target.
-`manifest.aotEdits` and `receipt.aotEdits` must match and include the reviewed host producer edits; `manifest.patches` and `receipt.patches` must list the three AOT patches.
+The manifest's `stockInputHash` must equal the pinned stock ELF digest `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`.
+Compare `manifest.executable.sha256Hex` against `receipt.hashes.claude` and the verified `just aot-verify` output, and compare `manifest.receipt.sha256Hex` against the extracted `receipt.json` digest rather than pinning a static derived hash across patch revisions.
+`manifest.aotEdits` and `receipt.aotEdits` must match and list every reviewed in-image edit (header, privacy producer, and native feature edits; currently 168 entries).
+`manifest.patches` and `receipt.patches` must match and list every feature declared in `runtime/aot/patches.toml` (currently 14 features; see [AOT-Patches](../rules/AOT-Patches.md#one-feature-per-record)).
 
 ## Known release boundary
 

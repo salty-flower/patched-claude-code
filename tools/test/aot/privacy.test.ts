@@ -207,7 +207,46 @@ async function turn(binary: string, mode: Mode, observe: boolean, prior?: { home
         "recorder 9febe39",
         "recorder 9febfce",
         "flush-check",
-        ...(delegated ? ["recorder ac25d9a", "recorder 9f40b15"] : []),
+        ...(mode === "throwing" || mode === "load-failure" ? ["argument 95155f6", "argument 9515639"] : []),
+        ...(mode === "throwing" ? ["argument a0d4f7f", "argument a0d4fcf"] : []),
+        ...(prior
+          ? [
+              "argument 963b99d",
+              "argument 963b9ac",
+              "argument 963d923",
+              "argument 963d9ce",
+              "argument 975331d",
+              "argument 9753359",
+              "argument 97c2e8e",
+              "argument 97c3102",
+              "argument 98373be",
+              "argument 98374df",
+              "argument 9adcae4",
+              "argument 9adcbe1",
+              "argument b006e7f",
+              "argument b006e92",
+            ]
+          : []),
+        ...(delegated
+          ? [
+              "recorder ac25d9a",
+              "recorder 9f40b15",
+              "argument 9af57f7",
+              "argument 9af580d",
+              "argument 9c27bfd",
+              "argument 9c27c2f",
+              "argument 9c2d04f",
+              "argument 9c2d078",
+              "argument 9f1c0b6",
+              "argument 9f1c291",
+              "argument 9f1eeba",
+              "argument 9f1f7fb",
+              "argument ab45204",
+              "argument ab455a2",
+              "argument ac25854",
+              "argument ac25987",
+            ]
+          : []),
       ])
     }
     const messages = stub.requests.filter((r) => r.path === "/v1/messages")

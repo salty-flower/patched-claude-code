@@ -103,6 +103,12 @@ silent
 printf "AOT pending-slow-push\n"
 continue
 end
+break *($base+0x8f5cde2)
+commands
+silent
+printf "AOT async %lx\n", *(long*)$rsp-$base
+continue
+end
 define argument
 break *($base+$arg0)
 commands
@@ -235,8 +241,126 @@ argument 0xa78976a
 argument 0xa7897af
 argument 0x10c0b6dc
 argument 0x10c0b6f9
+# Open wrapper callers, adjacent branches, auto-mode and refusal wrapper callers.
+argument 0x91fb213
+argument 0x9206ce7
+argument 0x93390d0
+argument 0x933970d
+argument 0x94dae46
+argument 0x94dae76
+argument 0x95155f6
+argument 0x9515639
+argument 0x963b54a
+argument 0x963b55c
+argument 0x963b762
+argument 0x963b787
+argument 0x963b99d
+argument 0x963b9ac
+argument 0x963d923
+argument 0x963d9ce
+argument 0x975331d
+argument 0x9753359
+argument 0x97c2e8e
+argument 0x97c3102
+argument 0x98373be
+argument 0x98374df
+argument 0x9adcae4
+argument 0x9adcbe1
+argument 0x9af57f7
+argument 0x9af580d
+argument 0x9c27bfd
+argument 0x9c27c2f
+argument 0x9c2d04f
+argument 0x9c2d078
+argument 0x9f1c0b6
+argument 0x9f1c291
+argument 0x9f1eeba
+argument 0x9f1f7fb
+argument 0x9f256ac
+argument 0x9f25999
+argument 0xa0d4f7f
+argument 0xa0d4fcf
+argument 0xa58b116
+argument 0xa58b155
+argument 0xa6ce01e
+argument 0xa6ce0d7
+argument 0xa8fda90
+argument 0xa8fdabf
+argument 0xa8ff1f6
+argument 0xa8ff3b1
+argument 0xa8ff5ea
+argument 0xa8ff61b
+argument 0xab45204
+argument 0xab455a2
+argument 0xac25854
+argument 0xac25987
+argument 0xac56989
+argument 0xac56996
+argument 0xb006e7f
+argument 0xb006e92
+argument 0xc181e7f
+argument 0xc181fb4
+argument 0xd7b1510
+argument 0xd7b1542
+argument 0xd86ae05
+argument 0xd86ae88
+argument 0xd88160e
+argument 0xd881639
+argument 0xf6d3aaa
+argument 0xf6d3ae2
+# Async callers (mcp get absent, unknown command, rejected SDK URL, continue).
+argument 0x9439845
+argument 0x9439866
+argument 0x963e99b
+argument 0x963e9ce
+argument 0x963ed3f
+argument 0x963ed73
+argument 0xb34d926
+argument 0xb34d96b
+argument 0xe73781d
+argument 0xe737837
+argument 0x10c0a7ce
+argument 0x10c0a7ec
+# Inline pending-queue builders and queue calls.
+argument 0x9390d7f
+argument 0x9390e34
+argument 0x9391316
+argument 0x93913cb
+argument 0x97f0511
+argument 0x97f07c9
+argument 0x97f09ce
+argument 0x97f10e4
+argument 0x9dc35e1
+argument 0x9dc3635
+argument 0x9dc3b8d
+argument 0xcb586ff
+argument 0xcb58814
+# Direct recorder builders and call sites.
+argument 0x9cedc4b
+argument 0x9e68f01
+argument 0xa050399
+argument 0xa0504de
+argument 0xbc15271
+argument 0xbc153a9
+argument 0xc71d372
+argument 0xc71d82f
+argument 0xc71de3e
+argument 0xcf57a31
+argument 0xcf57e6e
+argument 0xcfb0f2c
+argument 0xd3809de
+argument 0x100e5d73
+argument 0x100e5da2
+if !$analytics
+argument 0x9390e02
+argument 0x9391399
+argument 0x97f0796
+argument 0x97f10b1
+argument 0x9dc3b5b
+argument 0xcb587f2
+end
 if $pending
-# Exercise the no-sink branch after the async lookup, leaving the queue intact.
+# Exercise the no-sink branches after async and inline sink lookups, leaving the queue intact.
 break *($base+0x8f5ce22)
 commands
 silent
@@ -244,6 +368,20 @@ set $rax=2
 printf "AOT async no-sink\n"
 continue
 end
+define inline_nosink
+break *($base+$arg0)
+commands
+silent
+set $rax=2
+printf "AOT inline no-sink %lx\n", $pc-$base
+continue
+end
+end
+inline_nosink 0x9390df7
+inline_nosink 0x939138e
+inline_nosink 0x97f078c
+inline_nosink 0x97f10a2
+inline_nosink 0x9dc3b50
 end
 argument 0x9fe99ad
 argument 0x8cc8f96
@@ -278,4 +416,8 @@ end
 end
 
 continue
+if $pty && $_isvoid($_exitcode)
+call (long)signal(21, 1)
+continue
+end
 printf "AOT exit %d\n", $_exitcode

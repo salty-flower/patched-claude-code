@@ -29,6 +29,14 @@ For an offline build with dependencies installed, pass the same absolute stock p
 The full suite takes its stock control from `staging/2.1.347/platform-merge/linux-x64/claude`.
 Place the original there for an offline suite.
 
+## Package the artifact
+
+`just aot-package <version> <release_id>` rebuilds from the pinned stock ELF in a temporary directory, verifies the fresh output, rejects repository build drift, and writes a deterministic private artifact under `dist/aot/package/2.1.347/linux-x64/`.
+Packaging fails closed while `receipt.releaseEligible` is false.
+`just aot-package 2.1.347 patch.local --experimental` writes an explicitly experimental local artifact whose base name ends in `-experimental` and whose manifest records `experimental: true`, `releaseTag: null`, and `admission: "experimental-local-only"`; it is not a release tag.
+Pass `--stock /path/to/claude` for an offline package from a supplied pinned ELF.
+The [artifact guide](AOT-Linux-Artifact.md) covers installation, verification, and the [packaging admission rule](../rules/AOT-Patches.md#packaging-admission).
+
 Inspect `dist/aot/2.1.347/linux-x64/receipt.json` for the input, executable, embedded host source,
 plugin file hashes and patch definitions.
 Use `jq '.aotEdits' dist/aot/2.1.347/linux-x64/receipt.json` to compare absolute file offsets and hex bytes with the [producer audit](../records/2026-12-16-aot-producers.md).
@@ -41,6 +49,7 @@ It has no host privacy controls.
 ```sh
 just aot-smoke
 just aot-producer-check
+just aot-package-test
 just aot-test
 just typecheck
 just check
@@ -117,11 +126,10 @@ The two additional GDB turns use a one-word prompt, successful hook and failing 
 They force the attachment sampling branch and select profiling when the random draw remains reachable.
 Stock must grow the pending queue and hit the [sampled builders](../records/2026-12-17-aot-analytics.tsv).
 Patched must miss every sampled builder, call and wrapper entry in both turns.
-Other turns still have [live callers](../records/2026-12-17-aot-analytics-open.tsv).
+The [lifecycle suite](../../tools/test/aot/telemetry-lifecycle.test.ts) extends wrapper-wide `$analytics` checks across all [23 follow-up callers](../records/2026-12-17-aot-analytics-open.tsv) in delegation, function-hook, resume, HTTP 400 and delayed SDK Bash/retention-sweep turns.
 The missing-Mod case traces the `--bg-pty-host` parent and its CLI child separately and checks trace inheritance between them.
-The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400 and 401 responses.
-The async controls check local logout with dummy credentials and an empty MCP list.
-One additional list run forces the missing-sink branch after lookup to verify pending insertion independently of dispatch.
+The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400, HTTP 401 and streaming `stop_reason: "refusal"` responses, plus skipped-plugin, beta-tracing `system_prompt`/`tool` and interactive PTY `/logout` recorder controls.
+The async and inline queue controls check CLI `auth logout`, `mcp list`, `mcp get absent`, unknown-command suggestions, rejected `--sdk-url` hosts, `--continue -p` print turns, untrusted project `bypassPermissions`/`auto` settings, plugin command hooks and malformed plugin manifests, including `$pending` absent-sink runs that verify pending-array growth independently of dispatch.
 The worker controls exercise heartbeat startup and SIGTERM, browser MCP initialization, native messaging startup and rejected worker arguments.
 They require Linux procfs for the heartbeat PID and a temporary Unix socket directory for native messaging.
 The SDK case keeps the observed process alive for the retention sweep.

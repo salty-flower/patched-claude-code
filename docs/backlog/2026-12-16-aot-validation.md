@@ -35,13 +35,14 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 ## Linux acceptance evidence
 
 The strict producer matrix passed all ten cases on Linux x64 with Bun 1.4.5.
-The 55 AOT tests include strict producer controls, analytics lifecycle checks, rendered PTY interactions and rejection of a reverted producer edit.
+The 60 AOT tests include strict producer controls, analytics lifecycle checks, rendered PTY interactions and rejection of a reverted producer edit.
 Paired PTY runs cover text, image, notebook, parts and PDF Read rows with native grouping, narrow wrapping and Ctrl+O expansion plus one `/later` suggestion row.
 Paired native-tools runs cover standard and extended `AskUserQuestion` schema and description controls, a six-question PTY submission, channel feature and provider admission gates, and the `AskUserQuestion` `tool.offer` override.
+Paired picker and effort runs cover Ultracode max fallback, custom-slot capabilities and synthetic OAuth Fable picker rows.
 Paired interrupt runs cover Escape handoff and Ctrl+C cancel-only behavior across stock and patched binaries.
 Paired routing and context runs cover per-model endpoint/credentials, context-window fallback, resume 1m headers, custom-endpoint thinking normalization, WebSearch model selection, local prompt-ablation admission and account email context omission.
 The clean offline rebuild matched the packaged receipt.
-The executable SHA-256 was `f4a72b6cf0f9b20e1966ee00060d9cde3cbf26dcf8e84bfb38ff2c98daeab173`.
-The receipt SHA-256 was `153a35507d9381479ecb6c0973e764d11bd5bba4b86745943435f8eafd38e8aa`.
+The executable SHA-256 was `0aa5d838b1ae0790b38389d01141de8f490dff7a51c2ee6156beab8585328b9c`.
+The receipt SHA-256 was `0a7e731888d9d3705e05bf61e57c8dad886724f466688fb71a77abb571472e28`.
 The [new controls](../guides/AOT-Linux.md#interpret-privacy-results) now exercise startup replay and shutdown flush separately.
 Keep release admission blocked.

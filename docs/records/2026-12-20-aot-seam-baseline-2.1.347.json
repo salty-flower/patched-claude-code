@@ -1,0 +1,1334 @@
+{
+  "schemaVersion": 1,
+  "tool": "aot-seam-baseline",
+  "version": "2.1.347",
+  "platform": "linux-x64",
+  "input": {
+    "sha256": "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9",
+    "fileSize": 313025280,
+    "formatVersion": 6,
+    "stamp": "315caa03dca54455",
+    "identity": "c2673b2090b4698d0a4651bcd73953c8",
+    "functionCount": 308127
+  },
+  "seams": [
+    {
+      "id": "tier1.error_reporting",
+      "tier": "tier1",
+      "category": "exporter_spool_error",
+      "status": "resolved",
+      "candidateCount": 10,
+      "candidates": [
+        {
+          "functionId": 8747,
+          "bodyStart": "0x8ca92fa",
+          "bodyEnd": "0x8cae550"
+        },
+        {
+          "functionId": 85815,
+          "bodyStart": "0x8ddc212",
+          "bodyEnd": "0x8ddcd02"
+        },
+        {
+          "functionId": 34424,
+          "bodyStart": "0x8f0b7fa",
+          "bodyEnd": "0x8f0b916"
+        },
+        {
+          "functionId": 174537,
+          "bodyStart": "0xa5f7f04",
+          "bodyEnd": "0xa5f9712"
+        },
+        {
+          "functionId": 4471,
+          "bodyStart": "0xb339c82",
+          "bodyEnd": "0xb339ff0"
+        },
+        {
+          "functionId": 19258,
+          "bodyStart": "0xb669c6a",
+          "bodyEnd": "0xb669d6e"
+        },
+        {
+          "functionId": 484923,
+          "bodyStart": "0xd352568",
+          "bodyEnd": "0xd3527e0"
+        },
+        {
+          "functionId": 164194,
+          "bodyStart": "0xe24c0ee",
+          "bodyEnd": "0xe24ca6d"
+        },
+        {
+          "functionId": 235890,
+          "bodyStart": "0xfff3a4a",
+          "bodyEnd": "0xfff3a72"
+        },
+        {
+          "functionId": 502482,
+          "bodyStart": "0x11076a8e",
+          "bodyEnd": "0x1107ea2e"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.api_error",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 100921,
+          "bodyStart": "0xcf556c4",
+          "bodyEnd": "0xcf57a2a"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.api_refusal",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 2,
+      "candidates": [
+        {
+          "functionId": 100922,
+          "bodyStart": "0xcf57a2a",
+          "bodyEnd": "0xcf57e92"
+        },
+        {
+          "functionId": 101709,
+          "bodyStart": "0xcfb0f1a",
+          "bodyEnd": "0xcfb10c0"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.api_request",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 100932,
+          "bodyStart": "0x9fea1dc",
+          "bodyEnd": "0x9feca5a"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.assistant_response",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 2,
+      "candidates": [
+        {
+          "functionId": 132447,
+          "bodyStart": "0x9f107fe",
+          "bodyEnd": "0x9f109a0"
+        },
+        {
+          "functionId": 100932,
+          "bodyStart": "0x9fea1dc",
+          "bodyEnd": "0x9feca5a"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.auth",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 39272,
+          "bodyStart": "0xbc1526c",
+          "bodyEnd": "0xbc15436"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.beta_tracing_system_prompt_and_tools",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 2,
+      "candidates": [
+        {
+          "functionId": 71608,
+          "bodyStart": "0x92ac14e",
+          "bodyEnd": "0x92ac2a2"
+        },
+        {
+          "functionId": 71630,
+          "bodyStart": "0xc71d36e",
+          "bodyEnd": "0xc71e794"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.hook_execution",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 487900,
+          "bodyStart": "0x97e0286",
+          "bodyEnd": "0x97f6736"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.hook_registered",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 178756,
+          "bodyStart": "0x9e67b4c",
+          "bodyEnd": "0x9e691e2"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.internal_error",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 39261,
+          "bodyStart": "0xbc14fce",
+          "bodyEnd": "0xbc150d8"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.managed_settings_resolved",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 2,
+      "candidates": [
+        {
+          "functionId": 152280,
+          "bodyStart": "0x95f7fa2",
+          "bodyEnd": "0x95f82ac"
+        },
+        {
+          "functionId": 152265,
+          "bodyStart": "0xde46b08",
+          "bodyEnd": "0xde46c13"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.mcp_server_connection",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 93259,
+          "bodyStart": "0x96f3e16",
+          "bodyEnd": "0x96f43fe"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.plugin_lifecycle",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 3,
+      "candidates": [
+        {
+          "functionId": 64400,
+          "bodyStart": "0x9f973f2",
+          "bodyEnd": "0x9f97690"
+        },
+        {
+          "functionId": 178755,
+          "bodyStart": "0xa04f8dc",
+          "bodyEnd": "0xa050670"
+        },
+        {
+          "functionId": 486247,
+          "bodyStart": "0xd7b5fbe",
+          "bodyEnd": "0xd7c198e"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.raw_api_bodies",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 2,
+      "candidates": [
+        {
+          "functionId": 100635,
+          "bodyStart": "0x9dec066",
+          "bodyEnd": "0x9dec33c"
+        },
+        {
+          "functionId": 100642,
+          "bodyStart": "0xcf4330a",
+          "bodyEnd": "0xcf4366a"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.recorder_callers_all",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 46,
+      "candidates": [
+        {
+          "functionId": 152280,
+          "bodyStart": "0x95f7fa2",
+          "bodyEnd": "0x95f82ac"
+        },
+        {
+          "functionId": 93259,
+          "bodyStart": "0x96f3e16",
+          "bodyEnd": "0x96f43fe"
+        },
+        {
+          "functionId": 487900,
+          "bodyStart": "0x97e0286",
+          "bodyEnd": "0x97f6736"
+        },
+        {
+          "functionId": 119091,
+          "bodyStart": "0x9aba7c4",
+          "bodyEnd": "0x9aba8a0"
+        },
+        {
+          "functionId": 178756,
+          "bodyStart": "0x9e67b4c",
+          "bodyEnd": "0x9e691e2"
+        },
+        {
+          "functionId": 126738,
+          "bodyStart": "0x9edcd0c",
+          "bodyEnd": "0x9edd1a4"
+        },
+        {
+          "functionId": 132447,
+          "bodyStart": "0x9f107fe",
+          "bodyEnd": "0x9f109a0"
+        },
+        {
+          "functionId": 137725,
+          "bodyStart": "0x9f4084a",
+          "bodyEnd": "0x9f40b80"
+        },
+        {
+          "functionId": 64400,
+          "bodyStart": "0x9f973f2",
+          "bodyEnd": "0x9f97690"
+        },
+        {
+          "functionId": 100932,
+          "bodyStart": "0x9fea1dc",
+          "bodyEnd": "0x9feca5a"
+        },
+        {
+          "functionId": 178755,
+          "bodyStart": "0xa04f8dc",
+          "bodyEnd": "0xa050670"
+        },
+        {
+          "functionId": 126163,
+          "bodyStart": "0xa6dc280",
+          "bodyEnd": "0xa6dcab2"
+        },
+        {
+          "functionId": 39254,
+          "bodyStart": "0xa8a6220",
+          "bodyEnd": "0xa8a6610"
+        },
+        {
+          "functionId": 64359,
+          "bodyStart": "0xa9d2512",
+          "bodyEnd": "0xa9d280a"
+        },
+        {
+          "functionId": 119460,
+          "bodyStart": "0xac24d9c",
+          "bodyEnd": "0xac27134"
+        },
+        {
+          "functionId": 39275,
+          "bodyStart": "0xadd4982",
+          "bodyEnd": "0xadd4a82"
+        },
+        {
+          "functionId": 39276,
+          "bodyStart": "0xadd4a82",
+          "bodyEnd": "0xadd4ae0"
+        },
+        {
+          "functionId": 39259,
+          "bodyStart": "0xaebc5a6",
+          "bodyEnd": "0xaebc85c"
+        },
+        {
+          "functionId": 39261,
+          "bodyStart": "0xbc14fce",
+          "bodyEnd": "0xbc150d8"
+        },
+        {
+          "functionId": 39272,
+          "bodyStart": "0xbc1526c",
+          "bodyEnd": "0xbc15436"
+        },
+        {
+          "functionId": 71630,
+          "bodyStart": "0xc71d36e",
+          "bodyEnd": "0xc71e794"
+        },
+        {
+          "functionId": 100642,
+          "bodyStart": "0xcf4330a",
+          "bodyEnd": "0xcf4366a"
+        },
+        {
+          "functionId": 100921,
+          "bodyStart": "0xcf556c4",
+          "bodyEnd": "0xcf57a2a"
+        },
+        {
+          "functionId": 100922,
+          "bodyStart": "0xcf57a2a",
+          "bodyEnd": "0xcf57e92"
+        },
+        {
+          "functionId": 486247,
+          "bodyStart": "0xd7b5fbe",
+          "bodyEnd": "0xd7c198e"
+        },
+        {
+          "functionId": 130488,
+          "bodyStart": "0xd97469c",
+          "bodyEnd": "0xd97477a"
+        },
+        {
+          "functionId": 131880,
+          "bodyStart": "0xda0de7a",
+          "bodyEnd": "0xda0e048"
+        },
+        {
+          "functionId": 134260,
+          "bodyStart": "0xdafb5a8",
+          "bodyEnd": "0xdafb79c"
+        },
+        {
+          "functionId": 152265,
+          "bodyStart": "0xde46b08",
+          "bodyEnd": "0xde46c13"
+        },
+        {
+          "functionId": 252388,
+          "bodyStart": "0x106c1c02",
+          "bodyEnd": "0x106c1c9e"
+        },
+        {
+          "functionId": 252389,
+          "bodyStart": "0x106c1c9e",
+          "bodyEnd": "0x106c1d50"
+        },
+        {
+          "functionId": 252435,
+          "bodyStart": "0x106ca426",
+          "bodyEnd": "0x106ca7a0"
+        },
+        {
+          "functionId": 252438,
+          "bodyStart": "0x106cb1c0",
+          "bodyEnd": "0x106cb238"
+        },
+        {
+          "functionId": 252439,
+          "bodyStart": "0x106cb238",
+          "bodyEnd": "0x106cb2c2"
+        },
+        {
+          "functionId": 252440,
+          "bodyStart": "0x106cb2c2",
+          "bodyEnd": "0x106cb33a"
+        },
+        {
+          "functionId": 255756,
+          "bodyStart": "0x1078ff76",
+          "bodyEnd": "0x10790213"
+        },
+        {
+          "functionId": 255757,
+          "bodyStart": "0x10790213",
+          "bodyEnd": "0x107904f8"
+        },
+        {
+          "functionId": 255759,
+          "bodyStart": "0x10790806",
+          "bodyEnd": "0x107909dc"
+        },
+        {
+          "functionId": 255765,
+          "bodyStart": "0x1079166c",
+          "bodyEnd": "0x107917bc"
+        },
+        {
+          "functionId": 255766,
+          "bodyStart": "0x107917bc",
+          "bodyEnd": "0x10791b8c"
+        },
+        {
+          "functionId": 255774,
+          "bodyStart": "0x10792148",
+          "bodyEnd": "0x107923ce"
+        },
+        {
+          "functionId": 255775,
+          "bodyStart": "0x107923ce",
+          "bodyEnd": "0x10792684"
+        },
+        {
+          "functionId": 255776,
+          "bodyStart": "0x10792684",
+          "bodyEnd": "0x1079290a"
+        },
+        {
+          "functionId": 258423,
+          "bodyStart": "0x107f6954",
+          "bodyEnd": "0x107f69d6"
+        },
+        {
+          "functionId": 265404,
+          "bodyStart": "0x109bc8b6",
+          "bodyEnd": "0x109bcb04"
+        },
+        {
+          "functionId": 265412,
+          "bodyStart": "0x109bcc4a",
+          "bodyEnd": "0x109bd312"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.retention_sweep",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 39254,
+          "bodyStart": "0xa8a6220",
+          "bodyEnd": "0xa8a6610"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.subagent_completed",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 119460,
+          "bodyStart": "0xac24d9c",
+          "bodyEnd": "0xac27134"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.tool_decision",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 2,
+      "candidates": [
+        {
+          "functionId": 126738,
+          "bodyStart": "0x9edcd0c",
+          "bodyEnd": "0x9edd1a4"
+        },
+        {
+          "functionId": 126163,
+          "bodyStart": "0xa6dc280",
+          "bodyEnd": "0xa6dcab2"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.tool_result",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 137725,
+          "bodyStart": "0x9f4084a",
+          "bodyEnd": "0x9f40b80"
+        }
+      ]
+    },
+    {
+      "id": "tier1.event.user_prompt",
+      "tier": "tier1",
+      "category": "sensitive_event",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 119091,
+          "bodyStart": "0x9aba7c4",
+          "bodyEnd": "0x9aba8a0"
+        }
+      ]
+    },
+    {
+      "id": "tier1.exporter.otel_env_selectors",
+      "tier": "tier1",
+      "category": "exporter_spool_error",
+      "status": "resolved",
+      "candidateCount": 9,
+      "candidates": [
+        {
+          "functionId": 8513,
+          "bodyStart": "0x8ca7524",
+          "bodyEnd": "0x8ca8354"
+        },
+        {
+          "functionId": 485035,
+          "bodyStart": "0x9e47dbc",
+          "bodyEnd": "0x9e48d20"
+        },
+        {
+          "functionId": 113856,
+          "bodyStart": "0x9e48fba",
+          "bodyEnd": "0x9e491a4"
+        },
+        {
+          "functionId": 485034,
+          "bodyStart": "0xb22e1d4",
+          "bodyEnd": "0xb22f336"
+        },
+        {
+          "functionId": 485046,
+          "bodyStart": "0xd372f2c",
+          "bodyEnd": "0xd37414e"
+        },
+        {
+          "functionId": 152151,
+          "bodyStart": "0xde432f4",
+          "bodyEnd": "0xde4342a"
+        },
+        {
+          "functionId": 152153,
+          "bodyStart": "0xde4342a",
+          "bodyEnd": "0xde43498"
+        },
+        {
+          "functionId": 263831,
+          "bodyStart": "0x10934838",
+          "bodyEnd": "0x109348c0"
+        },
+        {
+          "functionId": 502482,
+          "bodyStart": "0x11076a8e",
+          "bodyEnd": "0x1107ea2e"
+        }
+      ]
+    },
+    {
+      "id": "tier1.exporter.prometheus",
+      "tier": "tier1",
+      "category": "exporter_spool_error",
+      "status": "resolved",
+      "candidateCount": 3,
+      "candidates": [
+        {
+          "functionId": 485045,
+          "bodyStart": "0xb231aa6",
+          "bodyEnd": "0xb233328"
+        },
+        {
+          "functionId": 113761,
+          "bodyStart": "0xd36d52a",
+          "bodyEnd": "0xd36d844"
+        },
+        {
+          "functionId": 213879,
+          "bodyStart": "0xf8564a4",
+          "bodyEnd": "0xf856ca2"
+        }
+      ]
+    },
+    {
+      "id": "tier1.otel.metrics_and_spans",
+      "tier": "tier1",
+      "category": "otel_metrics_spans",
+      "status": "resolved",
+      "candidateCount": 10,
+      "candidates": [
+        {
+          "functionId": 486238,
+          "bodyStart": "0x92d2c4e",
+          "bodyEnd": "0x92d9d7e"
+        },
+        {
+          "functionId": 71654,
+          "bodyStart": "0x9972d08",
+          "bodyEnd": "0x9973556"
+        },
+        {
+          "functionId": 3053,
+          "bodyStart": "0x9d73a66",
+          "bodyEnd": "0x9d73e7d"
+        },
+        {
+          "functionId": 71573,
+          "bodyStart": "0x9dccb9e",
+          "bodyEnd": "0x9dcd3f6"
+        },
+        {
+          "functionId": 71569,
+          "bodyStart": "0x9eb4b10",
+          "bodyEnd": "0x9eb4eb8"
+        },
+        {
+          "functionId": 71574,
+          "bodyStart": "0x9eb4eb8",
+          "bodyEnd": "0x9eb513e"
+        },
+        {
+          "functionId": 71592,
+          "bodyStart": "0x9eb5548",
+          "bodyEnd": "0x9eb5a50"
+        },
+        {
+          "functionId": 71587,
+          "bodyStart": "0xa0a4cf4",
+          "bodyEnd": "0xa0a4fe0"
+        },
+        {
+          "functionId": 113819,
+          "bodyStart": "0xb230022",
+          "bodyEnd": "0xb23006e"
+        },
+        {
+          "functionId": 483156,
+          "bodyStart": "0xcf337ba",
+          "bodyEnd": "0xcf3684c"
+        }
+      ]
+    },
+    {
+      "id": "tier1.otel.readers_and_exporters",
+      "tier": "tier1",
+      "category": "otel_metrics_spans",
+      "status": "resolved",
+      "candidateCount": 5,
+      "candidates": [
+        {
+          "functionId": 113462,
+          "bodyStart": "0x93bdbc6",
+          "bodyEnd": "0x93be1b2"
+        },
+        {
+          "functionId": 484981,
+          "bodyStart": "0xa92d080",
+          "bodyEnd": "0xa92d208"
+        },
+        {
+          "functionId": 485034,
+          "bodyStart": "0xb22e1d4",
+          "bodyEnd": "0xb22f336"
+        },
+        {
+          "functionId": 485045,
+          "bodyStart": "0xb231aa6",
+          "bodyEnd": "0xb233328"
+        },
+        {
+          "functionId": 485046,
+          "bodyStart": "0xd372f2c",
+          "bodyEnd": "0xd37414e"
+        }
+      ]
+    },
+    {
+      "id": "tier1.otel.sdk_init_and_providers",
+      "tier": "tier1",
+      "category": "otel_metrics_spans",
+      "status": "resolved",
+      "candidateCount": 24,
+      "candidates": [
+        {
+          "functionId": 17880,
+          "bodyStart": "0x8cc415c",
+          "bodyEnd": "0x8cc4cea"
+        },
+        {
+          "functionId": 18240,
+          "bodyStart": "0x8cc59e6",
+          "bodyEnd": "0x8cc5b97"
+        },
+        {
+          "functionId": 29025,
+          "bodyStart": "0x8eeb762",
+          "bodyEnd": "0x8eebeaa"
+        },
+        {
+          "functionId": 475306,
+          "bodyStart": "0x93783b6",
+          "bodyEnd": "0x937859a"
+        },
+        {
+          "functionId": 475458,
+          "bodyStart": "0x957d4fa",
+          "bodyEnd": "0x957d86a"
+        },
+        {
+          "functionId": 18244,
+          "bodyStart": "0x9961fe7",
+          "bodyEnd": "0x9962042"
+        },
+        {
+          "functionId": 76006,
+          "bodyStart": "0x9de0adc",
+          "bodyEnd": "0x9de0b24"
+        },
+        {
+          "functionId": 485035,
+          "bodyStart": "0x9e47dbc",
+          "bodyEnd": "0x9e48d20"
+        },
+        {
+          "functionId": 492555,
+          "bodyStart": "0x9f558fa",
+          "bodyEnd": "0x9f5b19e"
+        },
+        {
+          "functionId": 484977,
+          "bodyStart": "0xa0c0e3c",
+          "bodyEnd": "0xa0c0f7c"
+        },
+        {
+          "functionId": 36394,
+          "bodyStart": "0xaeb718a",
+          "bodyEnd": "0xaeb7842"
+        },
+        {
+          "functionId": 113966,
+          "bodyStart": "0xb235b96",
+          "bodyEnd": "0xb235c4a"
+        },
+        {
+          "functionId": 18222,
+          "bodyStart": "0xb63869c",
+          "bodyEnd": "0xb6386fe"
+        },
+        {
+          "functionId": 18245,
+          "bodyStart": "0xb638d6d",
+          "bodyEnd": "0xb638e3c"
+        },
+        {
+          "functionId": 18256,
+          "bodyStart": "0xb638ed6",
+          "bodyEnd": "0xb638eec"
+        },
+        {
+          "functionId": 475299,
+          "bodyStart": "0xb8c550e",
+          "bodyEnd": "0xb8c55f6"
+        },
+        {
+          "functionId": 30870,
+          "bodyStart": "0xb935128",
+          "bodyEnd": "0xb9351b0"
+        },
+        {
+          "functionId": 36600,
+          "bodyStart": "0xbb80aec",
+          "bodyEnd": "0xbb810ac"
+        },
+        {
+          "functionId": 108849,
+          "bodyStart": "0xd1e2e44",
+          "bodyEnd": "0xd1e2eac"
+        },
+        {
+          "functionId": 484976,
+          "bodyStart": "0xd35c6ca",
+          "bodyEnd": "0xd35c7de"
+        },
+        {
+          "functionId": 113858,
+          "bodyStart": "0xd3723cc",
+          "bodyEnd": "0xd372a62"
+        },
+        {
+          "functionId": 113900,
+          "bodyStart": "0xd374ab6",
+          "bodyEnd": "0xd374c50"
+        },
+        {
+          "functionId": 113969,
+          "bodyStart": "0xd37a7a0",
+          "bodyEnd": "0xd37a970"
+        },
+        {
+          "functionId": 496647,
+          "bodyStart": "0x1009af88",
+          "bodyEnd": "0x1009b36c"
+        }
+      ]
+    },
+    {
+      "id": "tier1.profiler.frame_timing",
+      "tier": "tier1",
+      "category": "local_profiler",
+      "status": "resolved",
+      "candidateCount": 3,
+      "candidates": [
+        {
+          "functionId": 37953,
+          "bodyStart": "0x8cf5936",
+          "bodyEnd": "0x8cf7a2e"
+        },
+        {
+          "functionId": 242316,
+          "bodyStart": "0xa24cbfc",
+          "bodyEnd": "0xa24ceec"
+        },
+        {
+          "functionId": 485743,
+          "bodyStart": "0xd63f6a0",
+          "bodyEnd": "0xd648cc0"
+        }
+      ]
+    },
+    {
+      "id": "tier1.profiler.perfetto",
+      "tier": "tier1",
+      "category": "local_profiler",
+      "status": "resolved",
+      "candidateCount": 2,
+      "candidates": [
+        {
+          "functionId": 37953,
+          "bodyStart": "0x8cf5936",
+          "bodyEnd": "0x8cf7a2e"
+        },
+        {
+          "functionId": 71551,
+          "bodyStart": "0x9dccb06",
+          "bodyEnd": "0x9dccb9e"
+        }
+      ]
+    },
+    {
+      "id": "tier1.profiler.query",
+      "tier": "tier1",
+      "category": "local_profiler",
+      "status": "resolved",
+      "candidateCount": 2,
+      "candidates": [
+        {
+          "functionId": 497130,
+          "bodyStart": "0x99cbe5c",
+          "bodyEnd": "0x9a041ae"
+        },
+        {
+          "functionId": 101431,
+          "bodyStart": "0xcf947ee",
+          "bodyEnd": "0xcf95600"
+        }
+      ]
+    },
+    {
+      "id": "tier1.profiler.startup",
+      "tier": "tier1",
+      "category": "local_profiler",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 19811,
+          "bodyStart": "0x8cc8f12",
+          "bodyEnd": "0x8cc92ee"
+        }
+      ]
+    },
+    {
+      "id": "tier1.spool.failed_events",
+      "tier": "tier1",
+      "category": "exporter_spool_error",
+      "status": "resolved",
+      "candidateCount": 3,
+      "candidates": [
+        {
+          "functionId": 475735,
+          "bodyStart": "0x8efd02e",
+          "bodyEnd": "0x8efd3e7"
+        },
+        {
+          "functionId": 31039,
+          "bodyStart": "0x938259a",
+          "bodyEnd": "0x938265e"
+        },
+        {
+          "functionId": 475738,
+          "bodyStart": "0xb943ffc",
+          "bodyEnd": "0xb944935"
+        }
+      ]
+    },
+    {
+      "id": "tier1.trace_propagation.baggage",
+      "tier": "tier1",
+      "category": "trace_propagation",
+      "status": "resolved",
+      "candidateCount": 4,
+      "candidates": [
+        {
+          "functionId": 17875,
+          "bodyStart": "0x8cc3728",
+          "bodyEnd": "0x8cc3944"
+        },
+        {
+          "functionId": 18232,
+          "bodyStart": "0x8cc5880",
+          "bodyEnd": "0x8cc598f"
+        },
+        {
+          "functionId": 162015,
+          "bodyStart": "0x9401fc0",
+          "bodyEnd": "0x9402db0"
+        },
+        {
+          "functionId": 18115,
+          "bodyStart": "0xb6361dc",
+          "bodyEnd": "0xb636248"
+        }
+      ]
+    },
+    {
+      "id": "tier1.trace_propagation.traceparent_tracestate",
+      "tier": "tier1",
+      "category": "trace_propagation",
+      "status": "resolved",
+      "candidateCount": 16,
+      "candidates": [
+        {
+          "functionId": 43938,
+          "bodyStart": "0x8d869ca",
+          "bodyEnd": "0x8d86e3a"
+        },
+        {
+          "functionId": 482435,
+          "bodyStart": "0x971015e",
+          "bodyEnd": "0x971061e"
+        },
+        {
+          "functionId": 208574,
+          "bodyStart": "0x989e594",
+          "bodyEnd": "0x989ecd0"
+        },
+        {
+          "functionId": 71654,
+          "bodyStart": "0x9972d08",
+          "bodyEnd": "0x9973556"
+        },
+        {
+          "functionId": 71583,
+          "bodyStart": "0x9a9d242",
+          "bodyEnd": "0x9a9d386"
+        },
+        {
+          "functionId": 71582,
+          "bodyStart": "0x9dcd4a4",
+          "bodyEnd": "0x9dcd608"
+        },
+        {
+          "functionId": 100442,
+          "bodyStart": "0x9fe2e4c",
+          "bodyEnd": "0x9fe3584"
+        },
+        {
+          "functionId": 17919,
+          "bodyStart": "0xb62e492",
+          "bodyEnd": "0xb62e6aa"
+        },
+        {
+          "functionId": 17920,
+          "bodyStart": "0xb62e6aa",
+          "bodyEnd": "0xb62ea92"
+        },
+        {
+          "functionId": 71692,
+          "bodyStart": "0xc7216fa",
+          "bodyEnd": "0xc721770"
+        },
+        {
+          "functionId": 86792,
+          "bodyStart": "0xcb22d26",
+          "bodyEnd": "0xcb230a8"
+        },
+        {
+          "functionId": 485305,
+          "bodyStart": "0xd449ebc",
+          "bodyEnd": "0xd44d1dc"
+        },
+        {
+          "functionId": 121573,
+          "bodyStart": "0xd67fc3c",
+          "bodyEnd": "0xd6810f8"
+        },
+        {
+          "functionId": 121595,
+          "bodyStart": "0xd681bc4",
+          "bodyEnd": "0xd6820e2"
+        },
+        {
+          "functionId": 121691,
+          "bodyStart": "0xd687c40",
+          "bodyEnd": "0xd687c66"
+        },
+        {
+          "functionId": 204319,
+          "bodyStart": "0xf4d503c",
+          "bodyEnd": "0xf4d8c7e"
+        }
+      ]
+    },
+    {
+      "id": "tier2.analytics.async_wrapper",
+      "tier": "tier2",
+      "category": "analytics_choke_point",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 473386,
+          "bodyStart": "0x8f5cde2",
+          "bodyEnd": "0x8f5ce96"
+        }
+      ]
+    },
+    {
+      "id": "tier2.analytics.pending_enqueue",
+      "tier": "tier2",
+      "category": "analytics_choke_point",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 6540,
+          "bodyStart": "0x8e6880a",
+          "bodyEnd": "0x8e68960"
+        }
+      ]
+    },
+    {
+      "id": "tier2.analytics.sync_wrapper",
+      "tier": "tier2",
+      "category": "analytics_choke_point",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 6538,
+          "bodyStart": "0x8e68732",
+          "bodyEnd": "0x8e6880a"
+        }
+      ]
+    },
+    {
+      "id": "tier2.host.preload",
+      "tier": "tier2",
+      "category": "host_preload",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": -1,
+          "bodyStart": "0x51ca000",
+          "bodyEnd": "0x12a77528"
+        }
+      ]
+    },
+    {
+      "id": "tier2.host.worker_entrypoints",
+      "tier": "tier2",
+      "category": "host_preload",
+      "status": "resolved",
+      "candidateCount": 15,
+      "candidates": [
+        {
+          "functionId": 472090,
+          "bodyStart": "0x8c55018",
+          "bodyEnd": "0x8c60517"
+        },
+        {
+          "functionId": 680,
+          "bodyStart": "0x8c64fc0",
+          "bodyEnd": "0x8c66133"
+        },
+        {
+          "functionId": 745,
+          "bodyStart": "0x8c66c82",
+          "bodyEnd": "0x8c66d0e"
+        },
+        {
+          "functionId": 1030,
+          "bodyStart": "0x8c69c5c",
+          "bodyEnd": "0x8c69c84"
+        },
+        {
+          "functionId": 21399,
+          "bodyStart": "0x8cd21f8",
+          "bodyEnd": "0x8cd26f2"
+        },
+        {
+          "functionId": 276418,
+          "bodyStart": "0x8e3ed26",
+          "bodyEnd": "0x8e3f68e"
+        },
+        {
+          "functionId": 150922,
+          "bodyStart": "0x8f37094",
+          "bodyEnd": "0x8f37bde"
+        },
+        {
+          "functionId": 482195,
+          "bodyStart": "0x94c573c",
+          "bodyEnd": "0x94c5850"
+        },
+        {
+          "functionId": 104105,
+          "bodyStart": "0xa1cb372",
+          "bodyEnd": "0xa1cb4aa"
+        },
+        {
+          "functionId": 211378,
+          "bodyStart": "0xf768cc0",
+          "bodyEnd": "0xf769936"
+        },
+        {
+          "functionId": 494543,
+          "bodyStart": "0xf7dfb6a",
+          "bodyEnd": "0xf7e117e"
+        },
+        {
+          "functionId": 212441,
+          "bodyStart": "0xf80b1fc",
+          "bodyEnd": "0xf80b874"
+        },
+        {
+          "functionId": 502079,
+          "bodyStart": "0x10f40fe8",
+          "bodyEnd": "0x10f4177e"
+        },
+        {
+          "functionId": 280777,
+          "bodyStart": "0x10f577c3",
+          "bodyEnd": "0x10f57fae"
+        },
+        {
+          "functionId": 502482,
+          "bodyStart": "0x11076a8e",
+          "bodyEnd": "0x1107ea2e"
+        }
+      ]
+    },
+    {
+      "id": "tier2.otel.blrp_constructor",
+      "tier": "tier2",
+      "category": "otel_choke_point",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 30860,
+          "bodyStart": "0x8efba84",
+          "bodyEnd": "0x8efc17c"
+        }
+      ]
+    },
+    {
+      "id": "tier2.otel.blrp_enqueue",
+      "tier": "tier2",
+      "category": "otel_choke_point",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 30867,
+          "bodyStart": "0x8fa980e",
+          "bodyEnd": "0x8fa9a80"
+        }
+      ]
+    },
+    {
+      "id": "tier2.otel.logger_emit",
+      "tier": "tier2",
+      "category": "otel_choke_point",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 39282,
+          "bodyStart": "0x9587938",
+          "bodyEnd": "0x958828c"
+        }
+      ]
+    },
+    {
+      "id": "tier2.otel.recorder_body",
+      "tier": "tier2",
+      "category": "otel_choke_point",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 476744,
+          "bodyStart": "0x95863ba",
+          "bodyEnd": "0x9586a70"
+        }
+      ]
+    },
+    {
+      "id": "tier2.otel.recorder_wrapper",
+      "tier": "tier2",
+      "category": "otel_choke_point",
+      "status": "resolved",
+      "candidateCount": 1,
+      "candidates": [
+        {
+          "functionId": 39251,
+          "bodyStart": "0x9586390",
+          "bodyEnd": "0x95863ba"
+        }
+      ]
+    }
+  ]
+}

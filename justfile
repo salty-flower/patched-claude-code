@@ -198,6 +198,12 @@ aot-build input="staging/2.1.347/platform-merge/linux-x64/claude":
 aot-verify input="staging/2.1.347/platform-merge/linux-x64/claude":
   bun tools/patch/aot-linux.ts verify {{quote(input)}}
 
+aot-bump-preflight *args:
+  bun tools/debug/aot-bump-preflight.ts {{args}}
+
+aot-relocate-edits *args:
+  bun tools/debug/aot-relocate-edits.ts {{args}}
+
 aot-package *args:
   bun tools/patch/aot-release-package.ts {{args}}
 

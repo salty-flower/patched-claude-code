@@ -28,6 +28,7 @@ For an offline build with dependencies installed, pass the same absolute stock p
 `just aot-build /path/to/claude` and `just aot-verify /path/to/claude`.
 The full suite takes its stock control from `staging/2.1.347/platform-merge/linux-x64/claude`.
 Place the original there for an offline suite.
+For a new upstream Linux x64 `BUNAOT01` release, start with the [AOT bump guide](AOT-Bumping.md).
 
 ## Package the artifact
 
@@ -143,13 +144,14 @@ Run `bun tools/debug/aot-census.ts > staging/aot-census.tsv` to list candidate c
 Use the [caller audit](../records/2026-12-17-aot-analytics-callers.md) to interpret the queue and inline frame report.
 
 ```sh
-bun test tools/test/aot-image.test.ts tools/test/aot-seam-finder.test.ts
+bun test tools/test/aot-image.test.ts tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts tools/test/aot-relocate-edits.test.ts
 bun tools/debug/aot-image.ts --analytics > staging/analytics.json
 bun tools/debug/aot-seam-finder.ts --validate-oracle 2.1.347 --output staging/aot-seam-manifest.json --summary
 jq -r '.calls[] | select(.pending) | [.pc,.functionId,.siteFunctionId,.pending.call,.pending.allocator,.pending.flag] | @tsv' staging/analytics.json
 ```
 
 Use [the seam-finder record](../records/2026-12-20-aot-seam-finder.md) to rediscover Tier-1 and Tier-2 privacy seams on future `BUNAOT01` targets (`--expected-sha256 <sha256>`) and review the resulting candidate manifest under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md).
+For a complete bump preflight with baseline comparison, prior-edit inventory, and relocation triage, follow the [AOT bump guide](AOT-Bumping.md).
 
 Filter the first column for `9586390` and `95863ba` to review both recorder entries.
 Treat nearby literals as leads until disassembly and runtime argument checks agree.

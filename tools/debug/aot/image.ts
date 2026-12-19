@@ -81,7 +81,9 @@ function loads(file: Buffer) {
   return segments
 }
 
-export function parseHeader(file: Buffer, profile: keyof typeof profiles = "stock") {
+export type ImageProfile = keyof typeof profiles | "any"
+
+export function parseHeader(file: Buffer, profile: ImageProfile = "stock") {
   const segments = loads(file)
   const candidates = segments
     .map((s) => s.offset + 0x4000)
@@ -92,7 +94,7 @@ export function parseHeader(file: Buffer, profile: keyof typeof profiles = "stoc
   const u = (p: number) => h.readUInt32LE(p)
   const stamp = h.toString("hex", 8, 16),
     identity = h.toString("hex", 16, 32)
-  check(stamp + identity === profiles[profile], "stamp or identity")
+  check(profile === "any" || stamp + identity === profiles[profile], "stamp or identity")
   const size = wide(h, 32),
     codeOffset = wide(h, 40),
     codeSize = wide(h, 48),
@@ -295,7 +297,7 @@ function functions(bytes: Buffer, count: number, limit: number) {
   return { offsets, roots }
 }
 
-export function parseImage(file: Buffer, profile: keyof typeof profiles = "stock") {
+export function parseImage(file: Buffer, profile: ImageProfile = "stock") {
   const header = parseHeader(file, profile)
   const { codeBase, sections, counts, code, numbers } = header
   const data = {} as Record<Section, Buffer>

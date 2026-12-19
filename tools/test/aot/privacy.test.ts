@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { chmodSync, copyFileSync, cpSync, mkdtempSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
-import { report } from "../../debug/aot-image"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
@@ -194,60 +193,30 @@ async function turn(binary: string, mode: Mode, observe: boolean, prior?: { home
     expect(result.usage.input_tokens).toBeGreaterThan(0)
     expect(result.usage.output_tokens).toBeGreaterThan(0)
     if (observe) {
-      checkNative(home, binary === stock, prior ? "resume" : "initial", exit, [
-        "pending-allocation",
-        "early-queue",
-        "dispatch",
-        "feature-builder",
-        "settings-builder",
-        "constructor b235c21",
-        "recorder cf43643",
-        "body 95863ad",
-        "recorder 9aba86c",
-        "recorder 9febe39",
-        "recorder 9febfce",
-        "flush-check",
-        ...(mode === "throwing" || mode === "load-failure" ? ["argument 95155f6", "argument 9515639"] : []),
-        ...(mode === "throwing" ? ["argument a0d4f7f", "argument a0d4fcf"] : []),
-        ...(prior
-          ? [
-              "argument 963b99d",
-              "argument 963b9ac",
-              "argument 963d923",
-              "argument 963d9ce",
-              "argument 975331d",
-              "argument 9753359",
-              "argument 97c2e8e",
-              "argument 97c3102",
-              "argument 98373be",
-              "argument 98374df",
-              "argument 9adcae4",
-              "argument 9adcbe1",
-              "argument b006e7f",
-              "argument b006e92",
-            ]
-          : []),
-        ...(delegated
-          ? [
-              "recorder ac25d9a",
-              "recorder 9f40b15",
-              "argument 9af57f7",
-              "argument 9af580d",
-              "argument 9c27bfd",
-              "argument 9c27c2f",
-              "argument 9c2d04f",
-              "argument 9c2d078",
-              "argument 9f1c0b6",
-              "argument 9f1c291",
-              "argument 9f1eeba",
-              "argument 9f1f7fb",
-              "argument ab45204",
-              "argument ab455a2",
-              "argument ac25854",
-              "argument ac25987",
-            ]
-          : []),
-      ])
+      checkNative(
+        home,
+        binary === stock,
+        prior ? "resume" : "initial",
+        exit,
+        [
+          "wrapper-body",
+          "pending-allocation",
+          "early-queue",
+          "sink-attached",
+          "dispatch",
+          "feature-builder",
+          "settings-builder",
+          "constructor b235c21",
+          "recorder cf43643",
+          "body 95863ad",
+          "recorder 9aba86c",
+          "recorder 9febe39",
+          "recorder 9febfce",
+          "flush-check",
+          ...(delegated ? ["recorder ac25d9a", "recorder 9f40b15"] : []),
+        ],
+        ["attach-sink-entry"],
+      )
     }
     const messages = stub.requests.filter((r) => r.path === "/v1/messages")
     for (const message of messages) expect(message.headers["x-api-key"]).toBe("sk-ant-local-dummy")
@@ -318,35 +287,12 @@ for (const mode of modes) {
   }, 90000)
 }
 
-let inlineProbes: string | undefined
-async function inlineQueueProbes() {
-  if (inlineProbes) return inlineProbes
-  const image = report(Buffer.from(await Bun.file(stock).arrayBuffer()), true)
-  const allocations = image.calls.flatMap(({ pending, sites }) =>
-    pending && sites?.[0].inlineFrame ? [pending.call] : [],
-  )
-  expect(new Set(allocations).size).toBe(179)
-  inlineProbes = allocations.map((pc) => `argument ${pc}\n`).join("")
-  return inlineProbes
-}
-
-// Disabling nonessential traffic on stock exposes the two replay builders.
-// Keep this independent of the exporter-positive matrix above.
+// Paired Tier-1 profiler/feature-helper controls and Tier-2 structural choke-point
+// isolation across hook and failed-MCP turns with telemetry enabled and disabled.
 for (const enabled of [false, true])
-  test(`hook and failed MCP analytics builders with telemetry ${enabled ? "enabled" : "disabled"}`, async () => {
-    const rows = (await Bun.file(resolve(root, "docs/records/2026-12-17-aot-analytics.tsv")).text())
-      .trim()
-      .split("\n")
-      .slice(1)
-    expect(rows).toHaveLength(52)
-    const witnesses = rows.flatMap((row) => {
-      const [pc, , builder] = row.split("\t")
-      if (enabled && (pc === "9d025b7" || pc === "9d028bb")) return []
-      return [`argument ${builder}`, `argument ${(Number.parseInt(pc, 16) - 5).toString(16)}`, `wrapper ${pc}`]
-    })
+  test(`hook and failed MCP choke-point and profiler controls with telemetry ${enabled ? "enabled" : "disabled"}`, async () => {
     for (const binary of [stock, patched]) {
       const home = mkdtempSync(resolve(suite, "analytics-"))
-      await Bun.write(resolve(home, "pending.gdb"), await inlineQueueProbes())
       const stub = await startClaudeApiStub({ text: answer })
       const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
       try {
@@ -421,19 +367,35 @@ for (const enabled of [false, true])
         const log = await Bun.file(debug).text()
         expect(log).toContain('MCP server "local" Connection failed')
         if (binary === patched) expect(log).not.toContain("Event dropped")
-        checkNative(home, binary === stock, "analytics", exit, [
-          "profiler draw",
-          "argument 8cc8f96",
-          "argument 9a76f0f",
-          "argument a087ded",
-          "wrapper 9a76f35",
-          "wrapper a0882ed",
-          "pending-push",
-          "pending-length 0 1",
-          "pending-length 1 2",
-          ...witnesses,
-          ...(enabled ? ["wrapper 8ae81f9", "argument 9fe99ad", "wrapper 9fe99d8"] : []),
-        ])
+        checkNative(
+          home,
+          binary === stock,
+          "analytics",
+          exit,
+          [
+            "profiler draw",
+            "argument 8cc8f96",
+            "argument 9a76f0f",
+            "argument a087ded",
+            "feature-builder",
+            "settings-builder",
+            "argument a0808f2",
+            "argument a080931",
+            "wrapper-body",
+            "sink-attached",
+            "dispatch",
+            "pending-push",
+            "pending-length 0 1",
+            "pending-length 1 2",
+          ],
+          [
+            "attach-sink-entry",
+            "wrapper-entry 9fe988a",
+            "wrapper-entry 97e1e48",
+            "wrapper-entry 9708329",
+            "wrapper-entry 9b0f657",
+          ],
+        )
       } finally {
         proxy.stop(true)
         stub.stop()

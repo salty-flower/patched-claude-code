@@ -40,7 +40,76 @@ const headerEdits = [
   { name: "no_compile_function_source", fileOffset: aotFileOffset + 0x59, original: "01", patched: "00" },
   { name: "compile_inspector", fileOffset: aotFileOffset + 0x5c, original: "00", patched: "01" },
 ]
-const producerEdits = [
+// ADR-0014 Two-Tier Amendment (2026-12-20): Tier-2 structural choke points
+// guarantee zero pending-queue pushes, zero sink attachment/dispatch, zero OTel
+// recording, and zero BatchLogRecordProcessor buffering/timers across all
+// anonymous tengu_* callers without brittle per-call-site binary jumps.
+const tier2ChokepointEdits = [
+  // Sync analytics wrapper (fn#6538): immediate return undefined before pending allocation or sink dispatch.
+  { name: "analytics.pending_and_dispatch", fileOffset: 0x8e68732, original: "4157535548", patched: "418d460ac3" },
+  // Pending queue enqueue (fn#6540): immediate return undefined before array length check or push.
+  { name: "analytics.pending_enqueue", fileOffset: 0x8e6880a, original: "5356554889fb", patched: "418d460ac390" },
+  // Analytics sink attachment (fn#6535): immediate return false so state.sink stays null permanently,
+  // drain microtask fn#6544 never schedules, and all 179 inline 6538 sites route only to 0x8e6880a.
+  { name: "analytics.attach_sink", fileOffset: 0x8f5cc94, original: "554889e557", patched: "31c0c39090" },
+  // Async analytics wrapper (fn#473386, entry 0x8f5cde2): resume completion token via 0x8f5ce4e -> 0x8ae2fce
+  // before sink lookup, pending allocation, queue push, or sink dispatch.
+  {
+    name: "analytics.async.pending_and_dispatch",
+    fileOffset: 0x8f5ce00,
+    original: "e891000000",
+    patched: "e949000000",
+  },
+  // OTel recorder wrapper (fn#39251, entry 0x9586390): resolve freshly allocated Promise with undefined
+  // via 0-saved-reg stub 0x8ae2caa before arg validation or body dispatch.
+  {
+    name: "otel.recorder_wrapper",
+    fileOffset: 0x9586399,
+    original: "4883ff0a7510807e0502",
+    patched: "4889c6e909c955ff9090",
+  },
+  // OTel recorder async body (fn#476744, entry 0x95863ba): jump directly to native completion-token exit
+  // 0x9586997 (-> 0x8ae32fe) before attribute allocation, logger lookup, Event dropped diagnostic, or emit.
+  {
+    name: "otel.recorder_body",
+    fileOffset: 0x95863e2,
+    original: "4883fa0a750f",
+    patched: "e9b005000090",
+  },
+  // OTel BatchLogRecordProcessor constructor (fn#30860, entry 0x8efba84): preserve exact 0xffff494d/0x60000
+  // instance shape for callers while initializing _isExporting (+0x60) and _isShutdown (+0x68) to true (0x7).
+  {
+    name: "otel.blrp_ctor.exporting",
+    fileOffset: 0x8efbd2d,
+    original: "48c7406006000000",
+    patched: "48c7406007000000",
+  },
+  {
+    name: "otel.blrp_ctor.shutdown",
+    fileOffset: 0x8efbd49,
+    original: "48c7406806000000",
+    patched: "48c7406807000000",
+  },
+  // OTel BatchLogRecordProcessor enqueue (fn#30867, entry 0x8fa980e/0x8fa9814): immediate return false (0x6)
+  // before array append or timer start, covering both closure entry 0x8fa980e and all 23 direct callers.
+  {
+    name: "otel.blrp_enqueue",
+    fileOffset: 0x8fa9814,
+    original: "4883ec28493b6528",
+    patched: "418d4606c3909090",
+  },
+  // Shared feature-flag analytics helpers (fn#6556, fn#6553, fn#6557): three 5-byte entry returns
+  // neutralizing 8,940 direct feature-flag telemetry callers before metadata construction.
+  { name: "analytics.feature_ok", fileOffset: 0x8e689a6, original: "5531c989ca", patched: "418d460ac3" },
+  { name: "analytics.feature_sad", fileOffset: 0xa0808e2, original: "5357564989", patched: "418d460ac3" },
+  { name: "analytics.feature_bad", fileOffset: 0xa58b106, original: "5357564989", patched: "418d460ac3" },
+]
+
+// ADR-0014 Tier-1 strict pre-construction edits for sensitive and low-cardinality
+// producers: local profilers, local OS settings, OAuth/auth transitions, prompts,
+// assistant responses, raw API bodies, tool decisions/results, errors, refusals,
+// beta tracing, all 53 external OTel recorder sites, and outbound W3C trace headers.
+const tier1ProducerEdits = [
   // Initialize detailed and sampled profiling to tagged false before the
   // environment read and random draw. Keep both native stores and their flags.
   { name: "analytics.profiler.detailed", fileOffset: 0x8cc8f8f, original: "498b852013d3ff", patched: "b806000000eb05" },
@@ -50,223 +119,19 @@ const producerEdits = [
     original: "4889c1e8b311e2ff",
     patched: "4889c3eb29909090",
   },
-  // Prevent the analytics wrapper from building a pending record or dispatching
-  // to an installed sink. This does not eliminate its callers' arguments.
-  { name: "analytics.pending_and_dispatch", fileOffset: 0x8e68732, original: "4157535548", patched: "418d460ac3" },
-  // Preserve the async frame and resume with the original completion token.
-  // The three observed callers also skip construction and their analytics await.
-  {
-    name: "analytics.async.pending_and_dispatch",
-    fileOffset: 0x8f5ce00,
-    original: "e891000000",
-    patched: "e949000000",
-  },
-  {
-    name: "analytics.async.feature_ok",
-    fileOffset: 0x905e896,
-    original: "31c989ca488b75f8",
-    patched: "e93e000000909090",
-  },
-  {
-    name: "analytics.async.feature_sad",
-    fileOffset: 0xa78975f,
-    original: "31c989ca488b75d0",
-    patched: "e95b000000909090",
-  },
-  { name: "analytics.async.mcp_list", fileOffset: 0x10c0b6d7, original: "bf7c100100", patched: "e92d000000" },
-  // MCP list with a stored account takes a separate eligibility branch.
-  {
-    name: "analytics.claudeai_mcp_eligibility.list",
-    fileOffset: 0x94cfb16,
-    original: "bf23190000",
-    patched: "e930000000",
-  },
-  // Two startup producers observed before sink registration.
-  { name: "analytics.feature_ok", fileOffset: 0x8e689a6, original: "5531c989ca", patched: "418d460ac3" },
+  // Local OS managed-settings early telemetry builder (fn#474921).
   {
     name: "analytics.managed_settings_os_read",
     fileOffset: 0x8ede75a,
     original: "488b75a8488b7dc8",
     patched: "e91a000000909090",
   },
-  // Caller blocks and dedicated helpers in docs/records/2026-12-17-aot-analytics.tsv.
-  // Split edits below keep shared values live across the skipped builders.
-  { name: "analytics.shell_set_cwd", fileOffset: 0x8fe45ec, original: "bfab0c0000", patched: "e91c000000" },
-  { name: "analytics.uds_startup_bind", fileOffset: 0x8ffbfde, original: "488b742430", patched: "e95a000000" },
-  { name: "analytics.started", fileOffset: 0x8ffd6b9, original: "498b952013d3ff", patched: "e9aa0000009090" },
-  { name: "analytics.plugin_skills_dir_loaded", fileOffset: 0x90e1b4f, original: "488b442450", patched: "e97a000000" },
-  { name: "analytics.feature_ok_90fb8f9", fileOffset: 0x90fb8b1, original: "4889c631c9", patched: "e943000000" },
-  { name: "analytics.config_cache_stats", fileOffset: 0x9282ea2, original: "4157535549", patched: "418d460ac3" },
-  { name: "analytics.managed_config_ready", fileOffset: 0x9283f00, original: "e839040000", patched: "e90d000000" },
+  // OAuth refresh failure auth telemetry helper (fn#87398).
   {
-    name: "analytics.org_config_gate_shadow",
-    fileOffset: 0x928425f,
-    original: "498bbda8f6d3ff",
-    patched: "e97a0000009090",
-  },
-  { name: "analytics.cache_eviction_hint", fileOffset: 0x93d964c, original: "e8604662ff", patched: "418d460ac3" },
-  { name: "analytics.single_word_prompt", fileOffset: 0x9422fb7, original: "488b4308a801", patched: "e90a00000090" },
-  { name: "analytics.dir_search", fileOffset: 0x94b7c61, original: "e8568c68ff", patched: "e989000000" },
-  { name: "analytics.claudeai_mcp_eligibility", fileOffset: 0x94cd6c1, original: "bf23190000", patched: "e930000000" },
-  { name: "analytics.mcp_sdk_generation", fileOffset: 0x9598401, original: "bf6a1e0000", patched: "e905000000" },
-  { name: "analytics.prompt_suggestion_init", fileOffset: 0x95f9561, original: "bf6a0d0000", patched: "e926000000" },
-  { name: "analytics.startup_timer", fileOffset: 0x963f6aa, original: "f20f1085f8fcffff", patched: "e948000000909090" },
-  {
-    name: "analytics.mcp_server_connection_failed",
-    fileOffset: 0x9707e18,
-    original: "bfea1e0000",
-    patched: "e90c050000",
-  },
-  { name: "analytics.claudemd__initial_load", fileOffset: 0x97d9bee, original: "bf03230000", patched: "e9af000000" },
-  { name: "analytics.run_hook", fileOffset: 0x97e1d24, original: "bf4b220000", patched: "e91f010000" },
-  { name: "analytics.headless_mcp_prewait", fileOffset: 0x98b3c1e, original: "4c8b442478", patched: "e99b100000" },
-  {
-    name: "analytics.headless_mcp_first_turn_join",
-    fileOffset: 0x9a39930,
-    original: "bf7a494101",
-    patched: "e9ca000000",
-  },
-  { name: "analytics.attachments", fileOffset: 0x9ad3e90, original: "488b73784889d7", patched: "e9190000009090" },
-  {
-    name: "analytics.attachment_compute_duration",
-    fileOffset: 0x9b0f5d3,
-    original: "4989d9bf63664100",
-    patched: "e97f000000909090",
-  },
-  { name: "analytics.input_prompt", fileOffset: 0x9b4c108, original: "488d442450", patched: "e9f4020000" },
-  {
-    name: "analytics.auto_compact_window_in_force",
-    fileOffset: 0x9b942db,
-    original: "49855d6875e8",
-    patched: "e93f01000090",
-  },
-  {
-    name: "analytics.feature_ok_9c5903f",
-    fileOffset: 0x9c58ffe,
-    original: "31c989ca418d760a",
-    patched: "e93c000000909090",
-  },
-  {
-    name: "analytics.api_before_normalize",
-    fileOffset: 0x9cb171a,
-    original: "498b4f084889c8",
-    patched: "e9240000009090",
-  },
-  {
-    name: "analytics.api_after_normalize",
-    fileOffset: 0x9cb4a29,
-    original: "488b95b0fdffff",
-    patched: "e9cf0100009090",
-  },
-  {
-    name: "analytics.reminder_fold_replayed",
-    fileOffset: 0x9d02514,
-    original: "49855d6875b6",
-    patched: "e99e00000090",
-  },
-  {
-    name: "analytics.wire_tool_input_echo_replayed",
-    fileOffset: 0x9d02818,
-    original: "49855d6875b6",
-    patched: "e99e00000090",
-  },
-  { name: "analytics.tool_search_mode_decision", fileOffset: 0x9d580d1, original: "bfcd2e0000", patched: "e9e7000000" },
-  {
-    name: "analytics.reminder_fold_recorded",
-    fileOffset: 0x9d695c4,
-    original: "488b501831c0",
-    patched: "e91801000090",
-  },
-  {
-    name: "analytics.wire_tool_input_echo_recorded",
-    fileOffset: 0x9d697a2,
-    original: "488b501831c0",
-    patched: "e91801000090",
-  },
-  { name: "analytics.sysprompt_block", fileOffset: 0x9dcc8cc, original: "554889e548", patched: "418d460ac3" },
-  {
-    name: "analytics.api_cache_breakpoints",
-    fileOffset: 0x9deac09,
-    original: "4889d8e88dede1fe",
-    patched: "e96c000000909090",
-  },
-  {
-    name: "analytics.feature_ok_9dfbb37",
-    fileOffset: 0x9dfbaee,
-    original: "31c989ca418d760a",
-    patched: "e944000000909090",
-  },
-  { name: "analytics.api_query", fileOffset: 0x9e23934, original: "4157534883", patched: "418d460ac3" },
-  { name: "analytics.shell_allow_rules_at_init", fileOffset: 0x9e62234, original: "55e81a0000", patched: "418d460ac3" },
-  { name: "analytics.timer", fileOffset: 0x9e69dfe, original: "e8056acdfe", patched: "e978000000" },
-  { name: "analytics.turn_first_text", fileOffset: 0x9f6d8c7, original: "4c8b8380000000", patched: "e93e0700009090" },
-  // Skip success and schema sizes together. Resume at 9fe99d8 for the [rbp-60] update.
-  { name: "analytics.api_success", fileOffset: 0x9fe8442, original: "e8239859ff", patched: "e991150000" },
-  { name: "analytics.feature_sad", fileOffset: 0xa0808e2, original: "5357564989", patched: "418d460ac3" },
-  { name: "analytics.repl_hook_finished", fileOffset: 0xa11a9e0, original: "4157535752", patched: "418d460ac3" },
-  { name: "analytics.turn_end", fileOffset: 0xa14b9de, original: "554889e548", patched: "418d460ac3" },
-  { name: "analytics.memdir_loaded", fileOffset: 0xa6966d6, original: "498b701055", patched: "418d460ac3" },
-  {
-    name: "analytics.context_rendering_recorded",
-    fileOffset: 0xa70c9e0,
-    original: "4889f8bfaf460000",
-    patched: "e91f000000909090",
-  },
-  { name: "analytics.sdk_memory_summary", fileOffset: 0xa8a251a, original: "49855d687517", patched: "e97e00000090" },
-  { name: "analytics.config_fallback_write", fileOffset: 0xb90916e, original: "bfc7710000", patched: "e920000000" },
-  // Keep the R15 reload at 9422fc6 and the SDK generation returned in RBX at 9598430.
-  {
-    name: "analytics.single_word_prompt.payload",
-    fileOffset: 0x9422fcd,
-    original: "49034560bf3e080000",
-    patched: "e91c00000090909090",
-  },
-  {
-    name: "analytics.mcp_sdk_generation.payload",
-    fileOffset: 0x9598415,
-    original: "48895e18488b0424",
-    patched: "e916000000909090",
-  },
-  // Initialize the saved object slot [rbp-70] to undefined even without the
-  // allocation. Preserve R15 = RDX across the second counter update.
-  {
-    name: "analytics.headless_plugin_install.counts",
-    fileOffset: 0x912fe90,
-    original: "bfd30f0000e811458bff4c897d90",
-    patched: "48c745900a000000e90d00000090",
-  },
-  {
-    name: "analytics.headless_plugin_install.first",
-    fileOffset: 0x91302de,
-    original: "488b4590488b7588",
-    patched: "e90e000000909090",
-  },
-  {
-    name: "analytics.headless_plugin_install.second",
-    fileOffset: 0x9130546,
-    original: "488b45904989d741ba20000000",
-    patched: "4989d7e90a0000009090909090",
-  },
-  {
-    name: "analytics.headless_plugin_install.finish",
-    fileOffset: 0x91307df,
-    original: "488b7598e8ee1b8aff",
-    patched: "e92f00000090909090",
-  },
-  { name: "analytics.init", fileOffset: 0x963336d, original: "498b952013d3ff", patched: "e9e00900009090" },
-  { name: "analytics.skill_loaded", fileOffset: 0x9e66d7b, original: "31c989ca488b7590", patched: "e9eaffffff909090" },
-  // Reload the boolean at [rbp-5c] before the existing R15 reload and pair construction.
-  {
-    name: "analytics.wire_shape_recorded",
-    fileOffset: 0xa0708e8,
-    original: "488b55a8bf26154301",
-    patched: "8b45a4e9b102000090",
-  },
-  {
-    name: "analytics.shutdown_pending_state",
-    fileOffset: 0xa175b04,
-    original: "4c8b7df041817f0c49cbffff",
-    patched: "e9e200000090909090909090",
+    name: "analytics.inline.mcp_oauth_refresh_failure",
+    fileOffset: 0xcb586f6,
+    original: "41575355bf",
+    patched: "418d460ac3",
   },
   // Omit the notification after settings resolution, preserving the result in rbx.
   { name: "managed_settings_resolved", fileOffset: 0x95f7882, original: "e81b070000", patched: "0f1f440000" },
@@ -295,193 +160,6 @@ const producerEdits = [
   { name: "api_request.merge", fileOffset: 0x9febc7a, original: "41f6470f80", patched: "e9ba010000" },
   { name: "assistant_response", fileOffset: 0x9febe46, original: "488b75b849857568", patched: "e983010000909090" },
   { name: "subagent_completed", fileOffset: 0xac259d1, original: "498b952013d3ff", patched: "e9c40300009090" },
-  // Remaining 23 live wrapper callers in docs/records/2026-12-17-aot-analytics-open.tsv
-  // plus adjacent tool/retention/continue branches in the same native bodies.
-  {
-    name: "analytics.bash_tool_command_executed",
-    fileOffset: 0x93390b5,
-    original: "488b55d8bf6e523f01",
-    patched: "e9cc06000090909090",
-  },
-  {
-    name: "analytics.ant_overly_broad_bash_detected",
-    fileOffset: 0x94dad0f,
-    original: "498b952013d3ff",
-    patched: "e9670100009090",
-  },
-  {
-    name: "analytics.plugin_function_hooks_mod_load",
-    fileOffset: 0x95155b0,
-    original: "554889e556",
-    patched: "418d460ac3",
-  },
-  { name: "analytics.continue_print.entry", fileOffset: 0x963b545, original: "bf2f1e0000", patched: "e917000000" },
-  { name: "analytics.continue_print", fileOffset: 0x963b75d, original: "bf311e0000", patched: "e92a000000" },
-  { name: "analytics.resume_print", fileOffset: 0x963b998, original: "bf371e0000", patched: "e914000000" },
-  {
-    name: "analytics.session_resumed",
-    fileOffset: 0x963d91a,
-    original: "488b55b0bf92284001",
-    patched: "e9b400000090909090",
-  },
-  { name: "analytics.session_start", fileOffset: 0x97532fc, original: "4889cfe8420b83ff", patched: "e95d000000909090" },
-  {
-    name: "analytics.resume_first_turn_announcement_census",
-    fileOffset: 0x97c1e10,
-    original: "554889e548",
-    patched: "418d460ac3",
-  },
-  {
-    name: "analytics.worker_permission_mode_restore",
-    fileOffset: 0x9837362,
-    original: "4157534883",
-    patched: "418d460ac3",
-  },
-  { name: "analytics.wire_shape_seeded", fileOffset: 0x9adcadf, original: "bf751b0000", patched: "e902010000" },
-  {
-    name: "analytics.fork_subagent_enabled",
-    fileOffset: 0x9af57e8,
-    original: "498bbdf012d6ff",
-    patched: "e9250000009090",
-  },
-  {
-    name: "analytics.query_before_attachments",
-    fileOffset: 0x9c27b9a,
-    original: "488b91d0000000",
-    patched: "e9950000009090",
-  },
-  {
-    name: "analytics.query_after_attachments",
-    fileOffset: 0x9c2cdef,
-    original: "8b55c0498d1cd6",
-    patched: "e9890200009090",
-  },
-  // Zero [rbp-0x1b0], [rbp-0x1ac], and [rbp-0x22c] so downstream error handling never reads uninitialized slots.
-  {
-    name: "analytics.tool_use_can_use_tool_allowed",
-    fileOffset: 0x9f1c057,
-    original: "488b742470498575680f854db50000817e0c4979ffff0f8540b50000",
-    patched: "48c78550feffff00000000c785d4fdffff00000000e9250200009090",
-  },
-  { name: "analytics.tool_use_success", fileOffset: 0x9f1eeb5, original: "bfa1320000", patched: "e946090000" },
-  { name: "analytics.tool_use_error", fileOffset: 0x9f256a7, original: "bfbe320000", patched: "e9f2020000" },
-  {
-    name: "analytics.plugin_function_hooks_mods_first_turn",
-    fileOffset: 0xa0d4dc8,
-    original: "554889e548",
-    patched: "418d460ac3",
-  },
-  { name: "analytics.feature_bad", fileOffset: 0xa58b106, original: "5357564989", patched: "418d460ac3" },
-  { name: "analytics.retention_sweep.noop", fileOffset: 0xa8fda8b, original: "bf064c0000", patched: "e934000000" },
-  {
-    name: "analytics.retention_sweep.complete",
-    fileOffset: 0xa8ff1f1,
-    original: "bf0c4c0000e8195c0efe498b756048897118488971204889712848897130498b4550ba583b0000",
-    patched: "48c745d80000000048c745b00000000048c745d00000000048c745e000000000e9320300009090",
-  },
-  { name: "analytics.retention_sweep.error", fileOffset: 0xa8ff5e5, original: "bf0f4c0000", patched: "e950000000" },
-  {
-    name: "analytics.agent_tool_selected",
-    fileOffset: 0xab451bd,
-    original: "e81d8aebfd741c498bb5f014d5ff",
-    patched: "4c89fbe9e2030000909090909090",
-  },
-  { name: "analytics.agent_tool_completed", fileOffset: 0xac25730, original: "488b4c2448", patched: "e957020000" },
-  { name: "analytics.bash_telemetry_tuple", fileOffset: 0xac568fa, original: "534889fb49", patched: "418d460ac3" },
-  {
-    name: "analytics.bash_ast_too_complex.primary",
-    fileOffset: 0x91fb204,
-    original: "488b75c04883fe0a",
-    patched: "e938000000909090",
-  },
-  {
-    name: "analytics.bash_ast_too_complex.secondary",
-    fileOffset: 0x9206cc7,
-    original: "488b55b0bfa4273f01",
-    patched: "e93b00000090909090",
-  },
-  { name: "analytics.resume_model_restore", fileOffset: 0xb006e76, original: "554889f8bf", patched: "418d460ac3" },
-  { name: "analytics.plain_mode_trial", fileOffset: 0xd7b1470, original: "554889e557", patched: "418d460ac3" },
-  // Auto-mode and API-refusal wrapper callers exposed by the new settings and refusal controls.
-  { name: "analytics.auto_mode_git_state_probe", fileOffset: 0xa6cdd64, original: "4157535251", patched: "418d460ac3" },
-  {
-    name: "analytics.refusal_fallback_route_declined",
-    fileOffset: 0xc181e12,
-    original: "4157534883",
-    patched: "418d460ac3",
-  },
-  {
-    name: "analytics.refusal_same_model_retry",
-    fileOffset: 0xd86acda,
-    original: "4889dabfca195301",
-    patched: "e9ae010000909090",
-  },
-  { name: "analytics.refusal_api_response", fileOffset: 0xd88153b, original: "49855dd87431", patched: "e9fe00000090" },
-  { name: "analytics.fallback_sweep_tools", fileOffset: 0xf6d3920, original: "4883fb0a740a", patched: "e9c201000090" },
-  // Async analytics callers exercised locally (mcp get absent, unknown command, rejected SDK URL, continue).
-  {
-    name: "analytics.async.mcp_get",
-    fileOffset: 0x10c0a79f,
-    original: "4889dfe8f363c0fc",
-    patched: "e958000000909090",
-  },
-  {
-    name: "analytics.async.feature_bad",
-    fileOffset: 0xb34d91b,
-    original: "31c989ca488b75d0",
-    patched: "e95b000000909090",
-  },
-  {
-    name: "analytics.async.unknown_command_suggestion",
-    fileOffset: 0xe737818,
-    original: "bf60d20000",
-    patched: "e92a000000",
-  },
-  {
-    name: "analytics.async.sdk_url_host_rejected",
-    fileOffset: 0x9439836,
-    original: "bfc48c3f01",
-    patched: "e93f000000",
-  },
-  { name: "analytics.async.continue_empty", fileOffset: 0x963e996, original: "bf311e0000", patched: "e943000000" },
-  {
-    name: "analytics.async.continue_resumed",
-    fileOffset: 0x963ed32,
-    original: "4c89ffe876e7c401",
-    patched: "e94c000000909090",
-  },
-  // Inline pending-queue (0x8e6880a / function 6538) callers across 0x89dce72 and 0x89e4184 allocators.
-  {
-    name: "analytics.inline.settings_auto_mode_untrusted",
-    fileOffset: 0x9390d7a,
-    original: "bf9d180000",
-    patched: "e91d100000",
-  },
-  {
-    name: "analytics.inline.settings_bypass_mode_untrusted",
-    fileOffset: 0x9391311,
-    original: "bf9c180000",
-    patched: "e906010000",
-  },
-  { name: "analytics.inline.plugin_load_failed", fileOffset: 0x9dc2e14, original: "554889e556", patched: "418d460ac3" },
-  {
-    name: "analytics.inline.hook_plugin_injected",
-    fileOffset: 0x97f04fe,
-    original: "498b87f8010000",
-    patched: "e9440300009090",
-  },
-  {
-    name: "analytics.inline.hook_plugin_finished",
-    fileOffset: 0x97f09bb,
-    original: "498b8778010000",
-    patched: "e9a40700009090",
-  },
-  {
-    name: "analytics.inline.mcp_oauth_refresh_failure",
-    fileOffset: 0xcb586f6,
-    original: "41575355bf",
-    patched: "418d460ac3",
-  },
   // Direct OTel recorder boundaries: api_refusal, plugin_skipped, beta tracing system_prompt/tool, and auth transitions.
   { name: "api_refusal", fileOffset: 0xcf57a2a, original: "4157534883", patched: "418d460ac3" },
   { name: "api_refusal.non_streaming", fileOffset: 0xcfb0f1a, original: "4157535648", patched: "418d460ac3" },
@@ -501,10 +179,249 @@ const producerEdits = [
     original: "4c89f948c1e903",
     patched: "e91b0000009090",
   },
-  // Keep global Ctrl+C on the cancel-only path: when the gesture is
-  // "ctrl_c", return false from the stop-background-work dispatcher before
-  // the handler runs. The guard lives in verified zero padding because the
-  // dispatcher's 47-byte validation block has no room for the check.
+  // Remaining pure OTel recorder bodies, mixed-body recorder callers, non-streaming refusal callers,
+  // and outbound W3C traceparent/tracestate propagation helpers.
+  {
+    name: "otel-recorder-body-fn132447-9f107fe",
+    fileOffset: 0x9f107fe,
+    original: "4157534883",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn64400-9f973f2",
+    fileOffset: 0x9f973f2,
+    original: "4157534883",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn126163-a6dc280",
+    fileOffset: 0xa6dc280,
+    original: "4157535648",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn64359-a9d2512",
+    fileOffset: 0xa9d2512,
+    original: "4157535752",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn39275-add4982",
+    fileOffset: 0xadd4982,
+    original: "564883ec10",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn39276-add4a82",
+    fileOffset: 0xadd4a82,
+    original: "55488b4710",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn39259-aebc5a6",
+    fileOffset: 0xaebc5a6,
+    original: "4883ec1848",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn100642-cf4330a",
+    fileOffset: 0xcf4330a,
+    original: "4157535752",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn131880-da0de7a",
+    fileOffset: 0xda0de7a,
+    original: "4157535752",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn134260-dafb5a8",
+    fileOffset: 0xdafb5a8,
+    original: "e86e27f0fa",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn252388-106c1c02",
+    fileOffset: 0x106c1c02,
+    original: "4157535648",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn252389-106c1c9e",
+    fileOffset: 0x106c1c9e,
+    original: "4157534883",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn252435-106ca426",
+    fileOffset: 0x106ca426,
+    original: "4157535756",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn252438-106cb1c0",
+    fileOffset: 0x106cb1c0,
+    original: "4157535548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn252439-106cb238",
+    fileOffset: 0x106cb238,
+    original: "4157535548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn252440-106cb2c2",
+    fileOffset: 0x106cb2c2,
+    original: "4157535548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn255759-10790806",
+    fileOffset: 0x10790806,
+    original: "498b701049",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn255765-1079166c",
+    fileOffset: 0x1079166c,
+    original: "498b501049",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn255774-10792148",
+    fileOffset: 0x10792148,
+    original: "498b701041",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn255775-107923ce",
+    fileOffset: 0x107923ce,
+    original: "498b501041",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn255776-10792684",
+    fileOffset: 0x10792684,
+    original: "498b701041",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn258423-107f6954",
+    fileOffset: 0x107f6954,
+    original: "498b781049",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-body-fn134260-alt-dafb5d8",
+    fileOffset: 0xdafb5d8,
+    original: "554889e556",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-recorder-caller-fn152280-95f81c0",
+    fileOffset: 0x95f81c0,
+    original: "bea93d0000",
+    patched: "e917000000",
+  },
+  {
+    name: "otel-recorder-caller-fn486247-d7bf4f5",
+    fileOffset: 0xd7bf4f5,
+    original: "49854d68753c",
+    patched: "e94301000090",
+  },
+  {
+    name: "otel-recorder-caller-fn130488-d9746af",
+    fileOffset: 0xd9746af,
+    original: "31c989ca4531c0",
+    patched: "e94b0000009090",
+  },
+  {
+    name: "otel-recorder-caller-fn152265-de46b46",
+    fileOffset: 0xde46b46,
+    original: "bf60bf0000",
+    patched: "e95c000000",
+  },
+  {
+    name: "otel-recorder-caller-fn255756-10790008",
+    fileOffset: 0x10790008,
+    original: "488b442420",
+    patched: "e9f4010000",
+  },
+  {
+    name: "otel-recorder-caller-fn255757-1079026b",
+    fileOffset: 0x1079026b,
+    original: "488b542410",
+    patched: "e91f020000",
+  },
+  {
+    name: "otel-recorder-caller-fn255766-arm1-107917f9",
+    fileOffset: 0x107917f9,
+    original: "488b442418",
+    patched: "e90d010000",
+  },
+  {
+    name: "otel-recorder-caller-fn255766-arm2-10791926",
+    fileOffset: 0x10791926,
+    original: "488b442418",
+    patched: "e9a1010000",
+  },
+  {
+    name: "otel-recorder-caller-fn265404-109bc96c",
+    fileOffset: 0x109bc96c,
+    original: "498b853075d7ff",
+    patched: "e9480000009090",
+  },
+  {
+    name: "otel-recorder-caller-fn265412-109bd137",
+    fileOffset: 0x109bd137,
+    original: "498b952013d3ff",
+    patched: "e9a00000009090",
+  },
+  {
+    name: "refusal-nonstreaming-caller1-9ce16a5",
+    fileOffset: 0x9ce16a5,
+    original: "bfbe1d4201",
+    patched: "e933000000",
+  },
+  {
+    name: "refusal-nonstreaming-caller2-9ce74e0",
+    fileOffset: 0x9ce74e0,
+    original: "488b4590488b4028",
+    patched: "e97a000000909090",
+  },
+  {
+    name: "refusal-nonstreaming-caller3-cfafaa8",
+    fileOffset: 0xcfafaa8,
+    original: "488b76284883c906",
+    patched: "e9c6000000909090",
+  },
+  {
+    name: "otel-trace-header-helper-fn100442-9fe2e4c",
+    fileOffset: 0x9fe2e4c,
+    original: "554889e552",
+    patched: "418d460ac3",
+  },
+  {
+    name: "otel-trace-header-caller-fn482435-971025b",
+    fileOffset: 0x971025b,
+    original: "e8dec5f5ff",
+    patched: "e965000000",
+  },
+  {
+    name: "otel-trace-propagator-inject-fn17919-b62e492",
+    fileOffset: 0xb62e492,
+    original: "4157535652",
+    patched: "418d460ac3",
+  },
+]
+
+// Keep global Ctrl+C on the cancel-only path: when the gesture is
+// "ctrl_c", return false from the stop-background-work dispatcher before
+// the handler runs. The guard lives in verified zero padding because the
+// dispatcher's 47-byte validation block has no room for the check.
+const nativeInterruptEdits = [
   {
     name: "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard",
     fileOffset: 0x1077dead,
@@ -805,6 +722,552 @@ const nativeAgentHistoryEdits = [
   },
 ]
 
+const thinkingDisplayEdits = [
+  // Default interactive showThinkingSummaries nullish fallback to JS true
+  // in function 29466 (0x9579eb4-0x9579f44); preserves explicit false,
+  // --thinking-display overrides, and noninteractive arms.
+  { name: "thinking_display.interactive_default", fileOffset: 0x9579f25, original: "06", patched: "07" },
+  // Bypass (!isTranscriptMode && !verbose) return-null gate in AssistantMessage
+  // case "thinking" (function 222128, 0xa74ff32-0xa751e0c) while keeping
+  // narration (0xa751224) and redacted_thinking intact.
+  { name: "thinking_display.render_blocks", fileOffset: 0xa751424, original: "7517", patched: "eb17" },
+  // Force expanded Markdown rendering in AssistantThinkingMessage (function
+  // 221852, 0xb01ad60-0xb01b712) and return null when W.trim() === "" using
+  // the dead collapsed-branch slot at 0xb01af3b.
+  {
+    name: "thinking_display.render_expanded_force",
+    fileOffset: 0xb01af35,
+    original: "0f85af000000",
+    patched: "90e9af000000",
+  },
+  {
+    name: "thinking_display.render_expanded_trim_guard",
+    fileOffset: 0xb01af3b,
+    original: "4d8b8550eed6ff4c89442448498bbde0f2d6ff48897c2440",
+    patched: "493b45f80f8473ffffffbffb5a0000e9b700000090909090",
+  },
+  {
+    name: "thinking_display.render_expanded_trim_jump",
+    fileOffset: 0xb01b001,
+    original: "bffb5a0000",
+    patched: "e935ffffff",
+  },
+  // Flush the active Read/Search collapse group whenever P !== void 0 in
+  // collapseReadSearch (function 115426, 0xa28fb32-0xa29bfb4) instead of
+  // requiring Axn(P.message) narration.
+  {
+    name: "thinking_display.preserve_summary_boundaries",
+    fileOffset: 0xa29a9fd,
+    original: "488b5010bfe4f44301",
+    patched: "e9c000000090909090",
+  },
+  // Clear onStreamingThinking(() => null) on every completed thinking block in
+  // function 127385 (0xa6e1fe0-0xa6e26e2) instead of mirroring streamingEndedAt.
+  { name: "thinking_display.render_live_complete", fileOffset: 0xa6e2310, original: "7426", patched: "9090" },
+]
+
+// Tier-1 strict pre-construction cuts for OTel claude_code.* metrics/spans (16 literals across 9 bodies) and provider/reader/processor builders.
+const tier1OtelMetricsSpansEdits = [
+  {
+    name: "tier1.otel.metrics.set_meter_arity_entry.fn3053",
+    fileOffset: 0x9d73a66,
+    original: "4889d14889",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.metrics.set_meter_body_entry.fn3053",
+    fileOffset: 0x9d73a72,
+    original: "4157534883",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.span.bash_subprocess.fn486238",
+    fileOffset: 0x92d8588,
+    original: "bf89130000",
+    patched: "e969010000",
+  },
+  {
+    name: "tier1.otel.span.compaction.fn483156",
+    fileOffset: 0xcf33888,
+    original: "8b55d485d2742eb96ff20100e8225cac",
+    patched: "48c78540ffffff0a000000e97d000000",
+  },
+  {
+    name: "tier1.otel.span.interaction_nonrecording.fn71654",
+    fileOffset: 0x9972d95,
+    original: "0f8581010000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.span.llm_request_nonrecording.fn71573",
+    fileOffset: 0x9dccc65,
+    original: "0f8599010000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.span.tool_blocked_on_user_nonrecording.fn71569",
+    fileOffset: 0x9eb4b7b,
+    original: "0f856c010000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.span.tool_execution_nonrecording.fn71574",
+    fileOffset: 0x9eb4ee8,
+    original: "0f858e000000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.span.tool_fast_gate_nonrecording.fn71592",
+    fileOffset: 0x9eb5589,
+    original: "7516",
+    patched: "9090",
+  },
+  {
+    name: "tier1.otel.span.tool_body_gate_nonrecording.fn71592",
+    fileOffset: 0x9eb5603,
+    original: "0f857b010000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.span.hook_nonrecording.fn71587",
+    fileOffset: 0xa0a4d2f,
+    original: "0f858e000000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.gate.enhanced_telemetry_env.fn71605",
+    fileOffset: 0x92ac0b8,
+    original: "53498b",
+    patched: "31c0c3",
+  },
+  {
+    name: "tier1.otel.gate.enhanced_telemetry_enabled.fn71576",
+    fileOffset: 0x92abf26,
+    original: "55498bbd70",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.otel.span_end.hook.fn71594",
+    fileOffset: 0xa0a4fe0,
+    original: "534883ec10",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.span_end.tool_blocked_on_user.fn71566",
+    fileOffset: 0x9eb48ac,
+    original: "4157535248",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.span_end.tool.fn71600",
+    fileOffset: 0x9eb5a50,
+    original: "4157534883",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.span_end.llm_request.fn71572",
+    fileOffset: 0x9fa7d7e,
+    original: "e8985fa5fe",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.gate.is_telemetry_enabled.fn113802",
+    fileOffset: 0x9e48d20,
+    original: "55498b85a8",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.otel.gate.is_bigquery_metrics_enabled.fn113827",
+    fileOffset: 0x9e48d5a,
+    original: "53493b6528",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.otel.init.configure_global_context.fn113797",
+    fileOffset: 0x9e479d0,
+    original: "4157534883",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.init.initialize_telemetry_async.fn485035",
+    fileOffset: 0x9e47de7,
+    original: "b814510000e89d16bbfe4889c7",
+    patched: "4889ce418d5602e9dca9c9fe90",
+  },
+  {
+    name: "tier1.otel.init.initialize_beta_tracing.fn113858",
+    fileOffset: 0xd3723cc,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.init.do_initialize_beta_tracing_async.fn485044",
+    fileOffset: 0xd372ab9,
+    original: "498b852013d3ff",
+    patched: "eb1a9090909090",
+  },
+  {
+    name: "tier1.otel.readers.build_metric_readers_async.fn485045",
+    fileOffset: 0xb231ad4,
+    original: "498b852013d3ffbfcad14701e8981a85fd",
+    patched: "e851fa81fd488b75e8e9ea0c8bfd909090",
+  },
+  {
+    name: "tier1.otel.processors.build_span_processors_async.fn485046",
+    fileOffset: 0xd372f4f,
+    original: "498b952013d3ffbf206f5001e8200671fb",
+    patched: "e8d6e56dfb4889dee970f876fb90909090",
+  },
+  {
+    name: "tier1.otel.processors.build_3p_log_processors_async.fn485034",
+    fileOffset: 0xb22e20e,
+    original: "498b952013d3ffbf4ed34701e8615385fd",
+    patched: "e8173382fd4889dee9b1458bfd90909090",
+  },
+]
+
+// Tier-1 strict pre-construction cuts for startup/query/Perfetto/frame-timing and runtime timing/GC/CPU/diagnostics profilers.
+const tier1ProfilerEdits = [
+  {
+    name: "tier1.profiler.startup_report_flag.fn19811",
+    fileOffset: 0x8cc90d9,
+    original: "498b852013d3ffe82cbfeaff",
+    patched: "418d46069090909090909090",
+  },
+  {
+    name: "tier1.profiler.startup_report_sample_skip.fn19811",
+    fileOffset: 0x8cc90f4,
+    original: "4889c1e86910e2ff",
+    patched: "4989c7eb23909090",
+  },
+  {
+    name: "tier1.profiler.startup_checkpoint.fn19817",
+    fileOffset: 0x8cc92ee,
+    original: "4157534883",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.profiler.startup_report_writer.fn19836",
+    fileOffset: 0x906725e,
+    original: "498b852090",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.startup_report_getter.fn19835",
+    fileOffset: 0xb67a701,
+    original: "498b852090d3ff",
+    patched: "eb0c9090909090",
+  },
+  {
+    name: "tier1.profiler.query_start.fn100401",
+    fileOffset: 0xa5c2616,
+    original: "4983bd186c",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.query_checkpoint.fn100435",
+    fileOffset: 0x9ab289c,
+    original: "4983bd186c",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.query_report_logger.fn100557",
+    fileOffset: 0xa7de2bc,
+    original: "554889e541",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.query_report_getter.fn101431",
+    fileOffset: 0xcf94806,
+    original: "4983bd186cd5ff07",
+    patched: "e9500c0000909090",
+  },
+  {
+    name: "tier1.profiler.perfetto_init.fn71551",
+    fileOffset: 0x9dccb06,
+    original: "534883ec10",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.perfetto_getter.fn71559",
+    fileOffset: 0x9972ac8,
+    original: "534883ec10",
+    patched: "418d4602c3",
+  },
+  {
+    name: "tier1.profiler.frame_timing_log_env.fn242316",
+    fileOffset: 0xa24cd48,
+    original: "498b952013d3ffbf4c974301e8276883fe",
+    patched: "418d460a90909090909090909090909090",
+  },
+  {
+    name: "tier1.profiler.frame_timing_sample_env.fn242316",
+    fileOffset: 0xa24cd6c,
+    original: "498b952013d3ff4889c6bf4e974301e8006883fee8890d7bfe7504",
+    patched: "4889c6eb1690909090909090909090909090909090909090909090",
+  },
+  {
+    name: "tier1.profiler.startup_timing_gate.fn35908",
+    fileOffset: 0x9a7a44e,
+    original: "55498b",
+    patched: "31c0c3",
+  },
+  {
+    name: "tier1.profiler.startup_timing_record_arity.fn35804",
+    fileOffset: 0xaa9f74b,
+    original: "4989c84889",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.startup_timing_record_entry.fn35804",
+    fileOffset: 0xaa9f75a,
+    original: "49857d6875",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.startup_timing_emit.fn35824",
+    fileOffset: 0x9a77d22,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.per_turn_timing_gate.fn28884",
+    fileOffset: 0x9c74a60,
+    original: "57498b9550",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.profiler.gc_timer_init.fn1054",
+    fileOffset: 0x8c69e46,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.gc_count_init.fn1062",
+    fileOffset: 0x8c6a3c6,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.thread_cpu_init.fn4497",
+    fileOffset: 0x8c7e124,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.diagnostics_file_path.fn7023",
+    fileOffset: 0x8e6e21c,
+    original: "55e8220000",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.diagnostics_log_event.fn7014",
+    fileOffset: 0x8e6dfa0,
+    original: "554889e557",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.resource_watchdog_telemetry_gate.fn54821",
+    fileOffset: 0x959abfe,
+    original: "55498b9520",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.profiler.resource_watchdog_raw_gate.fn87198",
+    fileOffset: 0x96d1204,
+    original: "498b85",
+    patched: "31c0c3",
+  },
+]
+
+// Tier-1 strict pre-construction cuts for remaining W3C/env/API/MCP/query/subprocess trace propagation surfaces.
+const tier1TracePropagationEdits = [
+  {
+    name: "tier1.trace.w3c_propagator_extract.fn17920",
+    fileOffset: 0xb62e6aa,
+    original: "41575357",
+    patched: "4889f8c3",
+  },
+  {
+    name: "tier1.trace.extract_env_context.fn39264",
+    fileOffset: 0x9587326,
+    original: "53e824fcff",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.should_propagate_traceparent.fn7636",
+    fileOffset: 0x966c83e,
+    original: "55e84edd80",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.trace.get_current_traceparent.fn71583",
+    fileOffset: 0x9a9d242,
+    original: "534883ec10",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.get_active_traceparent.fn71611",
+    fileOffset: 0x92ac2a2,
+    original: "4157535549",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.get_trace_headers_for_span.fn71582",
+    fileOffset: 0x9dcd4a4,
+    original: "535755493b",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.record_llm_attempt_trace_event.fn71575",
+    fileOffset: 0x9dcd3f6,
+    original: "4157535549",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.extract_span_context_from_traceparent.fn71601",
+    fileOffset: 0xc71c02a,
+    original: "e8ec1c2efc",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.api_request_skip_propagate_branch.fn101537",
+    fileOffset: 0x9e2f0e3,
+    original: "837c240c00",
+    patched: "eb18909090",
+  },
+  {
+    name: "tier1.trace.query_metadata_skip_traceparent.fn75687",
+    fileOffset: 0x92b5632,
+    original: "e85b4fbcff",
+    patched: "e991000000",
+  },
+  {
+    name: "tier1.trace.subprocess_traceparent_tracker.fn129034",
+    fileOffset: 0xab2449a,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+]
+
+// Tier-1 strict pre-construction cuts for console/BigQuery/Datadog exporters, 1p_failed_events. spool/retry/replay, and error-reporting dispatch.
+const tier1ExportersSpoolErrorEdits = [
+  {
+    name: "tier1.exporter.bigquery_reader_builder.fn113875",
+    fileOffset: 0xa92ddbe,
+    original: "4157535549",
+    patched: "418d4602c3",
+  },
+  {
+    name: "tier1.exporter.wrap_console_exporter.fn114012",
+    fileOffset: 0xb236cfa,
+    original: "41575356",
+    patched: "4889f8c3",
+  },
+  {
+    name: "tier1.spool.is_1p_event_logging_disabled.fn28526",
+    fileOffset: 0x8ee9a06,
+    original: "55e802d3f7",
+    patched: "418d4601c3",
+  },
+  {
+    name: "tier1.spool.initialize_1p_event_logging.fn29025",
+    fileOffset: 0x8eeb762,
+    original: "554889e556",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.spool.flush_queued_1p_events.fn30249",
+    fileOffset: 0x8ef0010,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.spool.export_1p_events_async.fn475734",
+    fileOffset: 0xb9439e1,
+    original: "4889c8e830672cfd",
+    patched: "e9ba000000909090",
+  },
+  {
+    name: "tier1.spool.schedule_1p_retry_loop_async.fn475735",
+    fileOffset: 0x8efd051,
+    original: "4889d841bac8873e01",
+    patched: "e9ec02000090909090",
+  },
+  {
+    name: "tier1.spool.force_flush_1p_async.fn475736",
+    fileOffset: 0xb943af5,
+    original: "49855d68754e",
+    patched: "eb6c90909090",
+  },
+  {
+    name: "tier1.spool.shutdown_1p_async.fn475737",
+    fileOffset: 0xb943c87,
+    original: "e8844251fd",
+    patched: "e9ee000000",
+  },
+  {
+    name: "tier1.spool.write_failed_events_to_spool_async.fn475738",
+    fileOffset: 0xb94402f,
+    original: "4889d841bab29d4901",
+    patched: "e9a407000090909090",
+  },
+  {
+    name: "tier1.spool.replay_failed_events_from_spool_async.fn475742",
+    fileOffset: 0x9383221,
+    original: "488945c849855d68",
+    patched: "4889c1e95c040000",
+  },
+  {
+    name: "tier1.spool.send_1p_batch_async.fn475753",
+    fileOffset: 0x93848cb,
+    original: "4883fa0a750a",
+    patched: "e98000000090",
+  },
+  {
+    name: "tier1.exporter.is_datadog_logs_enabled.fn92659",
+    fileOffset: 0x8fd5c98,
+    original: "554889e548",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.exporter.is_datadog_allowed_in_env.fn39102",
+    fileOffset: 0xbc11016,
+    original: "534883",
+    patched: "31c0c3",
+  },
+  {
+    name: "tier1.exporter.datadog_flush_async.fn476727",
+    fileOffset: 0xa7b6495,
+    original: "49855d687507",
+    patched: "e95c04000090",
+  },
+  {
+    name: "tier1.exporter.datadog_send_async.fn476725",
+    fileOffset: 0xa8a588b,
+    original: "4889d841ba46444501",
+    patched: "e9b402000090909090",
+  },
+  {
+    name: "tier1.error.is_error_reporting_disabled.fn34424",
+    fileOffset: 0x8f0b7fa,
+    original: "55498b85a8",
+    patched: "418d4601c3",
+  },
+  {
+    name: "tier1.error.attach_error_log_sink.fn4470",
+    fileOffset: 0xb339c3c,
+    original: "498b851011",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.error.log_error_dispatcher.fn4471",
+    fileOffset: 0xb339c82,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+]
+
 // Fixed, harmless marker only. No imports, no hooks, no interception.
 const MARKER = "__FLASH_347_PRELOAD_OK__"
 const probeName = "/$bunfs/root/__flash_347_probe.js"
@@ -1089,11 +1552,18 @@ function buildPatchedBlob(blob: Blob, source: Buffer, preloadName: string) {
       ? headerEdits
       : [
           ...headerEdits,
-          ...producerEdits,
+          ...tier2ChokepointEdits,
+          ...tier1ProducerEdits,
+          ...nativeInterruptEdits,
           ...nativeToolsPolicyEdits,
           ...nativePickerEffortEdits,
           ...statuslineFooterControlEdits,
           ...nativeAgentHistoryEdits,
+          ...thinkingDisplayEdits,
+          ...tier1OtelMetricsSpansEdits,
+          ...tier1ProfilerEdits,
+          ...tier1TracePropagationEdits,
+          ...tier1ExportersSpoolErrorEdits,
         ]
   for (const edit of edits) {
     const offset = aotOff + edit.fileOffset - aotFileOffset
@@ -1326,11 +1796,27 @@ function verifyOutput(
   // Compare absolute ELF ranges independently of the builder's arena coordinates.
   check(outBun.offset + 8 + expected.aotOff === aotFileOffset, "unexpected AOT mapping")
   const expectedArena = Buffer.from(pristineBlob.data.subarray(0, pristineBlob.tableOff))
+  const seenEditNames = new Set<string>()
+  const editRanges: { start: number; end: number; name: string }[] = []
   for (const { name, fileOffset, original, patched } of expected.edits) {
+    check(!seenEditNames.has(name), `duplicate AOT edit name: ${name}`)
+    seenEditNames.add(name)
+    check(
+      original.length > 0 && original.length % 2 === 0 && original.length === patched.length,
+      `bad hex length for ${name}`,
+    )
     const end = fileOffset + original.length / 2
     check(originalBinary.toString("hex", fileOffset, end) === original, `wrong stock bytes for ${name}`)
     check(out.toString("hex", fileOffset, end) === patched, `wrong patched bytes for ${name}`)
+    editRanges.push({ start: fileOffset, end, name })
     expectedArena.write(patched, fileOffset - bun.offset - 8, "hex")
+  }
+  editRanges.sort((a, b) => a.start - b.start)
+  for (let i = 1; i < editRanges.length; i++) {
+    check(
+      editRanges[i].start >= editRanges[i - 1].end,
+      `overlapping AOT edits: ${editRanges[i - 1].name} and ${editRanges[i].name}`,
+    )
   }
   check(
     outBlob.data.subarray(0, pristineBlob.tableOff).equals(expectedArena),

@@ -68,7 +68,7 @@ test("clean offline build matches the package and verification rejects producer 
     const bytes = readFileSync(binary)
     const { aotEdits, releaseEligible } = await Bun.file(receipt).json()
     expect(releaseEligible).toBe(false)
-    expect(aotEdits).toHaveLength(139)
+    expect(aotEdits).toHaveLength(220)
     expect(
       aotEdits.find((edit: { name: string }) => edit.name === "subagent_preserve_tool_results.enable_all_subagents"),
     ).toEqual({
@@ -84,6 +84,46 @@ test("clean offline build matches the package and verification rejects producer 
       fileOffset: 0x9ac105d,
       original: "e8787292ff",
       patched: "eb23909090",
+    })
+    expect(
+      aotEdits.find((edit: { name: string }) => edit.name === "tier1.otel.init.initialize_telemetry_async.fn485035"),
+    ).toEqual({
+      name: "tier1.otel.init.initialize_telemetry_async.fn485035",
+      fileOffset: 0x9e47de7,
+      original: "b814510000e89d16bbfe4889c7",
+      patched: "4889ce418d5602e9dca9c9fe90",
+    })
+    expect(
+      aotEdits.find((edit: { name: string }) => edit.name === "tier1.profiler.frame_timing_log_env.fn242316"),
+    ).toEqual({
+      name: "tier1.profiler.frame_timing_log_env.fn242316",
+      fileOffset: 0xa24cd48,
+      original: "498b952013d3ffbf4c974301e8276883fe",
+      patched: "418d460a90909090909090909090909090",
+    })
+    expect(
+      aotEdits.find((edit: { name: string }) => edit.name === "tier1.trace.get_current_traceparent.fn71583"),
+    ).toEqual({
+      name: "tier1.trace.get_current_traceparent.fn71583",
+      fileOffset: 0x9a9d242,
+      original: "534883ec10",
+      patched: "418d460ac3",
+    })
+    expect(
+      aotEdits.find(
+        (edit: { name: string }) => edit.name === "tier1.spool.write_failed_events_to_spool_async.fn475738",
+      ),
+    ).toEqual({
+      name: "tier1.spool.write_failed_events_to_spool_async.fn475738",
+      fileOffset: 0xb94402f,
+      original: "4889d841bab29d4901",
+      patched: "e9a407000090909090",
+    })
+    expect(aotEdits.find((edit: { name: string }) => edit.name === "tier1.error.log_error_dispatcher.fn4471")).toEqual({
+      name: "tier1.error.log_error_dispatcher.fn4471",
+      fileOffset: 0xb339c82,
+      original: "554889e548",
+      patched: "418d460ac3",
     })
     const byName = new Map<string, { name: string; fileOffset: number; original: string; patched: string }>()
     for (const edit of aotEdits) {

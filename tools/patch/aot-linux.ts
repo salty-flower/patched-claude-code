@@ -766,6 +766,508 @@ const thinkingDisplayEdits = [
   { name: "thinking_display.render_live_complete", fileOffset: 0xa6e2310, original: "7426", patched: "9090" },
 ]
 
+// Tier-1 strict pre-construction cuts for OTel claude_code.* metrics/spans (16 literals across 9 bodies) and provider/reader/processor builders.
+const tier1OtelMetricsSpansEdits = [
+  {
+    name: "tier1.otel.metrics.set_meter_arity_entry.fn3053",
+    fileOffset: 0x9d73a66,
+    original: "4889d14889",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.metrics.set_meter_body_entry.fn3053",
+    fileOffset: 0x9d73a72,
+    original: "4157534883",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.span.bash_subprocess.fn486238",
+    fileOffset: 0x92d8588,
+    original: "bf89130000",
+    patched: "e969010000",
+  },
+  {
+    name: "tier1.otel.span.compaction.fn483156",
+    fileOffset: 0xcf33888,
+    original: "8b55d485d2742eb96ff20100e8225cac",
+    patched: "48c78540ffffff0a000000e97d000000",
+  },
+  {
+    name: "tier1.otel.span.interaction_nonrecording.fn71654",
+    fileOffset: 0x9972d95,
+    original: "0f8581010000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.span.llm_request_nonrecording.fn71573",
+    fileOffset: 0x9dccc65,
+    original: "0f8599010000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.span.tool_blocked_on_user_nonrecording.fn71569",
+    fileOffset: 0x9eb4b7b,
+    original: "0f856c010000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.span.tool_execution_nonrecording.fn71574",
+    fileOffset: 0x9eb4ee8,
+    original: "0f858e000000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.span.tool_fast_gate_nonrecording.fn71592",
+    fileOffset: 0x9eb5589,
+    original: "7516",
+    patched: "9090",
+  },
+  {
+    name: "tier1.otel.span.tool_body_gate_nonrecording.fn71592",
+    fileOffset: 0x9eb5603,
+    original: "0f857b010000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.span.hook_nonrecording.fn71587",
+    fileOffset: 0xa0a4d2f,
+    original: "0f858e000000",
+    patched: "909090909090",
+  },
+  {
+    name: "tier1.otel.gate.enhanced_telemetry_env.fn71605",
+    fileOffset: 0x92ac0b8,
+    original: "53498b",
+    patched: "31c0c3",
+  },
+  {
+    name: "tier1.otel.gate.enhanced_telemetry_enabled.fn71576",
+    fileOffset: 0x92abf26,
+    original: "55498bbd70",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.otel.span_end.hook.fn71594",
+    fileOffset: 0xa0a4fe0,
+    original: "534883ec10",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.span_end.tool_blocked_on_user.fn71566",
+    fileOffset: 0x9eb48ac,
+    original: "4157535248",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.span_end.tool.fn71600",
+    fileOffset: 0x9eb5a50,
+    original: "4157534883",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.span_end.llm_request.fn71572",
+    fileOffset: 0x9fa7d7e,
+    original: "e8985fa5fe",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.gate.is_telemetry_enabled.fn113802",
+    fileOffset: 0x9e48d20,
+    original: "55498b85a8",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.otel.gate.is_bigquery_metrics_enabled.fn113827",
+    fileOffset: 0x9e48d5a,
+    original: "53493b6528",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.otel.init.configure_global_context.fn113797",
+    fileOffset: 0x9e479d0,
+    original: "4157534883",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.init.initialize_telemetry_async.fn485035",
+    fileOffset: 0x9e47de7,
+    original: "b814510000e89d16bbfe4889c7",
+    patched: "4889ce418d5602e9dca9c9fe90",
+  },
+  {
+    name: "tier1.otel.init.initialize_beta_tracing.fn113858",
+    fileOffset: 0xd3723cc,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.otel.init.do_initialize_beta_tracing_async.fn485044",
+    fileOffset: 0xd372ab9,
+    original: "498b852013d3ff",
+    patched: "eb1a9090909090",
+  },
+  {
+    name: "tier1.otel.readers.build_metric_readers_async.fn485045",
+    fileOffset: 0xb231ad4,
+    original: "498b852013d3ffbfcad14701e8981a85fd",
+    patched: "e851fa81fd488b75e8e9ea0c8bfd909090",
+  },
+  {
+    name: "tier1.otel.processors.build_span_processors_async.fn485046",
+    fileOffset: 0xd372f4f,
+    original: "498b952013d3ffbf206f5001e8200671fb",
+    patched: "e8d6e56dfb4889dee970f876fb90909090",
+  },
+  {
+    name: "tier1.otel.processors.build_3p_log_processors_async.fn485034",
+    fileOffset: 0xb22e20e,
+    original: "498b952013d3ffbf4ed34701e8615385fd",
+    patched: "e8173382fd4889dee9b1458bfd90909090",
+  },
+]
+
+// Tier-1 strict pre-construction cuts for startup/query/Perfetto/frame-timing and runtime timing/GC/CPU/diagnostics profilers.
+const tier1ProfilerEdits = [
+  {
+    name: "tier1.profiler.startup_report_flag.fn19811",
+    fileOffset: 0x8cc90d9,
+    original: "498b852013d3ffe82cbfeaff",
+    patched: "418d46069090909090909090",
+  },
+  {
+    name: "tier1.profiler.startup_report_sample_skip.fn19811",
+    fileOffset: 0x8cc90f4,
+    original: "4889c1e86910e2ff",
+    patched: "4989c7eb23909090",
+  },
+  {
+    name: "tier1.profiler.startup_checkpoint.fn19817",
+    fileOffset: 0x8cc92ee,
+    original: "4157534883",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.profiler.startup_report_writer.fn19836",
+    fileOffset: 0x906725e,
+    original: "498b852090",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.startup_report_getter.fn19835",
+    fileOffset: 0xb67a701,
+    original: "498b852090d3ff",
+    patched: "eb0c9090909090",
+  },
+  {
+    name: "tier1.profiler.query_start.fn100401",
+    fileOffset: 0xa5c2616,
+    original: "4983bd186c",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.query_checkpoint.fn100435",
+    fileOffset: 0x9ab289c,
+    original: "4983bd186c",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.query_report_logger.fn100557",
+    fileOffset: 0xa7de2bc,
+    original: "554889e541",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.query_report_getter.fn101431",
+    fileOffset: 0xcf94806,
+    original: "4983bd186cd5ff07",
+    patched: "e9500c0000909090",
+  },
+  {
+    name: "tier1.profiler.perfetto_init.fn71551",
+    fileOffset: 0x9dccb06,
+    original: "534883ec10",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.perfetto_getter.fn71559",
+    fileOffset: 0x9972ac8,
+    original: "534883ec10",
+    patched: "418d4602c3",
+  },
+  {
+    name: "tier1.profiler.frame_timing_log_env.fn242316",
+    fileOffset: 0xa24cd48,
+    original: "498b952013d3ffbf4c974301e8276883fe",
+    patched: "418d460a90909090909090909090909090",
+  },
+  {
+    name: "tier1.profiler.frame_timing_sample_env.fn242316",
+    fileOffset: 0xa24cd6c,
+    original: "498b952013d3ff4889c6bf4e974301e8006883fee8890d7bfe7504",
+    patched: "4889c6eb1690909090909090909090909090909090909090909090",
+  },
+  {
+    name: "tier1.profiler.startup_timing_gate.fn35908",
+    fileOffset: 0x9a7a44e,
+    original: "55498b",
+    patched: "31c0c3",
+  },
+  {
+    name: "tier1.profiler.startup_timing_record_arity.fn35804",
+    fileOffset: 0xaa9f74b,
+    original: "4989c84889",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.startup_timing_record_entry.fn35804",
+    fileOffset: 0xaa9f75a,
+    original: "49857d6875",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.startup_timing_emit.fn35824",
+    fileOffset: 0x9a77d22,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.per_turn_timing_gate.fn28884",
+    fileOffset: 0x9c74a60,
+    original: "57498b9550",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.profiler.gc_timer_init.fn1054",
+    fileOffset: 0x8c69e46,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.gc_count_init.fn1062",
+    fileOffset: 0x8c6a3c6,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.thread_cpu_init.fn4497",
+    fileOffset: 0x8c7e124,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.diagnostics_file_path.fn7023",
+    fileOffset: 0x8e6e21c,
+    original: "55e8220000",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.diagnostics_log_event.fn7014",
+    fileOffset: 0x8e6dfa0,
+    original: "554889e557",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.profiler.resource_watchdog_telemetry_gate.fn54821",
+    fileOffset: 0x959abfe,
+    original: "55498b9520",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.profiler.resource_watchdog_raw_gate.fn87198",
+    fileOffset: 0x96d1204,
+    original: "498b85",
+    patched: "31c0c3",
+  },
+]
+
+// Tier-1 strict pre-construction cuts for remaining W3C/env/API/MCP/query/subprocess trace propagation surfaces.
+const tier1TracePropagationEdits = [
+  {
+    name: "tier1.trace.w3c_propagator_extract.fn17920",
+    fileOffset: 0xb62e6aa,
+    original: "41575357",
+    patched: "4889f8c3",
+  },
+  {
+    name: "tier1.trace.extract_env_context.fn39264",
+    fileOffset: 0x9587326,
+    original: "53e824fcff",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.should_propagate_traceparent.fn7636",
+    fileOffset: 0x966c83e,
+    original: "55e84edd80",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.trace.get_current_traceparent.fn71583",
+    fileOffset: 0x9a9d242,
+    original: "534883ec10",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.get_active_traceparent.fn71611",
+    fileOffset: 0x92ac2a2,
+    original: "4157535549",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.get_trace_headers_for_span.fn71582",
+    fileOffset: 0x9dcd4a4,
+    original: "535755493b",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.record_llm_attempt_trace_event.fn71575",
+    fileOffset: 0x9dcd3f6,
+    original: "4157535549",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.extract_span_context_from_traceparent.fn71601",
+    fileOffset: 0xc71c02a,
+    original: "e8ec1c2efc",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.trace.api_request_skip_propagate_branch.fn101537",
+    fileOffset: 0x9e2f0e3,
+    original: "837c240c00",
+    patched: "eb18909090",
+  },
+  {
+    name: "tier1.trace.query_metadata_skip_traceparent.fn75687",
+    fileOffset: 0x92b5632,
+    original: "e85b4fbcff",
+    patched: "e991000000",
+  },
+  {
+    name: "tier1.trace.subprocess_traceparent_tracker.fn129034",
+    fileOffset: 0xab2449a,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+]
+
+// Tier-1 strict pre-construction cuts for console/BigQuery/Datadog exporters, 1p_failed_events. spool/retry/replay, and error-reporting dispatch.
+const tier1ExportersSpoolErrorEdits = [
+  {
+    name: "tier1.exporter.bigquery_reader_builder.fn113875",
+    fileOffset: 0xa92ddbe,
+    original: "4157535549",
+    patched: "418d4602c3",
+  },
+  {
+    name: "tier1.exporter.wrap_console_exporter.fn114012",
+    fileOffset: 0xb236cfa,
+    original: "41575356",
+    patched: "4889f8c3",
+  },
+  {
+    name: "tier1.spool.is_1p_event_logging_disabled.fn28526",
+    fileOffset: 0x8ee9a06,
+    original: "55e802d3f7",
+    patched: "418d4601c3",
+  },
+  {
+    name: "tier1.spool.initialize_1p_event_logging.fn29025",
+    fileOffset: 0x8eeb762,
+    original: "554889e556",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.spool.flush_queued_1p_events.fn30249",
+    fileOffset: 0x8ef0010,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.spool.export_1p_events_async.fn475734",
+    fileOffset: 0xb9439e1,
+    original: "4889c8e830672cfd",
+    patched: "e9ba000000909090",
+  },
+  {
+    name: "tier1.spool.schedule_1p_retry_loop_async.fn475735",
+    fileOffset: 0x8efd051,
+    original: "4889d841bac8873e01",
+    patched: "e9ec02000090909090",
+  },
+  {
+    name: "tier1.spool.force_flush_1p_async.fn475736",
+    fileOffset: 0xb943af5,
+    original: "49855d68754e",
+    patched: "eb6c90909090",
+  },
+  {
+    name: "tier1.spool.shutdown_1p_async.fn475737",
+    fileOffset: 0xb943c87,
+    original: "e8844251fd",
+    patched: "e9ee000000",
+  },
+  {
+    name: "tier1.spool.write_failed_events_to_spool_async.fn475738",
+    fileOffset: 0xb94402f,
+    original: "4889d841bab29d4901",
+    patched: "e9a407000090909090",
+  },
+  {
+    name: "tier1.spool.replay_failed_events_from_spool_async.fn475742",
+    fileOffset: 0x9383221,
+    original: "488945c849855d68",
+    patched: "4889c1e95c040000",
+  },
+  {
+    name: "tier1.spool.send_1p_batch_async.fn475753",
+    fileOffset: 0x93848cb,
+    original: "4883fa0a750a",
+    patched: "e98000000090",
+  },
+  {
+    name: "tier1.exporter.is_datadog_logs_enabled.fn92659",
+    fileOffset: 0x8fd5c98,
+    original: "554889e548",
+    patched: "418d4606c3",
+  },
+  {
+    name: "tier1.exporter.is_datadog_allowed_in_env.fn39102",
+    fileOffset: 0xbc11016,
+    original: "534883",
+    patched: "31c0c3",
+  },
+  {
+    name: "tier1.exporter.datadog_flush_async.fn476727",
+    fileOffset: 0xa7b6495,
+    original: "49855d687507",
+    patched: "e95c04000090",
+  },
+  {
+    name: "tier1.exporter.datadog_send_async.fn476725",
+    fileOffset: 0xa8a588b,
+    original: "4889d841ba46444501",
+    patched: "e9b402000090909090",
+  },
+  {
+    name: "tier1.error.is_error_reporting_disabled.fn34424",
+    fileOffset: 0x8f0b7fa,
+    original: "55498b85a8",
+    patched: "418d4601c3",
+  },
+  {
+    name: "tier1.error.attach_error_log_sink.fn4470",
+    fileOffset: 0xb339c3c,
+    original: "498b851011",
+    patched: "418d460ac3",
+  },
+  {
+    name: "tier1.error.log_error_dispatcher.fn4471",
+    fileOffset: 0xb339c82,
+    original: "554889e548",
+    patched: "418d460ac3",
+  },
+]
+
 // Fixed, harmless marker only. No imports, no hooks, no interception.
 const MARKER = "__FLASH_347_PRELOAD_OK__"
 const probeName = "/$bunfs/root/__flash_347_probe.js"
@@ -1058,6 +1560,10 @@ function buildPatchedBlob(blob: Blob, source: Buffer, preloadName: string) {
           ...statuslineFooterControlEdits,
           ...nativeAgentHistoryEdits,
           ...thinkingDisplayEdits,
+          ...tier1OtelMetricsSpansEdits,
+          ...tier1ProfilerEdits,
+          ...tier1TracePropagationEdits,
+          ...tier1ExportersSpoolErrorEdits,
         ]
   for (const edit of edits) {
     const offset = aotOff + edit.fileOffset - aotFileOffset
@@ -1290,11 +1796,27 @@ function verifyOutput(
   // Compare absolute ELF ranges independently of the builder's arena coordinates.
   check(outBun.offset + 8 + expected.aotOff === aotFileOffset, "unexpected AOT mapping")
   const expectedArena = Buffer.from(pristineBlob.data.subarray(0, pristineBlob.tableOff))
+  const seenEditNames = new Set<string>()
+  const editRanges: { start: number; end: number; name: string }[] = []
   for (const { name, fileOffset, original, patched } of expected.edits) {
+    check(!seenEditNames.has(name), `duplicate AOT edit name: ${name}`)
+    seenEditNames.add(name)
+    check(
+      original.length > 0 && original.length % 2 === 0 && original.length === patched.length,
+      `bad hex length for ${name}`,
+    )
     const end = fileOffset + original.length / 2
     check(originalBinary.toString("hex", fileOffset, end) === original, `wrong stock bytes for ${name}`)
     check(out.toString("hex", fileOffset, end) === patched, `wrong patched bytes for ${name}`)
+    editRanges.push({ start: fileOffset, end, name })
     expectedArena.write(patched, fileOffset - bun.offset - 8, "hex")
+  }
+  editRanges.sort((a, b) => a.start - b.start)
+  for (let i = 1; i < editRanges.length; i++) {
+    check(
+      editRanges[i].start >= editRanges[i - 1].end,
+      `overlapping AOT edits: ${editRanges[i - 1].name} and ${editRanges[i].name}`,
+    )
   }
   check(
     outBlob.data.subarray(0, pristineBlob.tableOff).equals(expectedArena),

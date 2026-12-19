@@ -779,3 +779,239 @@ test("custom-model-slots native edits add slots 2..10 to picker with alias dedup
   expect(patchedSlotBeatsEnv.messages).toEqual([{ model: "provider/custom-effort-2", effort: "low" }])
   expect(patchedCliBeatsSlot.messages).toEqual([{ model: "provider/custom-effort-2", effort: "high" }])
 }, 120000)
+
+test("model-effort-ui native edits isolate per-model effort, guard CLI --effort, scope slider non-persistently, and report effort echoes", async () => {
+  const receipt = JSON.parse(readFileSync(resolve(root, directory, "receipt.json"), "utf8")) as Receipt
+  expect(receipt.releaseEligible).toBe(false)
+  const bytes = readFileSync(patched)
+  const stockBytes = readFileSync(control)
+  // Verify RW .data alignment padding used by the per-model effort table (VA 0x0a3e8800..0x0a3e8fff) is all-zero in stock ELF.
+  expect(stockBytes.subarray(0x51bd800, 0x51be000).every((b) => b === 0)).toBe(true)
+
+  for (const name of [
+    "model_effort_ui.app_state_effort",
+    "model_effort_ui.persist_effort_session_only",
+    "model_effort_ui.command_cli_pin_guard",
+    "model_effort_ui.effort_current_report",
+    "model_effort_ui.slider_guard",
+    "model_effort_ui.slider_initial",
+    "model_effort_ui.slider_scope_footer_a",
+    "model_effort_ui.slider_scope_footer_b",
+    "model_effort_ui.inline_echo",
+    "model_effort_ui.model_echo",
+    "model_effort_ui.cave",
+  ]) {
+    const edit = receipt.aotEdits.find((e) => e.name === name)
+    expect(edit, `missing edit ${name}`).toBeDefined()
+    if (!edit) continue
+    expect(edit.original.length).toBe(edit.patched.length)
+    expect(bytes.toString("hex", edit.fileOffset, edit.fileOffset + edit.patched.length / 2)).toBe(edit.patched)
+  }
+
+  // 1. Paired slider-guard & CLI --effort launch-pin lock
+  await runPty({
+    label: "model-effort-ui-stock-cli-pin",
+    binary: control,
+    args: ["--model", "claude-opus-4-6", "--effort", "low"],
+    actions: async ({ screen, key, submit, waitFor }) => {
+      await submit("/effort")
+      await waitFor(() => screen().includes("←/→ to adjust"), "stock opens editable slider under --effort")
+      await key("\x1b")
+      await waitFor(() => !screen().includes("←/→ to adjust"), "close stock slider")
+
+      await submit("/effort high")
+      await waitFor(() => screen().includes("Set effort level to high"), "stock allows /effort mutation under --effort")
+    },
+  })
+
+  await runPty({
+    label: "model-effort-ui-patched-cli-pin",
+    binary: patched,
+    args: ["--model", "claude-opus-4-6", "--effort", "low"],
+    actions: async ({ screen, submit, waitFor }) => {
+      await submit("/effort")
+      await waitFor(
+        () => screen().includes("Current effort level: low (CLI --effort for claude-opus-4-6)"),
+        "patched slider-guard renders status instead of slider",
+      )
+      expect(screen()).not.toContain("←/→ to adjust")
+
+      await submit("/effort max")
+      await waitFor(
+        () => screen().includes("Not applied: CLI --effort holds claude-opus-4-6 at low this session."),
+        "patched /effort <level> refuses under CLI --effort",
+      )
+
+      await submit("/effort current")
+      await waitFor(
+        () => screen().includes("Current effort level: low (CLI --effort for claude-opus-4-6)"),
+        "patched /effort current reports CLI pin",
+      )
+    },
+  })
+
+  await runPty({
+    label: "model-effort-ui-patched-haiku-guard",
+    binary: patched,
+    args: ["--model", "claude-haiku-4-5-20251001"],
+    actions: async ({ screen, submit, waitFor }) => {
+      await submit("/effort")
+      await waitFor(
+        () =>
+          screen().includes(
+            "Current effort level: backend default (effort not supported for claude-haiku-4-5-20251001)",
+          ),
+        "patched slider-guard reports unsupported model",
+      )
+      expect(screen()).not.toContain("←/→ to adjust")
+    },
+  })
+
+  // 2. Paired slider-scope, non-persisting Enter, per-model isolation (A -> B -> custom -> A), inline-echo, model-echo & /effort current
+  await runPty({
+    label: "model-effort-ui-stock-scope-and-echo",
+    binary: control,
+    args: ["--model", "claude-opus-4-6"],
+    actions: async ({ screen, key, submit, waitFor, home }) => {
+      await submit("/effort")
+      await waitFor(
+        () => screen().includes("use this session only") && screen().includes("enter to save"),
+        "stock slider shows global save footer",
+      )
+      await key("\x1b[D")
+      await Bun.sleep(150)
+      await key("\r")
+      await waitFor(
+        () => !screen().includes("enter to save") && screen().includes("saved as your default for new sessions"),
+        "stock slider Enter saves",
+      )
+      await Bun.sleep(150)
+      const afterSave = JSON.parse(readFileSync(resolve(home, ".claude/settings.json"), "utf8")) as Record<
+        string,
+        unknown
+      >
+      expect(Object.keys(afterSave).filter((k) => k !== "skipDangerousModePermissionPrompt").length).toBeGreaterThan(0)
+      expect(JSON.stringify(afterSave)).toContain("medium")
+
+      await submit("/model sonnet")
+      await waitFor(() => screen().includes("Set model to Sonnet 5.5"), "stock inline /model")
+      expect(screen()).not.toContain("Current model runs with")
+
+      await submit("/effort current")
+      await waitFor(
+        () => screen().includes("Effort level") || screen().includes("Current effort"),
+        "stock /effort current",
+      )
+      expect(screen()).not.toContain("for claude-sonnet-5-5")
+    },
+  })
+
+  await runPty({
+    label: "model-effort-ui-patched-isolation-and-echoes",
+    binary: patched,
+    args: ["--model", "claude-opus-4-6"],
+    env: {
+      ANTHROPIC_CUSTOM_MODEL_OPTION_2: "provider/custom-ui-2",
+      ANTHROPIC_CUSTOM_MODEL_OPTION_2_EFFORT_LEVEL: "low",
+    },
+    actions: async ({ screen, key, submit, waitFor, home }) => {
+      // Open /effort slider on Opus 4.6 (default high): verify scope footer, move right to xhigh/max, Enter does NOT persist effortLevel
+      await submit("/effort")
+      await waitFor(
+        () => screen().includes("s to apply (this model, this session) · enter to apply to this model"),
+        "patched slider shows model-session scope footer",
+      )
+      await key("\x1b[C")
+      await Bun.sleep(150)
+      await key("\x1b[C")
+      await Bun.sleep(150)
+      await key("\r")
+      await waitFor(() => !screen().includes("apply to this model"), "patched slider Enter applies")
+      const afterSlider = JSON.parse(readFileSync(resolve(home, ".claude/settings.json"), "utf8")) as Record<
+        string,
+        unknown
+      >
+      expect(afterSlider).toEqual({ skipDangerousModePermissionPrompt: true })
+
+      await submit("/effort current")
+      await waitFor(
+        () => screen().includes("Current effort level: max (this session for claude-opus-4-6)"),
+        "patched /effort current shows opus session max",
+      )
+
+      // Switch to Sonnet 5.5 via inline /model: verify inline-echo, isolated default (medium, not opus max), slider-initial, and picker model-echo
+      await submit("/model sonnet")
+      await waitFor(
+        () => screen().includes("Current model runs with medium effort (model default for claude-sonnet-5-5)"),
+        "patched inline-echo reports sonnet model default",
+      )
+
+      await submit("/effort current")
+      await waitFor(
+        () => screen().includes("Effort level: auto (currently medium) (model default for claude-sonnet-5-5)"),
+        "patched /effort current shows sonnet isolated default",
+      )
+
+      // Slider on Sonnet initializes at medium (index 1); pressing Left once selects low (proving it did NOT initialize at opus max)
+      await submit("/effort")
+      await waitFor(() => screen().includes("apply (this model, this session)"), "patched slider opens on sonnet")
+      await key("\x1b[D")
+      await Bun.sleep(150)
+      await key("\r")
+      await waitFor(() => !screen().includes("apply (this model, this session)"), "patched sonnet slider apply")
+      await Bun.sleep(150)
+      const afterSonnetSlider = JSON.parse(readFileSync(resolve(home, ".claude/settings.json"), "utf8")) as Record<
+        string,
+        unknown
+      >
+      expect(afterSonnetSlider).toEqual({ skipDangerousModePermissionPrompt: true, model: "sonnet" })
+      await submit("/effort current")
+      await waitFor(
+        () => screen().includes("Current effort level: low (this session for claude-sonnet-5-5)"),
+        "sonnet slider initialized at medium so Left->low",
+      )
+
+      // Reset Sonnet to auto and confirm via /model picker Enter: model-echo includes effort+source+slug and settings.json keeps effortLevel undefined
+      await submit("/effort auto")
+      await waitFor(() => screen().includes("auto"), "reset sonnet to auto")
+      await submit("/model")
+      await waitFor(() => screen().includes("Select model"), "open patched /model picker on sonnet")
+      await key("\r")
+      await waitFor(
+        () =>
+          !screen().includes("Select model") &&
+          screen().includes("with medium effort (model default for claude-sonnet-5-5)"),
+        "patched picker model-echo reports resolved effort, source and slug",
+      )
+      const afterPicker = JSON.parse(readFileSync(resolve(home, ".claude/settings.json"), "utf8")) as Record<
+        string,
+        unknown
+      >
+      expect(afterPicker).toEqual({ skipDangerousModePermissionPrompt: true, model: "sonnet" })
+
+      // Switch to custom slot 2: verify configured default source in inline-echo and /effort current
+      await submit("/model provider/custom-ui-2")
+      await waitFor(
+        () => screen().includes("Current model runs with low effort (configured default for provider/custom-ui-2)"),
+        "patched inline-echo reports custom slot configured default",
+      )
+      await submit("/effort current")
+      await waitFor(
+        () => screen().includes("Effort level: auto (currently low) (configured default for provider/custom-ui-2)"),
+        "patched /effort current reports custom slot configured default",
+      )
+
+      // Switch back to Opus 4.6 (A -> B -> custom -> A): Opus session max is restored!
+      await submit("/model claude-opus-4-6")
+      await waitFor(
+        () => screen().includes("Current model runs with max effort (this session for claude-opus-4-6)"),
+        "patched inline-echo restores opus session max",
+      )
+      await submit("/effort current")
+      await waitFor(
+        () => screen().includes("Current effort level: max (this session for claude-opus-4-6)"),
+        "patched /effort current restores opus session max",
+      )
+    },
+  })
+}, 120000)

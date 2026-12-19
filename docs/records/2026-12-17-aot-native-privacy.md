@@ -3,7 +3,7 @@
 ## Admission remains blocked
 
 The [caller follow-up](2026-12-17-aot-analytics-callers.md) supersedes the 21-edit result below.
-It covers the 52 sampled construction paths, the [23 follow-up wrapper callers](2026-12-17-aot-analytics-open.tsv), seven local async callers, five inline `6538` pending-queue paths and six additional recorder/body sites while keeping admission blocked on the remaining open surfaces.
+It now records 512 `aotEdits` covering the 52 sampled construction paths, the [23 follow-up wrapper callers](2026-12-17-aot-analytics-open.tsv), all 33 `E9 -> 0x8e68732` tail-call wrapper bodies, 29 interactive TUI/`@mention`/non-streaming-fallback/HTTP-MCP wrapper return sites, all 179 external inline `6538` pending-queue sites, all 54 external async `8f5cde2` sites, all 53 external `9586390`/`95863ba` recorder and non-streaming refusal `cfb0f1a` sites, and three outbound `traceparent`/`tracestate` helpers while keeping admission blocked on the remaining 3,421 direct `8e68732` wrapper callers, unwitnessed static branches, and independent exporter/profiler/worker surfaces.
 
 The [pinned input](../rules/AOT-Patches.md) still builds analytics arguments on the patched path.
 For example, the API success path calls `0x8e68732` at `0x9fe9885` with the event name and metadata already in registers.
@@ -50,14 +50,14 @@ Adjacent names share storage without a terminator.
 | 95f81d7, 9aba867, 9edd0ed, 9f40b10, 9f97670, 9febe34, 9febfc9, ac25d95 | Earlier settings, prompt, tool, plugin, API, response and delegation controls |
 | 96f42b1, 97e224b, 97f1827, a8a6603, bc1509c, cf56e69 | New stock MCP, hook, sweep and error hits |
 | cf57052 | Retries exhausted after two HTTP 401 responses with one configured retry |
-| cf4363e, cf434c4 | First site observed for raw request and response files, second branch unresolved |
-| 9f10982, a6dca56, de46ba2 | Alternate assistant response, tool decision and managed settings |
-| a9d27f1, add4a52, add4ad3, aebc83d | Skill activation, mode change, mention and compaction |
-| bc153a9, c71d82f, cf57e6e | Paired controls now cover interactive PTY `/logout` (`bc153a9` via `100e5da2`), beta-tracing `system_prompt` (`c71d82f`) and streaming `stop_reason: "refusal"` (`cf57e6e`); login/refresh/callback/tenant auth callers and non-streaming refusal remain open |
-| d7bf638, da0e032, dafb77a | Plugin installation, safety event and hook plugin metrics |
-| d9746fa, 109bc9b4 | Dynamic name, including host OTLP envelope handling at the latter site |
-| 106c1c8c, 106c1d3e, 106ca72a, 106cb228, 106cb2b2, 106cb32a | Feedback survey |
-| 107901fc, 1079048a, 10790983, 107917a6, 10791906, 10791ac7, 107923bc, 10792672, 107928f8, 107f69c7, 109bd1d7 | Other feedback survey sites |
+| cf4363e, cf434c4 | Both raw-body branches in FunctionID 100642 (`cf4330a`) now have pre-construction entry return `418d460ac3` and paired `file:` (`cf4363e`) and inline `OTEL_LOG_RAW_API_BODIES=true` (`cf434c4`) witnesses |
+| 9f10982, a6dca56, de46ba2 | Statically patched pre-construction (`9f107fe`, `a6dc280`, `[de46b46,de46bab)`); no positive live witness yet |
+| a9d27f1, add4a52, add4ad3, aebc83d | Pre-construction entry returns on `a9d2512`, `add4982`, `add4a82` and `aebc5a6`; paired controls now cover PTY `Shift+Tab` mode change (`add4a52`) and `@sample.txt` mention (`add4ad3`), while skill activation and compaction lack positive live witnesses |
+| bc153a9, c71d82f, cf57e6e | Paired controls now cover interactive PTY `/logout` (`bc153a9` via `100e5da2`), beta-tracing `system_prompt` (`c71d82f`), streaming `stop_reason: "refusal"` (`cf57e6e`) and non-streaming fallback `stop_reason: "refusal"` (`cfb0f1a` via `9ce16d8`); login/refresh/callback/tenant auth callers remain statically patched without positive witnesses |
+| d7bf638, da0e032, dafb77a | Statically patched pre-construction (`[d7bf4f5,d7bf4fb)`, `da0de7a`, dual-entry `dafb5a8`/`dafb5d8`); no positive live witness yet |
+| d9746fa, 109bc9b4 | Statically patched pre-construction (`[d9746af,d9746b5)`, `[109bc96c,109bc973)`); no positive live witness yet |
+| 106c1c8c, 106c1d3e, 106ca72a, 106cb228, 106cb2b2, 106cb32a | Feedback survey bodies (`106c1c02`, `106c1c9e`, `106ca426`, `106cb1c0`, `106cb238`, `106cb2c2`) patched at entry; no positive live witness yet |
+| 107901fc, 1079048a, 10790983, 107917a6, 10791906, 10791ac7, 107923bc, 10792672, 107928f8, 107f69c7, 109bd1d7 | Other feedback survey sites patched pre-construction (`[10790008,1079000d)`, `[1079026b,10790270)`, `10790806`, `1079166c`, `[107917f9,107917fe)`, `[10791926,1079192b)`, `10792148`, `107923ce`, `10792684`, `107f6954`, `[109bd137,109bd13e)`); no positive live witness yet |
 | 9e6822c, 9e68f01, a0504de, c71de3e | Direct body calls bypassing the wrapper, respectively two hook registration sites, plugin skip and beta-tracing tool; all four plus wrapper call `95863a8` now have paired stock and patched witnesses |
 
 The last row uses cached names at R13+74384, +74384, +7550c and +ddf30.
@@ -147,7 +147,7 @@ The stock `--voice-call-helper` (1e) probe reached the mapping witness but did n
 Neither probe provides a passing control.
 No live accounts were used.
 
-Other gaps include independent error reporting, metric and span creation, console and Prometheus output, local profiling, alternate spool formats and outbound trace headers.
+Other gaps include independent error reporting, metric and span creation, console and Prometheus output, local profiling (`CLAUDE_CODE_PERFETTO_TRACE`, `CLAUDE_CODE_PROFILE_STARTUP`, `CLAUDE_CODE_FRAME_TIMING_LOG`), alternate spool formats and wire-level `traceparent`/`tracestate` propagation outside the probed API (`9fe2e4c`) and HTTP MCP (`971025b`) helpers (including OTel propagator `17919` at `b62e492`).
 A single failed-batch replay cannot certify other storage or retry paths.
 Compiled Bun rejected a temporary Array.prototype.push observer because built-ins are read-only.
 Neither suppressing diagnostics nor returning from the recorder would stop argument construction.

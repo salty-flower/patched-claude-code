@@ -341,7 +341,7 @@ const tier1ProducerEdits = [
     name: "otel-recorder-caller-fn152265-de46b46",
     fileOffset: 0xde46b46,
     original: "bf60bf0000",
-    patched: "e95c000000",
+    patched: "e982000000",
   },
   {
     name: "otel-recorder-caller-fn255756-10790008",

@@ -92,8 +92,15 @@ Under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md), stati
 4. **Static limits:**
    The locator covers direct `E8`/`E9` edges and image-encoded string/property references; computed indirect calls and dynamic host bindings remain runtime-verification obligations covered by the paired Linux suite and GDB probes.
 
+## Bump preflight wrapper
+
+The [AOT bump guide](../guides/AOT-Bumping.md) turns this manifest into a repeatable target-bump workflow:
+- [aot-bump-preflight.ts](../../tools/debug/aot-bump-preflight.ts) runs the seam locator with an explicit SHA-256 pin, compares a compact [2.1.347 seam baseline](2026-12-20-aot-seam-baseline-2.1.347.json), and inventories prior receipt `aotEdits` families.
+- [aot-relocate-edits.ts](../../tools/debug/aot-relocate-edits.ts) scans prior `original` hex patterns on the new ELF and classifies them as unique, multiple, or missing for triage.
+Both scripts are planning aids only; candidate anchors still require instruction-level review, and none of them sets `releaseEligible`.
+
 ## Reproduce tests
 
 ```sh
-bun test tools/test/aot-seam-finder.test.ts
+bun test tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts tools/test/aot-relocate-edits.test.ts
 ```

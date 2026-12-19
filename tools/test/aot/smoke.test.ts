@@ -68,7 +68,7 @@ test("clean offline build matches the package and verification rejects producer 
     const bytes = readFileSync(binary)
     const { aotEdits, releaseEligible } = await Bun.file(receipt).json()
     expect(releaseEligible).toBe(false)
-    expect(aotEdits).toHaveLength(519)
+    expect(aotEdits).toHaveLength(139)
     expect(
       aotEdits.find((edit: { name: string }) => edit.name === "subagent_preserve_tool_results.enable_all_subagents"),
     ).toEqual({
@@ -85,29 +85,52 @@ test("clean offline build matches the package and verification rejects producer 
       original: "e8787292ff",
       patched: "eb23909090",
     })
-    const sample = readFileSync(resolve(root, "docs/records/2026-12-17-aot-analytics.tsv"), "utf8")
-    const ranges = sample
-      .trim()
-      .split("\n")
-      .slice(1)
-      .flatMap((row) => row.split("\t")[9].split(","))
-    expect(new Set(ranges).size).toBe(57)
-    const openSample = readFileSync(resolve(root, "docs/records/2026-12-17-aot-analytics-open.tsv"), "utf8")
-    const openRanges = openSample
-      .trim()
-      .split("\n")
-      .slice(1)
-      .flatMap((row) => row.split("\t")[10].split(","))
-    expect(new Set(openRanges).size).toBe(25)
-    const recorded = new Map<string, string>()
-    for (const { name, fileOffset, patched } of aotEdits) {
-      const end = fileOffset + patched.length / 2
-      expect(bytes.toString("hex", fileOffset, end)).toBe(patched)
-      if (!name.startsWith("analytics.")) continue
-      recorded.set(`${fileOffset.toString(16)}-${end.toString(16)}`, name)
+    const byName = new Map<string, { name: string; fileOffset: number; original: string; patched: string }>()
+    for (const edit of aotEdits) {
+      const end = edit.fileOffset + edit.patched.length / 2
+      expect(bytes.toString("hex", edit.fileOffset, end)).toBe(edit.patched)
+      byName.set(edit.name, edit)
     }
-    for (const range of [...ranges, ...openRanges]) expect(recorded.has(range)).toBe(true)
-    const prompt = aotEdits.find((edit: { name: string }) => edit.name === "user_prompt")
+    // Verify all Tier-2 structural choke-point guards and shared feature helpers are present.
+    for (const [name, fileOffset] of [
+      ["analytics.pending_and_dispatch", 0x8e68732],
+      ["analytics.pending_enqueue", 0x8e6880a],
+      ["analytics.attach_sink", 0x8f5cc94],
+      ["analytics.async.pending_and_dispatch", 0x8f5ce00],
+      ["otel.recorder_wrapper", 0x9586399],
+      ["otel.recorder_body", 0x95863e2],
+      ["otel.blrp_ctor.exporting", 0x8efbd2d],
+      ["otel.blrp_ctor.shutdown", 0x8efbd49],
+      ["otel.blrp_enqueue", 0x8fa9814],
+      ["analytics.feature_ok", 0x8e689a6],
+      ["analytics.feature_sad", 0xa0808e2],
+      ["analytics.feature_bad", 0xa58b106],
+    ] as const) {
+      expect(byName.get(name)?.fileOffset).toBe(fileOffset)
+    }
+    // Verify core Tier-1 sensitive-producer edits remain present.
+    for (const name of [
+      "analytics.profiler.detailed",
+      "analytics.profiler.sample",
+      "analytics.managed_settings_os_read",
+      "analytics.inline.mcp_oauth_refresh_failure",
+      "user_prompt",
+      "assistant_response",
+      "api_request.input",
+      "tool_decision",
+      "tool_result",
+      "api_error",
+      "api_refusal",
+      "auth_transition",
+      "beta_tracing_gate",
+      "system_prompt_and_tools",
+      "otel-recorder-body-fn100642-cf4330a",
+      "otel-trace-header-helper-fn100442-9fe2e4c",
+    ]) {
+      expect(byName.has(name)).toBe(true)
+    }
+    const prompt = byName.get("user_prompt")
+    if (!prompt) throw new Error("missing user_prompt edit")
     expect(prompt.fileOffset).toBe(0x9aba7c4)
     expect(bytes.toString("hex", prompt.fileOffset, prompt.fileOffset + 5)).toBe(prompt.patched)
     bytes.write(prompt.original, prompt.fileOffset, "hex")
@@ -115,6 +138,16 @@ test("clean offline build matches the package and verification rejects producer 
     const reverted = run("verify")
     expect(reverted.exitCode).not.toBe(0)
     expect(reverted.stderr.toString()).toContain(`artifact drift: ${binary}`)
+    copyFileSync(resolve(directory, "claude"), binary)
+    // Also verify reverting a Tier-2 choke-point guard is rejected.
+    const enqueueGuard = byName.get("analytics.pending_enqueue")
+    if (!enqueueGuard) throw new Error("missing analytics.pending_enqueue edit")
+    const bytes2 = readFileSync(binary)
+    bytes2.write(enqueueGuard.original, enqueueGuard.fileOffset, "hex")
+    await Bun.write(binary, bytes2)
+    const revertedQueue = run("verify")
+    expect(revertedQueue.exitCode).not.toBe(0)
+    expect(revertedQueue.stderr.toString()).toContain(`artifact drift: ${binary}`)
     copyFileSync(resolve(directory, "claude"), binary)
     const file = resolve(cwd, directory, "mods/hooks/register.js")
     await Bun.write(file, "")

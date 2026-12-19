@@ -312,9 +312,17 @@ function validateReceipt(value: unknown): Receipt {
     if (
       !isRecord(edit) ||
       typeof edit.name !== "string" ||
+      edit.name.length === 0 ||
       typeof edit.fileOffset !== "number" ||
+      !Number.isSafeInteger(edit.fileOffset) ||
+      edit.fileOffset < 0 ||
       typeof edit.original !== "string" ||
-      typeof edit.patched !== "string"
+      typeof edit.patched !== "string" ||
+      edit.original.length === 0 ||
+      edit.original.length % 2 !== 0 ||
+      edit.original.length !== edit.patched.length ||
+      !/^[0-9a-f]+$/.test(edit.original) ||
+      !/^[0-9a-f]+$/.test(edit.patched)
     ) {
       throw new Error("invalid AOT receipt aotEdits entry")
     }
@@ -514,12 +522,12 @@ function createPayloadManifest(facts: PayloadFacts, args: Args, stockBytes: numb
 }
 
 function splitUstarPath(path: string): { name: string; prefix: string } {
-  if (Buffer.byteLength(path) <= 100) return { name: path, prefix: "" }
   const bytes = Buffer.from(path, "utf8")
+  if (bytes.length <= 100) return { name: path, prefix: "" }
   for (let index = bytes.length - 1; index >= 0; index--) {
     if (bytes[index] !== 0x2f) continue
-    const prefix = path.slice(0, index)
-    const name = path.slice(index + 1)
+    const prefix = bytes.subarray(0, index).toString("utf8")
+    const name = bytes.subarray(index + 1).toString("utf8")
     if (name.length > 0 && Buffer.byteLength(prefix) <= 155 && Buffer.byteLength(name) <= 100) {
       return { name, prefix }
     }
@@ -528,7 +536,7 @@ function splitUstarPath(path: string): { name: string; prefix: string } {
 }
 
 function writeTarField(buffer: Buffer, offset: number, length: number, value: string): void {
-  const bytes = Buffer.from(value, "ascii")
+  const bytes = Buffer.from(value, "utf8")
   if (bytes.length > length) throw new Error(`tar header field overflow: ${value}`)
   bytes.copy(buffer, offset)
 }
@@ -642,6 +650,11 @@ async function packageArtifact(args: Args): Promise<{
   archive: ArtifactHash
   experimental: boolean
 }> {
+  if (process.platform !== "linux" || process.arch !== "x64") {
+    throw new Error(
+      `unsupported AOT host platform: ${process.platform}-${process.arch}; only ${AOT_PLATFORM} is supported`,
+    )
+  }
   const stock = await ensurePinnedStock(args.stock)
   const temporaryBuild = mkdtempSync(join(tmpdir(), "patched-claude-code-aot-package-"))
   try {

@@ -17,6 +17,7 @@ import {
 } from "node:fs"
 import { join, resolve } from "node:path"
 import { directory, inputHash, stock } from "../../patch/aot-linux"
+import { packageSources } from "../../patch/aot-package"
 import {
   AOT_PLATFORM,
   AOT_VERSION,
@@ -77,6 +78,15 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(existsSync(manifestPath)).toBe(true)
   expect(existsSync(shaPath)).toBe(true)
 
+  const builtDir = resolve(root, directory)
+  const builtExecutablePath = join(builtDir, "claude")
+  const builtReceiptPath = join(builtDir, "receipt.json")
+  const builtReceipt = JSON.parse(readFileSync(builtReceiptPath, "utf8"))
+  const builtExecutableSha = await sha256(builtExecutablePath)
+  const builtReceiptSha = await sha256(builtReceiptPath)
+  const { files: expectedSourceFiles, patches: expectedPatches } = packageSources()
+  const expectedModFiles = [...expectedSourceFiles.keys()].filter((file) => file.startsWith("mods/")).sort()
+
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
   expect(manifest.schema).toBe(1)
   expect(manifest.name).toBe("patched-claude-code")
@@ -93,24 +103,22 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(manifest.stock.sha256Hex).toBe(inputHash)
   expect(manifest.stock.bytes).toBe(statSync(stockPath).size)
   expect(manifest.executable.file).toBe("claude")
-  expect(manifest.executable.sha256Hex).toBe("fe4e1edfd9de7c33cf265ca4e4fb8f8a503ddf982ac15bfc428299d5f6257ad1")
+  expect(manifest.executable.bytes).toBe(statSync(builtExecutablePath).size)
+  expect(manifest.executable.sha256Hex).toBe(builtExecutableSha)
+  expect(manifest.executable.sha256Hex).toBe(builtReceipt.hashes.claude)
+  expect(manifest.executable.sha256).toBe(`sha256-${Buffer.from(builtExecutableSha, "hex").toString("base64")}`)
   expect(manifest.receipt.file).toBe("receipt.json")
-  expect(manifest.receipt.sha256Hex).toBe("8d3067744f9dcd83fc812ea2acb55bec8323cf9f09a76e865dd95c4d91a5e892")
+  expect(manifest.receipt.bytes).toBe(statSync(builtReceiptPath).size)
+  expect(manifest.receipt.sha256Hex).toBe(builtReceiptSha)
+  expect(manifest.receipt.sha256).toBe(`sha256-${Buffer.from(builtReceiptSha, "hex").toString("base64")}`)
   expect(manifest.receipt.releaseEligible).toBe(false)
-  expect(manifest.aotEdits).toHaveLength(11)
-  expect(manifest.patches.map((patch: { name: string }) => patch.name)).toEqual([
-    "anti-trace",
-    "system-prompt-section-overrides",
-    "file-read-path-context",
-  ])
+  expect(manifest.receipt.inputHash).toBe(inputHash)
+  expect(builtReceipt.aotEdits.length).toBeGreaterThan(0)
+  expect(manifest.aotEdits).toEqual(builtReceipt.aotEdits)
+  expect(manifest.patches).toEqual(expectedPatches)
+  expect(manifest.patches).toEqual(builtReceipt.patches)
   expect(manifest.mods.directory).toBe("mods")
-  expect(manifest.mods.files.map((file: { file: string }) => file.file)).toEqual([
-    "mods/.claude-plugin/plugin.json",
-    "mods/hooks/file-read-path-context.js",
-    "mods/hooks/hooks.json",
-    "mods/hooks/register.js",
-    "mods/hooks/system-prompt-section-overrides.js",
-  ])
+  expect(manifest.mods.files.map((file: { file: string }) => file.file)).toEqual(expectedModFiles)
 
   const archiveSha = await sha256(archivePath)
   const archiveBytes = lstatSync(archivePath).size
@@ -143,7 +151,10 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect((lstatSync(join(unpacked, "claude")).mode & 0o111) !== 0).toBe(true)
   for (const mod of manifest.mods.files as Array<{ file: string; bytes: number; sha256: string; sha256Hex: string }>) {
     const path = join(unpacked, mod.file)
+    const sourceBytes = expectedSourceFiles.get(mod.file)
+    if (!sourceBytes) throw new Error(`missing expected source bytes for ${mod.file}`)
     expect(lstatSync(path).size).toBe(mod.bytes)
+    expect(mod.bytes).toBe(sourceBytes.length)
     expect(await sha256(path)).toBe(mod.sha256Hex)
     expect(receipt.hashes[mod.file]).toBe(mod.sha256Hex)
     expect(manifest.hashes[mod.file]).toBe(mod.sha256Hex)
@@ -151,6 +162,17 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(Object.keys(manifest.hashes).sort()).toEqual(
     ["claude", "receipt.json", ...(manifest.mods.files as Array<{ file: string }>).map((mod) => mod.file)].sort(),
   )
+
+  const unpackedHome = join(suite, "unpacked-home")
+  mkdirSync(unpackedHome, { recursive: true })
+  const unpackedVersion = Bun.spawnSync([join(unpacked, "claude"), "--version"], {
+    cwd: unpackedHome,
+    env: { HOME: unpackedHome, PATH: process.env.PATH, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" },
+    timeout: 15000,
+  })
+  expect(unpackedVersion.exitCode, unpackedVersion.stderr.toString()).toBe(0)
+  expect(unpackedVersion.stderr.toString()).toBe("")
+  expect(unpackedVersion.stdout.toString()).toBe(`${AOT_VERSION} (Claude Code)\n`)
 
   const manifestBytes = readFileSync(manifestPath)
   const shaBytes = readFileSync(shaPath)
@@ -178,6 +200,19 @@ test("packaging rejects stock drift, unknown coordinates, and tampered existing 
   const invalidRelease = runPackager([AOT_VERSION, "patch..test", "--experimental"])
   expect(invalidRelease.exitCode).not.toBe(0)
   expect(invalidRelease.stderr.toString()).toContain("invalid release id")
+
+  const missingStock = runPackager([
+    AOT_VERSION,
+    "patch.test",
+    "--experimental",
+    "--stock",
+    join(suite, "missing-stock-claude"),
+    "--out-dir",
+    join(suite, "missing-stock"),
+  ])
+  expect(missingStock.exitCode).not.toBe(0)
+  expect(missingStock.stderr.toString()).toContain("pinned stock missing")
+  expect(existsSync(join(suite, "missing-stock"))).toBe(false)
 
   const stockDrift = runPackager([
     AOT_VERSION,

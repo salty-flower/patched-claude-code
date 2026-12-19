@@ -88,3 +88,10 @@ rationale_ref = "reference/v2.1.88/sources/src/tools/AskUserQuestionTool/AskUser
 locator_pattern = "tool.offer"
 replacement = "mods/hooks/channel-access.js"
 expected_matches = 1
+
+[[patches]]
+name = "model-effort-capabilities"
+rationale_ref = "reference/v2.1.88/sources/src/utils/model/modelSupportOverrides.ts#L11-L50"
+locator_pattern = "session.start"
+replacement = "mods/hooks/model-effort-capabilities.js"
+expected_matches = 1

@@ -17,6 +17,7 @@ const routes = new Map([
   ["account-email-context", "prompt.context"],
   ["ask-user-question-unlimited", "tool.describe"],
   ["channel-access", "tool.offer"],
+  ["model-effort-capabilities", "session.start"],
 ])
 const root = resolve(import.meta.dir, "../../runtime/aot")
 const read = (path: string) => readFileSync(resolve(root, path))
@@ -86,8 +87,10 @@ const expectedEvents = [
   "http.fetch",
   "prompt.compose",
   "prompt.compose",
+  "prompt.compose",
   "prompt.context",
   "prompt.section",
+  "session.start",
   "session.start",
   "session.start",
   "session.start",

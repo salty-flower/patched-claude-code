@@ -35,7 +35,8 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 ## Linux acceptance evidence
 
 The strict producer matrix passed all ten cases on Linux x64 with Bun 1.4.5.
-The 68 AOT tests across 168 `aotEdits` and 14 patches include strict producer controls, open-caller/async/inline-queue/direct-recorder lifecycle checks, rendered PTY interactions and rejection of a reverted producer edit.
+The 72 AOT tests across 168 `aotEdits` and 14 patches include strict producer controls, open-caller/async/inline-queue/direct-recorder lifecycle checks, rendered PTY interactions and rejection of a reverted producer edit.
+The packaging suite checks fail-closed admission while `releaseEligible` is false, deterministic experimental archives, manifest hashes and drift rejection.
 Paired PTY runs cover text, image, notebook, parts and PDF Read rows with native grouping, narrow wrapping and Ctrl+O expansion plus one `/later` suggestion row.
 Paired native-tools runs cover standard and extended `AskUserQuestion` schema and description controls, a six-question PTY submission, channel feature and provider admission gates, and the `AskUserQuestion` `tool.offer` override.
 Paired picker and effort runs cover Ultracode max fallback, custom-slot capabilities and synthetic OAuth Fable picker rows.

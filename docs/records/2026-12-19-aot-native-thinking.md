@@ -22,13 +22,30 @@ No reviewed Mod hook runs before these native decisions: `ui.render` (14618) is 
 | `thinking-render-live-row` | `thinking-render-live-row-2-1-337-linux` + `thinking-render-live-row-cache-allocation-2-1-337-linux` (`reference/v2.1.88/sources/src/components/Messages.tsx#L714-L718`) | Function `223219` (`0xa2e3dea–0xa2e698a`, `Messages`); allocates `useMemoCache(92)` (`0x5c` at `0x1220ae88`) and builds a 5-child `Provider` tree without a live thinking row. | Blocked (`native-required`): no edit committed. Adding a 6th conditional `<Text dimColor>∴ Summary\n...</Text>` child requires expanding `useMemoCache`, adding memo invalidation, and allocating a new JSX element and array slot inside compiled AOT x86-64. | Stock held-SSE stream shows spinner/progress without a `∴ Summary` live row. | No transient `∴ Summary` row renders while a thinking block is still streaming. |
 | `thinking-clear-live-on-interrupt` | `thinking-clear-live-on-interrupt-2-1-337-linux-x64` (`reference/v2.1.88/sources/src/screens/REPL.tsx#L2106-L2130`) | Function `259196` (`0x10816b22–0x10818db4`); reads `streamingThinking?.thinking?.trim()` at `0x10817d7c–0x10817da6`, checks `thinkingStartedAt !== null` at `0x10817ddf–0x10817ded`, appends a virtual thinking message at `0x10817df7–0x10817e84`, and proceeds to `salvage` at `0x10817ede` without calling `this.stream.setStreamingThinking(null)`. | Blocked (`native-required`): no edit committed. Because `thinking-render-live-delta` does not populate `streamingThinking` during a held stream, stock Esc reaches `0x10817ede` without hitting `0x10817d8b`, `0x10817ddf`, or `0x10817e47`, leaving no positive stock virtual-save or stale-live-row control to pair against. | Scout Esc probe on a held delta hit `0x10817ede` without entering `0x10817d8b`/`0x10817ddf`/`0x10817e47`. | Coupled to `thinking-render-live-delta` and `thinking-render-live-row`; interrupt cleanup of transient live deltas remains unimplemented until live delta streaming exists. |
 
-## Verification plan
+## Implementation and verification evidence
 
-1. Add the seven additive `thinkingDisplayEdits` records to `tools/patch/aot-linux.ts` without modifying any of the existing 99 edits, privacy checks, or `releaseEligible`.
-2. Rebuild with `just aot-build` and verify with `just aot-verify`.
-3. Add paired stock/patched PTY and GDB tests in `tools/test/aot/native-thinking.test.ts` covering:
-   - Interactive default (`showThinkingSummaries` unset -> `"summarized"` on patched vs omitted on stock), explicit `false`, explicit `--thinking-display omitted`, and `--print` noninteractive controls.
-   - Completed ordinary thinking blocks rendered expanded in normal chat (with multiline body preservation), whitespace-only blank blocks omitted, narration blocks preserved, and Ctrl+O transcript view clean.
-   - Summary boundaries preserved across consecutive `Read` tool calls (no absorption/loss of intervening ordinary thinking summary, signed thinking history preserved on subsequent requests).
-   - Completed thinking block clearing `onStreamingThinking` via `0xa6e2312` (`() => null`) instead of the 30s mirror at `0xa6e2338` (GDB control).
-4. Run `just aot-verify`, `just aot-producer-check`, `just aot-test`, `just typecheck`, Biome, and `just check`, then update the nine assigned ledger rows, `docs/guides/AOT-Linux.md`, `docs/rules/AOT-Patches.md`, and `docs/backlog/2026-12-17-aot-native-implementation.md`.
+Seven additive in-image edits in `thinkingDisplayEdits` (`tools/patch/aot-linux.ts`, bringing total `aotEdits` from 512 to 519 while keeping `releaseEligible: false` and leaving all 512 prior edits, privacy enforcement, and 14 packaged Mod records unchanged) are verified against stock originals by `verifyOutput` and `receipt.json` `aotEdits`:
+
+- `thinking_display.interactive_default` at `0x9579f25` (`06` -> `07`, `fn#29466` `0x9579eb4–0x9579f44`)
+- `thinking_display.render_blocks` at `0xa751424` (`7517` -> `eb17`, `fn#222128` `0xa74ff32–0xa751e0c`)
+- `thinking_display.render_expanded_force` at `0xb01af35` (`0f85af000000` -> `90e9af000000`, `fn#221852` `0xb01ad60–0xb01b712`)
+- `thinking_display.render_expanded_trim_guard` at `0xb01af3b` (`4d8b8550eed6ff4c89442448498bbde0f2d6ff48897c2440` -> `493b45f80f8473ffffffbffb5a0000e9b700000090909090`, dead collapsed-branch slot jumping to `0xb01aeb8` on `W.trim() === ""`)
+- `thinking_display.render_expanded_trim_jump` at `0xb01b001` (`bffb5a0000` -> `e935ffffff`, routing post-trim `rax` through `0xb01af3b` and resuming at `0xb01b006`)
+- `thinking_display.preserve_summary_boundaries` at `0xa29a9fd` (`488b5010bfe4f44301` -> `e9c000000090909090`, `fn#115426` `0xa28fb32–0xa29bfb4`, jumping to `0xa29aac2` whenever `P !== void 0`)
+- `thinking_display.render_live_complete` at `0xa6e2310` (`7426` -> `9090`, `fn#127385` `0xa6e1fe0–0xa6e26e2`, falling through to `0xa6e2312` `() => null` closure `0x11fb6`)
+
+Rebuilt Linux x64 2.1.347 binary SHA-256: `c8df3dab21014f9a3d0a6e0ba466eb47a11ac3d5a9ea6c2d0e5bba43e3f5cfd2` (from stock `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`).
+
+`tools/test/aot/native-thinking.test.ts` pairs stock and patched binaries across five test cases:
+
+1. Interactive default (`showThinkingSummaries` unset -> `"updates"` on stock vs `"summarized"` on patched), plus parity controls on `showThinkingSummaries: true`, `showThinkingSummaries: false`, `--thinking-display omitted`, and `-p` noninteractive mode.
+2. Normal interactive PTY rendering of completed ordinary thinking blocks (multiline `R1-THINK-LINE-A\nR1-THINK-LINE-B` preserving line breaks), whitespace-only blank block omission (exact `∴` glyph count 2), narration preservation (`N1-NARRATION-MARKER`), Read/Search collapse-group boundary preservation (stock collapses two distinct `Read` calls into `Thought for 1s, read 2 files`; patched splits them into two `Read 1 file` rows bracketing `R2-BETWEEN-READS-MARKER`), exact signed thinking history preservation on subsequent API requests, and clean Ctrl+O transcript toggling.
+3. Paired GDB+PTY completion probe (`set inferior-tty` + `SIGTTOU` ignore handler): stock hits `0xa6e2338` (`AOT complete-mirror`, 30s `streamingEndedAt` closure `0x11fb7`) and hides `GDB-COMPLETE-SUMMARY`; patched hits `0xa6e2312` (`AOT complete-clear`, `() => null` closure `0x11fb6`) and renders `GDB-COMPLETE-SUMMARY` once with clean `AOT exit 0`.
+4. Receipt check confirming all seven additive `thinking_display.*` entries and `releaseEligible: false`.
+5. Honest negative witness on a held `thinking_delta` SSE stream: neither stock nor patched renders `HELD-LIVE-DELTA-MARKER` or `∴ Summary` while the delta is held (confirming `thinking-render-live-delta`, `thinking-render-live-output`, `thinking-render-live-row` with `0x1220ae88 = 0xfffe00000000005c` / 92-slot `useMemoCache`, and coupled `thinking-clear-live-on-interrupt` remain `native-required`), and patched renders `HELD-LIVE-DELTA-MARKER` once `content_block_stop` lands.
+
+## Disposition proposals (ADR-0007)
+
+Five active rows propose `portable` (`thinking-display-interactive-default`, `thinking-render-blocks`, `thinking-render-expanded`, `thinking-preserve-summary-boundaries`, `thinking-render-live-complete`); four active rows remain `native-required` (`thinking-render-live-delta`, `thinking-render-live-output`, `thinking-render-live-row`, `thinking-clear-live-on-interrupt`).
+Seven historical `thinking-display` rows remain `retired` / `retirement-proposed` outside active scope.
+Proposals only; equivalence or retirement decisions remain reserved to the maintainer under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md).

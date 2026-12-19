@@ -391,6 +391,63 @@ const nativePickerEffortEdits = [
   },
 ]
 
+// Guard nullish statusLine.command.length reads in mount/update telemetry and
+// emit permission_mode plus flat effort_level in buildStatusLineCommandInput.
+// Cave lives in verified executable zero padding at 0x114c2200..0x114c228f,
+// disjoint from ctrl_c_guard_cave (0x114c2000) and capability_fallback_cave (0x114c2100).
+const statuslineFooterControlEdits = [
+  {
+    name: "statusline_footer_control.json_permission_mode_save",
+    fileOffset: 0xb196ee3,
+    original: "488b4770488945e0",
+    patched: "e94ab33206909090",
+  },
+  {
+    name: "statusline_footer_control.json_permission_mode_pass",
+    fileOffset: 0xb1977c3,
+    original: "418d4e0a4889ca",
+    patched: "e97baa32069090",
+  },
+  {
+    name: "statusline_footer_control.json_effort_level_unsupported_1",
+    fileOffset: 0xb197bd8,
+    original: "0f84fb000000",
+    patched: "0f8472a63206",
+  },
+  {
+    name: "statusline_footer_control.json_effort_level_unsupported_2",
+    fileOffset: 0xb197bfe,
+    original: "0f84d5000000",
+    patched: "0f844ca63206",
+  },
+  {
+    name: "statusline_footer_control.json_effort_level_set",
+    fileOffset: 0xb197ccb,
+    original: "4889d841bad4030000e84da390fd",
+    patched: "e997a53206909090909090909090",
+  },
+  {
+    name: "statusline_footer_control.command_length_mount",
+    fileOffset: 0xb19bbd8,
+    original: "e8c1dda6fd",
+    patched: "e923663206",
+  },
+  {
+    name: "statusline_footer_control.command_length_update",
+    fileOffset: 0xb1a00c6,
+    original: "e8d398a6fd",
+    patched: "e94e213206",
+  },
+  {
+    name: "statusline_footer_control.cave",
+    fileOffset: 0x114c2200,
+    original:
+      "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    patched:
+      "498545d8740ae8937774f7e9cd99cdf9498b4560e9c499cdf9498545d8740ae87a7774f7e9a8decdf9498b4560e99fdecdf9488b4770488945e048890424e9a84ccdf9418d4e0a488b1424e97a55cdf94889d8418d760241ba2a2f0000e8c4fd5df7e9725acdf94989f74889d841bad4030000e8aefd5df7498b77184889d841ba2a2f0000e89cfd5df7e94a5acdf9",
+  },
+]
+
 // Fixed, harmless marker only. No imports, no hooks, no interception.
 const MARKER = "__FLASH_347_PRELOAD_OK__"
 const probeName = "/$bunfs/root/__flash_347_probe.js"
@@ -673,7 +730,13 @@ function buildPatchedBlob(blob: Blob, source: Buffer, preloadName: string) {
   const edits =
     preloadName === probeName
       ? headerEdits
-      : [...headerEdits, ...producerEdits, ...nativeToolsPolicyEdits, ...nativePickerEffortEdits]
+      : [
+          ...headerEdits,
+          ...producerEdits,
+          ...nativeToolsPolicyEdits,
+          ...nativePickerEffortEdits,
+          ...statuslineFooterControlEdits,
+        ]
   for (const edit of edits) {
     const offset = aotOff + edit.fileOffset - aotFileOffset
     const before = Buffer.from(edit.original, "hex")

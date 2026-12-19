@@ -140,7 +140,8 @@ async function runPty(options: {
   env?: Record<string, string | undefined>
   oauth?: { subscriptionType: "max" | "free" }
   settings?: Record<string, unknown>
-  actions: (ctx: PtyContext) => Promise<void>
+  actions: (ctx: PtyContext & { requests: () => { path: string; body: unknown }[] }) => Promise<void>
+  rejectMessages?: boolean
 }) {
   const { home, configDir } = setupHome(`${options.label}-`, {
     settings: options.settings,
@@ -158,6 +159,12 @@ async function runPty(options: {
   const stub = await startClaudeApiStub({
     responder(request) {
       if (request.path.endsWith("/count_tokens")) return Response.json({ input_tokens: 1 })
+      if (options.rejectMessages && request.path.endsWith("/messages")) {
+        return Response.json(
+          { type: "error", error: { type: "not_found_error", message: "model not found" } },
+          { status: 404 },
+        )
+      }
       return respond(request, [{ type: "text", text: "PTY_DONE" }])
     },
   })
@@ -235,6 +242,7 @@ async function runPty(options: {
       waitFor,
       home,
       configDir,
+      requests: () => stub.requests.map((r) => ({ path: r.path, body: requestBody(r) })),
     })
     await submitPtyText(input, "/exit")
     await Promise.race([child.exited, Bun.sleep(2000)])
@@ -609,4 +617,165 @@ test("model-effort-capabilities Mod translates custom slot capability and effort
       await waitFor(() => screen().includes("● high · /effort"), "slot 2 xhigh rejected in PTY")
     },
   })
+}, 120000)
+
+test("custom-model-slots native edits add slots 2..10 to picker with alias dedup, recognize and prevalidate without probes, and apply per-slot default effort", async () => {
+  const receipt = JSON.parse(readFileSync(resolve(root, directory, "receipt.json"), "utf8")) as Receipt
+  const bytes = readFileSync(patched)
+  for (const name of [
+    "custom_model_slots.picker_slot1_dedup",
+    "custom_model_slots.picker_append_slots",
+    "custom_model_slots.recognize_is_known",
+    "custom_model_slots.recognize_env_array",
+    "custom_model_slots.validate_async_skip_probe",
+    "custom_model_slots.validate_sync_prevalidate",
+    "custom_model_slots.default_effort_getter",
+    "custom_model_slots.resolve_effort_precedence",
+    "custom_model_slots.cave",
+  ]) {
+    const edit = receipt.aotEdits.find((e) => e.name === name)
+    expect(edit, `missing edit ${name}`).toBeDefined()
+    if (!edit) continue
+    expect(edit.original.length).toBe(edit.patched.length)
+    expect(bytes.toString("hex", edit.fileOffset, edit.fileOffset + edit.patched.length / 2)).toBe(edit.patched)
+  }
+
+  const slotEnv = {
+    ANTHROPIC_CUSTOM_MODEL_OPTION: "provider/custom-slot-1",
+    ANTHROPIC_CUSTOM_MODEL_OPTION_NAME: "Slot One",
+    ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION: "First slot desc",
+    ANTHROPIC_CUSTOM_MODEL_OPTION_2: "provider/custom-slot-2",
+    ANTHROPIC_CUSTOM_MODEL_OPTION_2_NAME: "Slot Two",
+    ANTHROPIC_CUSTOM_MODEL_OPTION_2_DESCRIPTION: "Second slot desc",
+    ANTHROPIC_CUSTOM_MODEL_OPTION_3: "provider/custom-slot-3",
+    ANTHROPIC_DEFAULT_OPUS_MODEL: "provider/opus-alias-dup",
+    ANTHROPIC_CUSTOM_MODEL_OPTION_4: "provider/opus-alias-dup",
+    ANTHROPIC_CUSTOM_MODEL_OPTION_4_NAME: "Hidden Alias Dup",
+  }
+
+  // 1. Picker insertion (slots 2..10) + alias-aware duplicate suppression
+  await runPty({
+    label: "custom-slots-stock-picker",
+    binary: control,
+    env: slotEnv,
+    actions: async ({ screen, key, submit, waitFor }) => {
+      await submit("/model")
+      await waitFor(() => screen().includes("Select model") && screen().includes("Slot One"), "stock slot 1 picker")
+      await Bun.sleep(200)
+      expect(screen()).not.toContain("Slot Two")
+      expect(screen()).not.toContain("provider/custom-slot-3")
+      await key("\x1b")
+      await waitFor(() => !screen().includes("Select model"), "close stock picker")
+    },
+  })
+
+  await runPty({
+    label: "custom-slots-patched-picker",
+    binary: patched,
+    env: slotEnv,
+    actions: async ({ screen, key, submit, waitFor }) => {
+      await submit("/model")
+      await waitFor(
+        () => screen().includes("Select model") && screen().includes("Slot Two"),
+        "patched slots 1..3 picker",
+      )
+      const rendered = screen()
+      expect(rendered).toContain("Slot One")
+      expect(rendered).toContain("Slot Two")
+      expect(rendered).toContain("Second slot desc")
+      expect(rendered).toContain("provider/custom-slot-3")
+      expect(rendered).toContain("Custom model 3 (provider/custom-slot-3)")
+      expect(rendered).not.toContain("Hidden Alias Dup")
+      await key("\x1b")
+      await waitFor(() => !screen().includes("Select model"), "close patched picker")
+    },
+  })
+
+  // 2. Recognition & probe-free validation on slot 2 vs 404 stub + unconfigured negative control
+  await runPty({
+    label: "custom-slots-stock-validate-probe",
+    binary: control,
+    rejectMessages: true,
+    env: slotEnv,
+    actions: async ({ screen, submit, waitFor, requests }) => {
+      await submit("/model provider/custom-slot-2")
+      await waitFor(
+        () =>
+          screen().includes("not found") ||
+          screen().includes("Failed") ||
+          requests().some((r) => r.path.endsWith("/messages")),
+        "stock probes slot 2",
+      )
+      expect(requests().filter((r) => r.path.endsWith("/messages")).length).toBeGreaterThan(0)
+    },
+  })
+
+  await runPty({
+    label: "custom-slots-patched-validate-no-probe",
+    binary: patched,
+    rejectMessages: true,
+    env: slotEnv,
+    actions: async ({ screen, submit, waitFor, requests }) => {
+      await submit("/model provider/custom-slot-2")
+      await waitFor(
+        () => screen().includes("Set model to") && screen().includes("provider/custom-slot-2"),
+        "patched accepts slot 2",
+      )
+      expect(requests().filter((r) => r.path.endsWith("/messages")).length).toBe(0)
+      expect(screen()).not.toContain("unrecognized")
+
+      await submit("/model provider/unconfigured-model-xyz")
+      await waitFor(
+        () => requests().some((r) => r.path.endsWith("/messages")),
+        "patched still probes unconfigured model",
+      )
+      expect(requests().filter((r) => r.path.endsWith("/messages")).length).toBeGreaterThan(0)
+    },
+  })
+
+  // 3. Per-slot default effort without global leakage + CLI/env precedence
+  const effortSlotEnv = {
+    ANTHROPIC_CUSTOM_MODEL_OPTION_2: "provider/custom-effort-2",
+    ANTHROPIC_CUSTOM_MODEL_OPTION_2_EFFORT_LEVEL: "low",
+  }
+  const stockSlotEff = await runPrint(
+    control,
+    false,
+    ["--model", "provider/custom-effort-2", "--tools", "", "-p", "hello"],
+    effortSlotEnv,
+  )
+  const patchedSlotEff = await runPrint(
+    patched,
+    false,
+    ["--model", "provider/custom-effort-2", "--tools", "", "-p", "hello"],
+    effortSlotEnv,
+  )
+  const patchedOpusNoLeak = await runPrint(
+    patched,
+    false,
+    ["--model", "claude-opus-4-6", "--tools", "", "-p", "hello"],
+    effortSlotEnv,
+  )
+  const patchedSlotBeatsEnv = await runPrint(
+    patched,
+    false,
+    ["--model", "provider/custom-effort-2", "--tools", "", "-p", "hello"],
+    { ...effortSlotEnv, CLAUDE_CODE_EFFORT_LEVEL: "medium" },
+  )
+  const patchedCliBeatsSlot = await runPrint(
+    patched,
+    false,
+    ["--model", "provider/custom-effort-2", "--effort", "high", "--tools", "", "-p", "hello"],
+    effortSlotEnv,
+  )
+  expect(stockSlotEff.code, stockSlotEff.err).toBe(0)
+  expect(patchedSlotEff.code, patchedSlotEff.err).toBe(0)
+  expect(patchedOpusNoLeak.code, patchedOpusNoLeak.err).toBe(0)
+  expect(patchedSlotBeatsEnv.code, patchedSlotBeatsEnv.err).toBe(0)
+  expect(patchedCliBeatsSlot.code, patchedCliBeatsSlot.err).toBe(0)
+  expect(stockSlotEff.messages).toEqual([{ model: "provider/custom-effort-2", effort: "high" }])
+  expect(patchedSlotEff.messages).toEqual([{ model: "provider/custom-effort-2", effort: "low" }])
+  expect(patchedOpusNoLeak.messages).toEqual([{ model: "claude-opus-4-6", effort: "high" }])
+  expect(patchedSlotBeatsEnv.messages).toEqual([{ model: "provider/custom-effort-2", effort: "low" }])
+  expect(patchedCliBeatsSlot.messages).toEqual([{ model: "provider/custom-effort-2", effort: "high" }])
 }, 120000)

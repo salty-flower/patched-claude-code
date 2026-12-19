@@ -21,11 +21,11 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 - [x] Run `bun test tools/test/aot/telemetry-lifecycle.test.ts` to check buffered stock records, EOF flush and Bash trace propagation.
 - [x] Require [native recorder and queue controls](../records/2026-12-17-aot-native-privacy.md) on the paired Linux fixtures, including the background PTY child.
 - [x] Pair the [52 analytics callers](../records/2026-12-17-aot-analytics-callers.md) with live builder and wrapper controls and map all 181 pending queue calls.
-- [ ] Extend `bun test tools/test/aot/privacy.test.ts` to prove internal producer and queue suppression across all host-owned workers before admitting host privacy.
+- [ ] Extend `bun test tools/test/aot/privacy.test.ts` and Tier-1 controls to close remaining non-analytics surfaces and host-owned workers under the [ADR-0014 Two-Tier AOT amendment](../decisions/0014-enforce-privacy-outside-functional-mods.md#aot-two-tier-amendment-2026-12-20) before admitting host privacy.
   Silent receivers alone cannot pass this gate.
-  Pre-construction edits (519 `aotEdits` total, including seven additive thinking-display edits) now close all 33 `E9 -> 0x8e68732` tail-call wrapper bodies (including computed closure `8ae81f9` via 178939 and startup callback `959ae6b` via 69008), 29 interactive TUI/`@mention`/non-streaming-fallback/HTTP-MCP wrapper return sites, all 179 external inline `6538` pending-queue sites, all 54 external async `8f5cde2` sites, all 53 external `9586390`/`95863ba` recorder and non-streaming refusal `cfb0f1a` sites, and three outbound `traceparent`/`tracestate` helpers.
-  Interactive PTY startup, `Shift+Tab` mode cycling and `/logout` now pass wrapper-wide `pty-analytics` controls (`$analytics = 1`), alongside paired witnesses for non-streaming refusal fallback, `@mention`, inline `OTEL_LOG_RAW_API_BODIES=true`, HTTP MCP `traceparent` helpers, `mcp add`/`add-json`/`remove`/`reset-project-choices`, and duplicate-plugin inline `6538` queue growth.
-  Admission remains blocked on the remaining 3,421 of 3,580 direct `E8 -> 0x8e68732` wrapper sites, statically patched inline/async/recorder/auth branches without live positive witnesses, independent span/metric/Prometheus/console/profiler surfaces, and post-claim/live worker mappings listed in the native audit.
+  Under Decision A, `tools/patch/aot-linux.ts` now consolidates to 139 `aotEdits` (55 non-privacy edits including the seven thinking-display edits, 12 Tier-2 structural choke-point and shared feature-helper edits, and 72 Tier-1 strict pre-construction edits), retiring 387 brittle per-caller `tengu_*` edits while guarding `0x8e68732` (sync wrapper), `0x8e6880a` (pending enqueue), `0x8f5cc94` (`attachAnalyticsSink`), `0x8f5cde2`/`0x8f5ce00` (async wrapper), `0x9586390`/`0x95863ba` (OTel recorder wrapper/body), `0x8efba84`/`0x8fa9814` (OTel `BatchLogRecordProcessor` constructor/enqueue), shared feature helpers `6556`/`6553`/`6557`, and `CLAUDE_CODE_FRAME_TIMING_*` in `runtime/aot/anti-trace.js`.
+  All 72 Tier-1 pre-construction edits remain intact, and paired GDB controls prove zero pending-queue pushes, zero sink attachments, zero inline or async sink dispatches, zero OTel enqueues, zero spool files, and zero telemetry network traffic on patched while positively witnessing `AOT-T2` choke-point entries across sync, async, inline-queue, interactive PTY, `@mention`, refusal, and MCP config flows.
+  Admission remains blocked on remaining Tier-1 non-analytics surfaces (independent OTel `claude_code.*` metric/span producers and `MeterProvider`/`TracerProvider` constructors, native local profiler writers, remaining outbound `traceparent`/`tracestate` bodies, console/Prometheus/error-reporting/spool writers), unwitnessed Tier-1 static branches requiring explicit maintainer acknowledgement under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md), and post-claim/active worker lifecycles listed in the [native audit](../records/2026-12-17-aot-native-privacy.md).
 - [x] Run `bun test tools/test/aot/mods.test.ts` to compare prompt composition, every Read result row and the `/later` suggestion surface in a PTY against stock.
 - [x] Run `bun test tools/test/aot-obligations.test.ts` to check the complete [proposal ledger](../research/2026-12-16-aot-obligations.tsv) against the legacy obligations.
   Reserve equivalence and retirement decisions for the maintainer.
@@ -35,7 +35,7 @@ Block release while any [host privacy requirement](../decisions/0014-enforce-pri
 ## Linux acceptance evidence
 
 The strict producer matrix passed all ten cases on Linux x64 with Bun 1.4.5.
-The 83 AOT tests across 519 `aotEdits` and 14 patches include strict producer controls, wrapper-wide TUI/open-caller/async/inline-queue/direct-recorder/traceparent lifecycle checks, rendered PTY interactions and rejection of a reverted producer edit.
+The 83 AOT tests across 139 `aotEdits` and 14 patches include strict Tier-1 producer controls, Tier-2 structural choke-point and queue isolation controls across sync/async/inline/TUI/MCP/refusal/worker lifecycles, rendered PTY interactions including native thinking display, and rejection of reverted Tier-1 (`user_prompt`) and Tier-2 (`analytics.pending_enqueue`) edits.
 The separate six-test BUNAOT01 seam-finder suite resolves 42/42 Tier-1/Tier-2 seams (10 Tier-2, 32 Tier-1) with 0 ambiguous and 0 missing and passes 31/31 oracle checks on the pinned stock ELF.
 The packaging suite checks fail-closed admission while `releaseEligible` is false, deterministic experimental archives, manifest hashes and drift rejection.
 Paired history runs cover subagent `toolUseResult` preservation and REPL transcript preservation across stock and patched binaries.
@@ -46,7 +46,7 @@ Paired statusline runs cover flat `permission_mode`/`effort_level` JSON fields, 
 Paired interrupt runs cover Escape handoff and Ctrl+C cancel-only behavior across stock and patched binaries.
 Paired routing and context runs cover per-model endpoint/credentials, context-window fallback, resume 1m headers, custom-endpoint thinking normalization, WebSearch model selection, local prompt-ablation admission and account email context omission.
 The clean offline rebuild matched the packaged receipt.
-The executable SHA-256 was `c8df3dab21014f9a3d0a6e0ba466eb47a11ac3d5a9ea6c2d0e5bba43e3f5cfd2`.
-The receipt SHA-256 was `f5761d9dfee9b3c6fa327866387c4909716a5e5717a8af4d56377218982daa43`.
+The executable SHA-256 was `3175e95105b23652703a417dbd82904720e28d679b929357f7bedb0bac0c4bc7`.
+The receipt SHA-256 was `7d4b71ee6cf1fc820811ee66a7af5160a542018d4e13664a3a71d1c32bc33241`.
 The [new controls](../guides/AOT-Linux.md#interpret-privacy-results) now exercise startup replay and shutdown flush separately.
 Keep release admission blocked.

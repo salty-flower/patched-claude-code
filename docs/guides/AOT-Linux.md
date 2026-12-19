@@ -117,20 +117,20 @@ This establishes an attempted replay without delivering telemetry to a remote se
 
 The [SDK lifetime test](../../tools/test/aot/telemetry-lifecycle.test.ts) holds stdin open after the model result.
 Stock exports earlier timestamped records and metrics after EOF.
-The Bash tool checks inherited trace context and workspace paths against an unrelated environment variable.
+The Bash tool checks inherited trace context, workspace paths, and frame-timing variables (`CLAUDE_CODE_FRAME_TIMING_LOG`, `CLAUDE_CODE_FRAME_TIMING_SAMPLE_EVERY`) against an unrelated environment variable.
 The host strips those telemetry inputs before the tool starts.
 Absence from the receiver cannot rule out internal discarded records.
 
-Run `just aot-producer-check` to repeat the eight strict pairs and two analytics controls against the verified package.
+Run `just aot-producer-check` to repeat the eight strict pairs and two choke-point/profiler controls against the verified package.
 The original eight run directly and under [GDB](../../tools/test/aot/observe.gdb).
-The two additional GDB turns use a one-word prompt, successful hook and failing stdio MCP.
+The two additional GDB turns use a one-word prompt, successful hook and failing stdio MCP under telemetry-disabled and telemetry-enabled environments.
 They force the attachment sampling branch and select profiling when the random draw remains reachable.
-Stock must grow the pending queue and hit the [sampled builders](../records/2026-12-17-aot-analytics.tsv).
-Patched must miss every sampled builder, call and wrapper entry in both turns.
-The [lifecycle suite](../../tools/test/aot/telemetry-lifecycle.test.ts) extends wrapper-wide `$analytics` checks across all [23 follow-up callers](../records/2026-12-17-aot-analytics-open.tsv) in delegation, function-hook, resume, HTTP 400 and delayed SDK Bash/retention-sweep turns, as well as interactive PTY startup, `Shift+Tab` mode cycling and `/logout` (`pty-analytics`), `@mention` turns and non-streaming refusal fallback turns.
+Stock must hit the Tier-1 profiler draw/builders, shared feature helpers, OS settings builder, sink attachment, pending queue pushes (growing from 0 to 1 and 1 to 2), and sink dispatch.
+Patched must emit zero Tier-1 hits and zero post-guard queue/sink/dispatch/OTel events (`AOT live` and `AOT exit <n>` only) while positively witnessing `AOT-T2` structural choke-point entries (`attach-sink-entry`, `wrapper-entry`).
+The [lifecycle suite](../../tools/test/aot/telemetry-lifecycle.test.ts) extends paired Tier-1 pre-construction and Tier-2 choke-point controls across delegation, function-hook, resume, HTTP 400, HTTP 401, delayed SDK Bash/retention-sweep, interactive PTY startup, `Shift+Tab` mode cycling, `/logout`, `@mention`, and non-streaming refusal fallback turns.
 The missing-Mod case traces the `--bg-pty-host` parent and its CLI child separately and checks trace inheritance between them.
-The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400, HTTP 401, streaming `stop_reason: "refusal"` and non-streaming fallback `stop_reason: "refusal"` responses, plus skipped-plugin, `@mention`, inline `OTEL_LOG_RAW_API_BODIES=true`, beta-tracing `system_prompt`/`tool`, outbound HTTP MCP `traceparent` helper and interactive PTY `permission_mode_changed`/`auth` recorder controls.
-The async and inline queue controls check CLI `auth logout`, `mcp list`, `mcp get absent`, `mcp add`, `mcp add-json`, `mcp remove`, `mcp reset-project-choices`, unknown-command suggestions, rejected `--sdk-url` hosts, `--continue -p` print turns, untrusted project `bypassPermissions`/`auto` settings, plugin command hooks, duplicate `--plugin-dir` collisions and malformed plugin manifests, including `$pending` and `$pending_tail` absent-sink runs that verify pending-array growth independently of dispatch.
+The full suite adds API-key status, a failing stdio MCP process, a working command hook and stubbed HTTP 400, HTTP 401, streaming `stop_reason: "refusal"` and non-streaming fallback `stop_reason: "refusal"` responses, plus skipped-plugin, `@mention`, inline `OTEL_LOG_RAW_API_BODIES=true`, beta-tracing `system_prompt`/`tool`, outbound HTTP MCP `traceparent` helper and interactive PTY `permission_mode_changed`/`auth` Tier-1 recorder controls.
+The async (`0x8f5cde2`) and inline (`0x8e6880a` + `0x8f5cc94`) choke-point controls check CLI `auth logout`, `mcp list`, `mcp get absent`, `mcp add`, `mcp add-json`, `mcp remove`, `mcp reset-project-choices`, unknown-command suggestions, rejected `--sdk-url` hosts, `--continue -p` print turns, untrusted project `bypassPermissions`/`auto` settings, plugin command hooks, duplicate `--plugin-dir` collisions and malformed plugin manifests: stock hits `inline-had-sink` and grows the pending array, while patched hits `AOT-T2 inline-null-sink` (proving `attach_sink` kept `state.sink === null`) and `AOT-T2 queue-entry` / `async-entry` with zero pending-queue pushes and zero inline or async sink dispatches.
 The worker controls exercise heartbeat startup and SIGTERM, browser MCP initialization, native messaging startup and rejected worker arguments.
 They require Linux procfs for the heartbeat PID and a temporary Unix socket directory for native messaging.
 The SDK case keeps the observed process alive for the retention sweep.

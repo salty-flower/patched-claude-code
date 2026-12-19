@@ -56,18 +56,17 @@ Rebuild from pinned stock during verification and compare the binary, packaged p
 Require the [Linux suite](../guides/AOT-Linux.md) with unpatched positive controls.
 
 Keep the executable responsible for mandatory privacy even if functional Mods are missing, disabled or failing.
-Never count configuration suppression, a quiet receiver or a discarded event as proof of producer removal.
+Never count configuration suppression, a quiet receiver or a discarded event as proof of producer removal or choke-point isolation.
 Run the strict producer assertion in the ordinary Linux suite because the first dropped event can mask later callers.
 Pair the uninstrumented runs with [native probes](../records/2026-12-17-aot-native-privacy.md) on the same executable bytes.
 Require a live mapping witness, stock producer and queue hits, and a complete exit trace for every negative observation.
-Check both recorder entries because compiled callers can bypass the wrapper.
-Account separately for arguments prepared before the analytics dispatch guard and for processes outside debugger coverage.
-For each [sampled analytics caller](../records/2026-12-17-aot-analytics-callers.md), verify its body, inline owner, edit ranges and live construction and call PCs.
-Require paired controls with telemetry enabled and disabled because the two replay builders appear on the disabled path.
-Check pending allocation in inline copies as well as queue entry and length growth.
-Treat a sampled branch without a positive witness as untested.
-Treat undecoded calls, unobserved workers and missing queue controls as open evidence.
-Keep `releaseEligible` false while any [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) obligation is unresolved.
+Enforce the [ADR-0014 Two-Tier AOT amendment](../decisions/0014-enforce-privacy-outside-functional-mods.md#aot-two-tier-amendment-2026-12-20):
+- **Tier 1 (strict pre-construction blocking):** keep pre-construction edits and paired stock/patched builder controls for every sensitive or low-cardinality producer (prompts, assistant responses, raw API/tool contents, auth/credentials, local files/settings, all OTel recorder sites, metrics/spans, local profilers, outbound trace propagation, error reporting, exporters, and spools); check both recorder entries (`0x9586390` and `0x95863ba`) because compiled callers can bypass the wrapper.
+- **Tier 2 (zero-effect sink, queue, and dispatch isolation):** enforce entry/init guards at every structural choke point (`0x8e68732` sync wrapper, `0x8e6880a` pending enqueue, `0x8f5cc94` sink attachment, `0x8f5cde2`/`0x8f5ce00` async wrapper, `0x9586390`/`0x95863ba` recorder wrapper/body, `0x8efba84`/`0x8fa9814` OTel `BatchLogRecordProcessor` constructor/enqueue, and `runtime/aot/anti-trace.js`).
+  Paired GDB and queue controls must prove zero pending-queue pushes, zero sink attachments, zero inline or wrapper sink dispatches, zero OTel enqueues, zero spool writes, and zero telemetry network traffic on patched while positively witnessing `AOT-T2` choke-point entries; transient in-memory `{ ... }` arguments at anonymous `tengu_*` callers are explicitly surrendered under Tier 2.
+Require paired controls with telemetry enabled and disabled and verify both `smoke.test.ts` Tier-1 and Tier-2 reverted-edit drift checks.
+Treat unobserved workers, unpatched Tier-1 surfaces, and unwitnessed Tier-1 static branches without explicit maintainer acknowledgement as open evidence.
+Keep `releaseEligible` false while any amended [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) obligation is unresolved.
 The [inventory](../research/2026-12-16-aot-obligations.tsv) records proposals only.
 A portable candidate still requires runtime evidence, a partial route must specify its loss,
 and native-required means host authority or a native implementation is required.

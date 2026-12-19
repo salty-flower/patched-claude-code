@@ -2,13 +2,12 @@
 
 ## Admission remains blocked
 
-The [caller follow-up](2026-12-17-aot-analytics-callers.md) supersedes the 21-edit result below.
-It now records 512 `aotEdits` covering the 52 sampled construction paths, the [23 follow-up wrapper callers](2026-12-17-aot-analytics-open.tsv), all 33 `E9 -> 0x8e68732` tail-call wrapper bodies, 29 interactive TUI/`@mention`/non-streaming-fallback/HTTP-MCP wrapper return sites, all 179 external inline `6538` pending-queue sites, all 54 external async `8f5cde2` sites, all 53 external `9586390`/`95863ba` recorder and non-streaming refusal `cfb0f1a` sites, and three outbound `traceparent`/`tracestate` helpers while keeping admission blocked on the remaining 3,421 direct `8e68732` wrapper callers, unwitnessed static branches, and independent exporter/profiler/worker surfaces.
+The [caller follow-up](2026-12-17-aot-analytics-callers.md) supersedes the 21-edit and 512-edit states below under the accepted [ADR-0014 Two-Tier AOT amendment](../decisions/0014-enforce-privacy-outside-functional-mods.md#aot-two-tier-amendment-2026-12-20).
+It now records 139 `aotEdits` (55 non-privacy edits including the seven thinking-display edits, 12 Tier-2 structural choke-point and shared feature-helper edits, and 72 Tier-1 strict pre-construction edits), retiring 387 brittle per-caller `tengu_*` edits while enforcing zero pending-queue pushes, zero sink attachment/dispatch, zero OTel recording, and zero `BatchLogRecordProcessor` buffering/timers across all callers.
+`runtime/aot/anti-trace.js` now also strips and blocks `CLAUDE_CODE_FRAME_TIMING_*`.
+Admission remains blocked on remaining Tier-1 non-analytics surfaces (OTel `claude_code.*` metrics/spans, local profiler writers, remaining outbound trace-propagation bodies, console/Prometheus/error-reporting/spool writers), unwitnessed Tier-1 static branches requiring maintainer acknowledgement, and post-claim/active worker lifecycles.
 
-The [pinned input](../rules/AOT-Patches.md) still builds analytics arguments on the patched path.
-For example, the API success path calls `0x8e68732` at `0x9fe9885` with the event name and metadata already in registers.
-Returning there prevents pending-record allocation and sink dispatch through that function.
-It cannot satisfy [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) for its callers.
+Under Tier 2 of amended [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md#tier-2--zero-effect-sink-queue-and-dispatch-isolation), transient in-memory `{ ... }` argument evaluation at direct anonymous `tengu_*` callers (such as `0x9fe9885` on the API success path) is explicitly surrendered as long as the structural choke points prevent allocation into pending queues, sink attachment, storage, or export.
 
 The [Linux results](../backlog/2026-12-16-aot-validation.md#linux-acceptance-evidence) bind this observation to the executable and receipt.
 The receipt has two header edits, the [previous nine edits](2026-12-16-aot-producers.md) and the ten edits below.
@@ -64,20 +63,28 @@ The last row uses cached names at R13+74384, +74384, +7550c and +ddf30.
 Subtract `60000` and divide by four to obtain the corresponding indices.
 Unobserved sites have no exemption or unreachability finding.
 
-## Additional in-place edits
+## Structural Tier-2 choke-point and Tier-1 producer edits
 
 | Name | Offset | Original | Patched | Boundary |
 | --- | --- | --- | --- | --- |
-| analytics.pending_and_dispatch | 8e68732 | 4157535548 | 418d460ac3 | Before pending allocation and sink lookup, after caller arguments |
-| analytics.feature_ok | 8e689a6 | 5531c989ca | 418d460ac3 | Before the startup helper calls 8ab6ed2 |
-| analytics.managed_settings_os_read | 8ede75a | 488b75a8488b7dc8 | e91a000000909090 | Skip metadata builder 8ed9e76 and resume at 8ede779 |
-| mcp_server_connection | 96f3e16 | 554889e557 | 418d460ac3 | Before lookup and server classification |
-| hook_execution_start | 97e208d | 0f8515020000 | 90e915020000 | Take native skip to 97e22a8 before allocation 97e20ae |
-| hook_execution_complete | 97f12df | 0f844e050000 | 90e94e050000 | Take native skip to 97f1833 before allocation 97f1319 |
-| hook_registered | 9e67b4c | 554889e541 | 418d460ac3 | Skip the reporting loops before 9e67f79 and 9e68af4 |
-| retention_sweep | a8a6220 | 554889f8bf | 418d460ac3 | Reporting helper called at a8ff543 and a8ff680, before allocation a8a6229 |
-| internal_error | bc14fe2 | 0f84ce000000 | 90e9ce000000 | Take recursion guard exit bc150b6 before reading error fields |
-| api_error | cf556c4 | 554889e541 | 418d460ac3 | Before tengu_api_error, api_error and api_retries_exhausted in the failure logger |
+| analytics.pending_and_dispatch | 8e68732 | 4157535548 | 418d460ac3 | Tier-2 sync wrapper (fn#6538): immediate return undefined before pending allocation and sink lookup |
+| analytics.pending_enqueue | 8e6880a | 5356554889fb | 418d460ac390 | Tier-2 pending enqueue (fn#6540): immediate return undefined before array length check or push |
+| analytics.attach_sink | 8f5cc94 | 554889e557 | 31c0c39090 | Tier-2 sink attachment (fn#6535, sole writer to `state.sink`): immediate return false so `state.sink` stays null, drain fn#6544 never schedules, and all 179 inline 6538 sites route only to `8e6880a` |
+| analytics.async.pending_and_dispatch | 8f5ce00 | e891000000 | e949000000 | Tier-2 async wrapper (fn#473386, entry `8f5cde2`): jump to `8f5ce4e -> 8ae2fce` completion-token resume before sink lookup, pending allocation, queue push, or dispatch |
+| otel.recorder_wrapper | 9586399 | 4883ff0a7510807e0502 | 4889c6e909c955ff9090 | Tier-2 OTel recorder wrapper (fn#39251, entry `9586390`): resolve Promise with undefined via 0-saved-reg stub `8ae2caa` before arg validation or body call |
+| otel.recorder_body | 95863e2 | 4883fa0a750f | e9b005000090 | Tier-2 OTel recorder async body (fn#476744, entry `95863ba`): jump to native completion-token exit `9586997 -> 8ae32fe` before allocation, logger lookup, `Event dropped`, or emit |
+| otel.blrp_ctor.exporting | 8efbd2d | 48c7406006000000 | 48c7406007000000 | Tier-2 OTel `BatchLogRecordProcessor` ctor (fn#30860, entry `8efba84`): initialize `_isExporting` (+0x60) to true (`0x7`) while preserving valid `0xffff494d`/`0x60000` shape |
+| otel.blrp_ctor.shutdown | 8efbd49 | 48c7406806000000 | 48c7406807000000 | Tier-2 OTel `BatchLogRecordProcessor` ctor (fn#30860, entry `8efba84`): initialize `_isShutdown` (+0x68) to true (`0x7`) on both fast and slow init paths |
+| otel.blrp_enqueue | 8fa9814 | 4883ec28493b6528 | 418d4606c3909090 | Tier-2 OTel `BatchLogRecordProcessor` enqueue (fn#30867, entries `8fa980e`/`8fa9814`): immediate return false (`0x6`) before array append or timer start |
+| analytics.feature_ok | 8e689a6 | 5531c989ca | 418d460ac3 | Shared feature helper (fn#6556): before calling `8ab6ed2` |
+| analytics.managed_settings_os_read | 8ede75a | 488b75a8488b7dc8 | e91a000000909090 | Tier-1 local OS settings: skip metadata builder `8ed9e76` and resume at `8ede779` |
+| mcp_server_connection | 96f3e16 | 554889e557 | 418d460ac3 | Tier-1: before lookup and server classification |
+| hook_execution_start | 97e208d | 0f8515020000 | 90e915020000 | Tier-1: take native skip to `97e22a8` before allocation `97e20ae` |
+| hook_execution_complete | 97f12df | 0f844e050000 | 90e94e050000 | Tier-1: take native skip to `97f1833` before allocation `97f1319` |
+| hook_registered | 9e67b4c | 554889e541 | 418d460ac3 | Tier-1: skip the reporting loops before `9e67f79` and `9e68af4` |
+| retention_sweep | a8a6220 | 554889f8bf | 418d460ac3 | Tier-1: reporting helper called at `a8ff543` and `a8ff680`, before allocation `a8a6229` |
+| internal_error | bc14fe2 | 0f84ce000000 | 90e9ce000000 | Tier-1: take recursion guard exit `bc150b6` before reading error fields |
+| api_error | cf556c4 | 554889e541 | 418d460ac3 | Tier-1: before `tengu_api_error`, `api_error` and `api_retries_exhausted` in the failure logger |
 
 The undefined return uses the native `lea eax,[r14+0xa]` and `ret` convention.
 The [historical analytics queue](../../reference/v2.1.88/sources/src/services/analytics/index.ts#L96-L163),
@@ -101,11 +108,9 @@ Live GDB inspection of `Logger.emit` (`39282` at `9587eaa`) proved `*(uint32*)($
 Seven constructor calls and 23 enqueue calls are listed in the census.
 These checks do not cover all processor implementations.
 
-Before the new edits, the patched process reached `8e687c4` for both startup events before sink attachment.
-It also reached the installed sink dispatch at `8e687fa`.
-The probes check allocation at `8e687ac`, pending queue entry at `8e6880a`, dispatch and the two startup builders.
-Stock reached each, patched reached none in the strict matrix.
-The census lists 3,580 direct analytics wrapper candidates and 181 pending queue candidates, including inlined paths outside the wrapper.
+The probes check post-guard execution inside each choke point (`wrapper-body` `8e6873c`, `pending-allocation` `8e687ac`, `dispatch` `8e687fa`, `sink-attached` `8f5cd1c`, `early-queue` `8e68810`, `pending-push` `8e6888f`, `pending-slow-push` `8e6891c`, `append`/`pending-length` `8e68894`, `async-body` `8f5ce05`, `8f5ce2d`, `8f5ce78`, and inline sink-dispatch branches) separately from `AOT-T2` choke-point entry witnesses (`8e68732`, `8e6880a`, `8f5cc94`, `8f5cde2`, and `inline-null-sink`).
+Stock reached each post-guard queue and sink path; patched reached zero post-guard effects and zero Tier-1 builders while positively confirming `AOT-T2` entry stops across sync, async, inline-queue, and sink-attachment controls.
+The census lists 3,580 direct analytics wrapper candidates, 54 async wrapper candidates, and 181 pending queue candidates, all now isolated at the structural choke points.
 
 ## Remaining live counterexample
 
@@ -147,9 +152,7 @@ The stock `--voice-call-helper` (1e) probe reached the mapping witness but did n
 Neither probe provides a passing control.
 No live accounts were used.
 
-Other gaps include independent error reporting, metric and span creation, console and Prometheus output, local profiling (`CLAUDE_CODE_PERFETTO_TRACE`, `CLAUDE_CODE_PROFILE_STARTUP`, `CLAUDE_CODE_FRAME_TIMING_LOG`), alternate spool formats and wire-level `traceparent`/`tracestate` propagation outside the probed API (`9fe2e4c`) and HTTP MCP (`971025b`) helpers (including OTel propagator `17919` at `b62e492`).
+Other gaps under the amended ADR-0014 Two-Tier contract include independent error reporting, OTel metric and span creation (`claude_code.*`), console and Prometheus exporters, native local profiler writers (`CLAUDE_CODE_PERFETTO_TRACE`, `CLAUDE_CODE_PROFILE_STARTUP`, `CLAUDE_CODE_PROFILE_QUERY`, `CLAUDE_CODE_FRAME_TIMING_LOG` — `CLAUDE_CODE_FRAME_TIMING_*` is now blocked in `runtime/aot/anti-trace.js` and verified in Bash inheritance controls), alternate spool formats/writers, the remaining outbound `traceparent`/`tracestate` bodies outside `9fe2e4c`/`971025b`/`b62e492`, unwitnessed Tier-1 static branches requiring maintainer acknowledgement, and post-claim/active worker lifecycles.
 A single failed-batch replay cannot certify other storage or retry paths.
 Compiled Bun rejected a temporary Array.prototype.push observer because built-ins are read-only.
-Neither suppressing diagnostics nor returning from the recorder would stop argument construction.
-Bulk removal of analytics calls would also leave their inputs intact and could discard shared functional work.
-Keep release blocked and reserve any equivalence or retirement decision for the maintainer.
+Keep release blocked and reserve any equivalence, acknowledgement, or retirement decision for the maintainer.

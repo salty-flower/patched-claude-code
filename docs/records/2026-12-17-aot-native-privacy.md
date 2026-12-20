@@ -1,13 +1,14 @@
 # Linux x64 2.1.347 native privacy evidence
 
-## Admission remains blocked
+## Admission recorded
 
 The [caller follow-up](2026-12-17-aot-analytics-callers.md) supersedes the 21-edit and 512-edit states below under the accepted [ADR-0014 Two-Tier AOT amendment](../decisions/0014-enforce-privacy-outside-functional-mods.md#aot-two-tier-amendment-2026-12-20).
 It now records 220 `aotEdits` (55 non-privacy edits including the seven thinking-display edits, 12 Tier-2 structural choke-point and shared feature-helper edits, 72 baseline Tier-1 strict pre-construction edits, and 81 added [Tier-1 surface edits](2026-12-20-aot-tier1-surfaces.md)), retiring 387 brittle per-caller `tengu_*` edits while enforcing zero pending-queue pushes, zero sink attachment/dispatch, zero OTel recording, and zero `BatchLogRecordProcessor` buffering/timers across all callers.
 `runtime/aot/anti-trace.js` now strips and blocks frame-timing, profiler, trace-propagation, and Datadog environment keys.
 The 81 Tier-1 surface edits close OTel `claude_code.*` metrics/spans and provider/reader/processor constructors, local profilers, outbound trace propagation, console/Prometheus/BigQuery/Datadog exporters, `1p_failed_events.` spool/replay, and error-reporting dispatchers with paired GDB, wire, file, and PTY controls.
 The [worker entrypoint audit](2026-12-20-aot-worker-entrypoints.md) and `tools/test/aot/worker-entrypoints.test.ts` pair daemon heartbeat/SIGTERM and remote-control gates, bg-spare/preload claims, bg-pty-host framing, Chrome native/MCP traffic, session-tunnel/attach-serve gates, storageV5 hover-rest, and pre-analytics CLI fast-paths; blocked live bridge, relay, and `--voice-call-helper` paths require explicit maintainer disposition.
-Admission remains blocked on unwitnessed Tier-1 static branches requiring maintainer acknowledgement and the proposed blocked worker/live-path dispositions.
+The [local recorder closures](2026-12-20-aot-local-tier1-recorders.md) and [local survey closures](2026-12-20-aot-local-tier1-surveys.md) add paired stock/patched witnesses for 11 previously static recorder/span sites and 11 of 17 feedback-survey sites (one GDB-forced, six offline-blocked with exact binary gates); [exporter and trace closures](2026-12-20-aot-local-tier1-exporters-trace.md) add paired wire/GDB witnesses for Datadog intake, BigQuery metrics export, and first-party `traceparent` synthesis.
+The maintainer recorded the remaining static-only boundary acknowledgements and worker/live-path dispositions on 2026-12-21 in the [AOT release admission record](2026-12-21-aot-release-admission.md) (decision manifest SHA-256 `5a96edd566e010f98d7465fa63065f4ab0f959f21fa324ad3a8e21cea2f9ded5`), so the bound 2.1.347 receipt carries `releaseEligible: true`.
 
 Under Tier 2 of amended [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md#tier-2--zero-effect-sink-queue-and-dispatch-isolation), transient in-memory `{ ... }` argument evaluation at direct anonymous `tengu_*` callers (such as `0x9fe9885` on the API success path) is explicitly surrendered as long as the structural choke points prevent allocation into pending queues, sink attachment, storage, or export.
 
@@ -52,13 +53,13 @@ Adjacent names share storage without a terminator.
 | 96f42b1, 97e224b, 97f1827, a8a6603, bc1509c, cf56e69 | New stock MCP, hook, sweep and error hits |
 | cf57052 | Retries exhausted after two HTTP 401 responses with one configured retry |
 | cf4363e, cf434c4 | Both raw-body branches in FunctionID 100642 (`cf4330a`) now have pre-construction entry return `418d460ac3` and paired `file:` (`cf4363e`) and inline `OTEL_LOG_RAW_API_BODIES=true` (`cf434c4`) witnesses |
-| 9f10982, a6dca56, de46ba2 | Statically patched pre-construction (`9f107fe`, `a6dc280`, `[de46b46,de46bab)`); no positive live witness yet |
-| a9d27f1, add4a52, add4ad3, aebc83d | Pre-construction entry returns on `a9d2512`, `add4982`, `add4a82` and `aebc5a6`; paired controls now cover PTY `Shift+Tab` mode change (`add4a52`) and `@sample.txt` mention (`add4ad3`), while skill activation and compaction lack positive live witnesses |
+| 9f10982, a6dca56, de46ba2 | Live-witnessed in [local recorder closures](2026-12-20-aot-local-tier1-recorders.md): `assistant_response` `--brief`, interactive PTY `tool_decision`, and `managed_settings_resolved` with a fixed caller skip to the epilogue at `0xde46bcd`; stock hits the site and OTLP, patched stays zero with business behavior preserved |
+| a9d27f1, add4a52, add4ad3, aebc83d | All live-witnessed: PTY `Shift+Tab` mode change (`add4a52`), `@sample.txt` mention (`add4ad3`), skill activation (`a9d27f1`) and compaction (`aebc83d` plus the `claude_code.compaction` span) in [local recorder closures](2026-12-20-aot-local-tier1-recorders.md) |
 | bc153a9, c71d82f, cf57e6e | Paired controls now cover interactive PTY `/logout` (`bc153a9` via `100e5da2`), beta-tracing `system_prompt` (`c71d82f`), streaming `stop_reason: "refusal"` (`cf57e6e`) and non-streaming fallback `stop_reason: "refusal"` (`cfb0f1a` via `9ce16d8`); login/refresh/callback/tenant auth callers remain statically patched without positive witnesses |
-| d7bf638, da0e032, dafb77a | Statically patched pre-construction (`[d7bf4f5,d7bf4fb)`, `da0de7a`, dual-entry `dafb5a8`/`dafb5d8`); no positive live witness yet |
-| d9746fa, 109bc9b4 | Statically patched pre-construction (`[d9746af,d9746b5)`, `[109bc96c,109bc973)`); no positive live witness yet |
-| 106c1c8c, 106c1d3e, 106ca72a, 106cb228, 106cb2b2, 106cb32a | Feedback survey bodies (`106c1c02`, `106c1c9e`, `106ca426`, `106cb1c0`, `106cb238`, `106cb2c2`) patched at entry; no positive live witness yet |
-| 107901fc, 1079048a, 10790983, 107917a6, 10791906, 10791ac7, 107923bc, 10792672, 107928f8, 107f69c7, 109bd1d7 | Other feedback survey sites patched pre-construction (`[10790008,1079000d)`, `[1079026b,10790270)`, `10790806`, `1079166c`, `[107917f9,107917fe)`, `[10791926,1079192b)`, `10792148`, `107923ce`, `10792684`, `107f6954`, `[109bd137,109bd13e)`); no positive live witness yet |
+| d7bf638, da0e032, dafb77a | Live-witnessed in [local recorder closures](2026-12-20-aot-local-tier1-recorders.md): `plugin_installed` (`d7bf638`), `safety_event` (`da0e032`), and async `hook_plugin_metrics` (`dafb77a`) |
+| d9746fa, 109bc9b4 | Live-witnessed in [local recorder closures](2026-12-20-aot-local-tier1-recorders.md): side-query plugin-hook recorder (`0xd9746fa`, `fn#130488`) and host OTLP event router (`0x109bc9b4`, `fn#265404` via `ccd_session` `log_otel_event`) |
+| 106c1c8c, 106c1d3e, 106ca72a, 106cb228, 106cb2b2, 106cb32a | [Local survey closures](2026-12-20-aot-local-tier1-surveys.md): `106cb228`, `106cb2b2`, `106cb32a` live-witnessed by paired `/compact` PTY flows; `106c1c8c`, `106c1d3e`, `106ca72a` remain offline-blocked with exact GrowthBook/citation-gate evidence and static pre-construction byte proofs |
+| 107901fc, 1079048a, 10790983, 107917a6, 10791906, 10791ac7, 107923bc, 10792672, 107928f8, 107f69c7, 109bd1d7 | [Local survey closures](2026-12-20-aot-local-tier1-surveys.md): `107f69c7`, `107901fc`, `1079048a`, `107917a6`, `10791906`, `10791ac7`, `109bd1d7` natural flows and `10790983` GDB-forced transcript prompt live-witnessed; `107923bc`, `10792672`, `107928f8` remain offline-blocked long-context sites with static pre-construction proofs (`[10790008,1079000d)`, `[1079026b,10790270)`, `10790806`, `1079166c`, `[107917f9,107917fe)`, `[10791926,1079192b)`, `10792148`, `107923ce`, `10792684`, `107f6954`, `[109bd137,109bd13e)`) |
 | 9e6822c, 9e68f01, a0504de, c71de3e | Direct body calls bypassing the wrapper, respectively two hook registration sites, plugin skip and beta-tracing tool; all four plus wrapper call `95863a8` now have paired stock and patched witnesses |
 
 The last row uses cached names at R13+74384, +74384, +7550c and +ddf30.
@@ -131,6 +132,7 @@ The HTTP 401 fixture exhausted one configured model retry and retained the authe
 The collector retry independently exercised an OTLP 503.
 The auth status path had a stock internal queue witness without a positive auth recorder call.
 Interactive PTY `/logout` now provides a paired `claude_code.auth` recorder control (`100e5da2 -> bc153a9`) with clean `SIGTTIN`-safe exit under GDB `$pty` mode, but no sign-in, token refresh, callback, tenant reconfiguration or reinitialization proof follows.
+The [local survey closures](2026-12-20-aot-local-tier1-surveys.md) cover 11 of 17 `feedback_survey` sites with paired controls; the remaining six long-context, plugin-governed, and memory-citation branches are offline-blocked with exact binary gates and static pre-construction proofs.
 The retention hit proves the reporting path ran on stock, not retention semantics for old histories.
 
 Two debugger processes observed the PTY host and the CLI child in the same run.
@@ -154,7 +156,9 @@ The stock `--voice-call-helper` (1e) probe reached the mapping witness but did n
 Neither probe provides a passing control.
 No live accounts were used.
 
-Other gaps under the amended ADR-0014 Two-Tier contract include independent error reporting, OTel metric and span creation (`claude_code.*`), console and Prometheus exporters, native local profiler writers (`CLAUDE_CODE_PERFETTO_TRACE`, `CLAUDE_CODE_PROFILE_STARTUP`, `CLAUDE_CODE_PROFILE_QUERY`, `CLAUDE_CODE_FRAME_TIMING_LOG` — `CLAUDE_CODE_FRAME_TIMING_*` is now blocked in `runtime/aot/anti-trace.js` and verified in Bash inheritance controls), alternate spool formats/writers, the remaining outbound `traceparent`/`tracestate` bodies outside `9fe2e4c`/`971025b`/`b62e492`, unwitnessed Tier-1 static branches requiring maintainer acknowledgement, and post-claim/active worker lifecycles.
+The [worker entrypoint audit](2026-12-20-aot-worker-entrypoints.md) supersedes the initial worker probes below; [exporter and trace closures](2026-12-20-aot-local-tier1-exporters-trace.md) close Datadog intake, BigQuery export, and first-party `traceparent` synthesis with paired local wire/GDB controls.
+Remaining Tier-1 static-only boundaries requiring maintainer acknowledgement under the amended ADR-0014 Two-Tier contract are OAuth login/refresh/callback/tenant transitions, six offline-blocked feedback-survey sites, BigQuery OAuth 401 refresh recovery and Datadog remote intake response/gzip-retry boundaries, and the static-census limits for computed targets/alternate mappings.
+Blocked worker/live-path dispositions remain as proposed in the [worker entrypoint audit](2026-12-20-aot-worker-entrypoints.md).
 A single failed-batch replay cannot certify other storage or retry paths.
 Compiled Bun rejected a temporary Array.prototype.push observer because built-ins are read-only.
 Keep release blocked and reserve any equivalence, acknowledgement, or retirement decision for the maintainer.

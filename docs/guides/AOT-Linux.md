@@ -1,11 +1,11 @@
 # Build and test Claude Code 2.1.347 on Linux x64
 
-## Experimental package only
+## Experimental and admitted package boundary
 
 The executable embeds the host policy.
 The sibling plugin supplies optional prompt and Read changes through the official hooks.
-This package does not meet [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md).
-Use isolated fixtures with synthetic data.
+The pinned 2.1.347 Linux x64 artifact has maintainer-recorded admission evidence under [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) (see the [release admission record](../records/2026-12-21-aot-release-admission.md)); `receipt.releaseEligible` is `true` for the bound hashes.
+Use isolated fixtures with synthetic data for testing.
 Keep the JS release on 2.1.337.
 
 ## Build from stock
@@ -33,7 +33,7 @@ For a new upstream Linux x64 `BUNAOT01` release, start with the [AOT bump guide]
 ## Package the artifact
 
 `just aot-package <version> <release_id>` rebuilds from the pinned stock ELF in a temporary directory, verifies the fresh output, rejects repository build drift, and writes a deterministic private artifact under `dist/aot/package/2.1.347/linux-x64/`.
-Packaging fails closed while `receipt.releaseEligible` is false.
+Packaging fails closed if `receipt.releaseEligible` is false, missing, or non-boolean; the admitted 2.1.347 build records `true`.
 `just aot-package 2.1.347 patch.local --experimental` writes an explicitly experimental local artifact whose base name ends in `-experimental` and whose manifest records `experimental: true`, `releaseTag: null`, and `admission: "experimental-local-only"`; it is not a release tag.
 Pass `--stock /path/to/claude` for an offline package from a supplied pinned ELF.
 The [artifact guide](AOT-Linux-Artifact.md) covers installation, verification, and the [packaging admission rule](../rules/AOT-Patches.md#packaging-admission).
@@ -121,6 +121,7 @@ Stock exports earlier timestamped records and metrics after EOF.
 The Bash tool checks inherited trace context, workspace paths, and frame-timing variables (`CLAUDE_CODE_FRAME_TIMING_LOG`, `CLAUDE_CODE_FRAME_TIMING_SAMPLE_EVERY`) against an unrelated environment variable.
 The host strips those telemetry inputs before the tool starts.
 The [Tier-1 surface suite](../../tools/test/aot/tier1-surfaces.test.ts) pairs stock and patched binaries under GDB across all 16 `claude_code.*` metric/span literals and provider/reader/processor constructors, local startup/Perfetto/diagnostics/GC/CPU/PTY-frame-timing/query profilers, inbound/outbound `traceparent`/`tracestate`/`baggage` propagation (API, HTTP MCP, and `Bash`), console and Prometheus `/metrics` exporters, BigQuery/Datadog gates, `.claude/telemetry/1p_failed_events.*.json` spool write and startup replay, and error-reporting dispatchers as recorded in [the Tier-1 surface closure record](../records/2026-12-20-aot-tier1-surfaces.md).
+The [local recorder closures](../../tools/test/aot/tier1-recorder-closures.test.ts), [local survey closures](../../tools/test/aot/tier1-survey-closures.test.ts), and [exporter and trace closures](../../tools/test/aot/tier1-exporter-trace-closures.test.ts) add paired stock/patched witnesses for 11 previously static recorder/span sites, 11 of 17 feedback-survey sites (with six offline-blocked sites documented), Datadog/BigQuery downstream export, and first-party `traceparent` synthesis; they also fixed the `managed_settings_resolved` caller skip to its epilogue.
 Absence from the receiver cannot rule out internal discarded records.
 
 Run `just aot-producer-check` to repeat the eight strict pairs and two choke-point/profiler controls against the verified package.

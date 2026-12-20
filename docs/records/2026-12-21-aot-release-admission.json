@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "kind": "aot-maintainer-admission-acknowledgement",
+  "date": "2026-12-21",
+  "target": {
+    "version": "2.1.347",
+    "platform": "linux-x64",
+    "stockSha256": "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9"
+  },
+  "preAdmissionArtifact": {
+    "executableSha256": "b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57",
+    "receiptSha256": "e172604e63ad704c5493279f79e8ca8e835f0fc360ee93a618d90eccb3900e3e"
+  },
+  "aotEdits": 220,
+  "patches": 14,
+  "acknowledgements": [
+    {
+      "id": "a1a",
+      "scope": "OAuth sign-in/refresh/callback and tenant-transition Tier-1 static branches (bc1d461, fb64c37, 100c03d8 and login/refresh/callback/tenant auth callers)",
+      "disposition": "accepted_static_pre_construction"
+    },
+    {
+      "id": "a1b",
+      "scope": "Six offline-blocked feedback_survey sites (107923bc, 10792672, 107928f8, 106ca72a, 106c1c8c, 106c1d3e)",
+      "disposition": "accepted_static_pre_construction"
+    },
+    {
+      "id": "a1c",
+      "scope": "Datadog remote intake response/gzip-retry boundary, BigQuery OAuth 401 refresh recovery, dead-code USER_TYPE=ant endpoint override, and static-census limits for computed targets and alternate runtime mappings",
+      "disposition": "accepted_offline_boundary"
+    },
+    {
+      "id": "a2",
+      "scope": "Blocked or scope-limited worker live paths: daemon remoteControl live bridge, scheduled cloud poll, Chrome AEAD localPairing sealed reply, CCR session-tunnel relay, attach-serve post-gate, remote-control/daemon live bridge, and self-hosted runner/proxy plus --ant-* tooling",
+      "disposition": "accepted_blocked_scope"
+    },
+    {
+      "id": "a3",
+      "scope": "--voice-call-helper pre-telemetry native voice-call.node path excluded from automated tests",
+      "disposition": "accepted_blocked_pre_telemetry"
+    }
+  ],
+  "evidenceRecords": [
+    "docs/records/2026-12-17-aot-native-privacy.md",
+    "docs/records/2026-12-17-aot-analytics-callers.md",
+    "docs/records/2026-12-20-aot-tier1-surfaces.md",
+    "docs/records/2026-12-20-aot-worker-entrypoints.md",
+    "docs/records/2026-12-20-aot-local-tier1-recorders.md",
+    "docs/records/2026-12-20-aot-local-tier1-surveys.md",
+    "docs/records/2026-12-20-aot-local-tier1-exporters-trace.md"
+  ]
+}

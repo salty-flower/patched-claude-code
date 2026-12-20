@@ -5,7 +5,7 @@ import { Terminal } from "@xterm/headless"
 import { directory, inputHash, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
-import { emptyPrompt, submitPtyText } from "../helpers/pty-input"
+import { emptyPrompt } from "../helpers/pty-input"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-tier1-surveys-"))
@@ -164,11 +164,10 @@ const allSurveySites: readonly SurveySiteSpec[] = [
 ]
 
 const postGuardProbes: readonly [number, string][] = [
+  [0x8efba84, "ctor.BatchProcessor"],
+  [0x8efc17c, "ctor.LoggerProvider"],
   [0x9586390, "otel.recorder_wrapper"],
   [0x95863a8, "otel.wrapper_to_body"],
-  [0x8fa99ec, "otel.blrp_push"],
-  [0x8e6873c, "tier2.wrapper_body"],
-  [0x8e68810, "tier2.pending_body"],
   [0x8f5cd1c, "tier2.sink_attached"],
 ]
 
@@ -181,6 +180,8 @@ beforeAll(async () => {
 
   const lines = [
     "set pagination off",
+    "set startup-with-shell off",
+    "set logging overwrite on",
     "set logging redirect on",
     "set logging enabled on",
     "set disable-randomization off",
@@ -329,9 +330,66 @@ function ptyHarness() {
   return { terminal, pty, screen, line, input }
 }
 
+async function waitForOtlpLog(
+  collected: readonly { path: string; body: string }[],
+  expectedSubstring: string,
+  timeoutMs = 8000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (collected.some((r) => r.path === "/v1/logs" && r.body.includes(expectedSubstring))) {
+      return
+    }
+    await Bun.sleep(50)
+  }
+  throw new Error(`Timed out waiting for OTLP /v1/logs containing ${JSON.stringify(expectedSubstring)}`)
+}
+
 async function submitPrompt(input: ReturnType<typeof ptyHarness>["input"], text: string): Promise<void> {
-  await submitPtyText(input, text)
-  for (let retry = 0; retry < 3; retry++) {
+  if (!text || /[\r\n]/.test(text) || text.includes("\x1b")) {
+    throw new Error("PTY submission must be one nonempty line without escapes")
+  }
+  await input.waitFor(() => emptyPrompt(input.line()), `input prompt not ready for ${text}`)
+  await Bun.sleep(120)
+
+  let echoed = false
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt > 0 || !emptyPrompt(input.line())) {
+      await input.key("\x05\x15")
+      const clearDeadline = Date.now() + 1500
+      while (Date.now() < clearDeadline && !emptyPrompt(input.line())) {
+        await input.key("\x7f".repeat(24))
+        await Bun.sleep(60)
+      }
+      await input.waitFor(() => emptyPrompt(input.line()), `input prompt failed to clear before retry ${attempt}`)
+      await Bun.sleep(80)
+    }
+
+    for (const ch of text) {
+      await input.key(ch)
+      await Bun.sleep(12)
+    }
+
+    const echoDeadline = Date.now() + 1500
+    while (Date.now() < echoDeadline) {
+      if (input.line().trim() === `❯ ${text}`) {
+        await Bun.sleep(60)
+        if (input.line().trim() === `❯ ${text}`) {
+          echoed = true
+          break
+        }
+      }
+      await Bun.sleep(30)
+    }
+    if (echoed) break
+  }
+
+  if (!echoed) {
+    throw new Error(`Input failed to echo cleanly for ${JSON.stringify(text)}; line=${JSON.stringify(input.line())}`)
+  }
+
+  await input.key("\r")
+  for (let retry = 0; retry < 4; retry++) {
     await Bun.sleep(250)
     if (input.line().trim() !== `❯ ${text}`) return
     await input.key("\r")
@@ -479,6 +537,9 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
           "--output-format",
           "stream-json",
           "--verbose",
+          "--strict-mcp-config",
+          "--mcp-config",
+          JSON.stringify({ mcpServers: { "claude-vscode": { type: "sdk", name: "claude-vscode" } } }),
           "--tools",
           "",
         ],
@@ -494,17 +555,21 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
         },
       )
       const stderrPromise = new Response(child.stderr).text()
-      child.stdin.write(
-        `${JSON.stringify({
-          type: "control_request",
-          request_id: "init_1",
-          request: { subtype: "initialize", sdkMcpServers: ["claude-vscode"] },
-        })}\n`,
-      )
-      await child.stdin.flush()
+      const sendLine = async (payload: unknown) => {
+        child.stdin.write(`${JSON.stringify(payload)}\n`)
+        await child.stdin.flush()
+      }
+      await sendLine({
+        type: "control_request",
+        request_id: "init_1",
+        request: { subtype: "initialize" },
+      })
 
+      let sawInitAck = false
+      let sawSystemInit = false
       let sawResult = false
       let sawLogAck = false
+      let closingStdin = false
       let pending = ""
       const decoder = new TextDecoder()
       for await (const chunk of child.stdout) {
@@ -513,79 +578,84 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
         for (const rawLine of lines) {
           if (!rawLine.trim()) continue
           const frame = JSON.parse(rawLine)
-          if (frame.type === "control_response" && frame.response?.request_id === "init_1") {
-            child.stdin.write(
-              `${JSON.stringify({ type: "user", message: { role: "user", content: "sdk survey control" } })}\n`,
-            )
-            await child.stdin.flush()
+          if (frame.type === "control_response" && frame.response?.request_id === "init_1" && !sawInitAck) {
+            sawInitAck = true
+            await sendLine({ type: "user", message: { role: "user", content: "sdk survey control" } })
           } else if (frame.type === "control_request" && frame.request?.subtype === "mcp_message") {
             const msg = frame.request.message
-            const mcpResponse =
-              msg.id === undefined
-                ? { jsonrpc: "2.0", method: "notifications/ack" }
-                : {
-                    jsonrpc: "2.0",
-                    id: msg.id,
-                    result:
-                      msg.method === "initialize"
-                        ? {
-                            protocolVersion: "2024-11-05",
-                            capabilities: { tools: {} },
-                            serverInfo: { name: "claude-vscode", version: "1.0.0" },
-                          }
-                        : msg.method === "tools/list"
-                          ? { tools: [] }
-                          : {},
-                  }
-            child.stdin.write(
-              `${JSON.stringify({
+            if (msg?.id === undefined) {
+              await sendLine({
+                type: "control_response",
+                response: { subtype: "success", request_id: frame.request_id, response: {} },
+              })
+            } else {
+              const result =
+                msg.method === "initialize"
+                  ? {
+                      protocolVersion: "2024-11-05",
+                      capabilities: { tools: {} },
+                      serverInfo: { name: "claude-vscode", version: "1.0.0" },
+                    }
+                  : msg.method === "tools/list"
+                    ? { tools: [] }
+                    : {}
+              await sendLine({
                 type: "control_response",
                 response: {
                   subtype: "success",
                   request_id: frame.request_id,
-                  response: { mcp_response: mcpResponse },
+                  response: { mcp_response: { jsonrpc: "2.0", id: msg.id, result } },
                 },
-              })}\n`,
-            )
-            await child.stdin.flush()
-          } else if (frame.type === "result" && !sawResult) {
-            expect(frame.result).toBe(answer)
-            sawResult = true
-            child.stdin.write(
-              `${JSON.stringify({
-                type: "control_request",
-                request_id: "log_1",
-                request: {
-                  subtype: "mcp_message",
-                  server_name: "claude-vscode",
-                  message: {
-                    jsonrpc: "2.0",
-                    method: "log_event",
-                    params: {
-                      eventName: "tengu_feedback_survey_event",
-                      eventData: {
-                        event_type: "appeared",
-                        appearance_id: "sdk-vscode-app-1",
-                        survey_type: "session",
-                        time_since_session_start_ms: 1000,
-                        user_turn_count: 1,
-                      },
+              })
+            }
+          } else if (frame.type === "system" && frame.subtype === "init" && !sawSystemInit) {
+            sawSystemInit = true
+            expect(frame.mcp_servers).toContainEqual({ name: "claude-vscode", status: "connected", source: "sdk" })
+            await sendLine({
+              type: "control_request",
+              request_id: "log_1",
+              request: {
+                subtype: "mcp_message",
+                server_name: "claude-vscode",
+                message: {
+                  jsonrpc: "2.0",
+                  method: "log_event",
+                  params: {
+                    eventName: "tengu_feedback_survey_event",
+                    eventData: {
+                      event_type: "appeared",
+                      appearance_id: "sdk-vscode-app-1",
+                      survey_type: "session",
+                      time_since_session_start_ms: 1000,
+                      user_turn_count: 1,
                     },
                   },
                 },
-              })}\n`,
-            )
-            await child.stdin.flush()
+              },
+            })
+          } else if (frame.type === "result" && !sawResult) {
+            expect(frame.result).toBe(answer)
+            sawResult = true
           } else if (frame.type === "control_response" && frame.response?.request_id === "log_1") {
             expect(frame.response.subtype).toBe("success")
             sawLogAck = true
-            await Bun.sleep(350)
+          }
+
+          if (sawResult && sawLogAck && !closingStdin) {
+            closingStdin = true
+            if (binary === stock) {
+              await waitForOtlpLog(collected, "sdk-vscode-app-1")
+            } else {
+              await Bun.sleep(350)
+            }
             await child.stdin.end()
           }
         }
       }
 
       expect(await child.exited, await stderrPromise).toBe(0)
+      expect(sawInitAck).toBe(true)
+      expect(sawSystemInit).toBe(true)
       expect(sawResult).toBe(true)
       expect(sawLogAck).toBe(true)
 
@@ -594,7 +664,8 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
         expect(events).toContain("S1 survey.109bd1d7")
         expect(events).toContain("S1 otel.recorder_wrapper")
         expect(events).toContain("S1 otel.wrapper_to_body")
-        expect(events).toContain("S1 otel.blrp_push")
+        expect(events).toContain("S1 ctor.BatchProcessor")
+        expect(events).toContain("S1 ctor.LoggerProvider")
         const logBodies = collected
           .filter((r) => r.path === "/v1/logs")
           .map((r) => r.body)
@@ -678,6 +749,7 @@ test("paired interactive PTY main survey closes 107f69c7, 107901fc, 1079048a, 10
             if (mode === "abandon") {
               await submitPrompt(input, "hi")
               await input.waitFor(() => screen().includes(answer) && emptyPrompt(line()), "stock abandon answer")
+              await waitForOtlpLog(collected, "abandoned")
             } else {
               await input.key("1")
               await input.waitFor(() => screen().includes("esc to undo"), "stock undo window start")
@@ -685,10 +757,12 @@ test("paired interactive PTY main survey closes 107f69c7, 107901fc, 1079048a, 10
               await input.waitFor(() => screen().includes("esc to skip"), "stock followup box")
               if (mode === "followup_submit") {
                 await input.key("too verbose\r")
+                await waitForOtlpLog(collected, "followup_submitted")
               } else {
                 await input.key("\x1b")
+                await waitForOtlpLog(collected, "followup_skipped")
               }
-              await Bun.sleep(250)
+              await Bun.sleep(150)
               await submitPrompt(input, "hi")
               await input.waitFor(() => screen().includes(answer) && emptyPrompt(line()), "stock post-survey answer")
             }
@@ -803,8 +877,9 @@ test("paired interactive PTY main survey transcript prompt closes 10790983 under
             () => screen().includes("Can Anthropic look at your session transcript"),
             "transcript share prompt open",
           )
+          await waitForOtlpLog(collected, "transcript_prompt_appeared")
           await input.key("n")
-          await Bun.sleep(250)
+          await Bun.sleep(150)
           await submitPrompt(input, "hi")
           await input.waitFor(() => screen().includes(answer) && emptyPrompt(line()), "stock transcript answer")
         } else {
@@ -909,11 +984,11 @@ test("paired interactive PTY post-compact survey closes 106cb228, 106cb2b2, and 
               await input.key("1")
               await input.waitFor(() => screen().includes("esc to undo"), "post-compact undo start")
               await input.waitFor(() => !screen().includes("esc to undo"), "post-compact undo commit")
-              await Bun.sleep(250)
+              await waitForOtlpLog(collected, "responded")
             } else {
               await submitPrompt(input, "after compact")
               await input.waitFor(() => emptyPrompt(line()), "post-compact abandon turn")
-              await Bun.sleep(250)
+              await waitForOtlpLog(collected, "abandoned")
             }
           } else {
             await input.waitFor(

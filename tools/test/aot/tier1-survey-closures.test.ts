@@ -439,23 +439,12 @@ function surveyEnv(
   collectorOrigin: string,
   extra: Record<string, string> = {},
 ): Record<string, string> {
-  const clean = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key, val]) =>
-        val !== undefined &&
-        !key.startsWith("ANTHROPIC_") &&
-        !key.startsWith("CLAUDE_") &&
-        !key.startsWith("OTEL_") &&
-        key !== "BUN_OPTIONS" &&
-        key !== "_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL",
-    ),
-  ) as Record<string, string>
   return {
-    ...clean,
     HOME: home,
     PATH: process.env.PATH ?? "",
     SHELL: "/bin/bash",
     TERM: "xterm-256color",
+    LANG: "C.UTF-8",
     ANTHROPIC_BASE_URL: apiBaseUrl,
     HTTP_PROXY: proxyOrigin,
     HTTPS_PROXY: proxyOrigin,
@@ -507,6 +496,10 @@ test("all 17 feedback_survey recorder sites, pre-construction edits, offline gat
   expect(stockBytes.subarray(0xa33f365, 0xa33f36d).toString("hex")).toBe("498b7d6048897e18")
   // 3. useLongContextSurvey (0xa560d1c) exits immediately when offline GrowthBook leaves probability === undefined ($0xa).
   expect(stockBytes.subarray(0xa560d1c, 0xa560d22).toString("hex")).toBe("4883fb0a7409")
+  // 4. claude-vscode log_event registration (0x109be02a) and mcp_message dispatch (0x10a62ef7) both gate on 0x8d5a0b8
+  // (CLAUDE_CODE_ENTRYPOINT === "claude-vscode" && !CLAUDE_CODE_CHILD_SESSION && !CLAUDECODE).
+  expect(0x109be02a + 5 + stockBytes.readInt32LE(0x109be02b)).toBe(0x8d5a0b8)
+  expect(0x10a62ef7 + 5 + stockBytes.readInt32LE(0x10a62ef8)).toBe(0x8d5a0b8)
 })
 
 test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 naturally", async () => {
@@ -532,6 +525,8 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
           ...surveyGdbArgs(logPath),
           binary,
           "--print",
+          "--setting-sources",
+          "user",
           "--input-format",
           "stream-json",
           "--output-format",
@@ -566,7 +561,9 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
       })
 
       let sawInitAck = false
+      let sawExperimentGates = false
       let sawSystemInit = false
+      let sentLogEvent = false
       let sawResult = false
       let sawLogAck = false
       let closingStdin = false
@@ -584,6 +581,7 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
           } else if (frame.type === "control_request" && frame.request?.subtype === "mcp_message") {
             const msg = frame.request.message
             if (msg?.id === undefined) {
+              if (msg?.method === "experiment_gates") sawExperimentGates = true
               await sendLine({
                 type: "control_response",
                 response: { subtype: "success", request_id: frame.request_id, response: {} },
@@ -611,6 +609,16 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
           } else if (frame.type === "system" && frame.subtype === "init" && !sawSystemInit) {
             sawSystemInit = true
             expect(frame.mcp_servers).toContainEqual({ name: "claude-vscode", status: "connected", source: "sdk" })
+          } else if (frame.type === "result" && !sawResult) {
+            expect(frame.result).toBe(answer)
+            sawResult = true
+          } else if (frame.type === "control_response" && frame.response?.request_id === "log_1") {
+            expect(frame.response.subtype).toBe("success")
+            sawLogAck = true
+          }
+
+          if (sawExperimentGates && sawSystemInit && !sentLogEvent) {
+            sentLogEvent = true
             await sendLine({
               type: "control_request",
               request_id: "log_1",
@@ -633,12 +641,6 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
                 },
               },
             })
-          } else if (frame.type === "result" && !sawResult) {
-            expect(frame.result).toBe(answer)
-            sawResult = true
-          } else if (frame.type === "control_response" && frame.response?.request_id === "log_1") {
-            expect(frame.response.subtype).toBe("success")
-            sawLogAck = true
           }
 
           if (sawResult && sawLogAck && !closingStdin) {
@@ -655,7 +657,9 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
 
       expect(await child.exited, await stderrPromise).toBe(0)
       expect(sawInitAck).toBe(true)
+      expect(sawExperimentGates).toBe(true)
       expect(sawSystemInit).toBe(true)
+      expect(sentLogEvent).toBe(true)
       expect(sawResult).toBe(true)
       expect(sawLogAck).toBe(true)
 

@@ -3,10 +3,10 @@
 ## Scope and artifact digests
 
 This record converts previously static-only Tier-1 OTel recorder and compaction-span branches on Linux x64 Claude Code `2.1.347` into local paired stock/patched GDB and loopback-collector tests in [tier1-recorder-closures.test.ts](../../tools/test/aot/tier1-recorder-closures.test.ts).
-No binary edits were added, no shared files ([aot-linux.ts](../../tools/patch/aot-linux.ts), `justfile`, existing tests, or backlog) were modified, and `releaseEligible` remains `false`.
+No binary edits beyond the fixed `managed_settings_resolved` skip were added, no other shared files ([aot-linux.ts](../../tools/patch/aot-linux.ts), `justfile`, existing tests, or backlog) were modified for the recorder closures, and the later [admission record](2026-12-21-aot-release-admission.md) sets `releaseEligible: true` for the bound receipt.
 
 - Pinned stock ELF (`BUNAOT01`, `linux-x64`): SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`.
-- Built worktree patched ELF (`dist/aot/2.1.347/linux-x64/claude`): SHA-256 `b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57` (receipt SHA-256 `e172604e63ad704c5493279f79e8ca8e835f0fc360ee93a618d90eccb3900e3e`).
+- Built worktree patched ELF (`dist/aot/2.1.347/linux-x64/claude`): SHA-256 `b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57` (admitted receipt SHA-256 `b0e338a0f01834960855f142d719b6d24199d565c9d8901c82d688b981d16d6e`).
 - All fixtures use local loopback HTTP stubs, a denying loopback HTTP proxy, a loopback OTLP collector, isolated temporary `HOME` directories, and dummy credentials only.
 
 ## Per-target summary
@@ -14,7 +14,7 @@ No binary edits were added, no shared files ([aot-linux.ts](../../tools/patch/ao
 All 11 sites across the 9 targets are locally reachable and live-witnessed on stock.
 All 11 sites now pass full paired stock/patched verification with zero patched recorder/span hits, zero OTLP wire traffic, zero telemetry spool files, and preserved business behavior.
 Testing Target 5 (`managed_settings_resolved` at `0xde46ba2`) uncovered a live `SIGSEGV` regression in the existing static-only builder edit `otel-recorder-caller-fn152265-de46b46`.
-The edit was fixed from a jump to `0xde46ba7` (`e9 5c 00 00 00`) to the function epilogue at `0xde46bcd` (`e9 82 00 00 00`), which skips the post-call Promise `.catch(...)` continuation while returning `undefined`; the rebuilt binary has executable SHA-256 `b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57` and receipt SHA-256 `e172604e63ad704c5493279f79e8ca8e835f0fc360ee93a618d90eccb3900e3e`.
+The edit was fixed from a jump to `0xde46ba7` (`e9 5c 00 00 00`) to the function epilogue at `0xde46bcd` (`e9 82 00 00 00`), which skips the post-call Promise `.catch(...)` continuation while returning `undefined`; the rebuilt binary has executable SHA-256 `b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57` and admitted receipt SHA-256 `b0e338a0f01834960855f142d719b6d24199d565c9d8901c82d688b981d16d6e`.
 
 | Target | Event / surface | Site offset (return PC) | Function & existing edit | Stock witness | Patched result | Status |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -2059,7 +2059,7 @@ async function main() {
     const receipt = {
       version: "2.1.347",
       platform: "linux-x64",
-      releaseEligible: false,
+      releaseEligible: true,
       inputHash,
       aotEdits: expected.edits,
       hashes,

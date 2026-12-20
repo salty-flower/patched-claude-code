@@ -1,6 +1,6 @@
 # Linux x64 2.1.347 native privacy evidence
 
-## Admission remains blocked
+## Admission recorded
 
 The [caller follow-up](2026-12-17-aot-analytics-callers.md) supersedes the 21-edit and 512-edit states below under the accepted [ADR-0014 Two-Tier AOT amendment](../decisions/0014-enforce-privacy-outside-functional-mods.md#aot-two-tier-amendment-2026-12-20).
 It now records 220 `aotEdits` (55 non-privacy edits including the seven thinking-display edits, 12 Tier-2 structural choke-point and shared feature-helper edits, 72 baseline Tier-1 strict pre-construction edits, and 81 added [Tier-1 surface edits](2026-12-20-aot-tier1-surfaces.md)), retiring 387 brittle per-caller `tengu_*` edits while enforcing zero pending-queue pushes, zero sink attachment/dispatch, zero OTel recording, and zero `BatchLogRecordProcessor` buffering/timers across all callers.
@@ -8,7 +8,7 @@ It now records 220 `aotEdits` (55 non-privacy edits including the seven thinking
 The 81 Tier-1 surface edits close OTel `claude_code.*` metrics/spans and provider/reader/processor constructors, local profilers, outbound trace propagation, console/Prometheus/BigQuery/Datadog exporters, `1p_failed_events.` spool/replay, and error-reporting dispatchers with paired GDB, wire, file, and PTY controls.
 The [worker entrypoint audit](2026-12-20-aot-worker-entrypoints.md) and `tools/test/aot/worker-entrypoints.test.ts` pair daemon heartbeat/SIGTERM and remote-control gates, bg-spare/preload claims, bg-pty-host framing, Chrome native/MCP traffic, session-tunnel/attach-serve gates, storageV5 hover-rest, and pre-analytics CLI fast-paths; blocked live bridge, relay, and `--voice-call-helper` paths require explicit maintainer disposition.
 The [local recorder closures](2026-12-20-aot-local-tier1-recorders.md) and [local survey closures](2026-12-20-aot-local-tier1-surveys.md) add paired stock/patched witnesses for 11 previously static recorder/span sites and 11 of 17 feedback-survey sites (one GDB-forced, six offline-blocked with exact binary gates); [exporter and trace closures](2026-12-20-aot-local-tier1-exporters-trace.md) add paired wire/GDB witnesses for Datadog intake, BigQuery metrics export, and first-party `traceparent` synthesis.
-Admission remains blocked on explicit maintainer acknowledgement of the remaining static-only branches (OAuth sign-in/refresh/callback/tenant transitions, six offline-blocked feedback-survey sites, producer-credential and remote-intake reset boundaries, computed targets/alternate mappings) and the proposed blocked worker/live-path dispositions.
+The maintainer recorded the remaining static-only boundary acknowledgements and worker/live-path dispositions on 2026-12-21 in the [AOT release admission record](2026-12-21-aot-release-admission.md) (decision manifest SHA-256 `5a96edd566e010f98d7465fa63065f4ab0f959f21fa324ad3a8e21cea2f9ded5`), so the bound 2.1.347 receipt carries `releaseEligible: true`.
 
 Under Tier 2 of amended [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md#tier-2--zero-effect-sink-queue-and-dispatch-isolation), transient in-memory `{ ... }` argument evaluation at direct anonymous `tengu_*` callers (such as `0x9fe9885` on the API success path) is explicitly surrendered as long as the structural choke points prevent allocation into pending queues, sink attachment, storage, or export.
 

@@ -1,13 +1,13 @@
 # Linux x64 2.1.347 analytics callers
 
-## Two-tier choke-point consolidation, admission remains blocked
+## Two-tier choke-point consolidation, admission recorded
 
 Following maintainer acceptance of the [ADR-0014 Two-Tier AOT amendment](../decisions/0014-enforce-privacy-outside-functional-mods.md#aot-two-tier-amendment-2026-12-20) and [architecture review](../research/2026-12-20-adr14-architecture-review.md), the builder now enforces Tier-2 zero-effect sink, queue, and dispatch isolation at structural choke points instead of maintaining brittle per-caller `tengu_*` binary jumps.
 All 387 retired per-caller Tier-2 edits are replaced by entry/init guards on the sync wrapper (`0x8e68732`), pending enqueue (`0x8e6880a`), sink attachment (`0x8f5cc94`), async wrapper (`0x8f5cde2`/`0x8f5ce00`), OTel recorder wrapper and body (`0x9586390`/`0x95863ba`), OTel `BatchLogRecordProcessor` constructor and enqueue (`0x8efba84`/`0x8fa9814`), the three shared feature-flag helpers (`6556`/`6553`/`6557`), and `runtime/aot/anti-trace.js` (including `CLAUDE_CODE_FRAME_TIMING_*`).
 All 72 Tier-1 strict pre-construction edits remain intact (local profiler gates, local OS managed settings, OAuth refresh failure, all 53 external OTel recorder sites, streaming and non-streaming API refusal, beta tracing, auth transitions, and outbound W3C `traceparent`/`tracestate` helpers).
 The historical [52-caller sample](2026-12-17-aot-analytics.tsv) and [23-caller follow-up](2026-12-17-aot-analytics-open.tsv) remain frozen audit records of the pre-consolidation call-site investigation.
-Transient in-memory `{ ... }` argument evaluation at direct anonymous `tengu_*` callers is explicitly surrendered under Tier 2; the [81 Tier-1 surface edits](2026-12-20-aot-tier1-surfaces.md), [local recorder closures](2026-12-20-aot-local-tier1-recorders.md), [local survey closures](2026-12-20-aot-local-tier1-surveys.md), and [exporter and trace closures](2026-12-20-aot-local-tier1-exporters-trace.md) close the remaining sensitive recorder, survey, metric/span, profiler, trace-propagation, exporter, spool/replay, and error-reporting surfaces; admission remains blocked on explicit maintainer acknowledgement of OAuth/tenant, six offline-blocked survey sites, remote-intake/OAuth-refresh, static-census boundaries, and worker/live dispositions.
-Keep `releaseEligible` false.
+Transient in-memory `{ ... }` argument evaluation at direct anonymous `tengu_*` callers is explicitly surrendered under Tier 2; the [81 Tier-1 surface edits](2026-12-20-aot-tier1-surfaces.md), [local recorder closures](2026-12-20-aot-local-tier1-recorders.md), [local survey closures](2026-12-20-aot-local-tier1-surveys.md), and [exporter and trace closures](2026-12-20-aot-local-tier1-exporters-trace.md) close the remaining sensitive recorder, survey, metric/span, profiler, trace-propagation, exporter, spool/replay, and error-reporting surfaces; the maintainer recorded the remaining boundary acknowledgements on 2026-12-21 in the [AOT release admission record](2026-12-21-aot-release-admission.md).
+The bound receipt records `releaseEligible: true`; future target bumps reset it to false until fresh maintainer admission.
 
 All offsets below and in both tables are hexadecimal file positions in the [pinned ELF](../rules/AOT-Patches.md).
 Body indices and FunctionIDs are decimal.

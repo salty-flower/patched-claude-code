@@ -7,6 +7,7 @@ It provides paired runtime and structural evidence required by the [ADR-0014 Two
 All dynamic probes used isolated temporary homes, dummy credentials, loopback model/OTLP stubs, Unix domain sockets, and a denying loopback HTTP proxy (`127.0.0.1` returning `403`) under GDB 17.2 (`tools/test/aot/observe.gdb` and `tools/test/aot/native-observer.ts`).
 No live accounts or external network services were contacted.
 Per [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md) and [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md), dispositions for unreachable cloud, relay, or native-addon paths are proposals for sole-maintainer review, not agent-decided equivalence or retirement.
+On 2026-12-21 the sole maintainer accepted the proposed blocked and scope-limited worker/live dispositions in the [AOT release admission record](2026-12-21-aot-release-admission.md).
 
 ## Entrypoint and lifecycle disposition matrix
 

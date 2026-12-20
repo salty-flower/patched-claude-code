@@ -3,7 +3,7 @@
 ## Scope and artifact digests
 
 This record closes the three static-only Tier-1 exporter and first-party trace-propagation branches previously left without live wire witnesses in [Tier-1 surface closures](2026-12-20-aot-tier1-surfaces.md) and [analytics callers](2026-12-17-aot-analytics-callers.md).
-All verification runs offline against the pinned Linux x64 `2.1.347` stock ELF (`BUNAOT01`, SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`) and the unmodified worktree build (`dist/aot/2.1.347/linux-x64/claude`, executable SHA-256 `b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57`, receipt SHA-256 `e172604e63ad704c5493279f79e8ca8e835f0fc360ee93a618d90eccb3900e3e`, `releaseEligible: false`).
+All verification runs offline against the pinned Linux x64 `2.1.347` stock ELF (`BUNAOT01`, SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`) and the output build (`dist/aot/2.1.347/linux-x64/claude`, executable SHA-256 `b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57`, admitted receipt SHA-256 `b0e338a0f01834960855f142d719b6d24199d565c9d8901c82d688b981d16d6e`, `releaseEligible: true`).
 The rebuilt executable was re-verified after the `managed_settings_resolved` recorder-skip fix; the same three tests pass with 121 assertions.
 No builder edits, preload edits, live accounts, or external network connections were used; all first-party and Datadog HTTPS endpoints are terminated on `127.0.0.1` via an ephemeral local CA (`NODE_EXTRA_CA_CERTS` and `SSL_CERT_FILE`) inside [tier1-exporter-trace-closures.test.ts](../../tools/test/aot/tier1-exporter-trace-closures.test.ts).
 
@@ -76,4 +76,4 @@ Verified locally with:
 - `bun run --cwd tools typecheck`
 - `tools/node_modules/.bin/biome check tools/test/aot/tier1-exporter-trace-closures.test.ts`
 
-`releaseEligible` remains `false`; admission still requires maintainer disposition under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md) for the remaining static branches and worker lifecycles.
+On 2026-12-21 the sole maintainer accepted the remaining offline boundaries under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md) in the [AOT release admission record](2026-12-21-aot-release-admission.md); the bound receipt records `releaseEligible: true`.

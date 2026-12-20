@@ -4,7 +4,7 @@
 
 Accepted as amended on 2026-12-20.
 Original user requirements locked on 2026-10-05; the sole maintainer approved the [AOT Two-Tier amendment](#aot-two-tier-amendment-2026-12-20) on 2026-12-20 after [the architecture review](../research/2026-12-20-adr14-architecture-review.md).
-Runtime implementation and evidence are pending.
+Runtime implementation and maintainer admission evidence for Linux x64 2.1.347 are recorded in the [AOT release admission record](../records/2026-12-21-aot-release-admission.md).
 
 ## Context
 

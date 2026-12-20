@@ -3,8 +3,8 @@
 ## Scope and artifact bindings
 
 This record documents paired local `stock` and `patched` runtime verification for the 17 `claude_code.feedback_survey` OpenTelemetry recorder sites listed as static-only in [2026-12-17-aot-native-privacy.md](2026-12-17-aot-native-privacy.md#static-census-and-limits).
-All checks target the pinned Linux x64 Claude Code `2.1.347` `BUNAOT01` image (`stock` SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`) and the unmodified worktree output binary built by [aot-linux.ts](../../tools/patch/aot-linux.ts) (`dist/aot/2.1.347/linux-x64/claude` SHA-256 `b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57`, `dist/aot/2.1.347/linux-x64/receipt.json` SHA-256 `e172604e63ad704c5493279f79e8ca8e835f0fc360ee93a618d90eccb3900e3e`).
-No edits were made to [aot-linux.ts](../../tools/patch/aot-linux.ts), no live accounts or external network traffic were used, and `releaseEligible` in `dist/aot/2.1.347/linux-x64/receipt.json` remains `false`.
+All checks target the pinned Linux x64 Claude Code `2.1.347` `BUNAOT01` image (`stock` SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`) and the output binary built by [aot-linux.ts](../../tools/patch/aot-linux.ts) (`dist/aot/2.1.347/linux-x64/claude` SHA-256 `b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57`, admitted `dist/aot/2.1.347/linux-x64/receipt.json` SHA-256 `b0e338a0f01834960855f142d719b6d24199d565c9d8901c82d688b981d16d6e`).
+No edits were made to [aot-linux.ts](../../tools/patch/aot-linux.ts) for these closures, no live accounts or external network traffic were used, and the later [admission record](2026-12-21-aot-release-admission.md) sets `releaseEligible: true` for the bound receipt.
 
 All runtime controls live in [tier1-survey-closures.test.ts](../../tools/test/aot/tier1-survey-closures.test.ts) and execute under GDB 17.2 against a loopback Claude `/v1/messages` stub, a loopback OTLP HTTP `/v1/logs` collector, and an HTTP `403` proxy blocking all non-loopback traffic.
 

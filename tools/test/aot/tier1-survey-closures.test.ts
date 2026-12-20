@@ -463,14 +463,14 @@ function surveyEnv(
   }
 }
 
-test("all 17 feedback_survey recorder sites, pre-construction edits, offline gate bytes, and releaseEligible=false hold", async () => {
+test("all 17 feedback_survey recorder sites, pre-construction edits, offline gate bytes, and releaseEligible=true hold", async () => {
   const stockBytes = readFileSync(stock)
   const patchedBytes = readFileSync(patched)
   const receipt = (await Bun.file(receiptPath).json()) as {
     releaseEligible: boolean
     aotEdits: { name: string; fileOffset: number; original: string; patched: string }[]
   }
-  expect(receipt.releaseEligible).toBe(false)
+  expect(receipt.releaseEligible).toBe(true)
 
   for (const spec of allSurveySites) {
     // Every target site in stock is a 5-byte E8 call to OTelRecorderWrapper 0x9586390.

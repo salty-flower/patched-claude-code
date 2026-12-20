@@ -216,6 +216,7 @@ aot-smoke: aot-verify
 aot-test: aot-probe aot-build aot-smoke
   AOT_REQUIRE_PRODUCER_SILENCE=1 bun test tools/test/aot-obligations.test.ts tools/test/aot/privacy.test.ts tools/test/aot/mods.test.ts tools/test/aot/routing-context.test.ts tools/test/aot/native-tools.test.ts tools/test/aot/native-agent-history.test.ts tools/test/aot/native-picker-effort.test.ts tools/test/aot/native-statusline.test.ts tools/test/aot/native-thinking.test.ts
   bun test tools/test/aot/replay.test.ts tools/test/aot/telemetry-lifecycle.test.ts tools/test/aot/tier1-surfaces.test.ts tools/test/aot/worker-entrypoints.test.ts
+  bun test tools/test/aot/tier1-recorder-closures.test.ts tools/test/aot/tier1-exporter-trace-closures.test.ts tools/test/aot/tier1-survey-closures.test.ts
   bun test tools/test/aot/package.test.ts
   tools/node_modules/.bin/biome check tools/patch/aot-*.ts runtime/aot tools/test/aot tools/test/aot-obligations.test.ts tools/debug/check-aot-survey.ts tools/debug/aot-census.ts tools/test/background-agent-interrupt-pty.ts
 

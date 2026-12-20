@@ -5,8 +5,8 @@
 This artifact is Linux x64 only for Claude Code 2.1.347.
 No Darwin arm64 or cross-platform claim is admitted.
 The JS release remains 2.1.337; these recipes do not change `just release-dry`, the release workflows, or automatic releases.
-The current executable has `receipt.releaseEligible: false` while [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) evidence remains open.
-Normal packaging fails closed in that state; only the explicit experimental flag produces a local artifact, which is not a release tag and must not be published.
+The admitted 2.1.347 Linux x64 artifact has `receipt.releaseEligible: true` after the maintainer-recorded [AOT release admission](../records/2026-12-21-aot-release-admission.md).
+Normal packaging emits the admitted artifact; `--experimental` remains available for explicitly marked local output and fail-closed behavior stays enforced when `releaseEligible` is false, missing, or non-boolean.
 
 ## Build and package
 
@@ -26,7 +26,7 @@ just aot-package 2.1.347 patch.local --experimental
 | `patched-claude-code-2.1.347-linux-x64-<release-id>-experimental.manifest.json` | Manifest with artifact, stock, receipt, executable, mods, `aotEdits`, and `patches` hashes |
 | `patched-claude-code-2.1.347-linux-x64-<release-id>-experimental.tar.gz.sha256` | Raw tarball SHA-256 |
 
-The `-experimental` suffix, `experimental: true`, `releaseTag: null`, and `admission: "experimental-local-only"` mark output produced while `receipt.releaseEligible` is false.
+The `-experimental` suffix, `experimental: true`, `releaseTag: null`, and `admission: "experimental-local-only"` mark an explicitly experimental local artifact; while `receipt.releaseEligible` is false, `--experimental` is the only permitted packaging path.
 Without `--experimental`, packaging MUST fail closed until the built receipt has `releaseEligible: true`; do not edit `receipt.json` to bypass the gate.
 Only the 2.1.347 Linux x64 ELF is accepted; unknown versions, release ids, stock hashes, or extra payload files are rejected.
 
@@ -93,13 +93,13 @@ sha256sum ../patched-claude-code-2.1.347-linux-x64-patch.local-experimental.tar.
 The tarball digest must equal the beside manifest's `artifact.sha256Hex` and the `.sha256` file.
 The manifest's `stockInputHash` must equal the pinned stock ELF digest `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`.
 Compare `manifest.executable.sha256Hex` against `receipt.hashes.claude` and the verified `just aot-verify` output, and compare `manifest.receipt.sha256Hex` against the extracted `receipt.json` digest rather than pinning a static derived hash across patch revisions.
-`manifest.aotEdits` and `receipt.aotEdits` must match and list every reviewed in-image edit (header, privacy producer, and native feature edits; currently 168 entries).
+`manifest.aotEdits` and `receipt.aotEdits` must match and list every reviewed in-image edit (header, privacy producer, and native feature edits; currently 220 entries).
 `manifest.patches` and `receipt.patches` must match and list every feature declared in `runtime/aot/patches.toml` (currently 14 features; see [AOT-Patches](../rules/AOT-Patches.md#one-feature-per-record)).
 
 ## Known release boundary
 
 - Linux x64 only; Darwin arm64 requires a separate writer, signing verification, and native evidence.
-- Only experimental local output is allowed while `receipt.releaseEligible` is false; packaging fails closed by default.
-- Experimental artifacts are not release tags and are not wired into `release.yml` or `auto-release.yml`.
+- Only an artifact whose bound receipt has `releaseEligible: true` may be packaged without `--experimental`; false, missing, or non-boolean values remain fail-closed.
+- Experimental output is not a release tag and is not wired into `release.yml` or `auto-release.yml`.
 - The JS release path stays on 2.1.337 until its own admission gates pass.
 - Reference files, staged raw bundles, and reconstructed sources are outside the private artifact boundary.

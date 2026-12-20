@@ -54,7 +54,7 @@ No worktree changes `releaseEligible` or the existing privacy enforcement (`runt
 
 ## Boundary with the privacy gate
 
-`releaseEligible` remains `false` until the host privacy stream resolves the remaining analytics argument construction and worker/exporter coverage in [the native privacy audit](../records/2026-12-17-aot-native-privacy.md).
+`releaseEligible` remained `false` during this workstream plan until the host privacy stream resolved the remaining coverage in [the native privacy audit](../records/2026-12-17-aot-native-privacy.md); the sole maintainer later recorded the bound admission in the [AOT release admission record](../records/2026-12-21-aot-release-admission.md).
 This workstream plan closes feature obligations; it does not itself admit a release.
 
 ## Routing and context workstream record

@@ -44,7 +44,7 @@ const siteBreakpoints: readonly [number, string][] = [
   [0xd7bf638, "site.plugin_installed"],
   // Target 4: hook_plugin_metrics (fn#134260, dual-entry edits at 0xdafb5a8 and 0xdafb5d8)
   [0xdafb77a, "site.hook_plugin_metrics"],
-  // Target 5: managed_settings_resolved (fn#152265, edit [0xde46b46, 0xde46bab))
+  // Target 5: managed_settings_resolved (fn#152265, edit at 0xde46b46)
   [0xde46ba2, "site.managed_settings_resolved"],
   // Target 6: assistant_response missing site for SendUserMessage/--brief (fn#132447, edit at 0x9f107fe)
   [0x9f10982, "site.assistant_response_brief"],
@@ -770,13 +770,7 @@ test("Target 5 (stock witness): managed_settings_resolved recorder (0xde46ba2) f
   }
 }, 60_000)
 
-// Blocked by existing binary-edit bug in tools/patch/aot-linux.ts (not edited in this lane):
-// otel-recorder-caller-fn152265-de46b46 jumps from 0xde46b46 to 0xde46ba7 (e9 5c 00 00 00),
-// skipping call 0x9586390 while still running the Promise .catch(...) continuation at
-// 0xde46ba7..0xde46bcc on the non-Promise return value in %rax, crashing patched with SIGSEGV
-// at 0x8ae0f8d instead of jumping to the epilogue at 0xde46bcd (e9 82 00 00 00).
-// Flip test.failing -> test once otel-recorder-caller-fn152265-de46b46 jumps to 0xde46bcd.
-test.failing("Target 5 (patched regression): managed_settings_resolved (0xde46ba2) exits 1 cleanly without SIGSEGV or telemetry", async () => {
+test("Target 5 (patched): managed_settings_resolved (0xde46ba2) exits 1 cleanly without SIGSEGV or telemetry", async () => {
   const stub = await startClaudeApiStub({ text: "SHOULD_NOT_REACH_MODEL" })
   const sinks = createLocalSinks()
   try {

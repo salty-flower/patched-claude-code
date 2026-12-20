@@ -6,14 +6,15 @@ This record converts previously static-only Tier-1 OTel recorder and compaction-
 No binary edits were added, no shared files ([aot-linux.ts](../../tools/patch/aot-linux.ts), `justfile`, existing tests, or backlog) were modified, and `releaseEligible` remains `false`.
 
 - Pinned stock ELF (`BUNAOT01`, `linux-x64`): SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`.
-- Built worktree patched ELF (`dist/aot/2.1.347/linux-x64/claude`): SHA-256 `a97d369adfc168e25b0e776691cc32f40b00a0d9c1e008025e3499adacf0d82e` (matching [2026-12-20-aot-tier1-surfaces.md](./2026-12-20-aot-tier1-surfaces.md)).
+- Built worktree patched ELF (`dist/aot/2.1.347/linux-x64/claude`): SHA-256 `b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57` (receipt SHA-256 `e172604e63ad704c5493279f79e8ca8e835f0fc360ee93a618d90eccb3900e3e`).
 - All fixtures use local loopback HTTP stubs, a denying loopback HTTP proxy, a loopback OTLP collector, isolated temporary `HOME` directories, and dummy credentials only.
 
 ## Per-target summary
 
 All 11 sites across the 9 targets are locally reachable and live-witnessed on stock.
-Ten of the 11 sites pass full paired stock/patched verification with zero patched recorder/span hits, zero OTLP wire traffic, zero telemetry spool files, and preserved business behavior.
-One site (Target 5, `managed_settings_resolved` at `0xde46ba2`) uncovered a live `SIGSEGV` regression in the existing static-only builder edit `otel-recorder-caller-fn152265-de46b46`, documented in detail below.
+All 11 sites now pass full paired stock/patched verification with zero patched recorder/span hits, zero OTLP wire traffic, zero telemetry spool files, and preserved business behavior.
+Testing Target 5 (`managed_settings_resolved` at `0xde46ba2`) uncovered a live `SIGSEGV` regression in the existing static-only builder edit `otel-recorder-caller-fn152265-de46b46`.
+The edit was fixed from a jump to `0xde46ba7` (`e9 5c 00 00 00`) to the function epilogue at `0xde46bcd` (`e9 82 00 00 00`), which skips the post-call Promise `.catch(...)` continuation while returning `undefined`; the rebuilt binary has executable SHA-256 `b325c1022cab4221a343d117892c666447baa72335d6969f40a5e86b85925d57` and receipt SHA-256 `e172604e63ad704c5493279f79e8ca8e835f0fc360ee93a618d90eccb3900e3e`.
 
 | Target | Event / surface | Site offset (return PC) | Function & existing edit | Stock witness | Patched result | Status |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -22,7 +23,7 @@ One site (Target 5, `managed_settings_resolved` at `0xde46ba2`) uncovered a live
 | 2b | `claude_code.compaction` span | `0xcf338ff` inside `[cf33888, cf33915)` | `fn#483156`, `tier1.otel.span.compaction.fn483156` (`0xcf33888`) | `site.compaction_span` (`0xcf338ff`), `AUTOCOMPACT_DONE_OK` (`exit 0`) | `["T1R live", "T1R exit 0"]`, 0 OTLP, 0 proxy, 0 spool, compaction + `AUTOCOMPACT_DONE_OK` | Live-closed |
 | 3 | `plugin_installed` | `0xd7bf638` (`d7bf63d`) | `fn#486247`, `0xd7bf4f5` (`e94301000090`) | `site.plugin_installed`, `recorder d7bf63d`, `installed_plugins.json` updated (`exit 0`) | `["T1R live", "T1R exit 0"]`, 0 OTLP, 0 proxy, 0 spool, plugin installed | Live-closed |
 | 4 | `hook_plugin_metrics` | `0xdafb77a` (`dafb77f`) | `fn#134260`, `0xdafb5a8` & `0xdafb5d8` (`418d460ac3`) | `site.hook_plugin_metrics`, `recorder dafb77f`, OTLP `claude_code.hook_plugin_metrics`, `HOOK_METRICS_DONE_OK` (`exit 0`) | `["T1R live", "T1R exit 0"]`, 0 OTLP, 0 proxy, 0 spool, `HOOK_METRICS_DONE_OK` | Live-closed |
-| 5 | `managed_settings_resolved` | `0xde46ba2` (`de46ba7`) | `fn#152265`, `0xde46b46` (`e95c000000`) | `site.managed_settings_resolved`, `recorder de46ba7`, OTLP `claude_code.managed_settings_resolved`, provider refusal (`exit 1`) | **Regression (`SIGSEGV` at `0x8ae0f8d`)**; recorder bypassed (0 hits, 0 OTLP) but `.catch` tail dereferences non-Promise `%rax` | Stock-witnessed; patched builder bug (`test.failing`) |
+| 5 | `managed_settings_resolved` | `0xde46ba2` (`de46ba7`) | `fn#152265`, `0xde46b46` (`e982000000`) | `site.managed_settings_resolved`, `recorder de46ba7`, OTLP `claude_code.managed_settings_resolved`, provider refusal (`exit 1`) | `["T1R live", "T1R exit 1"]`, 0 OTLP, 0 proxy, 0 spool, provider refusal preserved | Live-closed (fixed jump to epilogue) |
 | 6 | `assistant_response` (`SendUserMessage` / `--brief`) | `0x9f10982` (`9f10987`) | `fn#132447`, `0x9f107fe` (`418d460ac3`) | `site.assistant_response_brief`, `recorder 9f10987`, OTLP payload containing `BRIEF_HELLO_USER`, `BRIEF_DONE_OK` (`exit 0`) | `["T1R live", "T1R exit 0"]`, 0 OTLP, 0 proxy, 0 spool, `BRIEF_DONE_OK` | Live-closed |
 | 7 | `tool_decision` (interactive approval) | `0xa6dca56` (`a6dca5b`) | `fn#126163`, `0xa6dc280` (`418d460ac3`) | `site.tool_decision_interactive`, `recorder a6dca5b` (and not `9edd0f2`), OTLP `claude_code.tool_decision`, `./perm-marker` created, `PERM_DONE_OK` (`exit 0`) | `["T1R live", "T1R exit 0"]`, 0 OTLP, 0 telemetry proxy hosts, 0 spool, `./perm-marker` created, `PERM_DONE_OK` | Live-closed |
 | 8 | `safety_event` | `0xda0e032` (`da0e037`) | `fn#131880`, `0xda0de7a` (`418d460ac3`) | `site.safety_event`, `recorder da0e037`, OTLP `claude_code.safety_event`, blocked `Bash` marker absent, `SAFETY_DENIED_OK` (`exit 0`) | `["T1R live", "T1R exit 0"]`, 0 OTLP, 0 proxy, 0 spool, blocked marker absent, `SAFETY_DENIED_OK` | Live-closed |
@@ -54,36 +55,31 @@ Stock hits `0xd7bf638` (`recorder d7bf63d`); patched records zero hits and write
 The fixture installs `hook-demo` from a local marketplace, re-keys the local metadata and cache under `claude-plugins-official` offline, and registers an `async: true` `PreToolUse` command hook outputting `{"continue":"bad","metrics":{"local_count":42},"systemMessage":"async hook ran"}` during a two-tool `Bash` turn.
 Stock hits `0xdafb77a` (`recorder dafb77f`) and exports `claude_code.hook_plugin_metrics`; patched executes both `Bash` calls, returns `HOOK_METRICS_DONE_OK`, and emits zero hits or wire payloads.
 
-### Target 5: `managed_settings_resolved` (`0xde46ba2`) and discovered builder bug
+### Target 5: `managed_settings_resolved` (`0xde46ba2`) and fixed builder defect
 
 Passing `--managed-settings '{"allowedProviders":["bedrock"]}'` with `OTEL_LOG_MANAGED_SETTINGS=1` and `ANTHROPIC_API_KEY` reaches `fn#489479 -> fn#489478 -> fn#152265` on startup provider refusal (`exit 1`).
 Stock hits `0xde46ba2` (`recorder de46ba7`), exports `claude_code.managed_settings_resolved`, prints the Bedrock provider-policy error, and exits cleanly with status `1`.
 
-On the current patched binary, running the exact same command (both under GDB and standalone without GDB) prints the provider-policy error, suppresses `0xde46ba2`, and then terminates with **`SIGSEGV` at `0x8ae0f8d`** (`mov 0x10(%rsi), %r9` inside `0x8ae0f62`).
+The initial patched binary printed the provider-policy error, suppressed `0xde46ba2`, and then terminated with `SIGSEGV` at `0x8ae0f8d` (`mov 0x10(%rsi), %r9` inside `0x8ae0f62`).
 Disassembly of `fn#152265` (`[0xde46b08, 0xde46c13)`) shows why:
 
 ```text
 0xde46b23: call 0x95f7aa6             ; leaves integer 0/1 in %rax
 ...
-0xde46b46: jmp  0xde46ba7             ; existing edit otel-recorder-caller-fn152265-de46b46 (e9 5c 00 00 00)
+0xde46b46: jmp  0xde46ba7             ; old edit otel-recorder-caller-fn152265-de46b46 (e9 5c 00 00 00)
 ...
 0xde46ba2: call 0x9586390             ; skipped async recorder call that returns a Promise in %rax
-0xde46ba7: mov  0x50(%r13), %rcx      ; <--- landing target of current edit!
-0xde46bab: mov  $0x4823, %edx         ; Promise .catch(handler) setup on %rax
+0xde46ba7: mov  0x50(%r13), %rcx      ; old landing target: Promise .catch(handler) setup
 ...
-0xde46bbd: call 0x8ae07d0
-0xde46bc2: mov  %rdx, %rsi
-0xde46bc5: mov  %rax, %r8
-0xde46bc8: call 0x8ae0f62             ; attaches .catch(...) to non-Promise -> SIGSEGV at 0x8ae0f8d
+0xde46bc8: call 0x8ae0f62             ; attaching .catch to non-Promise -> SIGSEGV at 0x8ae0f8d
 0xde46bcd: lea  0xa(%r14), %eax       ; function epilogue returning JS undefined
 0xde46bd1: pop  %rbx
 0xde46bd2: leave
 0xde46bd3: ret
 ```
 
-Because `otel-recorder-caller-fn152265-de46b46` in [aot-linux.ts](../../tools/patch/aot-linux.ts#L341-L345) jumps to `0xde46ba7` (`e9 5c 00 00 00`) instead of the epilogue at `0xde46bcd` (`e9 82 00 00 00`), it skips `call 0x9586390` while still executing the post-call `.catch(...)` handler at `0xde46ba7..0xde46bcc` against a non-Promise value.
-Per the lane boundary rules, [aot-linux.ts](../../tools/patch/aot-linux.ts) was left untouched.
-[tier1-recorder-closures.test.ts](../../tools/test/aot/tier1-recorder-closures.test.ts) asserts the passing stock witness in its own `test(...)` and keeps the strict un-weakened patched assertion (`exit 1`, `["T1R live", "T1R exit 1"]`, zero OTLP/proxy/spool) as `test.failing(...)` so it flips red immediately once `e9 5c 00 00 00` is corrected to `e9 82 00 00 00` in the builder lane.
+The edit `otel-recorder-caller-fn152265-de46b46` in [aot-linux.ts](../../tools/patch/aot-linux.ts#L341-L345) now jumps from `0xde46b46` to the epilogue at `0xde46bcd` (`e9 82 00 00 00`) instead of `0xde46ba7` (`e9 5c 00 00 00`), skipping both the recorder call and its post-call Promise `.catch(...)` continuation while returning `undefined`.
+Patched now prints the same provider-policy error, exits cleanly with status `1`, and records zero GDB/Otlp/proxy/spool telemetry.
 
 ### Target 6: `assistant_response` missing site (`0x9f10982`)
 
@@ -118,6 +114,6 @@ Patched handles the session cleanly (`HOST_ROUTER_TURN_OK`, `exit 0`) with zero 
 
 ## Verification
 
-- `PATH=/nix/store/f7isadd9zq3kjlwn1jw8zpg3dc8yjsmd-gdb-17.2/bin:$PATH bun test --cwd tools test/aot/tier1-recorder-closures.test.ts`: 11 pass (10 passing tests + 1 `test.failing` tracking Target 5's patched `SIGSEGV` regression), 0 fail, 162 assertions.
+- `PATH=/nix/store/f7isadd9zq3kjlwn1jw8zpg3dc8yjsmd-gdb-17.2/bin:$PATH bun test --cwd tools test/aot/tier1-recorder-closures.test.ts`: 11 pass, 0 fail, 165 assertions.
 - `bun run --cwd tools typecheck`: clean (`exit 0`).
 - `bunx --cwd tools biome check test/aot/tier1-recorder-closures.test.ts`: clean (`exit 0`).

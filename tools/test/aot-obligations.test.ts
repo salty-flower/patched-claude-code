@@ -99,8 +99,8 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 220 edits a
   const ledger = loadPatchObligationLedger(root, "2.1.347")
   expect(ledger.targetKind).toBe("aot")
   expect(ledger.targetPlatforms).toEqual(["linux-x64"])
-  expect(ledger.decisions).toHaveLength(124)
-  expect(ledger.knownBlockers).toHaveLength(45)
+  expect(ledger.decisions).toHaveLength(152)
+  expect(ledger.knownBlockers).toHaveLength(17)
   expect(ledger.decisions.length + (ledger.knownBlockers?.length ?? 0)).toBe(registry.obligations.length)
 
   const coveredKeys = new Set([
@@ -146,10 +146,10 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 220 edits a
   expect(report.totalRegistryObligations).toBe(169)
   expect(report.platformRequiredObligations).toBe(155)
   expect(report.outOfScopePlatformObligations).toBe(14)
-  expect(report.satisfiedObligations).toBe(107)
-  expect(report.blockedObligations).toBe(48)
-  expect(report.blockerCategories.missingDisposition).toHaveLength(32)
-  expect(report.blockerCategories.unacknowledgedLoss).toHaveLength(16)
+  expect(report.satisfiedObligations).toBe(140)
+  expect(report.blockedObligations).toBe(15)
+  expect(report.blockerCategories.missingDisposition).toHaveLength(4)
+  expect(report.blockerCategories.unacknowledgedLoss).toHaveLength(11)
   expect(report.blockerCategories.hostAuthorityViolation).toEqual([
     "account-email-context/no-model-context-email",
     "local-prompt-ablation/local-source-admission",

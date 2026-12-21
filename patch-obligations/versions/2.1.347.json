@@ -668,7 +668,14 @@
         }
       ],
       "knownLoss": "grouped compact rows keep the native Read count summary without per-result basenames.",
-      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"]
+      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted the remaining TUI-only partial loss on Linux x64 AOT: primary usage is Claude Agent SDK through Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"],
+        "decisionSha256": "d7f162d755e7cccc56c74c53c4228ad4c5b59523089e239827556e39e1401e72"
+      }
     },
     {
       "familyId": "later-command",
@@ -769,7 +776,17 @@
       "evidenceRefs": [
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-19-aot-native-picker-effort.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted the remaining TUI-only partial loss on Linux x64 AOT: primary usage is Claude Agent SDK through Paseo rather than direct TUI operation.",
+        "evidenceRefs": [
+          "tools/test/aot/native-picker-effort.test.ts",
+          "docs/records/2026-12-19-aot-native-picker-effort.md"
+        ],
+        "decisionSha256": "150693a906660d72905934d7b1017e1172e0e9e5b80ed7ba8583a3249f6a57e8"
+      }
     },
     {
       "familyId": "model-effort-ui",
@@ -885,7 +902,17 @@
       "evidenceRefs": [
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-19-aot-native-picker-effort.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted the remaining TUI-only partial loss on Linux x64 AOT: primary usage is Claude Agent SDK through Paseo rather than direct TUI operation.",
+        "evidenceRefs": [
+          "tools/test/aot/native-picker-effort.test.ts",
+          "docs/records/2026-12-19-aot-native-picker-effort.md"
+        ],
+        "decisionSha256": "dcf44d5501149ac25ad7bbf7cdea52f3b13cf3f4dc6576a1024614c7a9939690"
+      }
     },
     {
       "familyId": "model-effort-ui",
@@ -1384,7 +1411,17 @@
       "evidenceRefs": [
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-19-aot-native-picker-effort.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted the remaining Ultracode Opus 4.6 max partial loss on Linux x64 AOT.",
+        "evidenceRefs": [
+          "tools/test/aot/native-picker-effort.test.ts",
+          "docs/records/2026-12-19-aot-native-picker-effort.md"
+        ],
+        "decisionSha256": "a1fec6df7147b248565df2f3ca6cd5fb841ddf9c61d84080da96f5400c17b8dc"
+      }
     },
     {
       "familyId": "ultracode-opus46-max",
@@ -1406,7 +1443,17 @@
       "evidenceRefs": [
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-19-aot-native-picker-effort.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted the remaining Ultracode Opus 4.6 max partial loss on Linux x64 AOT.",
+        "evidenceRefs": [
+          "tools/test/aot/native-picker-effort.test.ts",
+          "docs/records/2026-12-19-aot-native-picker-effort.md"
+        ],
+        "decisionSha256": "e32a29c1b9db06ffda82a6a50b96776080a3b7f9c7691514153dd127f278a6cd"
+      }
     },
     {
       "familyId": "ultracode-opus46-max",
@@ -1587,17 +1634,345 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md"
       ]
-    }
-  ],
-  "knownBlockers": [
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-cli-option",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "acb5d2f339da6a9412903e3a7fcb6f21806d04eeebbf4a322b7978aeeb0ce184"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-clipboard-image-hint",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "ba59b8d4ab68600b43dee4f95d88a783f35a6475c19794046645b91587edb92f"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-clipboard-image-hint-context",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "363f7cfeee2205520586ab12ff5c7ae0c6d6a5f72d47e51c13bd5f71c8e75207"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-effort-level",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "1a6e0a58473bae8495a213b1c63b77da388c891ebf298b7427964365267c7d19"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-effort-notification",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "e471c0755b6500755a3811dc274d263bbf46d4495db8236293b1513c6354a963"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-mode-hint",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "ee9e46c9da8cd58afcbc00a975c3290dc3b336b96b4d6e3736bbc06bbd1db1b2"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-mode-hint-narrow",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "e1536d24a91e803ab11d1fc6bb788f8e23a813ee7e4bc9347b53744ea9ffcf3b"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-rate-limit-warning",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "bfc34baca757607c59aa030cd215ca004e7775b46f7dcc74027afefb06feb2b9"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-rate-limit-warning-deps",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "0a6b79c6c595f20f395040f5156344c13f6604999b5fa316530e69b2984cd779"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-render",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "a5b081757b636d5b134ee3e5d70cf91ffb8800507d687f1f0788990b3024815e"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-render-state",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "2ae97fdbff176301028be5bcb42963a3eac852a5425dcf0a2ade6bc30f3d1e05"
+      }
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-schema",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-statusline.md"],
+        "decisionSha256": "11a405359310befdda9c3f8603006cf6a0bb578e445585e6b0d6b19297ba0790"
+      }
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-clear-live-on-interrupt",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only live thinking-render obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-thinking.md"],
+        "decisionSha256": "e6c75d6518f6c811bebaa940c4fd733af8488e6598c053210e5e850018208cf5"
+      }
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-delta",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only live thinking-render obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-thinking.md"],
+        "decisionSha256": "1819824088e3d71b4f44c6de2a579fbe5dbfd730f62da12412abac450cdc6d61"
+      }
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-output",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only live thinking-render obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-thinking.md"],
+        "decisionSha256": "19baf9913766105f7070c1ec81de1328b6e7f6cbb6cdc10efe8ccaea9b16c6b4"
+      }
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-row",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement of TUI-only live thinking-render obligations on Linux x64 AOT: primary usage is Paseo rather than direct TUI operation.",
+        "evidenceRefs": ["docs/records/2026-12-19-aot-native-thinking.md"],
+        "decisionSha256": "3ec379a723629c07f835491bccbfe02491b85a7001e81cce1839eb16cab79708"
+      }
+    },
+    {
+      "familyId": "fable-model-picker",
+      "invariantId": "oauth-primary-picker-shows-local-fable",
+      "disposition": "upstream_equivalent",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-09-24",
+        "reason": "The 2.1.281 native OAuth picker includes the local Fable 5.1 row for oauth-primary-picker-shows-local-fable on Darwin and Linux.",
+        "evidenceRefs": ["docs/records/2026-09-24-2.1.281-obligation-decisions.md"],
+        "decisionSha256": "d9775e569956de70e153564d4672c4710305e1133afa4087dc438e28de45f5d2"
+      }
+    },
+    {
+      "familyId": "fable-model-picker",
+      "invariantId": "oauth-standard-picker-shows-local-fable",
+      "disposition": "upstream_equivalent",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-09-24",
+        "reason": "The 2.1.281 native OAuth picker includes the local Fable 5.1 row for oauth-standard-picker-shows-local-fable on Darwin and Linux.",
+        "evidenceRefs": ["docs/records/2026-09-24-2.1.281-obligation-decisions.md"],
+        "decisionSha256": "4cd55f361bd5c75c82e63bb819a39b4015323a69a91a2d2dea6d6c155c83ceaa"
+      }
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-unchanged",
+      "disposition": "upstream_equivalent",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-11-04",
+        "reason": "Explicit maintainer approval of the hash-bound 2.1.318 review in the task conversation. Upstream removed the file_unchanged result schema, producers, and renderer on both platforms; the other Read path-context variants remain ported.",
+        "evidenceRefs": ["docs/records/2026-11-04-2.1.318-maintainer-review.md", "docs/records/2026-11-04-2.1.318-target-bump.md"],
+        "decisionSha256": "34eb7d5212f7241be74833ccade5f0220e36d485404ad366a0916743b3c22701"
+      }
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-effort-notification-max-fallback",
+      "disposition": "upstream_equivalent",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-09-30",
+        "reason": "Upstream 2.1.285 displays the actual effort with a separate Ultracode marker.",
+        "evidenceRefs": ["docs/records/2026-09-30-2.1.285-ultracode-decisions.md"],
+        "decisionSha256": "35e6f1ec0d86d97a8eda7bcdf1fe150996472acfa3f0c65816552438ec07e7fd"
+      }
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-settings-report-max-fallback",
+      "disposition": "upstream_equivalent",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-09-30",
+        "reason": "Upstream 2.1.285 reports active Ultracode independently of effort through the ported model availability gate.",
+        "evidenceRefs": ["docs/records/2026-09-30-2.1.285-ultracode-decisions.md"],
+        "decisionSha256": "f878cf06cd5c0654395ce2463d7c953ab17a414046dfda72f71aa5a1723cc55e"
+      }
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "require-local-opt-in-for-served-tool-text-list",
+      "disposition": "upstream_equivalent",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-10-24",
+        "reason": "Explicit maintainer approval of the hash-bound 2.1.310 review: upstream removed served Agent-list configuration; both native prompt suppliers return no override and retain compiled guidance.",
+        "evidenceRefs": ["docs/records/2026-10-24-2.1.310-maintainer-review.md", "docs/records/2026-10-24-2.1.310-target-bump.md"],
+        "decisionSha256": "e37427e34544f5a554556682a7eb0ad8635b1c8052634fb58b2526f93f9a90d0"
+      }
+    },
     {
       "familyId": "agent-memory-discovery",
       "invariantId": "agents-md-native-hook-load",
-      "category": "awaiting_equivalence_acknowledgement",
-      "surveyProposal": "native-required",
-      "reason": "2.1.347 stock and patched AOT both run the built-in agents-md hook and load parent, project and child AGENTS.md in order without CLAUDE.md; no AOT edit or hook needed; native host keeps ownership.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+      "disposition": "upstream_equivalent",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted upstream-equivalence for 2.1.347 Linux x64 AOT: stock and patched both run the built-in agents-md hook and load parent, project and child AGENTS.md in order without CLAUDE.md; no AOT edit or hook is needed.",
+        "evidenceRefs": ["docs/records/2026-12-17-aot-routing-context-family-map.md", "docs/records/2026-09-24-2.1.281-agents-md-hook-obligation.md"],
+        "decisionSha256": "fb3d3586706bf8195e2ecd4f8e4c5a28af7d9ad46c595a9bbc5fd9ee7f42e5ad"
+      }
     },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-submit-hook",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement for 2.1.347 Linux x64 AOT because primary usage is Paseo and this command/workflow-history behavior is not required there.",
+        "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"],
+        "decisionSha256": "a393666c71cb4df236d2cce98f8ec45fdcee56bc786c917109b0d1fe825a4c57"
+      }
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "bounded-human-history",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement for 2.1.347 Linux x64 AOT because primary usage is Paseo and this command/workflow-history behavior is not required there.",
+        "evidenceRefs": ["docs/records/2026-12-17-aot-native-agent-history.md"],
+        "decisionSha256": "df566b3d598ba03784fbd5f39dd94bf7bdb12fa7241ba9d9b61a90573fdce994"
+      }
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "assignment-provenance",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement for 2.1.347 Linux x64 AOT because primary usage is Paseo and this command/workflow-history behavior is not required there.",
+        "evidenceRefs": ["docs/records/2026-12-17-aot-native-agent-history.md"],
+        "decisionSha256": "90beef8aab566763de8a41d051ab92dda42755b59b568282c33d3d5925ff8b92"
+      }
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "classifier-answer-provenance",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement for 2.1.347 Linux x64 AOT because primary usage is Paseo and this command/workflow-history behavior is not required there.",
+        "evidenceRefs": ["docs/records/2026-12-17-aot-native-agent-history.md"],
+        "decisionSha256": "05c358f846d696da4c8fb78f7e02cc7379d72017f00d11f151381ee97c9f4af2"
+      }
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "advisory-preflight",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-21",
+        "reason": "Maintainer accepted retirement for 2.1.347 Linux x64 AOT because primary usage is Paseo and this command/workflow-history behavior is not required there.",
+        "evidenceRefs": ["docs/records/2026-12-17-aot-native-agent-history.md"],
+        "decisionSha256": "17a9f30b3d85aae479896c7d8011e2c770efe4328eb48a7821e0b7bac8bd709d"
+      }
+    }
+  ],
+  "knownBlockers": [
     {
       "familyId": "anti-trace",
       "invariantId": "neutralize-project-thread-author-marker",
@@ -1612,14 +1987,6 @@
       "category": "unported_native_required",
       "surveyProposal": "native-required",
       "reason": "Enforce local opt-in when selecting the served tool description.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "anti-trace",
-      "invariantId": "require-local-opt-in-for-served-tool-text-list",
-      "category": "awaiting_equivalence_acknowledgement",
-      "surveyProposal": "native-required",
-      "reason": "Recheck native list removal before proposing equivalence. Otherwise enforce local opt-in at selection.",
       "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
     },
     {
@@ -1732,214 +2099,6 @@
       "category": "unsupported_target_platform",
       "surveyProposal": "native-required",
       "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "fable-model-picker",
-      "invariantId": "oauth-primary-picker-shows-local-fable",
-      "category": "awaiting_equivalence_acknowledgement",
-      "surveyProposal": "retirement-proposed",
-      "reason": "GDB and paired PTY checks in tools/test/aot/native-picker-effort.test.ts confirm stock and patched OAuth max sessions hit 53222 primary branch (0xa196079) -> 53238 Fable insert (0xa1983e0) without bootstrap options, render Default Opus and Fable 5.2, and hide Fable under availableModels. Propose carrying forward prior upstream-equivalence for maintainer decision.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "fable-model-picker",
-      "invariantId": "oauth-standard-picker-shows-local-fable",
-      "category": "awaiting_equivalence_acknowledgement",
-      "surveyProposal": "retirement-proposed",
-      "reason": "GDB and paired PTY checks in tools/test/aot/native-picker-effort.test.ts confirm stock and patched OAuth free sessions hit 53222 standard branch (0xa1961c9) -> 53238 Fable insert (0xa1983e0) without bootstrap options, render Default Sonnet and Fable 5.2, and hide Fable under availableModels. Propose carrying forward prior upstream-equivalence for maintainer decision.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "file-read-path-context",
-      "invariantId": "read-result-path-unchanged",
-      "category": "awaiting_equivalence_acknowledgement",
-      "surveyProposal": "retirement-proposed",
-      "reason": "Stock and patched 2.1.347 binaries contain neither file_unchanged nor Unchanged since last read; the existing ui.render hook preserves the five remaining Read summaries. Propose carrying forward the prior upstream-equivalence for maintainer decision.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "later-command",
-      "invariantId": "later-command-submit-hook",
-      "category": "unported_native_required",
-      "surveyProposal": "partial",
-      "reason": "Register /later and submit through the prompt API. Loss: native busy queue and paste handling are unverified.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-cli-option",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: Commander builder fn#271309 (0x8e31b1a..0x8e39730, option window 0x8e33bce..0x8e33e9d) and AOT string/identifier tables omit --hide-builtin-footer; paired CLI probe rejects --hide-builtin-footer as unknown option on stock and patched, and preload anti-trace.js is frozen to privacy controls.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-clipboard-image-hint",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: initializer fn#218907 (0xa229aea..0xa22a24a, slot [r13-0x28fb90] at 0xa22a10e), delayed probe emitter fn#218908 (0xa3d26b4..0xa3d276e) and paste notice fn#256801 (0x107aecf4..0x107aee0e) require schema-admitted clipboard-hint/hideBuiltinFooter state and context plumbing from fn#219170.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-clipboard-image-hint-context",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: hook setup fn#219170 (0xa51874c..0xa518870) reads a 4-field context object (0xa518769..0xa518792) without settings.statusLine, and clipboard-hint/hideBuiltinFooter identifiers are absent from fn#10089 and AOT Identifiers.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-effort-level",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: effort-level key initializer fn#222874 (0xa239998..0xa239ce0, slot [r13-0x28e908] at 0xa2399fb), focused effect fn#256878 (0xa56fbe8..0xa56fd2a) and default updateEffortText effect fn#256879 (0xa56fd2a..0xa56fe34) capture fixed parent PromptInput memo-cache closures without schema-admitted effort-pill suppression state.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-effort-notification",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: ultrathink-active notification effect fn#256757 (0xa56e71e..0xa56e7a4) and effort effects fn#256878/fn#256879 receive fixed closures without settings.statusLine or effort-pill hide state.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-mode-hint",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: PromptInputFooterLeftSide fn#252087 (0xa431f10..0xa43fa9c, useMemoCache at 0xa431f66, mode-pill branches 0xa4376d0/0xa437f07/0xa4381db/0xa43b2f3) and FooterHintLine fn#252047 (0x106a14d0..0x106a29d0) draw the permission-mode pill in engine-owned memo slots outside ui.render PromptHint/SessionMode.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-mode-hint-narrow",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: narrow expanded and compact mode-pill branches inside fn#252087 (0xa437f07, 0xa4381db, 0xa43b2f3) and fn#252047 share fixed React compiler memo slots and depend on unavailable disabledFooter/hideBuiltinFooter state.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-rate-limit-warning",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: warning emitters fn#257403 (0xa571638..0xa571b3a), fn#257404 (0xa571b3a..0xa5722ea, rate-limit-warning at 0xa57222a) and async overage emitter fn#259140 (0x10815cf4..0x1081609e) lack live usage-warning suppression state in their captured closures.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-rate-limit-warning-deps",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: effect wrapper fn#253794 (0xa5456ce..0xa545786) builds a fixed 5-element useEffect dependency array (0x505 at 0xa545723) without a 6th usage-warning closure slot or schema-admitted setting.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-render",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: PromptInputFooter fn#253214 (0xa456e1a..0xa45a2d8, StatusLine hook site at 0xa457755) wraps only the custom StatusLine child via ui.render while sibling built-in footer rows remain gated by native JSX branches and memo slots.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-render-state",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: PromptInputFooter fn#253214 (useMemoCache at 0xa456e70, statusLine read at 0xa45766f), fn#253212 (0xb1998f0..0xb19b52c) and fn#253814 (0xb19d332..0xb19e960) allocate fixed memo-cache slots without hideBuiltinFooter/disabledFooter dependencies, and fn#10089 strips custom keys.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "statusline-footer-control",
-      "invariantId": "statusline-footer-control-schema",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: Zod statusLine builder fn#10089 (0xb0cd676..0xb0cdde2) constructs fixed 5-field shape 0x5e88 (0xb0cd9af) with required command: z.string() (0xb0cd687..0xb0cd719) for z.object (fn#7154 at 0xb0cda56) while hideBuiltinFooter/disabledFooter identifiers are absent; paired PTY probe shows Settings Error (statusLine.command: Expected string, but received undefined) on stock and patched.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "thinking-display",
-      "invariantId": "thinking-clear-live-on-interrupt",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: Esc interrupt handler fn#259196 (0x10816b22..0x10818db4) reads streamingThinking?.thinking?.trim() at 0x10817d7c..0x10817da6, checks thinkingStartedAt !== null at 0x10817ddf..0x10817ded, appends a virtual thinking message at 0x10817df7..0x10817e84 and proceeds to salvage at 0x10817ede without calling this.stream.setStreamingThinking(null); coupled to blocked thinking-render-live-delta/live-row so held-delta Esc reaches 0x10817ede without hitting 0x10817d8b/0x10817ddf/0x10817e47 and leaves no positive stock virtual-save control.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "thinking-display",
-      "invariantId": "thinking-render-live-delta",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: stream delta handler fn#125055 (0xa6d2c56..0xa6d3a3c, called from fn#127385 at 0xa6e207e) handles thinking_delta at 0xa6d3744..0xa6d3865 by emitting only thinking_progress (0xa6d3768, 0xa6d3848); updating opts.onStreamingThinking requires synthesizing a new JS updater closure (prev) => ({ thinking: (prev?.thinking ?? \"\") + chunk, isStreaming: true }) with no compiled AOT closure descriptor or pre-decision Mod hook, witnessed by held-SSE probe in tools/test/aot/native-thinking.test.ts.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "thinking-display",
-      "invariantId": "thinking-render-live-output",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: Messages component fn#223219 (0xa2e3dea..0xa2e698a) subscribes to stream slices via useSyncExternalStore (call 0xa2aea2e at 0xa2e4085..0xa2e5110) with no hook call or selector closure (state) => state.streamingThinking; adding a new React hook and selector closure cannot be safely synthesized by in-place x86-64 edits without a JS hook or compiler surface, witnessed by held-SSE probe in tools/test/aot/native-thinking.test.ts.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "thinking-display",
-      "invariantId": "thinking-render-live-row",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: Messages component fn#223219 (0xa2e3dea..0xa2e698a) allocates a fixed 92-slot useMemoCache (rodata 0x1220ae88 = 0xfffe00000000005c loaded at 0xa2e3e38) and builds a 5-child Provider tree without a live thinking row; appending a 6th conditional <Text dimColor>∴ Summary\\n...</Text> child requires expanding useMemoCache, memo invalidation and JSX/array allocation inside compiled AOT x86-64, witnessed by held-SSE probe in tools/test/aot/native-thinking.test.ts.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "ultracode-opus46-max",
-      "invariantId": "ultracode-effort-notification-max-fallback",
-      "category": "awaiting_equivalence_acknowledgement",
-      "surveyProposal": "retirement-proposed",
-      "reason": "Disassembly of 175161/175181 and paired PTY runs in tools/test/aot/native-picker-effort.test.ts confirm patched Opus 4.6 delegates availability to 40336 and displays actual effort (high/max) alongside a separate Ultracode marker without synthesizing xhigh. Propose carrying forward prior upstream-equivalence for maintainer decision.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "ultracode-opus46-max",
-      "invariantId": "ultracode-settings-report-max-fallback",
-      "category": "awaiting_equivalence_acknowledgement",
-      "surveyProposal": "retirement-proposed",
-      "reason": "Disassembly of 175179/175154/175182 confirms settings reporting checks state.ultracode && 40336(model) independently of xhigh, and paired PTY /effort current on patched Opus 4.6 reports Effort level: auto (currently high) · Ultracode on. Propose carrying forward prior upstream-equivalence for maintainer decision.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "workflow-history",
-      "invariantId": "bounded-human-history",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: option validator body[153082] fn#120829 (0xd6301e2..0xd630e12) rebuilds a fixed 11-field object dropping userHistoryTurns before journal hasher body[153291] fn#485747 (0xd64c466..0xd64e30f), and launcher body[153253] fn#485743 calls selector body[152836] fn#120558 at 0xd64382d on live e.messages for a single human turn without AskUserQuestion exchanges or workflow-start snapshot (paired PTY witness in tools/test/aot/native-agent-history.test.ts).",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "workflow-history",
-      "invariantId": "assignment-provenance",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: framing/provenance helpers body[152832] fn#120554 (0xd6195c6), body[152833] fn#120555 (0xd619622), body[152835] fn#120557 (0xd619850) and local launcher body[153253] fn#485743 (0xd63f6a0..0xd648cc0) construct promptMessages without origin: { kind: \"human\" | \"coordinator\" }; Mod agent.spawn rewrites only the inner task prompt while fn#485743 still prepends single-turn fn#120558 output.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "workflow-history",
-      "invariantId": "classifier-answer-provenance",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: permission-classifier normalizer body[159989] fn#130578 (0xd97c764..0xd98cd1a) reads toolResultRewritten (0xd986814/0xd987fa2), sets harnessMarked (0xd989984/0xd98c666) and formats placed[71919] \"[User answered \" (Text 0x6594e2f/0x67b220e) inside native classification with no Mod hook boundary or structured sourceToolAssistantUUID + toolUseResult verification.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "workflow-history",
-      "invariantId": "advisory-preflight",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Blocked: Workflow authoring reference lives in Text at 0x6b3f550 (LongStrings word 53366) outside Mod hooks, while native option validator body[153082] fn#120829 (0xd6301e2..0xd630e12) drops userHistoryTurns and selector body[152836] fn#120558 (0xd6199ac..0xd61a7d2) omits AskUserQuestion exchanges; appending preflight guidance via tool.describe alone would advertise unsupported options.",
       "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
     },
     {

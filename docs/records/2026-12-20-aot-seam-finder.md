@@ -96,11 +96,11 @@ Under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md), stati
 
 The [AOT bump guide](../guides/AOT-Bumping.md) turns this manifest into a repeatable target-bump workflow:
 - [aot-bump-preflight.ts](../../tools/debug/aot-bump-preflight.ts) runs the seam locator with an explicit SHA-256 pin, compares a compact [2.1.347 seam baseline](2026-12-20-aot-seam-baseline-2.1.347.json), and inventories prior receipt `aotEdits` families.
-- [aot-relocate-edits.ts](../../tools/debug/aot-relocate-edits.ts) scans prior `original` hex patterns on the new ELF and classifies them as unique, multiple, or missing for triage.
-Both scripts are planning aids only; candidate anchors still require instruction-level review, and none of them sets `releaseEligible`.
+The former exact-hex relocation helper was removed after the `2.1.353` trial showed low true-hit rate and false positives on short byte patterns; use seam anchors and disassembly for re-anchoring.
+The remaining script is a planning aid only; candidate anchors still require instruction-level review, and it does not set `releaseEligible`.
 
 ## Reproduce tests
 
 ```sh
-bun test tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts tools/test/aot-relocate-edits.test.ts
+bun test tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts
 ```

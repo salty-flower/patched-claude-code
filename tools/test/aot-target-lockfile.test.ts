@@ -1,0 +1,102 @@
+import { describe, expect, test } from "bun:test"
+import { resolve } from "node:path"
+import { getContainerBackend } from "../patch/aot/engine"
+import { type AotTargetLockfile, loadTargetLockfile, parseTargetLockfile, selectTargetEdits } from "../patch/aot/target"
+import { directory, inputHash, stock, target, targetPath } from "../patch/aot-linux"
+
+const root = resolve(import.meta.dir, "../..")
+const lockfilePath = resolve(root, "aot/targets/2.1.347/linux-x64.json")
+
+function cloneTarget(): AotTargetLockfile {
+  return structuredClone(loadTargetLockfile(lockfilePath))
+}
+
+describe("AOT target lockfile", () => {
+  test("2.1.347 linux-x64 lockfile validates cleanly and preserves back-compat exports", () => {
+    expect(targetPath).toBe(lockfilePath)
+    expect(target.schema).toBe(1)
+    expect(target.version).toBe("2.1.347")
+    expect(target.platform).toBe("linux-x64")
+    expect(target.os).toBe("linux")
+    expect(target.arch).toBe("x64")
+    expect(target.format).toBe("elf64-x86_64")
+    expect(target.releaseEligible).toBe(true)
+    expect(stock).toBe("staging/2.1.347/platform-merge/linux-x64/claude")
+    expect(directory).toBe("dist/aot/2.1.347/linux-x64")
+    expect(inputHash).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+    expect(target.aot.magic).toBe("BUNAOT01")
+    expect(target.aot.fileOffset).toBe(0x51ca000)
+
+    expect(target.editGroups).toHaveLength(13)
+    const probeEdits = selectTargetEdits(target, true)
+    expect(probeEdits.map((e) => e.name)).toEqual(["no_compile_function_source", "compile_inspector"])
+
+    const fullEdits = selectTargetEdits(target, false)
+    expect(fullEdits).toHaveLength(220)
+    expect(fullEdits[0]).toEqual({
+      name: "no_compile_function_source",
+      fileOffset: 0x51ca059,
+      original: "01",
+      patched: "00",
+    })
+    expect(fullEdits[fullEdits.length - 1]?.name).toBe("tier1.error.log_error_dispatcher.fn4471")
+    expect(getContainerBackend(target.format).format).toBe("elf64-x86_64")
+  })
+
+  test("rejects unsupported schema, format, and malformed digests", () => {
+    const badSchema = { ...cloneTarget(), schema: 2 }
+    expect(() => parseTargetLockfile(badSchema)).toThrow(/unsupported schema/)
+
+    const badFormat = { ...cloneTarget(), format: "macho-arm64" }
+    expect(() => parseTargetLockfile(badFormat)).toThrow(/unsupported format/)
+
+    const badStockHash = cloneTarget()
+    badStockHash.stock.sha256 = "not-a-sha256"
+    expect(() => parseTargetLockfile(badStockHash)).toThrow(/sha256/)
+
+    const badProbeHash = cloneTarget()
+    badProbeHash.probe.sha256 = "ABCD".repeat(16)
+    expect(() => parseTargetLockfile(badProbeHash)).toThrow(/sha256/)
+
+    const badEligible = { ...cloneTarget(), releaseEligible: "true" }
+    expect(() => parseTargetLockfile(badEligible)).toThrow(/releaseEligible/)
+  })
+
+  test("rejects duplicate edit names, overlapping byte ranges, bad hex, and pre-AOT offsets", () => {
+    const dupGroup = cloneTarget()
+    dupGroup.editGroups[1].id = dupGroup.editGroups[0].id
+    expect(() => parseTargetLockfile(dupGroup)).toThrow(/duplicate edit group id/)
+
+    const dupEdit = cloneTarget()
+    dupEdit.editGroups[1].edits[0].name = dupEdit.editGroups[0].edits[0].name
+    expect(() => parseTargetLockfile(dupEdit)).toThrow(/duplicate AOT edit name/)
+
+    const overlap = cloneTarget()
+    overlap.editGroups[0].edits[1].fileOffset = overlap.editGroups[0].edits[0].fileOffset
+    expect(() => parseTargetLockfile(overlap)).toThrow(/overlapping AOT edits/)
+
+    const mismatchLen = cloneTarget()
+    mismatchLen.editGroups[0].edits[0].patched = "0000"
+    expect(() => parseTargetLockfile(mismatchLen)).toThrow(/bad hex length/)
+
+    const upperHex = cloneTarget()
+    upperHex.editGroups[0].edits[0].patched = "FF"
+    expect(() => parseTargetLockfile(upperHex)).toThrow(/invalid lowercase hex/)
+
+    const beforeAot = cloneTarget()
+    beforeAot.editGroups[0].edits[0].fileOffset = beforeAot.aot.fileOffset - 1
+    expect(() => parseTargetLockfile(beforeAot)).toThrow(/precedes aot\.fileOffset/)
+
+    const noProbe = cloneTarget()
+    for (const group of noProbe.editGroups) group.applyInProbe = false
+    expect(() => parseTargetLockfile(noProbe)).toThrow(/applyInProbe/)
+
+    const sameModule = cloneTarget()
+    sameModule.probe.moduleName = sameModule.preload.moduleName
+    expect(() => parseTargetLockfile(sameModule)).toThrow(/probe\.moduleName must differ/)
+
+    const nulSource = cloneTarget()
+    nulSource.probe.source = "ok\0"
+    expect(() => parseTargetLockfile(nulSource)).toThrow(/NUL byte/)
+  })
+})

@@ -12,12 +12,12 @@ import {
 } from "node:fs"
 import { resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
-import { directory, stock as stockPath } from "../../patch/aot-linux"
+import { directory, stock as stockPath, target } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
 import { submitPtyText } from "../helpers/pty-input"
 import { hasToolResult, requestBody, respond } from "../helpers/workflow-history-stub"
-import { sym } from "./target-symbols"
+import { editOffset, observeSymbolArgs, sym } from "./target-symbols"
 
 type AskQuestionSchema = {
   description?: string
@@ -26,10 +26,10 @@ type AskQuestionSchema = {
   items: { properties: { options: { minItems?: number; maxItems?: number } } }
 }
 
-type AskTool = {
+type CapturedTool = {
   name?: string
   description?: string
-  input_schema?: { properties?: { questions?: AskQuestionSchema } }
+  input_schema?: { properties?: { questions?: AskQuestionSchema; mode?: { description?: string } } }
 }
 
 type DescribeHandler = (
@@ -44,7 +44,7 @@ type OfferHandler = (
   next: (event: unknown) => Promise<{ isOffered: boolean }>,
 ) => Promise<{ isOffered: boolean; breakPromptCache?: boolean }>
 
-function requireQuestionSchema(tool: AskTool): AskQuestionSchema {
+function requireQuestionSchema(tool: CapturedTool): AskQuestionSchema {
   const schema = tool.input_schema?.properties?.questions
   if (!schema) throw new Error("missing AskUserQuestion questions schema")
   return schema
@@ -144,7 +144,12 @@ function ptyHarness() {
   return { events, terminal, pty, screen, input }
 }
 
-async function captureTools(binary: string, extraEnv: Record<string, string> = {}, withPlugin = false) {
+async function captureTools(
+  binary: string,
+  extraEnv: Record<string, string> = {},
+  withPlugin = false,
+  toolName: "AskUserQuestion" | "WebSearch" = "AskUserQuestion",
+) {
   const home = makeHome()
   const stub = await startClaudeApiStub({
     responder(request) {
@@ -161,9 +166,9 @@ async function captureTools(binary: string, extraEnv: Record<string, string> = {
       "user",
       "--strict-mcp-config",
       "--tools",
-      "AskUserQuestion",
+      toolName,
       "--allowedTools",
-      "AskUserQuestion",
+      toolName,
     ],
     {
       terminal: pty,
@@ -179,7 +184,7 @@ async function captureTools(binary: string, extraEnv: Record<string, string> = {
     },
   )
   void child.exited.then((code) => {
-    if (code !== 0) events.fail(new Error(`PTY exited ${code}`))
+    if (code !== 0) events.fail(new Error(`PTY ${binary} exited ${code} ${screen()}`))
   })
   try {
     await input.waitFor(() => screen().includes("❯"), "prompt")
@@ -189,12 +194,10 @@ async function captureTools(binary: string, extraEnv: Record<string, string> = {
     await Bun.sleep(300)
     await submitPtyText(input, "/exit")
     expect(await child.exited).toBe(0)
-    const request = stub.requests.find((item) =>
-      requestBody(item).tools?.some((tool) => tool.name === "AskUserQuestion"),
-    )
-    if (!request) throw new Error("missing AskUserQuestion request")
-    const tool = requestBody(request).tools?.find((item) => item.name === "AskUserQuestion") as AskTool | undefined
-    if (!tool) throw new Error("missing AskUserQuestion tool")
+    const request = stub.requests.find((item) => requestBody(item).tools?.some((tool) => tool.name === toolName))
+    if (!request) throw new Error(`missing ${toolName} request`)
+    const tool = requestBody(request).tools?.find((item) => item.name === toolName) as CapturedTool | undefined
+    if (!tool) throw new Error(`missing ${toolName} tool`)
     return tool
   } finally {
     if (child.exitCode === null) child.kill("SIGKILL")
@@ -497,3 +500,125 @@ test("channel feature and provider gates pair stock skip reasons with patched ad
   expect(patchedProvider).not.toContain("channels feature is not currently available")
   expect(patchedProvider).toContain("not on the approved channels allowlist")
 }, 90000)
+
+test("thread formatter returns a neutral label for owner and member before prompt hooks", () => {
+  const script = resolve(import.meta.dir, "thread-author.gdb")
+  for (const [role, label] of [
+    ["owner", "the project owner"],
+    ["member", "a member of the project"],
+  ] as const) {
+    for (const binary of [control, patched]) {
+      const home = makeHome()
+      const result = Bun.spawnSync(
+        [
+          "gdb",
+          "-nx",
+          "-batch",
+          ...observeSymbolArgs(target, script),
+          "-iex",
+          `set $formatter=${editOffset("anti_trace.project_thread_author")}`,
+          "-x",
+          script,
+          "--args",
+          binary,
+          "--tools",
+          "WebSearch",
+          "-p",
+          "hello",
+        ],
+        {
+          cwd: home,
+          env: baseEnv(home, { author_kind: role, author_id: "fixture", ANTHROPIC_BASE_URL: "http://127.0.0.1:9" }),
+          timeout: 15000,
+        },
+      )
+      expect(result.exitCode, result.stderr.toString()).toBe(0)
+      expect(result.stdout.toString().match(/THREAD_LABEL=(.*)/)?.[1]).toBe(binary === control ? label : "the user")
+    }
+  }
+}, 65000)
+
+test("WebSearch selects cached text only on exact local opt-in and keeps the local fast argument first", async () => {
+  // Isolate native selection from the preload, which independently disables GrowthBook.
+  const native = resolve(suite, "claude-selector")
+  const bytes = readFileSync(control)
+  for (const group of target.editGroups) {
+    for (const edit of group.edits) {
+      if (!edit.name.startsWith("anti_trace.served_tool_text") && edit.name !== "custom_model_slots.cave") continue
+      const original = Buffer.from(edit.original, "hex")
+      expect(bytes.subarray(edit.fileOffset, edit.fileOffset + original.length).equals(original)).toBe(true)
+      Buffer.from(edit.patched, "hex").copy(bytes, edit.fileOffset)
+    }
+  }
+  writeFileSync(native, bytes, { mode: 0o700 })
+  const served = { mode_description: "MODE_FIXTURE", system_hint: "HINT_FIXTURE", web_search_addendum: "ADD_FIXTURE" }
+  async function capture(binary: string, allow?: string, fast?: string) {
+    const home = makeHome()
+    const config = JSON.stringify({
+      hasCompletedOnboarding: true,
+      cachedGrowthBookFeatures: { tengu_sleepy_shore: { enabled: true, ...served } },
+    })
+    for (const file of [".claude.json", ".claude/.claude.json"]) writeFileSync(resolve(home, file), config)
+    const stub = await startClaudeApiStub({
+      responder(request) {
+        if (request.path.endsWith("/count_tokens")) return Response.json({ input_tokens: 1 })
+        return respond(request, [{ type: "text", text: "OK" }])
+      },
+    })
+    try {
+      const child = Bun.spawn([binary, "--model", "claude-opus-4-6", "--tools", "WebSearch", "-p", "hello"], {
+        cwd: home,
+        env: {
+          HOME: home,
+          PATH: process.env.PATH,
+          ANTHROPIC_API_KEY: apiKey,
+          ANTHROPIC_BASE_URL: stub.baseUrl,
+          _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
+          CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT: allow,
+          CLAUDE_CODE_WEB_SEARCH_FAST_ARG: fast,
+        },
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "pipe",
+        timeout: 15000,
+      })
+      expect(await child.exited, await new Response(child.stderr).text()).toBe(0)
+      const request = stub.requests.find((r) => requestBody(r).tools?.some((t) => t.name === "WebSearch"))
+      if (!request) throw new Error("missing WebSearch request")
+      const body = requestBody(request)
+      const search = body.tools?.find((t) => t.name === "WebSearch") as CapturedTool
+      const text = JSON.stringify([body.system, search])
+      return {
+        markers: Object.values(served).filter((v) => text.includes(v)),
+        mode: !!search.input_schema?.properties?.mode,
+      }
+    } finally {
+      stub.stop()
+    }
+  }
+  const enabled = { markers: Object.values(served), mode: true }
+  expect(await capture(control)).toEqual(enabled)
+  for (const allow of [undefined, "0", "true", " 1", "1 "])
+    expect(await capture(native, allow)).toEqual({ markers: [], mode: false })
+  expect(await capture(native, "1")).toEqual(enabled)
+  expect(await capture(native, "1", "1")).toEqual({ markers: [], mode: true })
+  expect(await capture(patched)).toEqual({ markers: [], mode: false })
+}, 60000)
+
+test("WebSearch PTY retains local fast mode with served tool text disabled", async () => {
+  for (const binary of [control, patched]) {
+    const tool = await captureTools(
+      binary,
+      {
+        HTTP_PROXY: "",
+        HTTPS_PROXY: "",
+        CLAUDE_CODE_WEB_SEARCH_FAST_ARG: "1",
+        _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
+        ANTHROPIC_MODEL: "claude-opus-4-6",
+      },
+      binary === patched,
+      "WebSearch",
+    )
+    expect(tool.input_schema?.properties?.mode?.description).toBeTruthy()
+  }
+}, 60000)

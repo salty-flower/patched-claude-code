@@ -587,6 +587,31 @@
       ]
     },
     {
+      "id": "native-prompt-privacy",
+      "description": "Neutral project thread labels and explicit local opt-in for served WebSearch text.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "anti_trace.project_thread_author",
+          "fileOffset": 194539700,
+          "original": "5357554889fabffabe4901e8bc",
+          "patched": "53b865ec0000e8cf2307fd5bc3"
+        },
+        {
+          "name": "anti_trace.served_tool_text",
+          "fileOffset": 162019940,
+          "original": "bfca490000",
+          "patched": "e997fba307"
+        },
+        {
+          "name": "anti_trace.served_tool_text_cave",
+          "fileOffset": 290207232,
+          "original": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "patched": "4889f3488d3d6b000000e8f1ecffff4889c6564883ec08e8337262f7bfc05d3e01e866b55bf74883c4085ee868765ff749854568753a807805027534488b780840f6c701752a837f04017524488b4708f64710047405803831eb0466833831750fbfca490000e8445f53f7e901045cf8e96a045cf8434c415544455f434f44455f414c4c4f575f5345525645445f544f4f4c5f5445585400"
+        }
+      ]
+    },
+    {
       "id": "native-tools-policy",
       "description": "Native tool schema/description unlimited AskUserQuestion edits and channel access gates.",
       "applyInProbe": false,

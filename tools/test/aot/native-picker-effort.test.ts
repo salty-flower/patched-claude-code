@@ -6,7 +6,7 @@ import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
 import { submitPtyText } from "../helpers/pty-input"
-import { requestBody, respond } from "../helpers/workflow-history-stub"
+import { hasToolResult, requestBody, respond } from "../helpers/workflow-history-stub"
 import { editOffset, sym } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
@@ -77,11 +77,35 @@ async function runPrint(
   withPlugin: boolean,
   args: string[],
   extraEnv: Record<string, string | undefined> = {},
+  agent?: { model: string; effort?: string },
 ) {
   const { home, configDir } = setupHome("print-")
   const stub = await startClaudeApiStub({
     responder(request) {
       if (request.path.endsWith("/count_tokens")) return Response.json({ input_tokens: 1 })
+      if (
+        agent &&
+        !hasToolResult(request, "toolu_effort") &&
+        !JSON.stringify(requestBody(request).messages ?? []).includes("CHILD_EFFORT")
+      ) {
+        return respond(
+          request,
+          [
+            {
+              type: "tool_use",
+              id: "toolu_effort",
+              name: "Agent",
+              input: {
+                subagent_type: "general-purpose",
+                description: "check effort",
+                prompt: "CHILD_EFFORT",
+                ...agent,
+              },
+            },
+          ],
+          "tool_use",
+        )
+      }
       return respond(request, [{ type: "text", text: "OK" }])
     },
   })
@@ -117,7 +141,17 @@ async function runPrint(
         const body = requestBody(request) as { model?: string; output_config?: { effort?: string } }
         return { model: body.model, effort: body.output_config?.effort }
       })
-    return { code, out: out.trim(), err: err.trim(), messages }
+    return {
+      code,
+      out: out.trim(),
+      err: err.trim(),
+      messages,
+      rejectedModel: stub.requests.some(
+        (r) =>
+          hasToolResult(r, "toolu_effort") &&
+          /expected one of .*sonnet.*opus.*haiku.*fable/.test(JSON.stringify(requestBody(r).messages)),
+      ),
+    }
   } finally {
     stub.stop()
     rmSync(home, { recursive: true, force: true })
@@ -1018,3 +1052,28 @@ test("model-effort-ui native edits isolate per-model effort, guard CLI --effort,
     },
   })
 }, 120000)
+
+test("Agent applies custom slot effort through a tier alias but direct IDs and per-call priority remain open", async () => {
+  const model = "provider/effort-child"
+  const env = {
+    ANTHROPIC_DEFAULT_SONNET_MODEL: model,
+    ANTHROPIC_CUSTOM_MODEL_OPTION_2: model,
+    ANTHROPIC_CUSTOM_MODEL_OPTION_2_EFFORT_LEVEL: "medium",
+    CLAUDE_CODE_EFFORT_LEVEL: "high",
+  }
+  const args = ["--model", "claude-opus-4-6", "--tools", "Agent", "--allowedTools", "Agent", "-p", "delegate"]
+  for (const binary of [control, patched]) {
+    for (const effort of [undefined, "low"]) {
+      const result = await runPrint(binary, false, args, env, { model: "sonnet", effort })
+      expect(result.code, result.err).toBe(0)
+      expect(result.messages.filter((m) => m.model === model)).toEqual([
+        { model, effort: binary === control ? "high" : "medium" },
+      ])
+      expect(result.messages.at(-1)).toEqual({ model: "claude-opus-4-6", effort: "high" })
+    }
+    const direct = await runPrint(binary, false, args, env, { model, effort: "low" })
+    expect(direct.code, direct.err).toBe(0)
+    expect(direct.rejectedModel).toBe(true)
+    expect(direct.messages.some((m) => m.model === model)).toBe(false)
+  }
+}, 60000)

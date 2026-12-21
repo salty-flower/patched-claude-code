@@ -94,13 +94,13 @@ function extractLinuxAotEdits(): AotEditRecord[] {
   return selectTargetEdits(target, false)
 }
 
-test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 220 edits and 14 features, and fails closed on open gaps", () => {
+test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits and 14 features, and fails closed on open gaps", () => {
   const registry = loadPatchObligationRegistry(root)
   const ledger = loadPatchObligationLedger(root, "2.1.347")
   expect(ledger.targetKind).toBe("aot")
   expect(ledger.targetPlatforms).toEqual(["linux-x64"])
-  expect(ledger.decisions).toHaveLength(152)
-  expect(ledger.knownBlockers).toHaveLength(17)
+  expect(ledger.decisions).toHaveLength(155)
+  expect(ledger.knownBlockers).toHaveLength(14)
   expect(ledger.decisions.length + (ledger.knownBlockers?.length ?? 0)).toBe(registry.obligations.length)
 
   const coveredKeys = new Set([
@@ -118,7 +118,7 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 220 edits a
 
   const { files, patches } = packageSources()
   const edits = extractLinuxAotEdits()
-  expect(edits).toHaveLength(220)
+  expect(edits).toHaveLength(223)
 
   const executableSha256 = loadedAdmission.record.preAdmissionArtifact.executableSha256
   const hashes: Record<string, string> = { claude: executableSha256 }
@@ -146,10 +146,14 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 220 edits a
   expect(report.totalRegistryObligations).toBe(169)
   expect(report.platformRequiredObligations).toBe(155)
   expect(report.outOfScopePlatformObligations).toBe(14)
-  expect(report.satisfiedObligations).toBe(140)
-  expect(report.blockedObligations).toBe(15)
-  expect(report.blockerCategories.missingDisposition).toHaveLength(4)
-  expect(report.blockerCategories.unacknowledgedLoss).toHaveLength(11)
+  expect(report.satisfiedObligations).toBe(142)
+  expect(report.blockedObligations).toBe(13)
+  expect(report.blockerCategories.missingDisposition).toEqual([
+    "auto-mode-local-classifier/per-call-classifier-fallback",
+  ])
+  expect(report.blockerCategories.unacknowledgedLoss).toHaveLength(12)
+  expect(report.blockerCategories.unacknowledgedLoss).toContain("custom-model-slots/custom-model-slot-applied-effort")
+  expect(report.errors).toContain("admissionRecord: aotEdits count 220 does not match 223")
   expect(report.blockerCategories.hostAuthorityViolation).toEqual([
     "account-email-context/no-model-context-email",
     "local-prompt-ablation/local-source-admission",

@@ -3,6 +3,10 @@
   "version": "2.1.347",
   "platform": "linux-x64",
   "symbols": {
+    "web_search_selector": "0x9a83a0a",
+    "process_getter": "0x8aea84f",
+    "get_by_id": "0x8a83580",
+    "env_site": "0x13e5dc0",
     "analytics_async_allocation": "0x8f5ce2d",
     "analytics_async_body": "0x8f5ce05",
     "analytics_async_dispatch": "0x8f5ce78",

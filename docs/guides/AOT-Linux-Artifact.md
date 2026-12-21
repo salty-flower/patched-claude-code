@@ -6,7 +6,7 @@ This artifact is Linux x64 only for Claude Code 2.1.347.
 No Darwin arm64 or cross-platform claim is admitted.
 The JS release remains 2.1.337; these recipes do not change `just release-dry`, the release workflows, or automatic releases.
 The pinned 2.1.347 Linux x64 artifact has maintainer-recorded privacy admission evidence in the [AOT release admission](../records/2026-12-21-aot-release-admission.md).
-After the [architecture cleanup](../records/2026-12-21-aot-arch-cleanup.md), `receipt.releaseEligible` is derived by `tools/patch/aot-admission.ts` and is currently `false` because 15 target-platform obligations remain open (16 TUI-only plus 5 later-command/workflow-history obligations were retired by the maintainer on 2026-12-21, 7 equivalence decisions were recorded, and 5 TUI-only/Ultracode Opus 4.6 max partial losses were acknowledged); fail-closed behavior is enforced when `releaseEligible` is false, missing, or non-boolean, so `--experimental` is currently required for local artifacts.
+After the [architecture cleanup](../records/2026-12-21-aot-arch-cleanup.md), `receipt.releaseEligible` is derived by `tools/patch/aot-admission.ts` and is currently `false` because 13 target-platform obligations remain open (16 TUI-only plus 5 later-command/workflow-history obligations were retired by the maintainer on 2026-12-21, 7 equivalence decisions were recorded, 5 TUI-only/Ultracode Opus 4.6 max partial losses were acknowledged, and the two anti-trace prompt-privacy obligations were ported); fail-closed behavior is enforced when `releaseEligible` is false, missing, or non-boolean, so `--experimental` is currently required for local artifacts.
 
 ## Build and package
 
@@ -93,7 +93,7 @@ sha256sum ../patched-claude-code-2.1.347-linux-x64-patch.local-experimental.tar.
 The tarball digest must equal the beside manifest's `artifact.sha256Hex` and the `.sha256` file.
 The manifest's `stockInputHash` must equal the pinned stock ELF digest `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`.
 Compare `manifest.executable.sha256Hex` against `receipt.hashes.claude` and the verified `just aot-verify` output, and compare `manifest.receipt.sha256Hex` against the extracted `receipt.json` digest rather than pinning a static derived hash across patch revisions.
-`manifest.aotEdits` and `receipt.aotEdits` must match and list every reviewed in-image edit (header, privacy producer, and native feature edits; currently 220 entries).
+`manifest.aotEdits` and `receipt.aotEdits` must match and list every reviewed in-image edit (header, privacy producer, and native feature edits; currently 223 entries).
 `manifest.patches` and `receipt.patches` must match and list every normalized feature record (`name`, `kind`, `file`, `events`, optional `rationale_ref`, and `obligation_ids`) declared in `runtime/aot/manifest.toml` (currently 14 features; see [AOT-Patches](../rules/AOT-Patches.md#one-feature-per-record)).
 
 ## Known release boundary

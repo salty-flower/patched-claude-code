@@ -35,6 +35,32 @@
     },
     {
       "familyId": "anti-trace",
+      "invariantId": "require-local-opt-in-for-served-tool-text",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["anti_trace.served_tool_text", "anti_trace.served_tool_text_cave", "custom_model_slots.cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-21-aot-linux-prompt-effort.md"]
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "neutralize-project-thread-author-marker",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["anti_trace.project_thread_author"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-21-aot-linux-prompt-effort.md"]
+    },
+    {
+      "familyId": "anti-trace",
       "invariantId": "disable-date-environment-fingerprint",
       "disposition": "retired"
     },
@@ -430,6 +456,23 @@
         }
       ],
       "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-applied-effort",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["custom_model_slots.resolve_effort_precedence", "custom_model_slots.cave", "model_effort_ui.cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "Tier aliases apply the slot effort, but Agent still rejects direct custom IDs and explicit per-call effort can lose to the slot. Fork inheritance, teammate overrides and persisted defaults remain unverified.",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-21-aot-linux-prompt-effort.md"
+      ]
     },
     {
       "familyId": "custom-model-slots",
@@ -1859,7 +1902,10 @@
         "decidedBy": "salty-flower",
         "decidedAt": "2026-11-04",
         "reason": "Explicit maintainer approval of the hash-bound 2.1.318 review in the task conversation. Upstream removed the file_unchanged result schema, producers, and renderer on both platforms; the other Read path-context variants remain ported.",
-        "evidenceRefs": ["docs/records/2026-11-04-2.1.318-maintainer-review.md", "docs/records/2026-11-04-2.1.318-target-bump.md"],
+        "evidenceRefs": [
+          "docs/records/2026-11-04-2.1.318-maintainer-review.md",
+          "docs/records/2026-11-04-2.1.318-target-bump.md"
+        ],
         "decisionSha256": "34eb7d5212f7241be74833ccade5f0220e36d485404ad366a0916743b3c22701"
       }
     },
@@ -1895,7 +1941,10 @@
         "decidedBy": "salty-flower",
         "decidedAt": "2026-10-24",
         "reason": "Explicit maintainer approval of the hash-bound 2.1.310 review: upstream removed served Agent-list configuration; both native prompt suppliers return no override and retain compiled guidance.",
-        "evidenceRefs": ["docs/records/2026-10-24-2.1.310-maintainer-review.md", "docs/records/2026-10-24-2.1.310-target-bump.md"],
+        "evidenceRefs": [
+          "docs/records/2026-10-24-2.1.310-maintainer-review.md",
+          "docs/records/2026-10-24-2.1.310-target-bump.md"
+        ],
         "decisionSha256": "e37427e34544f5a554556682a7eb0ad8635b1c8052634fb58b2526f93f9a90d0"
       }
     },
@@ -1907,7 +1956,10 @@
         "decidedBy": "salty-flower",
         "decidedAt": "2026-12-21",
         "reason": "Maintainer accepted upstream-equivalence for 2.1.347 Linux x64 AOT: stock and patched both run the built-in agents-md hook and load parent, project and child AGENTS.md in order without CLAUDE.md; no AOT edit or hook is needed.",
-        "evidenceRefs": ["docs/records/2026-12-17-aot-routing-context-family-map.md", "docs/records/2026-09-24-2.1.281-agents-md-hook-obligation.md"],
+        "evidenceRefs": [
+          "docs/records/2026-12-17-aot-routing-context-family-map.md",
+          "docs/records/2026-09-24-2.1.281-agents-md-hook-obligation.md"
+        ],
         "decisionSha256": "fb3d3586706bf8195e2ecd4f8e4c5a28af7d9ad46c595a9bbc5fd9ee7f42e5ad"
       }
     },
@@ -1973,30 +2025,6 @@
     }
   ],
   "knownBlockers": [
-    {
-      "familyId": "anti-trace",
-      "invariantId": "neutralize-project-thread-author-marker",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Remove attribution at thread construction independently of prompt hooks.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "anti-trace",
-      "invariantId": "require-local-opt-in-for-served-tool-text",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Enforce local opt-in when selecting the served tool description.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "custom-model-slots",
-      "invariantId": "custom-model-slot-applied-effort",
-      "category": "unported_native_required",
-      "surveyProposal": "partial",
-      "reason": "Ordinary Agent accepts effort. Loss: custom IDs, fork inheritance and persisted defaults remain outside this path.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
     {
       "familyId": "explicit-macos-keychain",
       "invariantId": "explicit-macos-keychain-disable-default-prefetch",
@@ -2107,7 +2135,10 @@
       "category": "unported_native_required",
       "surveyProposal": "native-required",
       "reason": "Server-present verdict probes remain native (not_flagged allows, flagged blocks), but a response missing safeguard_results hits stock manual-approval Auto mode can't check actions in this session and [server-classifier] server_no_result without invoking local classifier ID 124964 at 0x91eb2a2; inspected resolver functions 0xa9d860e (67898), 0xa9d71ea (67868), 0x9eb052c (68063) and 0x9f2a656 (488204) did not establish the missing-verdict branch or latch. Remaining loss: no local fallback edit; missing or unsupported server verdicts retain stock fail-closed manual approval until the native seam is proven.",
-      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+      "evidenceRefs": [
+        "docs/research/2026-12-16-aot-obligations.tsv",
+        "docs/records/2026-12-21-aot-linux-prompt-effort.md"
+      ]
     }
   ],
   "retirementProposal": {

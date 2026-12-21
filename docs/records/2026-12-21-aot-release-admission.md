@@ -31,3 +31,8 @@ The admitted receipt SHA-256 is `b0e338a0f01834960855f142d719b6d24199d565c9d8901
 Verification on the admitted build: `just aot-test` passed all 114 AOT tests (5 smoke, 57 strict/producer, 29 lifecycle/worker/surface, 19 local closure, 4 package), `bun run --cwd tools typecheck` passed, and Biome reported no findings across the AOT source and test files.
 This admission is specific to Linux x64 2.1.347 and the bound hashes above; future target bumps must start with `releaseEligible: false` until the maintainer records fresh admission evidence.
 The private repository is not published or pushed by this record.
+
+## Post-cleanup architecture note
+
+The subsequent [AOT architecture cleanup](2026-12-21-aot-arch-cleanup.md) replaced the legacy `runtime/aot/patches.toml` with `runtime/aot/manifest.toml`, split the builder into engine plus a pure-data target lockfile, and wired deterministic eligibility through `tools/patch/aot-admission.ts`.
+The new normalized receipt no longer matches the admitted receipt hash above, and derived `releaseEligible` is currently `false` because 48 target-platform patch obligations remain open; this historical privacy admission record is retained unchanged and does not authorize a release of the post-cleanup artifact.

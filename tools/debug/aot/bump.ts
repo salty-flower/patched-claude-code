@@ -255,7 +255,7 @@ export function bumpNextSteps(version: string): string[] {
     `Review the ${version} seam manifest: resolve missing/ambiguous seams and inspect candidate anchors with objdump before editing.`,
     "Update the pinned stock path, output directory, input SHA-256, probe SHA-256, AOT file offset, and edit offsets in tools/patch/aot-linux.ts.",
     "Re-anchor Tier-2 choke-point edits first, then baseline and surface Tier-1 edits, then functional and Mod-backed edits; keep intervals disjoint.",
-    "Run just aot-probe and update the probe digest; run just aot-build and just aot-verify; update runtime/aot/patches.toml and packaging routes if features change.",
+    "Run just aot-probe and update the probe digest; run just aot-build and just aot-verify; update runtime/aot/manifest.toml and packaging routes if features change.",
     "Run paired tests, just aot-producer-check, just aot-test, just typecheck, and just check; update receipt hashes and backlog evidence.",
     "Keep releaseEligible false until the maintainer records ADR-0014 admission and ADR-0007 decisions.",
   ]

@@ -93,7 +93,7 @@ jobs:
 
             while IFS= read -r path; do
               case "$path" in
-                docs/research/2026-12-16-aot-obligations.tsv|tools/debug/check-aot-survey.ts|patches/*|patch-obligations/*|prompt-identities/*|reference/*|justfile)
+                aot/*|docs/research/2026-12-16-aot-obligations.tsv|tools/debug/check-aot-survey.ts|patches/*|patch-obligations/*|prompt-identities/*|reference/*|justfile)
                   full=true
                   typecheck=true
                   ;;

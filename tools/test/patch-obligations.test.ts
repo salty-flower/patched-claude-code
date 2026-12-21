@@ -634,3 +634,137 @@ test("retirement batch acknowledgement is bound to the exact proposal", () => {
   })
   expect(report.errors).toContain("retirements: maintainer acknowledgement digest does not match the proposal")
 })
+
+test("2.1.337 JS bundle ledger continues to pass coverage validation unchanged", () => {
+  const repoRoot = join(import.meta.dir, "..", "..")
+  const report = verifyPatchObligations({
+    root: repoRoot,
+    version: "2.1.337",
+    mode: "coverage",
+  })
+  expect(report).toMatchObject({
+    status: "passed",
+    targetVersion: "2.1.337",
+    registryObligations: 169,
+    decisions: 169,
+    errors: [],
+  })
+})
+
+test("AOT targetKind ledger enforces host-authority, loss acknowledgements, and cross-platform coverage without JS patch coupling", () => {
+  const aotRegistry: PatchObligationRegistry = {
+    schema: 1,
+    baselineVersion: "2.1.88",
+    obligations: [
+      {
+        familyId: "anti-trace",
+        invariantId: "disable-raw-api-body-otel",
+        introducedVersion: "2.1.197",
+        rationaleRefs: ["reference/v2.1.88/sources/telemetry.ts#L1-L2"],
+        requiredPlatforms: ["linux-x64"],
+        evidenceClass: "runtime",
+        oracleIds: ["anti-trace/disable-raw-api-body-otel"],
+      },
+      {
+        familyId: "file-read-path-context",
+        invariantId: "read-result-path-text",
+        introducedVersion: "2.1.281",
+        rationaleRefs: ["reference/v2.1.88/sources/read.ts#L1-L2"],
+        requiredPlatforms: ["linux-x64"],
+        evidenceClass: "runtime",
+        oracleIds: ["file-read-path-context/read-result-path-text"],
+      },
+    ],
+  }
+  aotRegistry.maintainerAcknowledgement = {
+    approvedBy: "sole-maintainer",
+    approvedAt: "2026-11-23",
+    catalogSha256: catalogSha256(aotRegistry),
+  }
+
+  const partialDecision: PatchObligationLedger["decisions"][number] = {
+    familyId: "file-read-path-context",
+    invariantId: "read-result-path-text",
+    disposition: "ported",
+    realizations: [{ kind: "aot-mod", feature: "file-read-path-context", platforms: ["linux-x64"] }],
+    knownLoss: "compact rows omit per-file basename",
+  }
+  partialDecision.maintainerAcknowledgement = {
+    decidedBy: "sole-maintainer",
+    decidedAt: "2026-12-21",
+    reason: "Accepted compact summary on Linux AOT.",
+    evidenceRefs: ["docs/rules/AOT-Patches.md"],
+    decisionSha256: decisionSha256(partialDecision),
+  }
+
+  const aotLedger: PatchObligationLedger = {
+    schema: 1,
+    targetVersion: "2.1.347",
+    targetKind: "aot",
+    targetPlatforms: ["linux-x64"],
+    decisions: [
+      {
+        familyId: "anti-trace",
+        invariantId: "disable-raw-api-body-otel",
+        disposition: "ported",
+        realizations: [
+          { kind: "aot-preload", feature: "anti-trace", platforms: ["linux-x64"] },
+          { kind: "aot-native", edits: ["api_request.input"], platforms: ["linux-x64"] },
+        ],
+      },
+      partialDecision,
+    ],
+  }
+
+  // Even when a legacy JS patch applies by open semver range, targetKind="aot" ignores JS patches/*.toml.
+  const openRangeJsPatch: PatchEntry = {
+    ...patch("legacy-open-range", ["linux-x64"]),
+    target_version: "2.1.260",
+    applies_to: ">=2.1.260 <2.2.0",
+  }
+
+  expect(
+    verifyPatchObligations({
+      root: ".",
+      version: "2.1.347",
+      mode: "coverage",
+      registry: aotRegistry,
+      ledger: aotLedger,
+      patches: [openRangeJsPatch],
+    }),
+  ).toMatchObject({ status: "passed", errors: [] })
+
+  // Removing loss acknowledgement blocks AOT validation.
+  const unackLedger = structuredClone(aotLedger)
+  delete unackLedger.decisions[1]?.maintainerAcknowledgement
+  expect(
+    verifyPatchObligations({
+      root: ".",
+      version: "2.1.347",
+      mode: "coverage",
+      registry: aotRegistry,
+      ledger: unackLedger,
+      patches: [],
+    }).errors,
+  ).toContain(
+    "file-read-path-context/read-result-path-text: partial realization has unacknowledged loss (compact rows omit per-file basename)",
+  )
+
+  // Removing aot-native from an ADR-0014 host-authority obligation blocks AOT validation.
+  const modOnlyLedger = structuredClone(aotLedger)
+  if (modOnlyLedger.decisions[0]) {
+    modOnlyLedger.decisions[0].realizations = [{ kind: "aot-mod", feature: "anti-trace", platforms: ["linux-x64"] }]
+  }
+  expect(
+    verifyPatchObligations({
+      root: ".",
+      version: "2.1.347",
+      mode: "coverage",
+      registry: aotRegistry,
+      ledger: modOnlyLedger,
+      patches: [],
+    }).errors,
+  ).toContain(
+    "anti-trace/disable-raw-api-body-otel: ADR-0014 host-authority obligation requires aot-native realization or maintainerAcknowledgement on linux-x64",
+  )
+})

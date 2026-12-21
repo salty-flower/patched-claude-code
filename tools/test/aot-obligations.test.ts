@@ -1,8 +1,30 @@
 import { expect, test } from "bun:test"
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { verifyAotSurvey } from "../debug/check-aot-survey"
+import {
+  catalogSha256,
+  decisionSha256,
+  loadPatchObligationLedger,
+  loadPatchObligationRegistry,
+  obligationKey,
+  type PatchObligationLedger,
+  type PatchObligationRegistry,
+  retirementProposalSha256,
+} from "../lib/patch-obligations"
+import { loadTargetLockfile, selectTargetEdits } from "../patch/aot/target"
+import {
+  type AotEditRecord,
+  type AotMaintainerAdmissionRecord,
+  deriveAotAdmission,
+  isAotReleaseEligible,
+  loadAotMaintainerAdmissionRecord,
+} from "../patch/aot-admission"
+import { type AotManifestFeature, packageSources, verifyRegistrations } from "../patch/aot-package"
 
-const survey = await Bun.file(resolve(import.meta.dir, "../../docs/research/2026-12-16-aot-obligations.tsv")).text()
+const root = resolve(import.meta.dir, "../..")
+const survey = await Bun.file(resolve(root, "docs/research/2026-12-16-aot-obligations.tsv")).text()
 
 test("every 2.1.337 obligation has a 2.1.347 proposal and retains its original decision, platforms and owners", () => {
   expect(verifyAotSurvey(survey)).toBe(169)
@@ -22,4 +44,406 @@ test("proposals cannot record an equivalence decision or omit a partial port's l
 test("a Mod cannot satisfy host telemetry obligations", () => {
   const changed = survey.replace(/(anti-trace\tdisable-raw-api-body-otel\t.*\t)native-required\t/, "$1portable\t")
   expect(() => verifyAotSurvey(changed)).toThrow(/Host authority required/)
+})
+
+test("formal AOT manifest validates AST and runtime event registrations and rejects legacy or malformed entries", async () => {
+  const manifestText = readFileSync(resolve(root, "runtime/aot/manifest.toml"), "utf8")
+  const { files, patches } = packageSources(manifestText)
+  await verifyRegistrations(manifestText)
+  expect(patches).toHaveLength(14)
+  expect(files.size).toBe(17)
+  expect(patches.filter((feature) => feature.kind === "preload").map((feature) => feature.name)).toEqual(["anti-trace"])
+  expect(patches.find((feature) => feature.name === "local-prompt-ablation")?.events).toEqual([
+    "session.start",
+    "command.run",
+    "prompt.section",
+  ])
+  expect(patches.find((feature) => feature.name === "account-email-context")?.events).toEqual([
+    "prompt.context",
+    "http.fetch",
+  ])
+  expect(patches.find((feature) => feature.name === "model-effort-capabilities")?.events).toEqual([
+    "session.start",
+    "prompt.compose",
+  ])
+
+  const last = manifestText.lastIndexOf("[[features]]")
+  for (const invalid of [
+    manifestText.replace("schema = 1", "schema = 2"),
+    manifestText.replaceAll("[[features]]", "[[patches]]"),
+    manifestText.slice(0, last),
+    manifestText + manifestText.slice(last),
+    manifestText.replace('events = ["prompt.compose"]', 'events = ["ui.render"]'),
+    manifestText.replace(
+      'events = ["session.start", "command.run", "prompt.compose", "turn.step"]',
+      'events = ["turn.step"]',
+    ),
+    manifestText.replace('events = ["prompt.compose"]', 'events = ["prompt.compose", "prompt.compose"]'),
+    manifestText.replace("events = []", 'events = ["session.start"]'),
+    manifestText.replace("#L324-L326", "#L327-L326"),
+    manifestText.replace("#L324-L326", "#L324-L99999"),
+    manifestText.replace("anti-trace/disable-raw-api-body-otel", "anti-trace/unknown-obligation"),
+    `${manifestText}\nlocator_pattern = "http.fetch"\n`,
+  ]) {
+    expect(() => packageSources(invalid)).toThrow()
+  }
+})
+
+function extractLinuxAotEdits(): AotEditRecord[] {
+  const target = loadTargetLockfile(resolve(root, "aot/targets/2.1.347/linux-x64.json"))
+  return selectTargetEdits(target, false)
+}
+
+test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 220 edits and 14 features, and fails closed on open gaps", () => {
+  const registry = loadPatchObligationRegistry(root)
+  const ledger = loadPatchObligationLedger(root, "2.1.347")
+  expect(ledger.targetKind).toBe("aot")
+  expect(ledger.targetPlatforms).toEqual(["linux-x64"])
+  expect(ledger.decisions).toHaveLength(124)
+  expect(ledger.knownBlockers).toHaveLength(45)
+  expect(ledger.decisions.length + (ledger.knownBlockers?.length ?? 0)).toBe(registry.obligations.length)
+
+  const coveredKeys = new Set([
+    ...ledger.decisions.map(obligationKey),
+    ...(ledger.knownBlockers ?? []).map(obligationKey),
+  ])
+  expect(coveredKeys.size).toBe(169)
+  expect(retirementProposalSha256(ledger)).toBe(ledger.retirementAcknowledgement?.proposalSha256 ?? "")
+
+  const admissionBinding = ledger.aotAdmissionRecord
+  if (!admissionBinding) throw new Error("missing aotAdmissionRecord in 2.1.347 ledger")
+  const loadedAdmission = loadAotMaintainerAdmissionRecord(root, admissionBinding.path, admissionBinding.sha256)
+  expect(loadedAdmission.record.aotEdits).toBe(220)
+  expect(loadedAdmission.record.patches).toBe(14)
+
+  const { files, patches } = packageSources()
+  const edits = extractLinuxAotEdits()
+  expect(edits).toHaveLength(220)
+
+  const executableSha256 = loadedAdmission.record.preAdmissionArtifact.executableSha256
+  const hashes: Record<string, string> = { claude: executableSha256 }
+  for (const [file, bytes] of files) {
+    hashes[file] = createHash("sha256").update(bytes).digest("hex")
+  }
+
+  const report = deriveAotAdmission({
+    root,
+    version: "2.1.347",
+    platform: "linux-x64",
+    inputHash: loadedAdmission.record.target.stockSha256,
+    executableSha256,
+    aotEdits: edits,
+    hashes,
+    patches,
+    registry,
+    ledger,
+    manifestFeatures: patches,
+    admissionRecord: loadedAdmission,
+  })
+
+  expect(report.releaseEligible).toBe(false)
+  expect(report.status).toBe("blocked")
+  expect(report.totalRegistryObligations).toBe(169)
+  expect(report.platformRequiredObligations).toBe(155)
+  expect(report.outOfScopePlatformObligations).toBe(14)
+  expect(report.satisfiedObligations).toBe(107)
+  expect(report.blockedObligations).toBe(48)
+  expect(report.blockerCategories.missingDisposition).toHaveLength(32)
+  expect(report.blockerCategories.unacknowledgedLoss).toHaveLength(16)
+  expect(report.blockerCategories.hostAuthorityViolation).toEqual([
+    "account-email-context/no-model-context-email",
+    "local-prompt-ablation/local-source-admission",
+  ])
+  expect(report.blockerCategories.missingRealizationOrEdit).toEqual([])
+  expect(report.blockerCategories.missingEvidenceOrAdmission).toEqual([])
+})
+
+function syntheticPassingFixture() {
+  const version = "2.1.347"
+  const stockSha256 = "1".repeat(64)
+  const executableSha256 = "2".repeat(64)
+  const preloadHash = "3".repeat(64)
+  const modHash = "4".repeat(64)
+
+  const manifestFeatures: AotManifestFeature[] = [
+    {
+      name: "anti-trace",
+      kind: "preload",
+      file: "anti-trace.js",
+      events: [],
+      rationale_ref: "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326",
+      obligation_ids: ["anti-trace/disable-raw-api-body-otel"],
+    },
+    {
+      name: "file-read-path-context",
+      kind: "mod-hook",
+      file: "mods/hooks/file-read-path-context.js",
+      events: ["ui.render"],
+      rationale_ref: "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L118-L127",
+      obligation_ids: ["file-read-path-context/read-result-path-text"],
+    },
+  ]
+
+  const aotEdits: AotEditRecord[] = [
+    { name: "api_request.input", fileOffset: 0x100, original: "4157535548", patched: "418d460ac3" },
+    { name: "thinking_display.render_blocks", fileOffset: 0x200, original: "7517", patched: "eb17" },
+  ]
+
+  const hashes: Record<string, string> = {
+    claude: executableSha256,
+    "anti-trace.js": preloadHash,
+    "mods/hooks/file-read-path-context.js": modHash,
+  }
+
+  const registry: PatchObligationRegistry = {
+    schema: 1,
+    baselineVersion: "2.1.88",
+    obligations: [
+      {
+        familyId: "anti-trace",
+        invariantId: "disable-raw-api-body-otel",
+        introducedVersion: "2.1.197",
+        rationaleRefs: ["reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"],
+        requiredPlatforms: ["darwin-arm64", "linux-x64"],
+        evidenceClass: "runtime",
+        oracleIds: ["anti-trace/disable-raw-api-body-otel"],
+      },
+      {
+        familyId: "file-read-path-context",
+        invariantId: "read-result-path-text",
+        introducedVersion: "2.1.281",
+        rationaleRefs: ["reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L118-L127"],
+        requiredPlatforms: ["darwin-arm64", "linux-x64"],
+        evidenceClass: "runtime",
+        oracleIds: ["file-read-path-context/read-result-path-text"],
+      },
+      {
+        familyId: "thinking-display",
+        invariantId: "thinking-render-blocks",
+        introducedVersion: "2.1.304",
+        rationaleRefs: ["reference/v2.1.88/sources/src/components/Message.tsx#L539-L558"],
+        requiredPlatforms: ["darwin-arm64", "linux-x64"],
+        evidenceClass: "runtime",
+        oracleIds: ["thinking-display/thinking-render-blocks"],
+      },
+      {
+        familyId: "fable-model-picker",
+        invariantId: "oauth-primary-picker-shows-local-fable",
+        introducedVersion: "2.1.197",
+        rationaleRefs: ["reference/v2.1.88/sources/src/components/ModelPicker.tsx#L68-L76"],
+        requiredPlatforms: ["darwin-arm64", "linux-x64"],
+        evidenceClass: "runtime",
+        oracleIds: ["fable-model-picker/oauth-primary-picker-shows-local-fable"],
+      },
+      {
+        familyId: "mcp-result-rendering",
+        invariantId: "mcp-result-render-string-full",
+        introducedVersion: "2.1.133",
+        rationaleRefs: ["reference/v2.1.88/sources/src/components/Message.tsx#L1-L10"],
+        requiredPlatforms: ["darwin-arm64", "linux-x64"],
+        evidenceClass: "static",
+        oracleIds: ["mcp-result-rendering/mcp-result-render-string-full"],
+      },
+      {
+        familyId: "explicit-macos-keychain",
+        invariantId: "explicit-macos-keychain-storage-bridge",
+        introducedVersion: "2.1.220",
+        rationaleRefs: ["reference/v2.1.88/sources/src/utils/secureStorage/index.ts#L1-L17"],
+        requiredPlatforms: ["darwin-arm64"],
+        evidenceClass: "real-os-runtime",
+        oracleIds: ["explicit-macos-keychain/explicit-macos-keychain-storage-bridge"],
+      },
+    ],
+  }
+  registry.maintainerAcknowledgement = {
+    approvedBy: "sole-maintainer",
+    approvedAt: "2026-11-23",
+    catalogSha256: catalogSha256(registry),
+  }
+
+  const partialReadDecision: PatchObligationLedger["decisions"][number] = {
+    familyId: "file-read-path-context",
+    invariantId: "read-result-path-text",
+    disposition: "ported",
+    realizations: [{ kind: "aot-mod", feature: "file-read-path-context", platforms: ["linux-x64"] }],
+    knownLoss: "grouped compact rows keep the native Read count summary without per-result basenames",
+    evidenceRefs: ["tools/test/aot/mods.test.ts"],
+  }
+  partialReadDecision.maintainerAcknowledgement = {
+    decidedBy: "sole-maintainer",
+    decidedAt: "2026-12-21",
+    reason: "Accepted grouped Read count summary on Linux x64 AOT.",
+    evidenceRefs: ["docs/rules/AOT-Patches.md"],
+    decisionSha256: decisionSha256(partialReadDecision),
+  }
+
+  const equivalentDecision: PatchObligationLedger["decisions"][number] = {
+    familyId: "fable-model-picker",
+    invariantId: "oauth-primary-picker-shows-local-fable",
+    disposition: "upstream_equivalent",
+  }
+  equivalentDecision.maintainerAcknowledgement = {
+    decidedBy: "sole-maintainer",
+    decidedAt: "2026-12-21",
+    reason: "Rechecked native OAuth primary Fable row on 2.1.347 Linux x64.",
+    evidenceRefs: ["docs/records/2026-12-19-aot-native-picker-effort.md"],
+    decisionSha256: decisionSha256(equivalentDecision),
+  }
+
+  const admissionRecord: AotMaintainerAdmissionRecord = {
+    schemaVersion: 1,
+    kind: "aot-maintainer-admission-acknowledgement",
+    date: "2026-12-21",
+    target: {
+      version,
+      platform: "linux-x64",
+      stockSha256,
+    },
+    preAdmissionArtifact: {
+      executableSha256,
+      receiptSha256: "5".repeat(64),
+    },
+    aotEdits: aotEdits.length,
+    patches: manifestFeatures.length,
+    acknowledgements: [{ id: "a1a", scope: "Tier-1 offline OAuth branch", disposition: "accepted_static" }],
+    evidenceRecords: ["docs/records/2026-12-17-aot-native-privacy.md"],
+  }
+  const admissionSha256 = createHash("sha256").update(JSON.stringify(admissionRecord)).digest("hex")
+
+  const ledger: PatchObligationLedger = {
+    schema: 1,
+    targetVersion: version,
+    targetKind: "aot",
+    targetPlatforms: ["linux-x64"],
+    aotAdmissionRecord: {
+      path: "docs/records/2026-12-21-aot-release-admission.json",
+      sha256: admissionSha256,
+    },
+    decisions: [
+      {
+        familyId: "anti-trace",
+        invariantId: "disable-raw-api-body-otel",
+        disposition: "ported",
+        realizations: [
+          { kind: "aot-preload", feature: "anti-trace", platforms: ["linux-x64"] },
+          { kind: "aot-native", edits: ["api_request.input"], platforms: ["linux-x64"] },
+        ],
+        evidenceRefs: ["tools/test/aot/privacy.test.ts"],
+        admissionRefs: ["a1a"],
+      },
+      partialReadDecision,
+      {
+        familyId: "thinking-display",
+        invariantId: "thinking-render-blocks",
+        disposition: "ported",
+        realizations: [{ kind: "aot-native", edits: ["thinking_display.render_blocks"], platforms: ["linux-x64"] }],
+        evidenceRefs: ["tools/test/aot/native-thinking.test.ts"],
+      },
+      equivalentDecision,
+      {
+        familyId: "mcp-result-rendering",
+        invariantId: "mcp-result-render-string-full",
+        disposition: "retired",
+      },
+    ],
+    knownBlockers: [
+      {
+        familyId: "explicit-macos-keychain",
+        invariantId: "explicit-macos-keychain-storage-bridge",
+        category: "unsupported_target_platform",
+        surveyProposal: "native-required",
+        reason: "Darwin arm64 only.",
+      },
+    ],
+    retirementProposal: {
+      reason: "Retain prior retirement.",
+      evidenceRefs: ["docs/records/2026-09-24-2.1.281-obligation-decisions.md"],
+    },
+  }
+  ledger.retirementAcknowledgement = {
+    approvedBy: "sole-maintainer",
+    approvedAt: "2026-10-20",
+    proposalSha256: retirementProposalSha256(ledger),
+  }
+
+  return {
+    root,
+    version,
+    platform: "linux-x64" as const,
+    inputHash: stockSha256,
+    executableSha256,
+    aotEdits,
+    hashes,
+    patches: manifestFeatures,
+    registry,
+    ledger,
+    manifestFeatures,
+    admissionRecord: { record: admissionRecord, sha256: admissionSha256 },
+  }
+}
+
+test("deriveAotAdmission passes when all target-platform obligations and bindings hold, and fails closed on every mutation", () => {
+  const base = syntheticPassingFixture()
+  const passed = deriveAotAdmission(base)
+  expect(passed.releaseEligible).toBe(true)
+  expect(passed.status).toBe("passed")
+  expect(passed.errors).toEqual([])
+  expect(passed.outOfScopePlatformObligations).toBe(1)
+  expect(isAotReleaseEligible(base)).toBe(true)
+
+  // 1. Missing Linux obligation disposition fails closed.
+  const omitted = structuredClone(base)
+  omitted.ledger.decisions = omitted.ledger.decisions.filter((d) => d.familyId !== "thinking-display")
+  omitted.aotEdits = omitted.aotEdits.filter((e) => e.name !== "thinking_display.render_blocks")
+  omitted.admissionRecord.record.aotEdits = omitted.aotEdits.length
+  const omittedReport = deriveAotAdmission(omitted)
+  expect(omittedReport.releaseEligible).toBe(false)
+  expect(omittedReport.blockerCategories.missingDisposition).toContain("thinking-display/thinking-render-blocks")
+
+  // 2. Unacknowledged partial loss fails closed.
+  const unackLoss = structuredClone(base)
+  const partial = unackLoss.ledger.decisions.find((d) => d.invariantId === "read-result-path-text")
+  if (!partial) throw new Error("missing partial fixture decision")
+  delete partial.maintainerAcknowledgement
+  const unackReport = deriveAotAdmission(unackLoss)
+  expect(unackReport.releaseEligible).toBe(false)
+  expect(unackReport.blockerCategories.unacknowledgedLoss).toContain("file-read-path-context/read-result-path-text")
+
+  // 3. Mutating knownLoss invalidates the maintainer acknowledgement digest.
+  const driftedLoss = structuredClone(base)
+  const driftedPartial = driftedLoss.ledger.decisions.find((d) => d.invariantId === "read-result-path-text")
+  if (!driftedPartial) throw new Error("missing partial fixture decision")
+  driftedPartial.knownLoss = "broadened loss without re-approval"
+  const driftedLossReport = deriveAotAdmission(driftedLoss)
+  expect(driftedLossReport.releaseEligible).toBe(false)
+  expect(driftedLossReport.errors).toContain(
+    "file-read-path-context/read-result-path-text: maintainer acknowledgement digest does not match the decision",
+  )
+
+  // 4. ADR-0014 host-authority obligation realized by Mod alone fails closed.
+  const modOnlyPrivacy = structuredClone(base)
+  const antiTrace = modOnlyPrivacy.ledger.decisions.find((d) => d.familyId === "anti-trace")
+  if (!antiTrace) throw new Error("missing anti-trace fixture decision")
+  antiTrace.realizations = [{ kind: "aot-mod", feature: "file-read-path-context", platforms: ["linux-x64"] }]
+  const modOnlyReport = deriveAotAdmission(modOnlyPrivacy)
+  expect(modOnlyReport.releaseEligible).toBe(false)
+  expect(modOnlyReport.blockerCategories.hostAuthorityViolation).toContain("anti-trace/disable-raw-api-body-otel")
+
+  // 5. Missing binary edit or unmapped extra binary edit fails closed.
+  const unmappedEdit = structuredClone(base)
+  unmappedEdit.aotEdits.push({ name: "unmapped.edit", fileOffset: 0x300, original: "90", patched: "c3" })
+  unmappedEdit.admissionRecord.record.aotEdits = unmappedEdit.aotEdits.length
+  const unmappedReport = deriveAotAdmission(unmappedEdit)
+  expect(unmappedReport.releaseEligible).toBe(false)
+  expect(unmappedReport.errors).toContain(
+    "aotEdits: active binary edit unmapped.edit is not mapped to any ported obligation",
+  )
+
+  // 6. Executable hash drift from maintainer admission record fails closed.
+  const driftedBinary = structuredClone(base)
+  driftedBinary.executableSha256 = "f".repeat(64)
+  driftedBinary.hashes.claude = "f".repeat(64)
+  const driftedBinaryReport = deriveAotAdmission(driftedBinary)
+  expect(driftedBinaryReport.releaseEligible).toBe(false)
+  expect(driftedBinaryReport.errors).toContain("admissionRecord: executableSha256 does not match built executable")
 })

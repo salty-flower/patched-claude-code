@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
 import { directory, stock } from "../../patch/aot-linux"
-import { packageSources } from "../../patch/aot-package"
+import { packageSources, verifyRegistrations } from "../../patch/aot-package"
 
 const root = resolve(import.meta.dir, "../../..")
 test("stock and packaged CLI agree on version with no preload diagnostics", () => {
@@ -39,14 +39,25 @@ test("a second application fails at the input pin", () => {
   expect(invalid.stderr.toString()).toContain("stock SHA-256 mismatch")
 })
 test("reject missing, duplicated, misrouted or unanchored features", async () => {
-  const source = await Bun.file(resolve(root, "runtime/aot/patches.toml")).text()
-  const last = source.lastIndexOf("[[patches]]")
+  const source = await Bun.file(resolve(root, "runtime/aot/manifest.toml")).text()
+  await verifyRegistrations(source)
+  const last = source.lastIndexOf("[[features]]")
   for (const bad of [
+    source.replace("schema = 1", "schema = 2"),
+    source.replaceAll("[[features]]", "[[patches]]"),
     source.slice(0, last),
     source + source.slice(last),
-    source.replace("prompt.compose", "ui.render"),
-    source.replace("#L324", "#L325"),
-    source.replace("matches = 1", "matches = 2"),
+    source.replace('events = ["prompt.compose"]', 'events = ["ui.render"]'),
+    source.replace(
+      'events = ["session.start", "command.run", "prompt.compose", "turn.step"]',
+      'events = ["turn.step"]',
+    ),
+    source.replace('events = ["prompt.compose"]', 'events = ["prompt.compose", "prompt.compose"]'),
+    source.replace("events = []", 'events = ["session.start"]'),
+    source.replace("#L324-L326", "#L327-L326"),
+    source.replace("#L324-L326", "#L324-L99999"),
+    source.replace("anti-trace/disable-raw-api-body-otel", "anti-trace/unknown-invariant"),
+    `${source}\nlocator_pattern = "compileExecArgv"\n`,
   ]) {
     expect(() => packageSources(bad)).toThrow()
   }
@@ -67,7 +78,7 @@ test("clean offline build matches the package and verification rejects producer 
     const binary = resolve(cwd, directory, "claude")
     const bytes = readFileSync(binary)
     const { aotEdits, releaseEligible } = await Bun.file(receipt).json()
-    expect(releaseEligible).toBe(true)
+    expect(releaseEligible).toBe(false)
     expect(aotEdits).toHaveLength(220)
     expect(
       aotEdits.find((edit: { name: string }) => edit.name === "subagent_preserve_tool_results.enable_all_subagents"),

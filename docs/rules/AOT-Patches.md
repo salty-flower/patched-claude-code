@@ -11,34 +11,34 @@ No Darwin artifact or cross-platform claim is admitted.
 
 ## One feature per record
 
-Declare one `[[patches]]` per feature in [patches.toml](../../runtime/aot/patches.toml).
-Match `name` to the original TOML stem and preserve an exact `rationale_ref` path and line range from that file.
-Reject references outside the read-only v2.1.88 corpus or beyond the source file.
-Set `expected_matches = 1`.
-Use the reviewed `locator_pattern` and repository-relative replacement within `runtime/aot/`.
+Declare one `[[features]]` record per packaged JS module in [manifest.toml](../../runtime/aot/manifest.toml) under `schema = 1`.
+Each record declares unique `name`, `kind` (`"preload"` or `"mod-hook"`), repository-relative `file` within `runtime/aot/`, `events`, optional `rationale_ref`, and non-empty `obligation_ids` referencing [registry.json](../../patch-obligations/registry.json).
+Do not include legacy JS bundle fields (`locator_pattern`, `expected_matches`, `replacement`) or couple AOT manifest validation to `patches/*.toml`.
+Require exactly one `"preload"` record (`anti-trace.js` with `events = []`), and require each `"mod-hook"` record (`mods/hooks/<name>.js`) to list the exact unique `on("...")` event registrations present in its module.
+Reject any `rationale_ref` outside the read-only v2.1.88 corpus or beyond the target source file's line count.
 
-| Feature | Locator | Required observation |
-| --- | --- | --- |
-| anti-trace | compileExecArgv and pinned AOT offsets | One embedded host module, one preload argument and the [reviewed producer](../records/2026-12-16-aot-producers.md) and [Tier-1 surface edits](../records/2026-12-20-aot-tier1-surfaces.md) independent of plugin loading |
-| system-prompt-section-overrides | prompt.compose | One shared section with matching ID and digest changes once per request |
-| file-read-path-context | ui.render | One Read result row preserves the native summary and adds the basename for text, image, notebook, parts and PDF; grouped, narrow and expanded views match stock |
-| later-command | session.start | One `/later` command with the reviewed name and description registered through `$.command.register` and shown once in native suggestions |
-| per-model-endpoint | http.fetch | Model request URLs and credentials follow sanitized model env values before send; paired beta create and beta count_tokens move while the model body is preserved |
-| local-prompt-ablation | session.start | One literal local admission write supplies an empty local list when local JSON is absent unless the exact served-text opt-in is 1 |
-| per-model-context-window | turn.step | One model-specific token declaration updates the global fallback before measurement; known-model catalog policy remains host-owned |
-| resume-1m-model-defaults | http.fetch | A matching configured default alias adds the 1m beta unless disabled; paired resume keeps the model and disable policy |
-| signature-block-custom-endpoint | http.fetch | Custom endpoints strip signed and redacted thinking while official first-party endpoints keep them |
-| web-search-model | http.fetch | A WebSearch side query uses the reviewed env override model while main turns keep their model |
-| account-email-context | prompt.context | Core userEmail context and replayed core sections are omitted while explicit user text, project instructions, auth and login remain |
-| ask-user-question-unlimited | tool.describe | One `AskUserQuestion` description addition preserves native prompt text and exposes unbounded batching alongside paired standard/extended schema controls |
-| channel-access | tool.offer | One `AskUserQuestion` offer override preserves normal offers and restores `isOffered: true` when the native offer hides the tool |
-| model-effort-capabilities | session.start | Custom slot `SUPPORTED_CAPABILITIES`, `EFFORT_LEVEL`-implied effort caps, and tier declarations translate into `CLAUDE_CODE_MODEL_CAPABILITIES` before native capability checks while preserving explicit user overrides |
+| Feature | Kind | Subscribed events | Required observation |
+| --- | --- | --- | --- |
+| anti-trace | preload | none (`compileExecArgv` preload and pinned AOT offsets) | One embedded host module, one preload argument and the [reviewed producer](../records/2026-12-16-aot-producers.md) and [Tier-1 surface edits](../records/2026-12-20-aot-tier1-surfaces.md) independent of plugin loading |
+| system-prompt-section-overrides | mod-hook | `prompt.compose` | One shared section with matching ID and digest changes once per request |
+| file-read-path-context | mod-hook | `ui.render` | One Read result row preserves the native summary and adds the basename for text, image, notebook, parts and PDF; grouped, narrow and expanded views match stock |
+| later-command | mod-hook | `session.start` | One `/later` command with the reviewed name and description registered through `$.command.register` and shown once in native suggestions |
+| per-model-endpoint | mod-hook | `http.fetch` | Model request URLs and credentials follow sanitized model env values before send; paired beta create and beta count_tokens move while the model body is preserved |
+| local-prompt-ablation | mod-hook | `session.start`, `command.run`, `prompt.section` | One literal local admission write supplies an empty local list when local JSON is absent unless the exact served-text opt-in is 1 |
+| per-model-context-window | mod-hook | `session.start`, `command.run`, `prompt.compose`, `turn.step` | One model-specific token declaration updates the global fallback before measurement; known-model catalog policy remains host-owned |
+| resume-1m-model-defaults | mod-hook | `http.fetch` | A matching configured default alias adds the 1m beta unless disabled; paired resume keeps the model and disable policy |
+| signature-block-custom-endpoint | mod-hook | `http.fetch` | Custom endpoints strip signed and redacted thinking while official first-party endpoints keep them |
+| web-search-model | mod-hook | `http.fetch` | A WebSearch side query uses the reviewed env override model while main turns keep their model |
+| account-email-context | mod-hook | `prompt.context`, `http.fetch` | Core userEmail context and replayed core sections are omitted while explicit user text, project instructions, auth and login remain |
+| ask-user-question-unlimited | mod-hook | `tool.describe` | One `AskUserQuestion` description addition preserves native prompt text and exposes unbounded batching alongside paired standard/extended schema controls |
+| channel-access | mod-hook | `tool.offer` | One `AskUserQuestion` offer override preserves normal offers and restores `isOffered: true` when the native offer hides the tool |
+| model-effort-capabilities | mod-hook | `session.start`, `prompt.compose` | Custom slot `SUPPORTED_CAPABILITIES`, `EFFORT_LEVEL`-implied effort caps, and tier declarations translate into `CLAUDE_CODE_MODEL_CAPABILITIES` before native capability checks while preserving explicit user overrides |
 
-Keep the registration module limited to dispatch.
+Keep the registration module limited to dispatch, importing and invoking every declared `mod-hook` module once.
 Resolve Read basenames from the matching Read input in `session.messages` by `tool_use_id`, falling back to `output.file.filePath`; image results omit `filePath`.
-Verify all hook registrations with a configured witness.
-Several records may share a hook event when each file registers one matcher; the witness checks the exact event multiset.
-Reject duplicate, missing, misrouted or unanchored records.
+Verify all hook registrations statically against the module AST and dynamically with a configured witness.
+Several modules may subscribe to the same hook event, and one module may subscribe to multiple distinct events; the witness checks both per-module subscriptions and the aggregate event multiset.
+Reject duplicate, missing, misrouted, unknown-obligation or unanchored records, as well as undeclared `mods/hooks/*.js` files.
 In-image family policy edits are additive, family-named receipt entries with equal-length stock originals and paired stock/patched runtime probes; they do not alter existing producer edits or privacy checks.
 Executable caves live in disjoint verified stock-zero padding ranges, and any static RW state table must use verified stock-zero RW alignment padding storing plain non-GC bytes rather than mutating sealed AOT JS object shapes.
 Extend the reviewed route set, receipt and paired runtime tests together when adding a feature.
@@ -67,11 +67,12 @@ Enforce the [ADR-0014 Two-Tier AOT amendment](../decisions/0014-enforce-privacy-
   Paired GDB and queue controls must prove zero pending-queue pushes, zero sink attachments, zero inline or wrapper sink dispatches, zero OTel enqueues, zero spool writes, and zero telemetry network traffic on patched while positively witnessing `AOT-T2` choke-point entries; transient in-memory `{ ... }` arguments at anonymous `tengu_*` callers are explicitly surrendered under Tier 2.
 Require paired controls with telemetry enabled and disabled and verify both `smoke.test.ts` Tier-1 and Tier-2 reverted-edit drift checks.
 Treat unobserved workers, unpatched Tier-1 surfaces, and unwitnessed Tier-1 static branches without explicit maintainer acknowledgement as open evidence.
-Keep `releaseEligible` false while any amended [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) obligation is unresolved.
+Keep `releaseEligible` false while any amended [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) or target-platform [patch obligation](Patch-Obligations.md) is unresolved.
+Bind AOT realizations (`aot-preload`, `aot-mod`, `aot-native`), binary `aotEdits`, manifest `obligation_ids`, and the hash-bound [maintainer admission record](../records/2026-12-21-aot-release-admission.json) in [2.1.347.json](../../patch-obligations/versions/2.1.347.json), and derive `releaseEligible` fail-closed through [aot-admission.ts](../../tools/patch/aot-admission.ts).
 The [inventory](../research/2026-12-16-aot-obligations.tsv) records proposals only.
-A portable candidate still requires runtime evidence, a partial route must specify its loss,
+A portable candidate still requires runtime evidence, a partial route must specify its loss and remains blocked until acknowledged by the maintainer,
 and native-required means host authority or a native implementation is required.
-Only the maintainer can accept equivalence or retirement.
+Only the maintainer can accept equivalence, partial-loss narrowing, or retirement.
 
 ## Packaging admission
 

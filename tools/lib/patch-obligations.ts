@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { satisfies, valid } from "semver"
 import { patchApplies } from "./apply-patches"
@@ -7,10 +7,59 @@ import { loadPatchEntriesFromDirectory, type PatchEntry } from "./patch-files"
 import { loadStageManifest } from "./stage-manifest"
 
 export const OBLIGATION_PLATFORMS = ["darwin-arm64", "linux-x64"] as const
+export const TARGET_KINDS = ["js-bundle", "aot"] as const
+export const AOT_REALIZATION_KINDS = ["aot-preload", "aot-mod", "aot-native"] as const
+export const HOST_AUTHORITY_FAMILIES = [
+  "anti-trace",
+  "local-prompt-ablation",
+  "account-email-context",
+  "explicit-macos-keychain",
+] as const
+export const AOT_BLOCKER_CATEGORIES = [
+  "unsupported_target_platform",
+  "unported_native_required",
+  "awaiting_equivalence_acknowledgement",
+] as const
+export const AOT_SURVEY_PROPOSALS = ["portable", "partial", "native-required", "retirement-proposed"] as const
 
 export type ObligationPlatform = (typeof OBLIGATION_PLATFORMS)[number]
+export type TargetKind = (typeof TARGET_KINDS)[number]
+export type AotRealizationKind = (typeof AOT_REALIZATION_KINDS)[number]
+export type AotBlockerCategory = (typeof AOT_BLOCKER_CATEGORIES)[number]
+export type AotSurveyProposal = (typeof AOT_SURVEY_PROPOSALS)[number]
 export type EvidenceClass = "static" | "runtime" | "real-os-runtime"
 export type Disposition = "ported" | "upstream_equivalent" | "retired"
+
+export type AotObligationRealization =
+  | {
+      kind: "aot-preload"
+      feature: string
+      platforms: ObligationPlatform[]
+    }
+  | {
+      kind: "aot-mod"
+      feature: string
+      platforms: ObligationPlatform[]
+    }
+  | {
+      kind: "aot-native"
+      edits: string[]
+      platforms: ObligationPlatform[]
+    }
+
+export type AotAdmissionRecordBinding = {
+  path: string
+  sha256: string
+}
+
+export type AotObligationBlocker = {
+  familyId: string
+  invariantId: string
+  category: AotBlockerCategory
+  surveyProposal: AotSurveyProposal
+  reason: string
+  evidenceRefs?: string[]
+}
 
 export type PatchObligation = {
   familyId: string
@@ -33,7 +82,7 @@ export type PatchObligationRegistry = {
   }
 }
 
-type MaintainerAcknowledgement = {
+export type MaintainerAcknowledgement = {
   decidedBy: string
   decidedAt: string
   reason: string
@@ -57,13 +106,21 @@ export type PatchObligationDecision = {
   invariantId: string
   disposition: Disposition
   patchEntries?: string[]
+  realizations?: AotObligationRealization[]
+  knownLoss?: string
+  evidenceRefs?: string[]
+  admissionRefs?: string[]
   maintainerAcknowledgement?: MaintainerAcknowledgement
 }
 
 export type PatchObligationLedger = {
   schema: 1
   targetVersion: string
+  targetKind?: TargetKind
+  targetPlatforms?: ObligationPlatform[]
+  aotAdmissionRecord?: AotAdmissionRecordBinding
   decisions: PatchObligationDecision[]
+  knownBlockers?: AotObligationBlocker[]
   retirementProposal?: RetirementProposal
   retirementAcknowledgement?: RetirementAcknowledgement
 }
@@ -120,6 +177,10 @@ export function obligationKey(value: Pick<PatchObligation, "familyId" | "invaria
   return `${value.familyId}/${value.invariantId}`
 }
 
+export function isHostAuthorityFamily(familyId: string): boolean {
+  return (HOST_AUTHORITY_FAMILIES as readonly string[]).includes(familyId)
+}
+
 export function selectPatchEntriesForEvidence(
   ledger: PatchObligationLedger,
   patches: PatchEntry[],
@@ -161,7 +222,6 @@ export function loadPatchEvidenceReceipts(directory: string): PatchEvidenceRecei
 export function verifyPatchObligations(options: VerifyPatchObligationsOptions): PatchObligationReport {
   const registry = options.registry ?? loadPatchObligationRegistry(options.root)
   const ledger = options.ledger ?? loadPatchObligationLedger(options.root, options.version)
-  const patches = options.patches ?? loadPatchEntriesFromDirectory(options.root)
   const receipts = options.receipts ?? loadPatchEvidenceReceipts(options.evidenceDir ?? "")
   const errors: string[] = []
   const sourceCommit = options.sourceCommit ?? null
@@ -177,53 +237,60 @@ export function verifyPatchObligations(options: VerifyPatchObligationsOptions): 
 
   const obligationByKey = uniqueMap(registry.obligations, obligationKey, "registry obligation", errors)
   const decisionByKey = uniqueMap(ledger.decisions, obligationKey, "target decision", errors)
-  const activePatches = patches.filter((patch) => patchAppliesAtVersion(patch, options.version))
-  const activeByName = uniqueMap(activePatches, ({ name }) => name, "active patch entry", errors)
-  const mappedEntries = new Set<string>()
   validateRetirementBatch(ledger, errors)
 
-  for (const [key, obligation] of obligationByKey) {
-    const decision = decisionByKey.get(key)
-    if (!decision) {
-      errors.push(`${key}: missing target disposition`)
-      continue
-    }
-    if (decision.disposition === "ported") {
-      if (!decision.patchEntries?.length) {
-        errors.push(`${key}: ported disposition requires patchEntries`)
+  if (ledger.targetKind === "aot") {
+    verifyAotLedgerObligations(options, ledger, obligationByKey, decisionByKey, errors)
+  } else {
+    const patches = options.patches ?? loadPatchEntriesFromDirectory(options.root)
+    const activePatches = patches.filter((patch) => patchAppliesAtVersion(patch, options.version))
+    const activeByName = uniqueMap(activePatches, ({ name }) => name, "active patch entry", errors)
+    const mappedEntries = new Set<string>()
+
+    for (const [key, obligation] of obligationByKey) {
+      const decision = decisionByKey.get(key)
+      if (!decision) {
+        errors.push(`${key}: missing target disposition`)
         continue
       }
-      const coveredPlatforms = new Set<ObligationPlatform>()
-      for (const entryName of decision.patchEntries) {
-        const entry = activeByName.get(entryName)
-        if (!entry) {
-          errors.push(`${key}: patch entry ${entryName} is not active at ${options.version}`)
+      if (decision.disposition === "ported") {
+        if (!decision.patchEntries?.length) {
+          errors.push(`${key}: ported disposition requires patchEntries`)
           continue
         }
-        mappedEntries.add(entryName)
-        for (const platform of patchPlatforms(entry)) coveredPlatforms.add(platform)
-      }
-      for (const platform of obligation.requiredPlatforms) {
-        if (!coveredPlatforms.has(platform)) errors.push(`${key}: ported entries do not cover ${platform}`)
-      }
-    } else {
-      if (decision.patchEntries?.length) errors.push(`${key}: ${decision.disposition} must not name patchEntries`)
-      if (decision.disposition === "upstream_equivalent" || decision.maintainerAcknowledgement) {
-        validateAcknowledgement(key, decision, errors)
+        const coveredPlatforms = new Set<ObligationPlatform>()
+        for (const entryName of decision.patchEntries) {
+          const entry = activeByName.get(entryName)
+          if (!entry) {
+            errors.push(`${key}: patch entry ${entryName} is not active at ${options.version}`)
+            continue
+          }
+          mappedEntries.add(entryName)
+          for (const platform of patchPlatforms(entry)) coveredPlatforms.add(platform)
+        }
+        for (const platform of obligation.requiredPlatforms) {
+          if (!coveredPlatforms.has(platform)) errors.push(`${key}: ported entries do not cover ${platform}`)
+        }
+      } else {
+        if (decision.patchEntries?.length) errors.push(`${key}: ${decision.disposition} must not name patchEntries`)
+        if (decision.disposition === "upstream_equivalent" || decision.maintainerAcknowledgement) {
+          validateAcknowledgement(key, decision, errors)
+        }
       }
     }
-  }
 
-  for (const key of decisionByKey.keys()) {
-    if (!obligationByKey.has(key)) errors.push(`${key}: decision references an unknown obligation`)
-  }
-  for (const entry of activePatches) {
-    if (!mappedEntries.has(entry.name)) errors.push(`${entry.name}: active patch entry is not mapped to an obligation`)
-  }
+    for (const key of decisionByKey.keys()) {
+      if (!obligationByKey.has(key)) errors.push(`${key}: decision references an unknown obligation`)
+    }
+    for (const entry of activePatches) {
+      if (!mappedEntries.has(entry.name))
+        errors.push(`${entry.name}: active patch entry is not mapped to an obligation`)
+    }
 
-  if (options.mode === "admission") {
-    if (!sourceCommit) errors.push("admission requires a source commit")
-    verifyEvidence(options, registry, ledger, receipts, activeByName, sourceCommit, errors)
+    if (options.mode === "admission") {
+      if (!sourceCommit) errors.push("admission requires a source commit")
+      verifyEvidence(options, registry, ledger, receipts, activeByName, sourceCommit, errors)
+    }
   }
 
   return {
@@ -245,7 +312,113 @@ export function verifyPatchObligations(options: VerifyPatchObligationsOptions): 
   }
 }
 
-function validateRetirementBatch(ledger: PatchObligationLedger, errors: string[]): void {
+function verifyAotLedgerObligations(
+  options: VerifyPatchObligationsOptions,
+  ledger: PatchObligationLedger,
+  obligationByKey: Map<string, PatchObligation>,
+  decisionByKey: Map<string, PatchObligationDecision>,
+  errors: string[],
+): void {
+  const targetPlatforms = new Set<ObligationPlatform>(ledger.targetPlatforms ?? [])
+  if (targetPlatforms.size === 0) {
+    errors.push("aot ledger: targetPlatforms must not be empty")
+  }
+  const blockerByKey = uniqueMap(ledger.knownBlockers ?? [], obligationKey, "known blocker", errors)
+  for (const key of blockerByKey.keys()) {
+    if (!obligationByKey.has(key)) errors.push(`${key}: knownBlocker references an unknown obligation`)
+    if (decisionByKey.has(key)) errors.push(`${key}: obligation cannot appear in both decisions and knownBlockers`)
+  }
+
+  for (const [key, obligation] of obligationByKey) {
+    const decision = decisionByKey.get(key)
+    if (!decision) {
+      errors.push(`${key}: missing target disposition`)
+      continue
+    }
+    if (decision.patchEntries?.length) {
+      errors.push(`${key}: AOT decision must use realizations instead of patchEntries`)
+    }
+    if (decision.disposition === "ported") {
+      if (!decision.realizations?.length) {
+        errors.push(`${key}: ported AOT disposition requires realizations`)
+        continue
+      }
+      const coveredPlatforms = new Set<ObligationPlatform>()
+      const nativeCoveredPlatforms = new Set<ObligationPlatform>()
+      for (const realization of decision.realizations) {
+        for (const platform of realization.platforms) {
+          if (!targetPlatforms.has(platform)) {
+            errors.push(`${key}: realization platform ${platform} is outside ledger targetPlatforms`)
+          }
+          coveredPlatforms.add(platform)
+          if (realization.kind === "aot-native") nativeCoveredPlatforms.add(platform)
+        }
+      }
+      if (isHostAuthorityFamily(obligation.familyId) && !decision.maintainerAcknowledgement) {
+        for (const platform of coveredPlatforms) {
+          if (!nativeCoveredPlatforms.has(platform)) {
+            errors.push(
+              `${key}: ADR-0014 host-authority obligation requires aot-native realization or maintainerAcknowledgement on ${platform}`,
+            )
+          }
+        }
+      }
+      if (decision.knownLoss) {
+        if (!decision.maintainerAcknowledgement) {
+          errors.push(`${key}: partial realization has unacknowledged loss (${decision.knownLoss})`)
+        } else {
+          validateAcknowledgement(key, decision, errors)
+        }
+      } else if (decision.maintainerAcknowledgement) {
+        validateAcknowledgement(key, decision, errors)
+      }
+      for (const platform of obligation.requiredPlatforms) {
+        if (!coveredPlatforms.has(platform)) errors.push(`${key}: ported realizations do not cover ${platform}`)
+      }
+      if (options.mode === "admission") {
+        if (!decision.evidenceRefs?.length) {
+          errors.push(`${key}: ported AOT admission requires evidenceRefs`)
+        } else {
+          for (const ref of decision.evidenceRefs) {
+            const fullPath = join(options.root, ref)
+            if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
+              errors.push(`${key}: missing evidenceRef ${ref}`)
+            }
+          }
+        }
+      }
+    } else {
+      if (decision.realizations?.length) errors.push(`${key}: ${decision.disposition} must not name realizations`)
+      if (decision.knownLoss) errors.push(`${key}: ${decision.disposition} must not declare knownLoss`)
+      if (decision.admissionRefs?.length) errors.push(`${key}: ${decision.disposition} must not name admissionRefs`)
+      if (decision.disposition === "upstream_equivalent" || decision.maintainerAcknowledgement) {
+        validateAcknowledgement(key, decision, errors)
+      }
+    }
+  }
+
+  for (const key of decisionByKey.keys()) {
+    if (!obligationByKey.has(key)) errors.push(`${key}: decision references an unknown obligation`)
+  }
+
+  if (options.mode === "admission") {
+    if (!ledger.aotAdmissionRecord) {
+      errors.push("aot admission: missing aotAdmissionRecord binding")
+    } else {
+      const recordPath = join(options.root, ledger.aotAdmissionRecord.path)
+      if (!existsSync(recordPath) || !lstatSync(recordPath).isFile()) {
+        errors.push(`aot admission: missing admission record ${ledger.aotAdmissionRecord.path}`)
+      } else {
+        const digest = sha256Hex(readFileSync(recordPath))
+        if (digest !== ledger.aotAdmissionRecord.sha256) {
+          errors.push(`aot admission: digest mismatch for ${ledger.aotAdmissionRecord.path}`)
+        }
+      }
+    }
+  }
+}
+
+export function validateRetirementBatch(ledger: PatchObligationLedger, errors: string[]): void {
   const batchRetirements = ledger.decisions.filter(
     (decision) => decision.disposition === "retired" && !decision.maintainerAcknowledgement,
   )
@@ -500,7 +673,7 @@ function verifyEvidence(
   }
 }
 
-function validateAcknowledgement(key: string, decision: PatchObligationDecision, errors: string[]): void {
+export function validateAcknowledgement(key: string, decision: PatchObligationDecision, errors: string[]): void {
   const acknowledgement = decision.maintainerAcknowledgement
   if (!acknowledgement) {
     errors.push(`${key}: non-ported disposition requires maintainerAcknowledgement`)
@@ -516,12 +689,21 @@ function validateAcknowledgement(key: string, decision: PatchObligationDecision,
 }
 
 export function decisionSha256(decision: PatchObligationDecision): string {
-  const canonical = JSON.stringify({
-    familyId: decision.familyId,
-    invariantId: decision.invariantId,
-    disposition: decision.disposition,
-    patchEntries: decision.patchEntries ?? [],
-  })
+  const canonical =
+    decision.realizations !== undefined || decision.knownLoss !== undefined
+      ? JSON.stringify({
+          familyId: decision.familyId,
+          invariantId: decision.invariantId,
+          disposition: decision.disposition,
+          realizations: decision.realizations ?? [],
+          ...(decision.knownLoss !== undefined ? { knownLoss: decision.knownLoss } : {}),
+        })
+      : JSON.stringify({
+          familyId: decision.familyId,
+          invariantId: decision.invariantId,
+          disposition: decision.disposition,
+          patchEntries: decision.patchEntries ?? [],
+        })
   return sha256Hex(Buffer.from(canonical))
 }
 
@@ -627,6 +809,33 @@ function parseObligation(value: unknown, path: string): PatchObligation {
 function parseLedger(value: unknown, path: string): PatchObligationLedger {
   const record = requiredRecord(value, path)
   if (record.schema !== 1) throw new Error(`${path}: schema must be 1`)
+  let targetKind: TargetKind | undefined
+  if (record.targetKind !== undefined) {
+    const candidate = requiredString(record.targetKind, `${path}.targetKind`)
+    if (!TARGET_KINDS.includes(candidate as TargetKind)) {
+      throw new Error(`${path}.targetKind: unsupported targetKind ${candidate}`)
+    }
+    targetKind = candidate as TargetKind
+  }
+  const isAot = targetKind === "aot"
+  if (!isAot) {
+    for (const aotOnlyField of ["targetPlatforms", "aotAdmissionRecord", "knownBlockers"] as const) {
+      if (record[aotOnlyField] !== undefined) {
+        throw new Error(`${path}.${aotOnlyField}: only valid when targetKind is "aot"`)
+      }
+    }
+  }
+  const targetPlatforms = isAot ? platformArray(record.targetPlatforms, `${path}.targetPlatforms`) : undefined
+  const aotAdmissionRecord =
+    isAot && record.aotAdmissionRecord !== undefined
+      ? parseAotAdmissionRecordBinding(record.aotAdmissionRecord, `${path}.aotAdmissionRecord`)
+      : undefined
+  const knownBlockers =
+    isAot && record.knownBlockers !== undefined
+      ? requiredArray(record.knownBlockers, `${path}.knownBlockers`).map((item, index) =>
+          parseAotBlocker(item, `${path}.knownBlockers[${index}]`),
+        )
+      : undefined
   const retirementProposal =
     record.retirementProposal === undefined ? undefined : parseRetirementProposal(record.retirementProposal, path)
   const retirementAcknowledgement =
@@ -636,16 +845,73 @@ function parseLedger(value: unknown, path: string): PatchObligationLedger {
   return {
     schema: 1,
     targetVersion: semverString(record.targetVersion, `${path}.targetVersion`),
+    ...(targetKind ? { targetKind } : {}),
+    ...(targetPlatforms ? { targetPlatforms } : {}),
+    ...(aotAdmissionRecord ? { aotAdmissionRecord } : {}),
     decisions: requiredArray(record.decisions, `${path}.decisions`).map((item, index) =>
-      parseDecision(item, `${path}.decisions[${index}]`),
+      parseDecision(item, `${path}.decisions[${index}]`, isAot),
     ),
+    ...(knownBlockers ? { knownBlockers } : {}),
     ...(retirementProposal ? { retirementProposal } : {}),
     ...(retirementAcknowledgement ? { retirementAcknowledgement } : {}),
   }
 }
 
+function parseAotAdmissionRecordBinding(value: unknown, path: string): AotAdmissionRecordBinding {
+  const record = requiredRecord(value, path)
+  return {
+    path: requiredString(record.path, `${path}.path`),
+    sha256: sha256String(record.sha256, `${path}.sha256`),
+  }
+}
+
+function parseAotBlocker(value: unknown, path: string): AotObligationBlocker {
+  const record = requiredRecord(value, path)
+  const category = requiredString(record.category, `${path}.category`)
+  if (!AOT_BLOCKER_CATEGORIES.includes(category as AotBlockerCategory)) {
+    throw new Error(`${path}.category: unsupported blocker category ${category}`)
+  }
+  const surveyProposal = requiredString(record.surveyProposal, `${path}.surveyProposal`)
+  if (!AOT_SURVEY_PROPOSALS.includes(surveyProposal as AotSurveyProposal)) {
+    throw new Error(`${path}.surveyProposal: unsupported survey proposal ${surveyProposal}`)
+  }
+  return {
+    familyId: stableId(record.familyId, `${path}.familyId`),
+    invariantId: stableId(record.invariantId, `${path}.invariantId`),
+    category: category as AotBlockerCategory,
+    surveyProposal: surveyProposal as AotSurveyProposal,
+    reason: requiredString(record.reason, `${path}.reason`),
+    ...(record.evidenceRefs === undefined
+      ? {}
+      : { evidenceRefs: stringArray(record.evidenceRefs, `${path}.evidenceRefs`, true) }),
+  }
+}
+
+function parseAotRealization(value: unknown, path: string): AotObligationRealization {
+  const record = requiredRecord(value, path)
+  const kind = requiredString(record.kind, `${path}.kind`)
+  if (!AOT_REALIZATION_KINDS.includes(kind as AotRealizationKind)) {
+    throw new Error(`${path}.kind: unsupported realization kind ${kind}`)
+  }
+  const platforms = platformArray(record.platforms, `${path}.platforms`)
+  if (kind === "aot-preload" || kind === "aot-mod") {
+    if (record.edits !== undefined) throw new Error(`${path}.edits: not valid for ${kind}`)
+    return {
+      kind,
+      feature: stableId(record.feature, `${path}.feature`),
+      platforms,
+    }
+  }
+  if (record.feature !== undefined) throw new Error(`${path}.feature: not valid for aot-native`)
+  return {
+    kind: "aot-native",
+    edits: stringArray(record.edits, `${path}.edits`, true),
+    platforms,
+  }
+}
+
 function parseRetirementProposal(value: unknown, path: string): RetirementProposal {
-  const record = requiredRecord(value, `${path}.retirementProposal`)
+  const record = requiredRecord(value, path)
   return {
     reason: requiredString(record.reason, `${path}.retirementProposal.reason`),
     evidenceRefs: stringArray(record.evidenceRefs, `${path}.retirementProposal.evidenceRefs`, true),
@@ -661,11 +927,20 @@ function parseRetirementAcknowledgement(value: unknown, path: string): Retiremen
   }
 }
 
-function parseDecision(value: unknown, path: string): PatchObligationDecision {
+function parseDecision(value: unknown, path: string, isAot = false): PatchObligationDecision {
   const record = requiredRecord(value, path)
   const disposition = requiredString(record.disposition, `${path}.disposition`)
   if (!new Set<Disposition>(["ported", "upstream_equivalent", "retired"]).has(disposition as Disposition)) {
     throw new Error(`${path}.disposition: invalid disposition ${disposition}`)
+  }
+  if (!isAot) {
+    for (const aotField of ["realizations", "knownLoss", "evidenceRefs", "admissionRefs"] as const) {
+      if (record[aotField] !== undefined) {
+        throw new Error(`${path}.${aotField}: only valid when ledger targetKind is "aot"`)
+      }
+    }
+  } else if (record.patchEntries !== undefined) {
+    throw new Error(`${path}.patchEntries: AOT ledger decisions must use realizations instead of patchEntries`)
   }
   return {
     familyId: stableId(record.familyId, `${path}.familyId`),
@@ -674,6 +949,20 @@ function parseDecision(value: unknown, path: string): PatchObligationDecision {
     ...(record.patchEntries === undefined
       ? {}
       : { patchEntries: stringArray(record.patchEntries, `${path}.patchEntries`, true) }),
+    ...(record.realizations === undefined
+      ? {}
+      : {
+          realizations: requiredArray(record.realizations, `${path}.realizations`).map((item, index) =>
+            parseAotRealization(item, `${path}.realizations[${index}]`),
+          ),
+        }),
+    ...(record.knownLoss === undefined ? {} : { knownLoss: requiredString(record.knownLoss, `${path}.knownLoss`) }),
+    ...(record.evidenceRefs === undefined
+      ? {}
+      : { evidenceRefs: stringArray(record.evidenceRefs, `${path}.evidenceRefs`, true) }),
+    ...(record.admissionRefs === undefined
+      ? {}
+      : { admissionRefs: stringArray(record.admissionRefs, `${path}.admissionRefs`, true) }),
     ...(record.maintainerAcknowledgement === undefined
       ? {}
       : { maintainerAcknowledgement: parseAcknowledgement(record.maintainerAcknowledgement, path) }),
@@ -686,7 +975,7 @@ function parseAcknowledgement(value: unknown, path: string): MaintainerAcknowled
     decidedBy: requiredString(record.decidedBy, `${path}.maintainerAcknowledgement.decidedBy`),
     decidedAt: requiredString(record.decidedAt, `${path}.maintainerAcknowledgement.decidedAt`),
     reason: requiredString(record.reason, `${path}.maintainerAcknowledgement.reason`),
-    evidenceRefs: stringArray(record.evidenceRefs, `${path}.maintainerAcknowledgement.evidenceRefs`, true),
+    evidenceRefs: stringArray(record.evidenceRefs, `${path}.evidenceRefs`, true),
     decisionSha256: sha256String(record.decisionSha256, `${path}.maintainerAcknowledgement.decisionSha256`),
   }
 }
@@ -807,32 +1096,32 @@ function runtimeStringArray(value: unknown, path: string, errors: string[]): str
     return undefined
   }
   const values: string[] = []
-  let valid = true
   for (const [index, item] of value.entries()) {
     if (typeof item !== "string" || item.length === 0) {
       errors.push(`${path}[${index}]: expected non-empty string`)
-      valid = false
-    } else {
-      values.push(item)
+      return undefined
     }
+    values.push(item)
   }
   if (new Set(values).size !== values.length) {
     errors.push(`${path}: duplicate values`)
-    valid = false
+    return undefined
   }
-  return valid ? values : undefined
+  return values
 }
 
 function sameStringSet(left: string[], right: string[]): boolean {
-  return left.length === right.length && left.every((value) => right.includes(value))
+  if (left.length !== right.length) return false
+  const expected = new Set(right)
+  return left.every((value) => expected.has(value))
 }
 
 function sha256String(value: unknown, path: string): string {
   const digest = requiredString(value, path)
-  if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error(`${path}: expected lowercase SHA-256 hex`)
+  if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error(`${path}: expected lowercase SHA-256`)
   return digest
 }
 
-function sha256Hex(bytes: Uint8Array): string {
+function sha256Hex(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex")
 }

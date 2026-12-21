@@ -9,7 +9,9 @@ import {
   writeFileSync,
 } from "node:fs"
 import { dirname, resolve } from "node:path"
+import { OBLIGATION_PLATFORMS } from "../../lib/patch-obligations"
 import { directNativeBinaryUrl } from "../../lib/upstream-channels"
+import { isAotReleaseEligible } from "../aot-admission"
 import { packageSources, verifyRegistrations } from "../aot-package"
 import { buildPatchedBlob } from "./blob"
 import { check, fail, sha256 } from "./bytes"
@@ -131,10 +133,21 @@ export async function runAotTarget(options: {
       hashes[path] = sha256(bytes)
       if (path.startsWith("mods/")) publishArtifact(resolve(target.output.directory, path), bytes, mode === "verify")
     }
+    const platform = OBLIGATION_PLATFORMS.find((candidate) => candidate === target.platform)
+    check(platform !== undefined, `unsupported AOT obligation platform: ${target.platform}`)
+    const releaseEligible = isAotReleaseEligible({
+      version: target.version,
+      platform,
+      inputHash: target.stock.sha256,
+      executableSha256: hash,
+      aotEdits: expected.edits,
+      hashes,
+      patches: pkg.patches,
+    })
     const receipt = {
       version: target.version,
       platform: target.platform,
-      releaseEligible: target.releaseEligible,
+      releaseEligible,
       inputHash: target.stock.sha256,
       aotEdits: expected.edits,
       hashes,

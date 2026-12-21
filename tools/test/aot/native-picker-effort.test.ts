@@ -18,7 +18,7 @@ const apiKey = "sk-ant-dummy-local"
 type Receipt = {
   releaseEligible: boolean
   aotEdits: { name: string; fileOffset: number; original: string; patched: string }[]
-  patches: { name: string; replacement: string }[]
+  patches: { name: string; kind: string; file: string; events: string[]; obligation_ids: string[] }[]
 }
 
 beforeAll(() => {
@@ -260,7 +260,7 @@ async function runPty(options: {
 
 test("receipt records additive ultracode edits and model-effort-capabilities Mod without claiming release eligibility", () => {
   const receipt = JSON.parse(readFileSync(resolve(root, directory, "receipt.json"), "utf8")) as Receipt
-  expect(receipt.releaseEligible).toBe(true)
+  expect(receipt.releaseEligible).toBe(false)
   const bytes = readFileSync(patched)
   const gate = receipt.aotEdits.find((edit) => edit.name === "ultracode_opus46_max.capability_fallback")
   const cave = receipt.aotEdits.find((edit) => edit.name === "ultracode_opus46_max.capability_fallback_cave")
@@ -782,7 +782,7 @@ test("custom-model-slots native edits add slots 2..10 to picker with alias dedup
 
 test("model-effort-ui native edits isolate per-model effort, guard CLI --effort, scope slider non-persistently, and report effort echoes", async () => {
   const receipt = JSON.parse(readFileSync(resolve(root, directory, "receipt.json"), "utf8")) as Receipt
-  expect(receipt.releaseEligible).toBe(true)
+  expect(receipt.releaseEligible).toBe(false)
   const bytes = readFileSync(patched)
   const stockBytes = readFileSync(control)
   // Verify RW .data alignment padding used by the per-model effort table (VA 0x0a3e8800..0x0a3e8fff) is all-zero in stock ELF.

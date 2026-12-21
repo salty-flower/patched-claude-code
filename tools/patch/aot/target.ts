@@ -25,7 +25,6 @@ export type AotTargetLockfile = {
   os: string
   arch: string
   format: ContainerFormat
-  releaseEligible: boolean
   stock: {
     path: string
     sha256: string
@@ -92,7 +91,6 @@ export function parseTargetLockfile(raw: unknown, sourceLabel = "AOT target lock
   const arch = requireNonEmptyString(raw.arch, `${sourceLabel}.arch`)
   const format = requireNonEmptyString(raw.format, `${sourceLabel}.format`) as ContainerFormat
   check(SUPPORTED_FORMATS.has(format), `${sourceLabel}: unsupported format ${format}`)
-  const releaseEligible = requireBoolean(raw.releaseEligible, `${sourceLabel}.releaseEligible`)
 
   check(isRecord(raw.stock), `${sourceLabel}.stock: expected object`)
   const stock = {
@@ -206,7 +204,6 @@ export function parseTargetLockfile(raw: unknown, sourceLabel = "AOT target lock
     os,
     arch,
     format,
-    releaseEligible,
     stock,
     output,
     preload,

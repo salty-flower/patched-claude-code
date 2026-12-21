@@ -96,7 +96,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(manifest.releaseId).toBe("patch.test")
   expect(manifest.artifactBase).toBe(base)
   expect(manifest.experimental).toBe(true)
-  expect(manifest.releaseEligible).toBe(true)
+  expect(manifest.releaseEligible).toBe(false)
   expect(manifest.releaseTag).toBeNull()
   expect(manifest.admission).toBe("experimental-local-only")
   expect(manifest.stockInputHash).toBe(inputHash)
@@ -111,12 +111,25 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(manifest.receipt.bytes).toBe(statSync(builtReceiptPath).size)
   expect(manifest.receipt.sha256Hex).toBe(builtReceiptSha)
   expect(manifest.receipt.sha256).toBe(`sha256-${Buffer.from(builtReceiptSha, "hex").toString("base64")}`)
-  expect(manifest.receipt.releaseEligible).toBe(true)
+  expect(manifest.receipt.releaseEligible).toBe(false)
   expect(manifest.receipt.inputHash).toBe(inputHash)
   expect(builtReceipt.aotEdits.length).toBeGreaterThan(0)
   expect(manifest.aotEdits).toEqual(builtReceipt.aotEdits)
   expect(manifest.patches).toEqual(expectedPatches)
   expect(manifest.patches).toEqual(builtReceipt.patches)
+  expect(manifest.patches).toHaveLength(14)
+  expect(manifest.patches.filter((patch: { kind: string }) => patch.kind === "preload")).toHaveLength(1)
+  expect(manifest.patches.filter((patch: { kind: string }) => patch.kind === "mod-hook")).toHaveLength(13)
+  for (const entry of manifest.patches as Array<Record<string, unknown>>) {
+    expect("locator_pattern" in entry).toBe(false)
+    expect("expected_matches" in entry).toBe(false)
+    expect("replacement" in entry).toBe(false)
+    expect(Array.isArray(entry.events)).toBe(true)
+    expect(Array.isArray(entry.obligation_ids) && entry.obligation_ids.length > 0).toBe(true)
+  }
+  expect(manifest.patches.find((patch: { name: string }) => patch.name === "per-model-context-window")?.events).toEqual(
+    ["session.start", "command.run", "prompt.compose", "turn.step"],
+  )
   expect(manifest.mods.directory).toBe("mods")
   expect(manifest.mods.files.map((file: { file: string }) => file.file)).toEqual(expectedModFiles)
 
@@ -141,7 +154,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(insideManifest).toEqual(expectedInside)
 
   const receipt = JSON.parse(readFileSync(join(unpacked, "receipt.json"), "utf8"))
-  expect(receipt.releaseEligible).toBe(true)
+  expect(receipt.releaseEligible).toBe(false)
   expect(receipt.inputHash).toBe(inputHash)
   expect(receipt.aotEdits).toEqual(manifest.aotEdits)
   expect(receipt.patches).toEqual(manifest.patches)
@@ -183,26 +196,13 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(readFileSync(shaPath).equals(shaBytes)).toBe(true)
 }, 180000)
 
-test("release-eligible packaging writes an admitted non-experimental artifact", () => {
-  const outDir = join(suite, "release-eligible")
+test("packaging refuses receipt.releaseEligible=false without the experimental flag", () => {
+  const outDir = join(suite, "refused")
   const result = runPackager([AOT_VERSION, "patch.test", "--stock", stockPath, "--out-dir", outDir])
-  expect(result.exitCode, result.stderr.toString()).toBe(0)
-  expect(result.stderr.toString()).not.toContain("warning")
-  const base = "patched-claude-code-2.1.347-linux-x64-patch.test"
-  const archivePath = join(outDir, `${base}.tar.gz`)
-  const manifestPath = join(outDir, `${base}.manifest.json`)
-  const shaPath = join(outDir, `${base}.tar.gz.sha256`)
-  expect(existsSync(archivePath)).toBe(true)
-  expect(existsSync(manifestPath)).toBe(true)
-  expect(existsSync(shaPath)).toBe(true)
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
-  expect(manifest.artifactBase).toBe(base)
-  expect(manifest.experimental).toBe(false)
-  expect(manifest.releaseEligible).toBe(true)
-  expect(manifest.releaseTag).toBeNull()
-  expect(manifest.admission).toBe("release-eligible")
-  expect(manifest.receipt.releaseEligible).toBe(true)
-  expect(readFileSync(shaPath, "utf8")).toMatch(new RegExp(`  ${base}\\.tar\\.gz\\n$`))
+  expect(result.exitCode).not.toBe(0)
+  expect(result.stderr.toString()).toContain("receipt.releaseEligible is false")
+  expect(result.stderr.toString()).toContain("--experimental")
+  expect(existsSync(outDir)).toBe(false)
 }, 60000)
 
 test("packaging rejects stock drift, unknown coordinates, and tampered existing builds", async () => {
@@ -287,4 +287,24 @@ test("packaging rejects stock drift, unknown coordinates, and tampered existing 
   expect(unknownFile.exitCode).not.toBe(0)
   expect(unknownFile.stderr.toString()).toContain("unexpected file mods/hooks/unexpected.js")
   expect(existsSync(join(suite, "tamper-unknown"))).toBe(false)
+  rmSync(join(buildCopy, "mods/hooks/unexpected.js"), { force: true })
+
+  const tamperedReceiptPath = join(buildCopy, "receipt.json")
+  const originalReceipt = readFileSync(tamperedReceiptPath, "utf8")
+  const legacyReceipt = JSON.parse(originalReceipt) as { patches: unknown[] }
+  legacyReceipt.patches = [
+    {
+      name: "anti-trace",
+      rationale_ref: "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326",
+      locator_pattern: "compileExecArgv",
+      replacement: "anti-trace.js",
+      expected_matches: 1,
+    },
+  ]
+  writeFileSync(tamperedReceiptPath, `${JSON.stringify(legacyReceipt, null, 2)}\n`)
+  const legacyShape = runTampered(join(suite, "tamper-legacy-receipt"))
+  expect(legacyShape.exitCode).not.toBe(0)
+  expect(legacyShape.stderr.toString()).toContain("invalid AOT receipt patches entry")
+  expect(existsSync(join(suite, "tamper-legacy-receipt"))).toBe(false)
+  writeFileSync(tamperedReceiptPath, originalReceipt)
 }, 180000)

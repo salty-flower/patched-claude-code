@@ -4,7 +4,7 @@ This guide is the repeatable preflight and anchoring workflow for a new upstream
 Linux x64 `BUNAOT01` Claude Code release.
 It automates seam rediscovery and prior-edit triage; it does not auto-admit a
 release or replace the reviewed byte edits in
-[`tools/patch/aot-linux.ts`](../../tools/patch/aot-linux.ts).
+[`aot/targets/2.1.347/linux-x64.json`](../../aot/targets/2.1.347/linux-x64.json).
 
 The [AOT Linux guide](AOT-Linux.md) covers candidate builds and the privacy
 matrix.
@@ -21,13 +21,10 @@ admission.
   validates a new stock SHA-256, runs the seam locator, compares a prior
   saved baseline, inventories the prior `aotEdits` families from a receipt, and
   writes a deterministic bump report.
-- [`tools/debug/aot-relocate-edits.ts`](../../tools/debug/aot-relocate-edits.ts)
-  scans prior `original` hex patterns from a receipt against the new ELF and
-  classifies each edit as `unique`, `multiple`, or `missing` for triage.
 - [`docs/records/2026-12-20-aot-seam-baseline-2.1.347.json`](../records/2026-12-20-aot-seam-baseline-2.1.347.json)
   is the compact baseline for the first Linux x64 `2.1.347` target.
 
-All three scripts are read-only with respect to their input ELF and require an
+Both scripts are read-only with respect to their input ELF and require an
 explicit SHA-256 pin or oracle check where applicable.
 None of them sets `releaseEligible` or modifies the builder.
 
@@ -77,30 +74,25 @@ Use `--write-baseline <path>` after landing a target to emit the compact
 baseline used by the next bump.
 Do not hand-edit the generated baseline.
 
-### 3. Triage prior edits for relocation
+### 3. Re-anchor prior edits from seam evidence
 
-```sh
-bun tools/debug/aot-relocate-edits.ts \
-  --stock staging/<version>/platform-merge/linux-x64/claude \
-  --edits dist/aot/2.1.347/linux-x64/receipt.json \
-  --expected-sha256 <new-sha256> \
-  --output staging/<version>/aot-relocate-edits.json \
-  --summary
-```
+The former exact-hex relocation helper was removed after the `2.1.353` trial
+showed only a small fraction of short byte patterns remained uniquely
+meaningful (many matched unrelated code). Use the preflight seam manifest and
+`editInventory` instead:
 
-The relocation report groups edits by exact `original` hex bytes:
+1. Map each prior edit family to its seam ID and owning function/body range in
+   the new seam manifest.
+2. Disassemble the new candidate body with GNU `objdump` (raw binary backend,
+   file-relative offsets) and verify instruction boundaries, registers, and
+   continuation paths.
+3. Rewrite the edit against the new body or mark it dead/obsolete with binary
+   evidence for maintainer review.
 
-- `unique`: one exact byte occurrence; inspect it as a candidate anchor, not an
-  automatic replacement.
-- `multiple`: more than `--max-matches` (default 8) occurrences or several
-  candidates; use seam anchors and surrounding disassembly to choose.
-- `missing`: the exact old byte sequence no longer exists; rewrite the seam
-  against the new function body and record the reason.
-
-Relocation alone cannot prove semantic equivalence: a short byte sequence can be
-common in unrelated code, and an unchanged byte range can still have a new
-meaning when surrounding code changes.
-Verify instruction boundaries and live registers with `objdump` before editing.
+Exact leftover `original` bytes are at most a lead; a short byte sequence can
+be common in unrelated code, and an unchanged byte range can still have a new
+meaning when surrounding code changes. Never select a site by raw hex match
+alone.
 
 ### 4. Review seams and re-anchor the builder
 
@@ -112,11 +104,15 @@ Read the preflight JSON in this order:
    unresolved review item; record why it changed.
 3. `editInventory` — check every prior `aotEdits` family against the new report.
 
-Then update `tools/patch/aot-linux.ts` in family order:
+Then update the target lockfile (`aot/targets/<version>/linux-x64.json`) and
+point [`tools/patch/aot-linux.ts`](../../tools/patch/aot-linux.ts) at it in
+family order:
 
-1. Pinned constants: `stock`, `directory`, `inputHash`, `probeHash`, `version`,
-   `aotFileOffset`, and the `staging/<version>` download path.
-2. Header/probe edits and `verifyOutput` assumptions.
+1. Pinned target metadata: `version`, `platform`, `stock.path`, `stock.sha256`,
+   `output.directory`, `probe.sha256`, `probe.moduleName`, `probe.marker`,
+   `probe.source`, and `aot.fileOffset`.
+2. Header/probe edits (`applyInProbe: true`) and engine `verifyOutput`
+   assumptions in `tools/patch/aot/`.
 3. Tier-2 structural choke-point edits (`sync`/`async` wrappers, pending enqueue,
    sink attachment, OTel recorder/provider/processor entries, feature helpers).
 4. Baseline Tier-1 sensitive-producer edits and the added Tier-1 surface edits
@@ -135,7 +131,7 @@ Do not weaken producer privacy assertions to make a bump pass.
 
 ```sh
 just aot-probe
-# Update probeHash in tools/patch/aot-linux.ts if the probe changed, then:
+# Update probe.sha256 in aot/targets/<version>/linux-x64.json if the probe changed, then:
 just aot-build
 just aot-verify
 just aot-smoke
@@ -143,7 +139,7 @@ just aot-producer-check
 just aot-test
 just typecheck
 just check
-bun test tools/test/aot-bump-preflight.test.ts tools/test/aot-relocate-edits.test.ts
+bun test tools/test/aot-bump-preflight.test.ts
 ```
 
 Update the backlog acceptance evidence (test count, `aotEdits` count,

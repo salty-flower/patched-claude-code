@@ -142,11 +142,10 @@ Replay uses separate GDB and strace runs because both need exclusive tracing acc
 GDB can report the pinned ELF's unmapped `.bun` section.
 Require the live code breakpoint and exit witness even when the CLI produces a valid result.
 
-Run `bun tools/debug/aot-census.ts > staging/aot-census.tsv` to list candidate calls, bytes and nearby literals.
-Use the [caller audit](../records/2026-12-17-aot-analytics-callers.md) to interpret the queue and inline frame report.
+Use `bun tools/debug/aot-image.ts` and the [seam-finder record](../records/2026-12-20-aot-seam-finder.md) to inspect native bodies and rediscover privacy seams; the one-off `aot-census.ts` scanner was removed after the 2.1.353 evaluation.
 
 ```sh
-bun test tools/test/aot-image.test.ts tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts tools/test/aot-relocate-edits.test.ts
+bun test tools/test/aot-image.test.ts tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts
 bun tools/debug/aot-image.ts --analytics > staging/analytics.json
 bun tools/debug/aot-seam-finder.ts --validate-oracle 2.1.347 --output staging/aot-seam-manifest.json --summary
 jq -r '.calls[] | select(.pending) | [.pc,.functionId,.siteFunctionId,.pending.call,.pending.allocator,.pending.flag] | @tsv' staging/analytics.json

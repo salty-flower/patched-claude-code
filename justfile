@@ -201,9 +201,6 @@ aot-verify input="staging/2.1.347/platform-merge/linux-x64/claude":
 aot-bump-preflight *args:
   bun tools/debug/aot-bump-preflight.ts {{args}}
 
-aot-relocate-edits *args:
-  bun tools/debug/aot-relocate-edits.ts {{args}}
-
 aot-package *args:
   bun tools/patch/aot-release-package.ts {{args}}
 
@@ -218,7 +215,7 @@ aot-test: aot-probe aot-build aot-smoke
   bun test tools/test/aot/replay.test.ts tools/test/aot/telemetry-lifecycle.test.ts tools/test/aot/tier1-surfaces.test.ts tools/test/aot/worker-entrypoints.test.ts
   bun test tools/test/aot/tier1-recorder-closures.test.ts tools/test/aot/tier1-exporter-trace-closures.test.ts tools/test/aot/tier1-survey-closures.test.ts
   bun test tools/test/aot/package.test.ts
-  tools/node_modules/.bin/biome check tools/patch/aot-*.ts runtime/aot tools/test/aot tools/test/aot-obligations.test.ts tools/debug/check-aot-survey.ts tools/debug/aot-census.ts tools/test/background-agent-interrupt-pty.ts
+  tools/node_modules/.bin/biome check tools/patch/aot-*.ts runtime/aot tools/test/aot tools/test/aot-obligations.test.ts tools/debug/check-aot-survey.ts tools/test/background-agent-interrupt-pty.ts
 
 # Run the paired privacy gate alone against the verified package.
 aot-producer-check: aot-verify

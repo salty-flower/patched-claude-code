@@ -29,12 +29,12 @@ describe("AOT target lockfile", () => {
     expect(target.aot.magic).toBe("BUNAOT01")
     expect(target.aot.fileOffset).toBe(0x51ca000)
 
-    expect(target.editGroups).toHaveLength(13)
+    expect(target.editGroups).toHaveLength(14)
     const probeEdits = selectTargetEdits(target, true)
     expect(probeEdits.map((e) => e.name)).toEqual(["no_compile_function_source", "compile_inspector"])
 
     const fullEdits = selectTargetEdits(target, false)
-    expect(fullEdits).toHaveLength(220)
+    expect(fullEdits).toHaveLength(223)
     expect(fullEdits[0]).toEqual({
       name: "no_compile_function_source",
       fileOffset: 0x51ca059,

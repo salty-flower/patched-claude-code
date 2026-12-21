@@ -16,6 +16,7 @@ import { join, resolve } from "node:path"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { checkNative, debuggerArgs } from "./native-observer"
+import { whex } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-workers-"))
@@ -132,7 +133,7 @@ function checkPreAnalyticsFastPath(home: string, isStock: boolean, run: string, 
   const events = log.split("\n").filter((line) => line.startsWith("AOT "))
   const expected =
     isStock && hitsProfiler
-      ? ["AOT live", "AOT argument 8cc8f96", `AOT exit ${exit}`]
+      ? ["AOT live", `AOT argument ${whex("profiler_startup_builder")}`, `AOT exit ${exit}`]
       : ["AOT live", `AOT exit ${exit}`]
   expect(events).toEqual(expected)
 }

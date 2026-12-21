@@ -17,6 +17,7 @@ import { EventConditions } from "../helpers/event-conditions"
 import { shellQuote } from "../helpers/pty"
 import { emptyPrompt, submitPtyText } from "../helpers/pty-input"
 import { respond } from "../helpers/workflow-history-stub"
+import { hx } from "./target-symbols"
 
 type StatusLinePayload = {
   permission_mode?: unknown
@@ -66,11 +67,11 @@ beforeAll(() => {
       "set print thread-events off",
       "handle SIGTERM SIGPWR SIGUSR1 SIGUSR2 SIGPIPE nostop noprint pass",
       "catch syscall mmap",
-      "condition 1 $r9 == 0x89d2000 && $rdx == 5 && $rax == $rdi",
+      `condition 1 $r9 == ${hx("mapping_aot_offset")} && $rdx == 5 && $rax == $rdi`,
       "run",
       "disable 1",
-      "set $base=$rax-0x89d2000",
-      "tbreak *($base+0xb19bbd8)",
+      `set $base=$rax-${hx("mapping_aot_offset")}`,
+      `tbreak *($base+${hx("statusline_mount_guard_entry")})`,
       "commands",
       "silent",
       "if $inject_mount",
@@ -79,13 +80,13 @@ beforeAll(() => {
       "end",
       "continue",
       "end",
-      "tbreak *($base+0xb19bbdd)",
+      `tbreak *($base+${hx("statusline_mount_guard_patched")})`,
       "commands",
       "silent",
       'printf "SL_GDB mount_after %lx\\n", $rax',
       "continue",
       "end",
-      "tbreak *($base+0xb1a00c6)",
+      `tbreak *($base+${hx("statusline_update_guard_entry")})`,
       "commands",
       "silent",
       "if $inject_update",
@@ -94,13 +95,13 @@ beforeAll(() => {
       "end",
       "continue",
       "end",
-      "tbreak *($base+0xb1a00d1)",
+      `tbreak *($base+${hx("statusline_update_guard_patched")})`,
       "commands",
       "silent",
       'printf "SL_GDB update_after %lx\\n", $rax',
       "continue",
       "end",
-      "break *($base+0x8c09a17) if *(unsigned long*)$rsp == $base+0xb19bbdd || *(unsigned long*)$rsp == $base+0xb1a00cb",
+      `break *($base+${hx("statusline_nullish_fault_site")}) if *(unsigned long*)$rsp == $base+${hx("statusline_mount_guard_patched")} || *(unsigned long*)$rsp == $base+${hx("statusline_update_guard_return")}`,
       "commands",
       "silent",
       'printf "SL_GDB length_slowpath %lx\\n", *(unsigned long*)$rsp-$base',
@@ -467,7 +468,7 @@ async function runGdbCommandLengthProbe(binary: string, injectTarget: "mount" | 
   }
 }
 
-test("mount and update command.length guards return 0 on nullish command in patched while stock faults into 0x8c09a17", async () => {
+test("mount and update command.length guards return 0 on nullish command in patched while stock faults into the command-length guard site", async () => {
   const stockMount = await runGdbCommandLengthProbe(control, "mount", true)
   expect(stockMount.gdbEvents).toContain("SL_GDB mount_injected")
   expect(stockMount.gdbEvents).toContain("SL_GDB length_slowpath b19bbdd")

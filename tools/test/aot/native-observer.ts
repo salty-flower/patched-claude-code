@@ -1,6 +1,7 @@
 import { expect } from "bun:test"
 import { readFileSync, renameSync } from "node:fs"
 import { resolve } from "node:path"
+import { hx, observeSymbolArgs } from "./target-symbols"
 
 export const debuggerArgs = (
   log: "host.log" | "native.log" = "native.log",
@@ -20,6 +21,7 @@ export const debuggerArgs = (
   `set $pending_tail = ${Number(mode === "pending-tail")}`,
   "-iex",
   `set $pty = ${Number(mode === "pty" || mode === "pty-analytics")}`,
+  ...observeSymbolArgs(),
   "-x",
   resolve(import.meta.dir, "observe.gdb"),
   "--args",
@@ -55,7 +57,7 @@ export function checkNative(
       ? ["pending-allocation", "early-queue"]
       : run === "pty-host"
         ? ["settings-builder", "pending-allocation", "early-queue"]
-        : ["constructor 8eebd2d", "enqueue", "appended"]
+        : [`constructor ${hx("otel_blrp_ctor_caller_return").slice(2)}`, "enqueue", "appended"]
   for (const witness of [...queue, ...witnesses]) {
     expect(events).toContain(`AOT ${witness}`)
   }

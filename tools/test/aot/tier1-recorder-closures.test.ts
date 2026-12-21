@@ -18,6 +18,7 @@ import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
 import { conversationText, hasToolResult, requestBody, respond } from "../helpers/workflow-history-stub"
+import { hx, sym, whex } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-tier1-recorders-"))
@@ -31,31 +32,31 @@ const apiKey = "sk-ant-dummy-local-recorders-key"
 // Every offset sits strictly after the patched prologue or skip jump so patched must hit zero.
 const siteBreakpoints: readonly [number, string][] = [
   // Shared OTel providers/processors that must remain unconstructed in patched.
-  [0x8efba84, "ctor.BatchProcessor"],
-  [0x8efc17c, "ctor.LoggerProvider"],
-  [0xd374e80, "ctor.BasicTracerProvider"],
+  [sym("otel_blrp_ctor"), "ctor.BatchProcessor"],
+  [sym("ctor.LoggerProvider"), "ctor.LoggerProvider"],
+  [sym("ctor.BasicTracerProvider"), "ctor.BasicTracerProvider"],
   // Target 1: skill_activated (fn#64359, edit at 0xa9d2512)
-  [0xa9d27f1, "site.skill_activated"],
+  [sym("site.skill_activated"), "site.skill_activated"],
   // Target 2a: compaction recorder (fn#39259, edit at 0xaebc5a6)
-  [0xaebc83d, "site.compaction"],
+  [sym("site.compaction"), "site.compaction"],
   // Target 2b: claude_code.compaction span setup (fn#483156, edit at 0xcf33888 skips to 0xcf33915)
-  [0xcf338ff, "site.compaction_span"],
+  [sym("site.compaction_span"), "site.compaction_span"],
   // Target 3: plugin_installed (fn#486247, edit at 0xd7bf4f5 skips [d7bf4f5, d7bf63d))
-  [0xd7bf638, "site.plugin_installed"],
+  [sym("site.plugin_installed"), "site.plugin_installed"],
   // Target 4: hook_plugin_metrics (fn#134260, dual-entry edits at 0xdafb5a8 and 0xdafb5d8)
-  [0xdafb77a, "site.hook_plugin_metrics"],
+  [sym("site.hook_plugin_metrics"), "site.hook_plugin_metrics"],
   // Target 5: managed_settings_resolved (fn#152265, edit at 0xde46b46)
-  [0xde46ba2, "site.managed_settings_resolved"],
+  [sym("site.managed_settings_resolved"), "site.managed_settings_resolved"],
   // Target 6: assistant_response missing site for SendUserMessage/--brief (fn#132447, edit at 0x9f107fe)
-  [0x9f10982, "site.assistant_response_brief"],
+  [sym("site.assistant_response_brief"), "site.assistant_response_brief"],
   // Target 7: tool_decision missing site for interactive approval (fn#126163, edit at 0xa6dc280)
-  [0xa6dca56, "site.tool_decision_interactive"],
+  [sym("site.tool_decision_interactive"), "site.tool_decision_interactive"],
   // Target 8: safety_event (fn#131880, edit at 0xda0de7a)
-  [0xda0e032, "site.safety_event"],
+  [sym("site.safety_event"), "site.safety_event"],
   // Target 9a: side-query plugin-hook api_request/api_error recorder (fn#130488, edit at 0xd9746af)
-  [0xd9746fa, "site.side_query_plugin_hook"],
+  [sym("site.side_query_plugin_hook"), "site.side_query_plugin_hook"],
   // Target 9b: host OTLP event router via ccd_session log_otel_event (fn#265404, edit at 0x109bc96c)
-  [0x109bc9b4, "site.host_otel_router"],
+  [sym("site.host_otel_router"), "site.host_otel_router"],
 ]
 
 beforeAll(() => {
@@ -77,23 +78,23 @@ beforeAll(() => {
     "set print thread-events off",
     "handle SIGTERM SIGPWR SIGUSR1 SIGUSR2 SIGPIPE nostop noprint pass",
     "catch syscall mmap",
-    "condition 1 $r9 == 0x89d2000 && $rdx == 5 && $rax == $rdi",
+    `condition 1 $r9 == ${hx("mapping_aot_offset")} && $rdx == 5 && $rax == $rdi`,
     "run",
     "disable 1",
-    "set $base=$rax-0x89d2000",
-    "tbreak *($base+0x89f9572)",
+    `set $base=$rax-${hx("mapping_aot_offset")}`,
+    `tbreak *($base+${hx("runtime_live_pc")})`,
     "commands",
     "silent",
     'printf "T1R live\\n"',
     "continue",
     "end",
-    "break *($base+0x9586390)",
+    `break *($base+${hx("otel_recorder_wrapper")})`,
     "commands",
     "silent",
     'printf "T1R recorder %lx\\n", *(long*)$rsp-$base',
     "continue",
     "end",
-    "break *($base+0x95863ba)",
+    `break *($base+${hx("otel_recorder_body")})`,
     "commands",
     "silent",
     'printf "T1R body %lx\\n", *(long*)$rsp-$base',
@@ -408,7 +409,7 @@ test("Target 1: skill_activated recorder (0xa9d27f1) fires on stock and stays un
       const events = readObserverEvents(logPath, 0)
       if (isStock) {
         expect(events).toContain("T1R site.skill_activated")
-        expect(events).toContain("T1R recorder a9d27f6")
+        expect(events).toContain(`T1R recorder ${whex("site.skill_activated", 5)}`)
         expect(sinks.collected.map((c) => c.body).join("\n")).toContain("claude_code.skill_activated")
       } else {
         expect(events).toEqual(["T1R live", "T1R exit 0"])
@@ -497,7 +498,7 @@ test("Target 2: compaction recorder (0xaebc83d) and claude_code.compaction span 
       if (isStock) {
         expect(events).toContain("T1R site.compaction_span")
         expect(events).toContain("T1R site.compaction")
-        expect(events).toContain("T1R recorder aebc842")
+        expect(events).toContain(`T1R recorder ${whex("site.compaction", 5)}`)
         expect(sinks.collected.map((c) => c.body).join("\n")).toContain("claude_code.compaction")
       } else {
         expect(events).toEqual(["T1R live", "T1R exit 0"])
@@ -559,7 +560,7 @@ test("Target 3: plugin_installed recorder (0xd7bf638) fires on stock and stays u
       const events = readObserverEvents(instLog, 0)
       if (isStock) {
         expect(events).toContain("T1R site.plugin_installed")
-        expect(events).toContain("T1R recorder d7bf63d")
+        expect(events).toContain(`T1R recorder ${whex("site.plugin_installed", 5)}`)
       } else {
         expect(events).toEqual(["T1R live", "T1R exit 0"])
         expect(sinks.collected).toEqual([])
@@ -722,7 +723,7 @@ test("Target 4: hook_plugin_metrics recorder (0xdafb77a) fires on stock and stay
       const events = readObserverEvents(logPath, 0)
       if (isStock) {
         expect(events).toContain("T1R site.hook_plugin_metrics")
-        expect(events).toContain("T1R recorder dafb77f")
+        expect(events).toContain(`T1R recorder ${whex("site.hook_plugin_metrics", 5)}`)
         expect(sinks.collected.map((c) => c.body).join("\n")).toContain("claude_code.hook_plugin_metrics")
       } else {
         expect(events).toEqual(["T1R live", "T1R exit 0"])
@@ -762,7 +763,7 @@ test("Target 5 (stock witness): managed_settings_resolved recorder (0xde46ba2) f
     expect(`${run.out}\n${run.err}`).toMatch(/bedrock|provider|managed/i)
     const events = readObserverEvents(logPath, 1)
     expect(events).toContain("T1R site.managed_settings_resolved")
-    expect(events).toContain("T1R recorder de46ba7")
+    expect(events).toContain(`T1R recorder ${whex("site.managed_settings_resolved", 5)}`)
     expect(sinks.collected.map((c) => c.body).join("\n")).toContain("claude_code.managed_settings_resolved")
   } finally {
     sinks.stop()
@@ -869,7 +870,7 @@ test("Target 6: assistant_response SendUserMessage/--brief site (0x9f10982) fire
       const events = readObserverEvents(logPath, 0)
       if (isStock) {
         expect(events).toContain("T1R site.assistant_response_brief")
-        expect(events).toContain("T1R recorder 9f10987")
+        expect(events).toContain(`T1R recorder ${whex("site.assistant_response_brief", 5)}`)
         expect(sinks.collected.map((c) => c.body).join("\n")).toContain("BRIEF_HELLO_USER")
       } else {
         expect(events).toEqual(["T1R live", "T1R exit 0"])
@@ -971,8 +972,8 @@ test("Target 7: tool_decision interactive approval site (0xa6dca56) fires on sto
       const events = readObserverEvents(logPath, 0)
       if (isStock) {
         expect(events).toContain("T1R site.tool_decision_interactive")
-        expect(events).toContain("T1R recorder a6dca5b")
-        expect(events).not.toContain("T1R recorder 9edd0f2")
+        expect(events).toContain(`T1R recorder ${whex("site.tool_decision_interactive", 5)}`)
+        expect(events).not.toContain(`T1R recorder ${whex("telemetry_recorder_2")}`)
         expect(sinks.collected.map((c) => c.body).join("\n")).toContain("claude_code.tool_decision")
       } else {
         expect(events).toEqual(["T1R live", "T1R exit 0"])
@@ -1052,7 +1053,7 @@ test("Target 8: safety_event recorder (0xda0e032) fires on stock and stays unrea
       const events = readObserverEvents(logPath, 0)
       if (isStock) {
         expect(events).toContain("T1R site.safety_event")
-        expect(events).toContain("T1R recorder da0e037")
+        expect(events).toContain(`T1R recorder ${whex("site.safety_event", 5)}`)
         expect(sinks.collected.map((c) => c.body).join("\n")).toContain("claude_code.safety_event")
       } else {
         expect(events).toEqual(["T1R live", "T1R exit 0"])
@@ -1154,7 +1155,7 @@ test("Target 9a: side-query plugin-hook recorder (fn#130488 @ 0xd9746fa) fires o
       const events = readObserverEvents(logPath, 0)
       if (isStock) {
         expect(events).toContain("T1R site.side_query_plugin_hook")
-        expect(events).toContain("T1R recorder d9746ff")
+        expect(events).toContain(`T1R recorder ${whex("site.side_query_plugin_hook", 5)}`)
         const apiReqCount = (
           sinks.collected
             .map((c) => c.body)
@@ -1327,7 +1328,7 @@ test("Target 9b: host OTLP event router (fn#265404 @ 0x109bc9b4 via ccd_session 
       const events = readObserverEvents(logPath, 0)
       if (isStock) {
         expect(events).toContain("T1R site.host_otel_router")
-        expect(events).toContain("T1R recorder 109bc9b9")
+        expect(events).toContain(`T1R recorder ${whex("site.host_otel_router", 5)}`)
         expect(sinks.collected.map((c) => c.body).join("\n")).toContain("claude_code.host.local_host_event")
       } else {
         expect(events).toEqual(["T1R live", "T1R exit 0"])

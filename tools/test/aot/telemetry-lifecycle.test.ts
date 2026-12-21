@@ -8,6 +8,7 @@ import { EventConditions } from "../helpers/event-conditions"
 import { emptyPrompt } from "../helpers/pty-input"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
 import { checkNative, debuggerArgs } from "./native-observer"
+import { whex } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-lifecycle-"))
@@ -151,15 +152,20 @@ async function session(binary: string, observe = false) {
         "sdk",
         0,
         [
-          "recorder a8a6608",
-          "recorder 9edd0f2",
-          "recorder 9f40b15",
+          `recorder ${whex("telemetry_recorder_1")}`,
+          `recorder ${whex("telemetry_recorder_2")}`,
+          `recorder ${whex("telemetry_recorder_3")}`,
           "flush-check",
           "wrapper-body",
           "sink-attached",
           "dispatch",
         ],
-        ["attach-sink-entry", "wrapper-entry 9339712", "wrapper-entry 9f1f800", "wrapper-entry a8ff3b6"],
+        [
+          "attach-sink-entry",
+          `wrapper-entry ${whex("telemetry_wrapper_caller_1")}`,
+          `wrapper-entry ${whex("telemetry_wrapper_caller_2")}`,
+          `wrapper-entry ${whex("telemetry_wrapper_caller_3")}`,
+        ],
       )
     expect(eof).toBeGreaterThan(start)
     const messages = stub.requests.filter((r) => r.path === "/v1/messages")
@@ -308,16 +314,18 @@ async function entrypoint(binary: string, scenario: "status" | 400 | 401) {
         : [
             "wrapper-body",
             "sink-attached",
-            "body 9e68231",
-            "recorder 96f42b6",
-            "recorder 97e2250",
-            "recorder 97f182c",
-            denied ? "recorder cf57057" : "recorder bc150a1",
-            "recorder cf56e6e",
-            "argument a58b116",
-            "argument a58b155",
+            `body ${whex("entry_body_1")}`,
+            `recorder ${whex("entry_recorder_1")}`,
+            `recorder ${whex("entry_recorder_2")}`,
+            `recorder ${whex("entry_recorder_3")}`,
+            denied ? `recorder ${whex("entry_denied_recorder")}` : `recorder ${whex("entry_allowed_recorder")}`,
+            `recorder ${whex("entry_refusal_recorder")}`,
+            `argument ${whex("feature_bad_builder")}`,
+            `argument ${whex("feature_bad_second_probe")}`,
           ],
-      auth ? ["attach-sink-entry"] : ["attach-sink-entry", ...(!denied ? ["wrapper-entry d7b1547"] : [])],
+      auth
+        ? ["attach-sink-entry"]
+        : ["attach-sink-entry", ...(!denied ? [`wrapper-entry ${whex("entry_wrapper_caller")}`] : [])],
     )
     if (binary === patched) {
       expect(exports).toEqual([])
@@ -558,12 +566,21 @@ test("async analytics on local logout and MCP list with and without a sink", asy
           [
             "async-body",
             ...(action === "pending"
-              ? ["async no-sink", "argument 8f5ce2d", "append 8f5ce4e 0 1", "append 8f5ce4e 1 2"]
-              : ["sink-attached", "argument 8f5ce78"]),
+              ? [
+                  "async no-sink",
+                  `argument ${whex("analytics_async_allocation")}`,
+                  `append ${whex("async_queue_caller")} 0 1`,
+                  `append ${whex("async_queue_caller")} 1 2`,
+                ]
+              : ["sink-attached", `argument ${whex("analytics_async_dispatch")}`]),
           ],
           logout
-            ? ["attach-sink-entry", "async-entry a7897b4"]
-            : ["attach-sink-entry", "async-entry 10c0b6fe", "async-entry 905e8ce"],
+            ? ["attach-sink-entry", `async-entry ${whex("logout_async_entry_caller")}`]
+            : [
+                "attach-sink-entry",
+                `async-entry ${whex("mcp_list_async_entry_caller_1")}`,
+                `async-entry ${whex("mcp_list_async_entry_caller_2")}`,
+              ],
         )
       }
     }
@@ -581,10 +598,10 @@ test("chokepoint controls for delegation, function-hook and resume analytics tur
     "dispatch",
     "feature-builder",
     "settings-builder",
-    "argument a58b116",
-    "argument a58b155",
-    "recorder ac25d9a",
-    "recorder 9f40b15",
+    `argument ${whex("feature_bad_builder")}`,
+    `argument ${whex("feature_bad_second_probe")}`,
+    `recorder ${whex("privacy_delegated_recorder")}`,
+    `recorder ${whex("telemetry_recorder_3")}`,
   ]
   const resumeWitnesses = [
     "wrapper-body",
@@ -699,9 +716,9 @@ test("chokepoint controls for delegation, function-hook and resume analytics tur
       expect(res1.result).toBe(answer)
       checkNative(home, binary === stock, "open-initial", exit1, initialWitnesses, [
         "attach-sink-entry",
-        "wrapper-entry 951563e",
-        "wrapper-entry ab455a7",
-        "wrapper-entry ac2598c",
+        `wrapper-entry ${whex("delegation_wrapper_caller_1")}`,
+        `wrapper-entry ${whex("delegation_wrapper_caller_2")}`,
+        `wrapper-entry ${whex("delegation_wrapper_caller_3")}`,
       ])
 
       const debug2 = resolve(home, "debug-resume.log")
@@ -732,9 +749,9 @@ test("chokepoint controls for delegation, function-hook and resume analytics tur
       expect(res2.session_id).toBe(res1.session_id)
       checkNative(home, binary === stock, "open-resume", exit2, resumeWitnesses, [
         "attach-sink-entry",
-        "wrapper-entry 963b9b1",
-        "wrapper-entry 963d9d3",
-        "wrapper-entry 975335e",
+        `wrapper-entry ${whex("function_hook_wrapper_caller_1")}`,
+        `wrapper-entry ${whex("function_hook_wrapper_caller_2")}`,
+        `wrapper-entry ${whex("function_hook_wrapper_caller_3")}`,
       ])
 
       if (binary === patched) {
@@ -763,8 +780,12 @@ test("async analytics callers across mcp get, unknown command, rejected SDK URL 
         args: ["mcp", "get", "absent"],
         exit: 1,
         output: 'No MCP server named "absent"',
-        witnesses: ["async-body", "sink-attached", "argument 8f5ce78"],
-        tier2: ["attach-sink-entry", "async-entry 10c0a7f1", "async-entry b34d970"],
+        witnesses: ["async-body", "sink-attached", `argument ${whex("analytics_async_dispatch")}`],
+        tier2: [
+          "attach-sink-entry",
+          `async-entry ${whex("async_caller_mcp_get")}`,
+          `async-entry ${whex("async_caller_unknown_command")}`,
+        ],
       },
       {
         name: "mcp-get-pending",
@@ -772,8 +793,18 @@ test("async analytics callers across mcp get, unknown command, rejected SDK URL 
         args: ["mcp", "get", "absent"],
         exit: 1,
         output: 'No MCP server named "absent"',
-        witnesses: ["async-body", "async no-sink", "argument 8f5ce2d", "append 8f5ce4e 0 1", "append 8f5ce4e 1 2"],
-        tier2: ["attach-sink-entry", "async-entry 10c0a7f1", "async-entry b34d970"],
+        witnesses: [
+          "async-body",
+          "async no-sink",
+          `argument ${whex("analytics_async_allocation")}`,
+          `append ${whex("async_queue_caller")} 0 1`,
+          `append ${whex("async_queue_caller")} 1 2`,
+        ],
+        tier2: [
+          "attach-sink-entry",
+          `async-entry ${whex("async_caller_mcp_get")}`,
+          `async-entry ${whex("async_caller_unknown_command")}`,
+        ],
       },
       {
         name: "unknown-command",
@@ -781,8 +812,8 @@ test("async analytics callers across mcp get, unknown command, rejected SDK URL 
         args: ["plugni"],
         exit: 1,
         output: 'unknown command "plugni"',
-        witnesses: ["async-body", "sink-attached", "argument 8f5ce78"],
-        tier2: ["attach-sink-entry", "async-entry e73783c"],
+        witnesses: ["async-body", "sink-attached", `argument ${whex("analytics_async_dispatch")}`],
+        tier2: ["attach-sink-entry", `async-entry ${whex("async_caller_rejected_sdk_url")}`],
       },
       {
         name: "sdk-url-rejected",
@@ -798,8 +829,8 @@ test("async analytics callers across mcp get, unknown command, rejected SDK URL 
         ],
         exit: 1,
         output: "sdk-url",
-        witnesses: ["async-body", "sink-attached", "argument 8f5ce78"],
-        tier2: ["attach-sink-entry", "async-entry 943986b"],
+        witnesses: ["async-body", "sink-attached", `argument ${whex("analytics_async_dispatch")}`],
+        tier2: ["attach-sink-entry", `async-entry ${whex("async_caller_continue")}`],
       },
     ]
     for (const item of cases) {
@@ -852,8 +883,15 @@ test("async analytics callers across mcp get, unknown command, rejected SDK URL 
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
       }
       for (const [step, tier2] of [
-        ["empty", ["attach-sink-entry", "wrapper-entry 963b561", "wrapper-entry 963b78c"]],
-        ["seeded", ["attach-sink-entry", "wrapper-entry 963b561"]],
+        [
+          "empty",
+          [
+            "attach-sink-entry",
+            `wrapper-entry ${whex("async_caller_wrapper_empty")}`,
+            `wrapper-entry ${whex("async_caller_wrapper_seeded")}`,
+          ],
+        ],
+        ["seeded", ["attach-sink-entry", `wrapper-entry ${whex("async_caller_wrapper_empty")}`]],
       ] as const) {
         const debug = resolve(home, `debug-${step}.log`)
         const child = Bun.spawn(
@@ -978,29 +1016,37 @@ test("inline pending queue controls for untrusted project permission modes and p
           withPlugins
             ? [
                 "sink-attached",
-                "inline-had-sink 939138e",
-                "append 93913d0 0 1",
-                "inline-had-sink 9dc3b50",
-                "append 9dc3b92 1 2",
-                "inline-had-sink 97f078c",
-                "append 97f07ce 2 3",
-                "inline-had-sink 97f10a2",
-                "append 97f10e9 3 4",
+                `inline-had-sink ${whex("inline_nosink_2")}`,
+                `append ${whex("inline_queue_caller_1")} 0 1`,
+                `inline-had-sink ${whex("inline_nosink_5")}`,
+                `append ${whex("inline_queue_caller_2")} 1 2`,
+                `inline-had-sink ${whex("inline_nosink_3")}`,
+                `append ${whex("inline_queue_caller_3")} 2 3`,
+                `inline-had-sink ${whex("inline_nosink_4")}`,
+                `append ${whex("inline_queue_caller_4")} 3 4`,
               ]
-            : ["sink-attached", "inline-had-sink 9390df7", "append 9390e39 0 1"],
+            : [
+                "sink-attached",
+                `inline-had-sink ${whex("inline_nosink_1")}`,
+                `append ${whex("inline_queue_caller_5")} 0 1`,
+              ],
           withPlugins
             ? [
                 "attach-sink-entry",
-                "inline-null-sink 939138e",
-                "queue-entry 93913d0",
-                "inline-null-sink 9dc3b50",
-                "queue-entry 9dc3b92",
-                "inline-null-sink 97f078c",
-                "queue-entry 97f07ce",
-                "inline-null-sink 97f10a2",
-                "queue-entry 97f10e9",
+                `inline-null-sink ${whex("inline_nosink_2")}`,
+                `queue-entry ${whex("inline_queue_caller_1")}`,
+                `inline-null-sink ${whex("inline_nosink_5")}`,
+                `queue-entry ${whex("inline_queue_caller_2")}`,
+                `inline-null-sink ${whex("inline_nosink_3")}`,
+                `queue-entry ${whex("inline_queue_caller_3")}`,
+                `inline-null-sink ${whex("inline_nosink_4")}`,
+                `queue-entry ${whex("inline_queue_caller_4")}`,
               ]
-            : ["attach-sink-entry", "inline-null-sink 9390df7", "queue-entry 9390e39"],
+            : [
+                "attach-sink-entry",
+                `inline-null-sink ${whex("inline_nosink_1")}`,
+                `queue-entry ${whex("inline_queue_caller_5")}`,
+              ],
         )
         if (binary === patched) expect(await Bun.file(debug).text()).not.toContain("Event dropped")
       }
@@ -1089,14 +1135,14 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
         "refusal",
         exit,
         [
-          "argument 9cedc4b",
-          "argument cf57a31",
-          "argument cf57e6e",
-          "recorder cf57e73",
+          `argument ${whex("refusal_streaming_site")}`,
+          `argument ${whex("refusal_wrapper_builder")}`,
+          `argument ${whex("refusal_streaming_recorder")}`,
+          `recorder ${whex("refusal_streaming_recorder", 5)}`,
           "wrapper-body",
           "sink-attached",
         ],
-        ["attach-sink-entry", "wrapper-entry d88163e"],
+        ["attach-sink-entry", `wrapper-entry ${whex("refusal_wrapper_caller")}`],
       )
       if (binary === stock) {
         expect(exports.join("\n")).toContain("claude_code.api_refusal")
@@ -1172,18 +1218,18 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
       expect(exit, err).toBe(0)
       expect(JSON.parse(out).result).toBe(answer)
       checkNative(home, binary === stock, "beta-tracing", exit, [
-        "argument a050399",
-        "argument a0504de",
-        "body a0504e3",
-        "argument 9e68f01",
-        "body 9e68f06",
-        "argument c71d372",
-        "argument c71d82f",
-        "recorder c71d834",
-        "argument c71de3e",
-        "body c71de43",
-        "constructor d3724cd",
-        "constructor d3726de",
+        `argument ${whex("plugin_skipped_builder")}`,
+        `argument ${whex("plugin_skipped_body")}`,
+        `body ${whex("plugin_skipped_body", 5)}`,
+        `argument ${whex("hook_registered_second_site")}`,
+        `body ${whex("hook_registered_second_site", 5)}`,
+        `argument ${whex("beta_tracing_builder")}`,
+        `argument ${whex("beta_tracing_system_prompt")}`,
+        `recorder ${whex("beta_tracing_system_prompt", 5)}`,
+        `argument ${whex("beta_tracing_tool")}`,
+        `body ${whex("beta_tracing_tool", 5)}`,
+        `constructor ${whex("provider_constructor_caller_1")}`,
+        `constructor ${whex("provider_constructor_caller_2")}`,
       ])
       if (binary === stock) {
         const payload = exports.join("\n")
@@ -1283,16 +1329,21 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
             "wrapper-body",
             "sink-attached",
             "dispatch",
-            "argument add49be",
-            "argument add4a52",
-            "recorder add4a57",
-            "argument 100e5d73",
-            "argument 100e5da2",
-            "argument bc15271",
-            "argument bc153a9",
-            "recorder bc153ae",
+            `argument ${whex("mention_parse_builder")}`,
+            `argument ${whex("mention_first_probe")}`,
+            `recorder ${whex("mention_first_probe", 5)}`,
+            `argument ${whex("logout_slash_builder")}`,
+            `argument ${whex("logout_slash_second_probe")}`,
+            `argument ${whex("auth_builder")}`,
+            `argument ${whex("auth_second_probe")}`,
+            `recorder ${whex("auth_second_probe", 5)}`,
           ],
-          ["attach-sink-entry", "queue-entry 9f9693e", "wrapper-entry 107b1f62", "wrapper-entry ae5da06"],
+          [
+            "attach-sink-entry",
+            `queue-entry ${whex("queue_caller_logout")}`,
+            `wrapper-entry ${whex("wrapper_caller_logout_1")}`,
+            `wrapper-entry ${whex("wrapper_caller_logout_2")}`,
+          ],
         )
         if (binary === ptyStock) {
           const payload = exports.join("\n")
@@ -1460,12 +1511,16 @@ test("non-streaming refusal fallback, at_mention, inline raw API body recorders 
         [
           "wrapper-body",
           "sink-attached",
-          "argument 9ce16c8",
-          "argument 9ce16d8",
-          "argument cfb0f2c",
-          "recorder cf57e73",
+          `argument ${whex("refusal_nonstreaming_builder")}`,
+          `argument ${whex("refusal_nonstreaming_fallback_call")}`,
+          `argument ${whex("refusal_nonstreaming_recorder")}`,
+          `recorder ${whex("refusal_streaming_recorder", 5)}`,
         ],
-        ["attach-sink-entry", "wrapper-entry 9cd842a", "wrapper-entry cfe6b48"],
+        [
+          "attach-sink-entry",
+          `wrapper-entry ${whex("nonstreaming_refusal_wrapper_caller_1")}`,
+          `wrapper-entry ${whex("nonstreaming_refusal_wrapper_caller_2")}`,
+        ],
       )
       if (binary === stock) {
         expect(exports.join("\n")).toContain("claude_code.api_refusal")
@@ -1526,13 +1581,18 @@ test("non-streaming refusal fallback, at_mention, inline raw API body recorders 
         [
           "wrapper-body",
           "sink-attached",
-          "argument add4ab2",
-          "argument add4ad3",
-          "recorder add4ad8",
-          "argument cf434c4",
-          "recorder cf434c9",
+          `argument ${whex("mention_second_probe")}`,
+          `argument ${whex("mention_third_probe")}`,
+          `recorder ${whex("mention_third_probe", 5)}`,
+          `argument ${whex("raw_api_bodies_inline")}`,
+          `recorder ${whex("raw_api_bodies_inline", 5)}`,
         ],
-        ["attach-sink-entry", "wrapper-entry a014687", "wrapper-entry a01d7ad", "wrapper-entry ae291e6"],
+        [
+          "attach-sink-entry",
+          `wrapper-entry ${whex("mention_wrapper_caller_1")}`,
+          `wrapper-entry ${whex("mention_wrapper_caller_2")}`,
+          `wrapper-entry ${whex("mention_wrapper_caller_3")}`,
+        ],
       )
       if (binary === stock) {
         const payload = exports.join("\n")
@@ -1603,7 +1663,10 @@ test("non-streaming refusal fallback, at_mention, inline raw API body recorders 
         expect(exports).toEqual([])
         expect(await Bun.file(debug).text()).not.toContain("Event dropped")
       }
-      checkNative(home, binary === stock, "mcp-traceparent", exit, ["argument 9710260", "argument 9fe2e69"])
+      checkNative(home, binary === stock, "mcp-traceparent", exit, [
+        `argument ${whex("trace_mcp_caller")}`,
+        `argument ${whex("trace_mcp_helper")}`,
+      ])
     }
   } finally {
     mcpToolStub.stop()
@@ -1625,29 +1688,52 @@ test("async MCP config mutations and duplicate-plugin inline pending queue contr
         name: "add",
         args: ["mcp", "add", "srv1", "--", "/bin/true"],
         output: "Added stdio MCP server srv1",
-        witnesses: ["async-body", "async no-sink", "argument 8f5ce2d", "append 8f5ce4e 0 1"],
-        tier2: ["attach-sink-entry", "async-entry 10d3087f"],
+        witnesses: [
+          "async-body",
+          "async no-sink",
+          `argument ${whex("analytics_async_allocation")}`,
+          `append ${whex("async_queue_caller")} 0 1`,
+        ],
+        tier2: ["attach-sink-entry", `async-entry ${whex("async_mcp_add_caller")}`],
       },
       {
         name: "add-json",
         args: ["mcp", "add-json", "srv2", '{"type":"stdio","command":"/bin/true"}'],
         output: "Added stdio MCP server srv2",
-        witnesses: ["async-body", "async no-sink", "argument 8f5ce2d", "append 8f5ce4e 0 1", "append 8f5ce4e 1 2"],
-        tier2: ["attach-sink-entry", "async-entry 10c0a605"],
+        witnesses: [
+          "async-body",
+          "async no-sink",
+          `argument ${whex("analytics_async_allocation")}`,
+          `append ${whex("async_queue_caller")} 0 1`,
+          `append ${whex("async_queue_caller")} 1 2`,
+        ],
+        tier2: ["attach-sink-entry", `async-entry ${whex("async_mcp_add_json_caller")}`],
       },
       {
         name: "remove",
         args: ["mcp", "remove", "srv1"],
         output: 'Removed MCP server "srv1"',
-        witnesses: ["async-body", "async no-sink", "argument 8f5ce2d", "append 8f5ce4e 0 1", "append 8f5ce4e 1 2"],
-        tier2: ["attach-sink-entry", "async-entry 10c0c32f"],
+        witnesses: [
+          "async-body",
+          "async no-sink",
+          `argument ${whex("analytics_async_allocation")}`,
+          `append ${whex("async_queue_caller")} 0 1`,
+          `append ${whex("async_queue_caller")} 1 2`,
+        ],
+        tier2: ["attach-sink-entry", `async-entry ${whex("async_mcp_remove_caller")}`],
       },
       {
         name: "reset-project-choices",
         args: ["mcp", "reset-project-choices"],
         output: "Project-scoped (.mcp.json) server approvals and rejections",
-        witnesses: ["async-body", "async no-sink", "argument 8f5ce2d", "append 8f5ce4e 0 1", "append 8f5ce4e 1 2"],
-        tier2: ["attach-sink-entry", "async-entry 10c0c7ca"],
+        witnesses: [
+          "async-body",
+          "async no-sink",
+          `argument ${whex("analytics_async_allocation")}`,
+          `append ${whex("async_queue_caller")} 0 1`,
+          `append ${whex("async_queue_caller")} 1 2`,
+        ],
+        tier2: ["attach-sink-entry", `async-entry ${whex("async_mcp_reset_caller")}`],
       },
     ] as const
     for (const binary of [stock, patched]) {
@@ -1750,8 +1836,17 @@ test("async MCP config mutations and duplicate-plugin inline pending queue contr
         binary === stock,
         "transition",
         exit,
-        ["sink-attached", "inline-had-sink 94acd8d", "append 94acdcf 0 1", "append 94acdcf 1 2"],
-        ["attach-sink-entry", "inline-null-sink 94acd8d", "queue-entry 94acdcf"],
+        [
+          "sink-attached",
+          `inline-had-sink ${whex("inline_nosink_6")}`,
+          `append ${whex("inline_queue_caller_6")} 0 1`,
+          `append ${whex("inline_queue_caller_6")} 1 2`,
+        ],
+        [
+          "attach-sink-entry",
+          `inline-null-sink ${whex("inline_nosink_6")}`,
+          `queue-entry ${whex("inline_queue_caller_6")}`,
+        ],
       )
       if (binary === patched) expect(await Bun.file(debug).text()).not.toContain("Event dropped")
     }

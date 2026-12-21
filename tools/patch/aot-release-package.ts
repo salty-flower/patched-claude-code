@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Build, verify, and package the pinned Linux x64 Claude Code 2.1.347 AOT artifact.
+// Build, verify, and package the pinned AOT target artifact.
 
 import { createHash, randomUUID } from "node:crypto"
 import {
@@ -25,23 +25,22 @@ import { pipeline } from "node:stream/promises"
 import { createGzip } from "node:zlib"
 import { createCommand, runCli } from "../lib/cli"
 import { directNativeBinaryUrl } from "../lib/upstream-channels"
-import {
-  stock as defaultStockRelative,
-  directory as repoArtifactDirectory,
-  inputHash as STOCK_SHA256,
-} from "./aot-linux"
+import { target as defaultTarget } from "./aot-linux"
+import { type AotManifestFeature, validateAotReceiptFeatures } from "./aot-package"
 
 const ROOT = process.env.PATCHED_CC_ROOT ?? join(import.meta.dir, "..", "..")
 const AOT_TOOL = join(import.meta.dir, "aot-linux.ts")
-const DEFAULT_STOCK = resolve(ROOT, defaultStockRelative)
-const DEFAULT_OUT_DIR = join(ROOT, "dist", "aot", "package", "2.1.347", "linux-x64")
+const TARGET = defaultTarget
+export const AOT_VERSION = TARGET.version
+export const AOT_PLATFORM = TARGET.platform
+export const RELEASE_NAME = "patched-claude-code"
+const STOCK_SHA256 = TARGET.stock.sha256
+const REPO_ARTIFACT_DIRECTORY = TARGET.output.directory
+const DEFAULT_STOCK = resolve(ROOT, TARGET.stock.path)
+const DEFAULT_OUT_DIR = join(ROOT, "dist", "aot", "package", TARGET.version, TARGET.platform)
 const ALLOWED_EXISTING_ROOT_FILES = ["claude.probe"]
 const CHUNK_SIZE = 1024 * 1024
 const TAR_BLOCK = 512
-
-export const AOT_VERSION = "2.1.347"
-export const AOT_PLATFORM = "linux-x64"
-export const RELEASE_NAME = "patched-claude-code"
 
 type AotEdit = {
   name: string
@@ -50,13 +49,7 @@ type AotEdit = {
   patched: string
 }
 
-type AotPatch = {
-  name: string
-  rationale_ref: string
-  locator_pattern: string
-  replacement: string
-  expected_matches: number
-}
+type AotPatch = AotManifestFeature
 
 type Receipt = {
   version: string
@@ -231,7 +224,7 @@ async function ensurePinnedStock(stockPath: string): Promise<{ bytes: number; sh
     if (resolve(stockPath) !== DEFAULT_STOCK) {
       throw new Error(`pinned stock missing: ${stockPath}`)
     }
-    const url = directNativeBinaryUrl(AOT_VERSION, AOT_PLATFORM, "claude")
+    const url = directNativeBinaryUrl(TARGET.version, TARGET.platform, TARGET.stock.binaryName)
     const response = await fetch(url)
     if (!response.ok) throw new Error(`stock download failed: ${response.status} ${url}`)
     const bytes = Buffer.from(await response.arrayBuffer())
@@ -330,19 +323,8 @@ function validateReceipt(value: unknown): Receipt {
   if (!Array.isArray(value.patches) || value.patches.length === 0) {
     throw new Error("invalid AOT receipt patches")
   }
-  for (const patch of value.patches) {
-    if (
-      !isRecord(patch) ||
-      typeof patch.name !== "string" ||
-      typeof patch.rationale_ref !== "string" ||
-      typeof patch.locator_pattern !== "string" ||
-      typeof patch.replacement !== "string" ||
-      typeof patch.expected_matches !== "number"
-    ) {
-      throw new Error("invalid AOT receipt patches entry")
-    }
-  }
-  return value as unknown as Receipt
+  const validatedPatches = validateAotReceiptFeatures(value.patches, value.hashes as Record<string, string>)
+  return { ...(value as unknown as Receipt), patches: validatedPatches }
 }
 
 async function inspectPayload(buildDir: string, allowRootExtras: string[]): Promise<PayloadFacts> {
@@ -650,9 +632,9 @@ async function packageArtifact(args: Args): Promise<{
   archive: ArtifactHash
   experimental: boolean
 }> {
-  if (process.platform !== "linux" || process.arch !== "x64") {
+  if (process.platform !== TARGET.os || process.arch !== TARGET.arch) {
     throw new Error(
-      `unsupported AOT host platform: ${process.platform}-${process.arch}; only ${AOT_PLATFORM} is supported`,
+      `unsupported AOT host platform: ${process.platform}-${process.arch}; only ${TARGET.os}-${TARGET.arch} (${AOT_PLATFORM}) is supported`,
     )
   }
   const stock = await ensurePinnedStock(args.stock)
@@ -660,10 +642,10 @@ async function packageArtifact(args: Args): Promise<{
   try {
     runAotTool("build", args.stock, temporaryBuild)
     runAotTool("verify", args.stock, temporaryBuild)
-    const freshBuildDir = join(temporaryBuild, repoArtifactDirectory)
+    const freshBuildDir = join(temporaryBuild, REPO_ARTIFACT_DIRECTORY)
     const freshFacts = await inspectPayload(freshBuildDir, [])
 
-    const existingBuildDir = args.buildDir ?? resolve(ROOT, repoArtifactDirectory)
+    const existingBuildDir = args.buildDir ?? resolve(ROOT, REPO_ARTIFACT_DIRECTORY)
     if (args.buildDir !== undefined || existsSync(existingBuildDir)) {
       const existingFacts = await inspectPayload(existingBuildDir, ALLOWED_EXISTING_ROOT_FILES)
       assertNoBuildDrift(existingFacts, freshFacts, existingBuildDir)

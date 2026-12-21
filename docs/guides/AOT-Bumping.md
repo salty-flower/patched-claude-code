@@ -118,8 +118,8 @@ family order:
 4. Baseline Tier-1 sensitive-producer edits and the added Tier-1 surface edits
    (OTel metrics/spans, profilers, trace propagation, exporters, spool/replay,
    error reporting).
-5. Non-privacy functional and Mod-backed edits, including `runtime/aot/patches.toml`
-   and package routes when feature membership changes.
+5. Non-privacy functional and Mod-backed edits, plus `runtime/aot/manifest.toml` and
+   package routes or `obligation_ids` when feature membership changes.
 6. Update `tools/test/aot/smoke.test.ts` exact edit counts/spot checks and any
    paired tests whose offsets or witnesses changed.
 

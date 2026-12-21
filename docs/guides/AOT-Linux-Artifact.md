@@ -5,8 +5,8 @@
 This artifact is Linux x64 only for Claude Code 2.1.347.
 No Darwin arm64 or cross-platform claim is admitted.
 The JS release remains 2.1.337; these recipes do not change `just release-dry`, the release workflows, or automatic releases.
-The admitted 2.1.347 Linux x64 artifact has `receipt.releaseEligible: true` after the maintainer-recorded [AOT release admission](../records/2026-12-21-aot-release-admission.md).
-Normal packaging emits the admitted artifact; `--experimental` remains available for explicitly marked local output and fail-closed behavior stays enforced when `releaseEligible` is false, missing, or non-boolean.
+The pinned 2.1.347 Linux x64 artifact has maintainer-recorded privacy admission evidence in the [AOT release admission](../records/2026-12-21-aot-release-admission.md).
+After the [architecture cleanup](../records/2026-12-21-aot-arch-cleanup.md), `receipt.releaseEligible` is derived by `tools/patch/aot-admission.ts` and is currently `false` because 48 target-platform obligations remain open; fail-closed behavior is enforced when `releaseEligible` is false, missing, or non-boolean, so `--experimental` is currently required for local artifacts.
 
 ## Build and package
 
@@ -64,7 +64,7 @@ cp -R mods /path/to/writable/patched-mods
 ./claude --plugin-dir /path/to/writable/patched-mods
 ```
 
-The plugin supplies the reviewed Mod hooks declared in `runtime/aot/patches.toml` (including Read basenames, `/later`, routing/context hooks, `AskUserQuestion` description/offer hooks, model-effort capabilities, and optional shared-prompt section replacement); see [AOT-Patches](../rules/AOT-Patches.md#one-feature-per-record) for the feature inventory and [AOT-Linux](AOT-Linux.md#exercise-the-package) for the isolated `pluginConfigs` settings.
+The plugin supplies the reviewed Mod hooks declared in `runtime/aot/manifest.toml` (including Read basenames, `/later`, routing/context hooks, `AskUserQuestion` description/offer hooks, model-effort capabilities, and optional shared-prompt section replacement); see [AOT-Patches](../rules/AOT-Patches.md#one-feature-per-record) for the feature inventory and [AOT-Linux](AOT-Linux.md#exercise-the-package) for the isolated `pluginConfigs` settings.
 Do not point `--plugin-dir` at the pristine packaged `mods/` directory.
 
 ## Verify the artifact
@@ -94,7 +94,7 @@ The tarball digest must equal the beside manifest's `artifact.sha256Hex` and the
 The manifest's `stockInputHash` must equal the pinned stock ELF digest `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`.
 Compare `manifest.executable.sha256Hex` against `receipt.hashes.claude` and the verified `just aot-verify` output, and compare `manifest.receipt.sha256Hex` against the extracted `receipt.json` digest rather than pinning a static derived hash across patch revisions.
 `manifest.aotEdits` and `receipt.aotEdits` must match and list every reviewed in-image edit (header, privacy producer, and native feature edits; currently 220 entries).
-`manifest.patches` and `receipt.patches` must match and list every feature declared in `runtime/aot/patches.toml` (currently 14 features; see [AOT-Patches](../rules/AOT-Patches.md#one-feature-per-record)).
+`manifest.patches` and `receipt.patches` must match and list every normalized feature record (`name`, `kind`, `file`, `events`, optional `rationale_ref`, and `obligation_ids`) declared in `runtime/aot/manifest.toml` (currently 14 features; see [AOT-Patches](../rules/AOT-Patches.md#one-feature-per-record)).
 
 ## Known release boundary
 

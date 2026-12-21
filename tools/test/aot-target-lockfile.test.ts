@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { resolve } from "node:path"
+import { validateAotHeader } from "../patch/aot/blob"
 import { getContainerBackend } from "../patch/aot/engine"
 import { type AotTargetLockfile, loadTargetLockfile, parseTargetLockfile, selectTargetEdits } from "../patch/aot/target"
 import { directory, inputHash, stock, target, targetPath } from "../patch/aot-linux"
@@ -20,7 +21,6 @@ describe("AOT target lockfile", () => {
     expect(target.os).toBe("linux")
     expect(target.arch).toBe("x64")
     expect(target.format).toBe("elf64-x86_64")
-    expect(target.releaseEligible).toBe(true)
     expect(stock).toBe("staging/2.1.347/platform-merge/linux-x64/claude")
     expect(directory).toBe("dist/aot/2.1.347/linux-x64")
     expect(inputHash).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
@@ -57,9 +57,6 @@ describe("AOT target lockfile", () => {
     const badProbeHash = cloneTarget()
     badProbeHash.probe.sha256 = "ABCD".repeat(16)
     expect(() => parseTargetLockfile(badProbeHash)).toThrow(/sha256/)
-
-    const badEligible = { ...cloneTarget(), releaseEligible: "true" }
-    expect(() => parseTargetLockfile(badEligible)).toThrow(/releaseEligible/)
   })
 
   test("rejects duplicate edit names, overlapping byte ranges, bad hex, and pre-AOT offsets", () => {
@@ -98,5 +95,20 @@ describe("AOT target lockfile", () => {
     const nulSource = cloneTarget()
     nulSource.probe.source = "ok\0"
     expect(() => parseTargetLockfile(nulSource)).toThrow(/NUL byte/)
+  })
+
+  test("accepts 24-byte fixed and 8-byte positional image string-header tables and rejects malformed forms", () => {
+    const header = (imageForm: number, implsLen: number) => {
+      const data = Buffer.alloc(0x400)
+      data.write("BUNAOT01", 0, "ascii")
+      data[0x5d] = imageForm
+      data.writeUInt32LE(0x100, 0xf8)
+      data.writeUInt32LE(implsLen, 0xfc)
+      return { data, tableOff: 0x300 } as unknown as Parameters<typeof validateAotHeader>[0]
+    }
+    expect(() => validateAotHeader(header(0, 48), 0)).not.toThrow()
+    expect(() => validateAotHeader(header(1, 16), 0)).not.toThrow()
+    expect(() => validateAotHeader(header(1, 20), 0)).toThrow(/imageForm 1/)
+    expect(() => validateAotHeader(header(2, 16), 0)).toThrow(/unsupported AOT image form 2/)
   })
 })

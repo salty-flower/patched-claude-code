@@ -5,7 +5,6 @@
   "os": "linux",
   "arch": "x64",
   "format": "elf64-x86_64",
-  "releaseEligible": true,
   "stock": {
     "path": "staging/2.1.347/platform-merge/linux-x64/claude",
     "sha256": "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9",

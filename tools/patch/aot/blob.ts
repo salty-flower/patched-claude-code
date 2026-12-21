@@ -14,6 +14,9 @@ export const DEFAULT_AOT_MAGIC = Buffer.from("BUNAOT01", "ascii")
 export const AOT_PAGE_OFFSET = 0x3ff8
 export const AOT_HEADER_MIN = 0x100
 export const AOT_OFF_STRING_IMPLS = 0xf8
+export const AOT_OFF_OPTIONS = 0x5d
+export const STRING_HEADERS_BYTES_FIXED = 24
+export const STRING_HEADERS_BYTES_POSITIONAL = 8
 
 export type Pair = { off: number; len: number }
 
@@ -145,9 +148,15 @@ export function validateAotHeader(blob: BunBlob, aotOff: number, magic: Buffer =
   const data = blob.data
   check(aotOff + AOT_HEADER_MIN <= blob.tableOff, "BUNAOT01 header truncated")
   check(data.subarray(aotOff, aotOff + magic.length).equals(magic), "bad BUNAOT01 magic")
+  const imageForm = data[aotOff + AOT_OFF_OPTIONS]
+  check(imageForm === 0 || imageForm === 1, `unsupported AOT image form ${String(imageForm)}`)
+  const stringHeaderEntrySize = imageForm === 1 ? STRING_HEADERS_BYTES_POSITIONAL : STRING_HEADERS_BYTES_FIXED
   const implsRel = data.readUInt32LE(aotOff + AOT_OFF_STRING_IMPLS)
   const implsLen = data.readUInt32LE(aotOff + AOT_OFF_STRING_IMPLS + 4)
-  check(implsRel > 0 && implsLen > 0 && implsLen % 24 === 0, "invalid AOT string table shape")
+  check(
+    implsRel > 0 && implsLen > 0 && implsLen % stringHeaderEntrySize === 0,
+    `invalid AOT string table shape for imageForm ${imageForm} (entry size ${stringHeaderEntrySize})`,
+  )
   check(aotOff + implsRel + implsLen <= blob.tableOff, "AOT string table out of range")
 }
 

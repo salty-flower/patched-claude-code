@@ -1,0 +1,133 @@
+schema = 1
+
+[[features]]
+name = "anti-trace"
+kind = "preload"
+file = "anti-trace.js"
+events = []
+rationale_ref = "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326"
+obligation_ids = [
+  "anti-trace/disable-raw-api-body-otel",
+  "anti-trace/require-explicit-assistant-response-otel",
+  "local-prompt-ablation/telemetry-unreachable",
+]
+
+[[features]]
+name = "system-prompt-section-overrides"
+kind = "mod-hook"
+file = "mods/hooks/system-prompt-section-overrides.js"
+events = ["prompt.compose"]
+rationale_ref = "reference/v2.1.88/sources/src/constants/prompts.ts#L444-L576"
+obligation_ids = ["system-prompt-section-overrides/system-prompt-section-override-bridge"]
+
+[[features]]
+name = "file-read-path-context"
+kind = "mod-hook"
+file = "mods/hooks/file-read-path-context.js"
+events = ["ui.render"]
+rationale_ref = "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L118-L127"
+obligation_ids = [
+  "file-read-path-context/read-result-path-context",
+  "file-read-path-context/read-result-path-image",
+  "file-read-path-context/read-result-path-notebook",
+  "file-read-path-context/read-result-path-parts",
+  "file-read-path-context/read-result-path-pdf",
+  "file-read-path-context/read-result-path-text",
+]
+
+[[features]]
+name = "later-command"
+kind = "mod-hook"
+file = "mods/hooks/later-command.js"
+events = ["session.start"]
+rationale_ref = "reference/v2.1.88/sources/src/commands.ts#L476-L489"
+obligation_ids = ["later-command/later-command-suggestion-metadata"]
+
+[[features]]
+name = "per-model-endpoint"
+kind = "mod-hook"
+file = "mods/hooks/per-model-endpoint.js"
+events = ["http.fetch"]
+rationale_ref = "reference/v2.1.88/sources/src/utils/messages.ts#L100-L200"
+obligation_ids = [
+  "per-model-endpoint/disable-default-base-url-guard",
+  "per-model-endpoint/inject-per-model-into-beta-count-tokens",
+  "per-model-endpoint/inject-per-model-into-beta-create",
+  "per-model-endpoint/inject-per-model-into-nonbeta-count-tokens",
+  "per-model-endpoint/inject-per-model-into-nonbeta-create",
+]
+
+[[features]]
+name = "local-prompt-ablation"
+kind = "mod-hook"
+file = "mods/hooks/local-prompt-ablation.js"
+events = ["session.start", "command.run", "prompt.section"]
+rationale_ref = "reference/v2.1.88/sources/src/constants/prompts.ts#L444-L576"
+obligation_ids = ["local-prompt-ablation/local-source-admission"]
+
+[[features]]
+name = "per-model-context-window"
+kind = "mod-hook"
+file = "mods/hooks/per-model-context-window.js"
+events = ["session.start", "command.run", "prompt.compose", "turn.step"]
+rationale_ref = "reference/v2.1.88/sources/src/utils/context.ts#L51-L98"
+obligation_ids = ["per-model-context-window/resolve-model-specific-context-window"]
+
+[[features]]
+name = "resume-1m-model-defaults"
+kind = "mod-hook"
+file = "mods/hooks/resume-1m-model-defaults.js"
+events = ["http.fetch"]
+rationale_ref = "reference/v2.1.88/sources/src/utils/model/model.ts#L508-L533"
+obligation_ids = ["resume-1m-model-defaults/resume-detects-default-1m-after-alias-resolution"]
+
+[[features]]
+name = "signature-block-custom-endpoint"
+kind = "mod-hook"
+file = "mods/hooks/signature-block-custom-endpoint.js"
+events = ["http.fetch"]
+rationale_ref = "reference/v2.1.88/sources/src/utils/messages.ts#L5061-L5065"
+obligation_ids = ["signature-block-custom-endpoint/strip-signatures-for-custom-base-url"]
+
+[[features]]
+name = "web-search-model"
+kind = "mod-hook"
+file = "mods/hooks/web-search-model.js"
+events = ["http.fetch"]
+rationale_ref = "reference/v2.1.88/sources/src/tools/WebSearchTool/WebSearchTool.ts#L262-L287"
+obligation_ids = ["web-search-model/independent-search-model"]
+
+[[features]]
+name = "account-email-context"
+kind = "mod-hook"
+file = "mods/hooks/account-email-context.js"
+events = ["prompt.context", "http.fetch"]
+rationale_ref = "reference/v2.1.88/sources/src/context.ts#L152-L189"
+obligation_ids = ["account-email-context/no-model-context-email"]
+
+[[features]]
+name = "ask-user-question-unlimited"
+kind = "mod-hook"
+file = "mods/hooks/ask-user-question-unlimited.js"
+events = ["tool.describe"]
+rationale_ref = "reference/v2.1.88/sources/src/tools/AskUserQuestionTool/prompt.ts#L32-L44"
+obligation_ids = [
+  "ask-user-question-unlimited/ask-user-question-tool-prompt",
+  "ask-user-question-unlimited/unbounded-coherent-question-batch",
+]
+
+[[features]]
+name = "channel-access"
+kind = "mod-hook"
+file = "mods/hooks/channel-access.js"
+events = ["tool.offer"]
+rationale_ref = "reference/v2.1.88/sources/src/tools/AskUserQuestionTool/AskUserQuestionTool.tsx#L135-L146"
+obligation_ids = ["channel-access/ask-user-question-channels-gate-askuser"]
+
+[[features]]
+name = "model-effort-capabilities"
+kind = "mod-hook"
+file = "mods/hooks/model-effort-capabilities.js"
+events = ["session.start", "prompt.compose"]
+rationale_ref = "reference/v2.1.88/sources/src/utils/model/modelSupportOverrides.ts#L11-L50"
+obligation_ids = ["custom-model-slots/custom-model-slot-capabilities"]

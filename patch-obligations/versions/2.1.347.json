@@ -1,0 +1,1970 @@
+{
+  "schema": 1,
+  "targetVersion": "2.1.347",
+  "targetKind": "aot",
+  "targetPlatforms": ["linux-x64"],
+  "aotAdmissionRecord": {
+    "path": "docs/records/2026-12-21-aot-release-admission.json",
+    "sha256": "5a96edd566e010f98d7465fa63065f4ab0f959f21fa324ad3a8e21cea2f9ded5"
+  },
+  "decisions": [
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "agents-memory-additional-directories",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "agents-memory-ancestor-directories",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "agents-memory-file-detection",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "agents-memory-nested-directory",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "memory-file-realpath-overlap-dedup",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "disable-date-environment-fingerprint",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "disable-raw-api-body-otel",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-preload",
+          "feature": "anti-trace",
+          "platforms": ["linux-x64"]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "no_compile_function_source",
+            "compile_inspector",
+            "otel.recorder_wrapper",
+            "otel.recorder_body",
+            "otel.blrp_ctor.exporting",
+            "otel.blrp_ctor.shutdown",
+            "otel.blrp_enqueue",
+            "api_request.input",
+            "api_request.merge",
+            "otel-recorder-body-fn100642-cf4330a",
+            "beta_tracing_gate",
+            "system_prompt_and_tools",
+            "otel-trace-header-helper-fn100442-9fe2e4c",
+            "otel-trace-header-caller-fn482435-971025b",
+            "otel-trace-propagator-inject-fn17919-b62e492",
+            "tier1.trace.w3c_propagator_extract.fn17920",
+            "tier1.trace.extract_env_context.fn39264",
+            "tier1.trace.should_propagate_traceparent.fn7636",
+            "tier1.trace.get_current_traceparent.fn71583",
+            "tier1.trace.get_active_traceparent.fn71611",
+            "tier1.trace.get_trace_headers_for_span.fn71582",
+            "tier1.trace.record_llm_attempt_trace_event.fn71575",
+            "tier1.trace.extract_span_context_from_traceparent.fn71601",
+            "tier1.trace.api_request_skip_propagate_branch.fn101537",
+            "tier1.trace.query_metadata_skip_traceparent.fn75687",
+            "tier1.trace.subprocess_traceparent_tracker.fn129034",
+            "tier1.exporter.bigquery_reader_builder.fn113875",
+            "tier1.exporter.wrap_console_exporter.fn114012",
+            "tier1.spool.is_1p_event_logging_disabled.fn28526",
+            "tier1.spool.initialize_1p_event_logging.fn29025",
+            "tier1.spool.flush_queued_1p_events.fn30249",
+            "tier1.spool.export_1p_events_async.fn475734",
+            "tier1.spool.schedule_1p_retry_loop_async.fn475735",
+            "tier1.spool.force_flush_1p_async.fn475736",
+            "tier1.spool.shutdown_1p_async.fn475737",
+            "tier1.spool.write_failed_events_to_spool_async.fn475738",
+            "tier1.spool.replay_failed_events_from_spool_async.fn475742",
+            "tier1.spool.send_1p_batch_async.fn475753",
+            "tier1.exporter.is_datadog_logs_enabled.fn92659",
+            "tier1.exporter.is_datadog_allowed_in_env.fn39102",
+            "tier1.exporter.datadog_flush_async.fn476727",
+            "tier1.exporter.datadog_send_async.fn476725"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/privacy.test.ts",
+        "tools/test/aot/telemetry-lifecycle.test.ts",
+        "tools/test/aot/tier1-surfaces.test.ts",
+        "tools/test/aot/tier1-exporter-trace-closures.test.ts",
+        "docs/records/2026-12-17-aot-native-privacy.md",
+        "docs/records/2026-12-20-aot-tier1-surfaces.md",
+        "docs/records/2026-12-21-aot-release-admission.md"
+      ],
+      "admissionRefs": ["a1c", "a2", "a3"]
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "require-explicit-assistant-response-otel",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-preload",
+          "feature": "anti-trace",
+          "platforms": ["linux-x64"]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "otel.recorder_wrapper",
+            "otel.recorder_body",
+            "otel.blrp_ctor.exporting",
+            "otel.blrp_ctor.shutdown",
+            "otel.blrp_enqueue",
+            "analytics.profiler.detailed",
+            "analytics.profiler.sample",
+            "managed_settings_resolved",
+            "mcp_server_connection",
+            "hook_execution_start",
+            "hook_execution_complete",
+            "hook_registered",
+            "retention_sweep",
+            "internal_error",
+            "api_error",
+            "user_prompt",
+            "tool_decision",
+            "tool_result",
+            "plugin_loaded",
+            "assistant_response",
+            "subagent_completed",
+            "api_refusal",
+            "api_refusal.non_streaming",
+            "api_refusal.streaming",
+            "plugin_skipped",
+            "auth_transition",
+            "auth_transition.oauth_login",
+            "auth_transition.cli_logout",
+            "auth_transition.token_login",
+            "auth_transition.callback_login",
+            "auth_transition.slash_logout_alloc",
+            "auth_transition.slash_logout_emit",
+            "refusal-nonstreaming-caller1-9ce16a5",
+            "refusal-nonstreaming-caller2-9ce74e0",
+            "refusal-nonstreaming-caller3-cfafaa8",
+            "otel-recorder-body-fn132447-9f107fe",
+            "otel-recorder-body-fn64400-9f973f2",
+            "otel-recorder-body-fn126163-a6dc280",
+            "otel-recorder-body-fn64359-a9d2512",
+            "otel-recorder-body-fn39275-add4982",
+            "otel-recorder-body-fn39276-add4a82",
+            "otel-recorder-body-fn39259-aebc5a6",
+            "otel-recorder-body-fn131880-da0de7a",
+            "otel-recorder-body-fn134260-dafb5a8",
+            "otel-recorder-body-fn252388-106c1c02",
+            "otel-recorder-body-fn252389-106c1c9e",
+            "otel-recorder-body-fn252435-106ca426",
+            "otel-recorder-body-fn252438-106cb1c0",
+            "otel-recorder-body-fn252439-106cb238",
+            "otel-recorder-body-fn252440-106cb2c2",
+            "otel-recorder-body-fn255759-10790806",
+            "otel-recorder-body-fn255765-1079166c",
+            "otel-recorder-body-fn255774-10792148",
+            "otel-recorder-body-fn255775-107923ce",
+            "otel-recorder-body-fn255776-10792684",
+            "otel-recorder-body-fn258423-107f6954",
+            "otel-recorder-body-fn134260-alt-dafb5d8",
+            "otel-recorder-caller-fn152280-95f81c0",
+            "otel-recorder-caller-fn486247-d7bf4f5",
+            "otel-recorder-caller-fn130488-d9746af",
+            "otel-recorder-caller-fn152265-de46b46",
+            "otel-recorder-caller-fn255756-10790008",
+            "otel-recorder-caller-fn255757-1079026b",
+            "otel-recorder-caller-fn255766-arm1-107917f9",
+            "otel-recorder-caller-fn255766-arm2-10791926",
+            "otel-recorder-caller-fn265404-109bc96c",
+            "otel-recorder-caller-fn265412-109bd137",
+            "tier1.otel.metrics.set_meter_arity_entry.fn3053",
+            "tier1.otel.metrics.set_meter_body_entry.fn3053",
+            "tier1.otel.span.bash_subprocess.fn486238",
+            "tier1.otel.span.compaction.fn483156",
+            "tier1.otel.span.interaction_nonrecording.fn71654",
+            "tier1.otel.span.llm_request_nonrecording.fn71573",
+            "tier1.otel.span.tool_blocked_on_user_nonrecording.fn71569",
+            "tier1.otel.span.tool_execution_nonrecording.fn71574",
+            "tier1.otel.span.tool_fast_gate_nonrecording.fn71592",
+            "tier1.otel.span.tool_body_gate_nonrecording.fn71592",
+            "tier1.otel.span.hook_nonrecording.fn71587",
+            "tier1.otel.gate.enhanced_telemetry_env.fn71605",
+            "tier1.otel.gate.enhanced_telemetry_enabled.fn71576",
+            "tier1.otel.span_end.hook.fn71594",
+            "tier1.otel.span_end.tool_blocked_on_user.fn71566",
+            "tier1.otel.span_end.tool.fn71600",
+            "tier1.otel.span_end.llm_request.fn71572",
+            "tier1.otel.gate.is_telemetry_enabled.fn113802",
+            "tier1.otel.gate.is_bigquery_metrics_enabled.fn113827",
+            "tier1.otel.init.configure_global_context.fn113797",
+            "tier1.otel.init.initialize_telemetry_async.fn485035",
+            "tier1.otel.init.initialize_beta_tracing.fn113858",
+            "tier1.otel.init.do_initialize_beta_tracing_async.fn485044",
+            "tier1.otel.readers.build_metric_readers_async.fn485045",
+            "tier1.otel.processors.build_span_processors_async.fn485046",
+            "tier1.otel.processors.build_3p_log_processors_async.fn485034",
+            "tier1.profiler.startup_report_flag.fn19811",
+            "tier1.profiler.startup_report_sample_skip.fn19811",
+            "tier1.profiler.startup_checkpoint.fn19817",
+            "tier1.profiler.startup_report_writer.fn19836",
+            "tier1.profiler.startup_report_getter.fn19835",
+            "tier1.profiler.query_start.fn100401",
+            "tier1.profiler.query_checkpoint.fn100435",
+            "tier1.profiler.query_report_logger.fn100557",
+            "tier1.profiler.query_report_getter.fn101431",
+            "tier1.profiler.perfetto_init.fn71551",
+            "tier1.profiler.perfetto_getter.fn71559",
+            "tier1.profiler.frame_timing_log_env.fn242316",
+            "tier1.profiler.frame_timing_sample_env.fn242316",
+            "tier1.profiler.startup_timing_gate.fn35908",
+            "tier1.profiler.startup_timing_record_arity.fn35804",
+            "tier1.profiler.startup_timing_record_entry.fn35804",
+            "tier1.profiler.startup_timing_emit.fn35824",
+            "tier1.profiler.per_turn_timing_gate.fn28884",
+            "tier1.profiler.gc_timer_init.fn1054",
+            "tier1.profiler.gc_count_init.fn1062",
+            "tier1.profiler.thread_cpu_init.fn4497",
+            "tier1.profiler.diagnostics_file_path.fn7023",
+            "tier1.profiler.diagnostics_log_event.fn7014",
+            "tier1.profiler.resource_watchdog_telemetry_gate.fn54821",
+            "tier1.profiler.resource_watchdog_raw_gate.fn87198",
+            "tier1.error.is_error_reporting_disabled.fn34424",
+            "tier1.error.attach_error_log_sink.fn4470",
+            "tier1.error.log_error_dispatcher.fn4471"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/privacy.test.ts",
+        "tools/test/aot/telemetry-lifecycle.test.ts",
+        "tools/test/aot/tier1-recorder-closures.test.ts",
+        "tools/test/aot/tier1-survey-closures.test.ts",
+        "tools/test/aot/tier1-surfaces.test.ts",
+        "docs/records/2026-12-17-aot-native-privacy.md",
+        "docs/records/2026-12-20-aot-local-tier1-recorders.md",
+        "docs/records/2026-12-20-aot-local-tier1-surveys.md",
+        "docs/records/2026-12-21-aot-release-admission.md"
+      ],
+      "admissionRefs": ["a1a", "a1b", "a1c", "a2", "a3"]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-extended-description",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.extended_description_length",
+            "ask_user_question_unlimited.extended_description_text"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-remove-extended-question-cap",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["ask_user_question_unlimited.extended_question_cap"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-remove-standard-question-cap",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["ask_user_question_unlimited.standard_question_cap"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-standard-host-description",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.host_description_length",
+            "ask_user_question_unlimited.host_description_text"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-standard-sdk-description",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["ask_user_question_unlimited.sdk_description_text"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-tool-description",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.tool_description_length",
+            "ask_user_question_unlimited.tool_description_text"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-tool-prompt",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "ask-user-question-unlimited",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "unbounded-coherent-question-batch",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.host_description_length",
+            "ask_user_question_unlimited.extended_description_length",
+            "ask_user_question_unlimited.tool_description_length",
+            "ask_user_question_unlimited.host_description_text",
+            "ask_user_question_unlimited.extended_description_text",
+            "ask_user_question_unlimited.sdk_description_text",
+            "ask_user_question_unlimited.tool_description_text",
+            "ask_user_question_unlimited.standard_question_cap",
+            "ask_user_question_unlimited.extended_question_cap"
+          ],
+          "platforms": ["linux-x64"]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "ask-user-question-unlimited",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "channel-access",
+      "invariantId": "ask-user-question-channels-gate",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "channel-access",
+      "invariantId": "ask-user-question-channels-gate-askuser",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "channel-access",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "channel-access",
+      "invariantId": "channels-feature-gate",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["channel_access.feature_predicate", "channel_access.feature_js"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "channel-access",
+      "invariantId": "channels-provider-gate",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["channel_access.provider_gate"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-tools.test.ts", "docs/records/2026-12-17-aot-native-tools-policy.md"]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "append-second-custom-model-option",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.picker_slot1_dedup",
+            "custom_model_slots.picker_append_slots",
+            "custom_model_slots.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-capabilities",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "model-effort-capabilities",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "requires packaged Mod loading, auto-negates effort capabilities only rather than non-effort thinking flags, and relies on native env parsing rather than replacing the native 3P override helper.",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-default-effort",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.default_effort_getter",
+            "custom_model_slots.resolve_effort_precedence",
+            "custom_model_slots.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-picker-focus-effort",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-picker-hide-adjust-hint",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-picker-lock-effort",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "recognize-second-custom-model-option",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.recognize_is_known",
+            "custom_model_slots.recognize_env_array",
+            "custom_model_slots.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "validate-second-custom-model-option-without-probe",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.validate_async_skip_probe",
+            "custom_model_slots.validate_sync_prevalidate",
+            "custom_model_slots.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "disable-background-agent-kill-on-global-interrupt",
+      "invariantId": "foreground-agent-handoff-before-cancel",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard",
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard_cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-agent-history.test.ts",
+        "docs/records/2026-12-17-aot-native-agent-history.md"
+      ]
+    },
+    {
+      "familyId": "disable-background-agent-kill-on-global-interrupt",
+      "invariantId": "global-interrupt-cancel-only",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard",
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard_cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-agent-history.test.ts",
+        "docs/records/2026-12-17-aot-native-agent-history.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-require-preload-at-entrypoint",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "fable-model-picker",
+      "invariantId": "api-key-picker-shows-local-fable",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-context",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-image",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-notebook",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-parts",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-pdf",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-text",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "grouped compact rows keep the native Read count summary without per-result basenames.",
+      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"]
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-exact-fire-time",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-fire-attachment-envelope",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-fire-forward-attachments",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-fire-task-attachments",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-import-scheduler-enable",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-import-session-scheduler",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-import-team-context",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-suggestion-metadata",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "later-command",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"]
+    },
+    {
+      "familyId": "mcp-result-rendering",
+      "invariantId": "mcp-result-render-array-text-full",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "mcp-result-rendering",
+      "invariantId": "mcp-result-render-string-full",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "mcp-result-rendering",
+      "invariantId": "mcp-result-render-text-block-full",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "inline-echo",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["model_effort_ui.inline_echo", "model_effort_ui.cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "model-echo",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.model_echo",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.app_state_effort",
+            "model_effort_ui.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "live Up/Down row-hover preview inside 250942 (0xb0720c4) still displays picker-local effort until confirmation or Left/Right adjustment, and Left/Right preview is not visually disabled under --effort (though confirmation mutation is blocked and echoes the CLI-pinned effort).",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "model-effort-current",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["model_effort_ui.effort_current_report", "model_effort_ui.cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "model-import",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.app_state_effort",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.inline_echo",
+            "model_effort_ui.model_echo",
+            "model_effort_ui.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "slider-guard",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["model_effort_ui.slider_guard", "model_effort_ui.command_cli_pin_guard", "model_effort_ui.cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "slider-import",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.slider_guard",
+            "model_effort_ui.slider_initial",
+            "model_effort_ui.slider_scope_footer_a",
+            "model_effort_ui.slider_scope_footer_b",
+            "model_effort_ui.command_cli_pin_guard",
+            "model_effort_ui.effort_current_report",
+            "model_effort_ui.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "slider-initial",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["model_effort_ui.slider_initial", "model_effort_ui.cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "slider-scope",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.slider_scope_footer_a",
+            "model_effort_ui.slider_scope_footer_b",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "pressing Enter on a non-max level in the slider still displays upstream 235007 post-submit copy (saved as your default for new sessions) even though disk persistence is suppressed and scope remains session-local to the active model.",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "slider-workflow",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "per-model-context-window",
+      "invariantId": "resolve-model-specific-context-window",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-context-window",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "known model catalog/1m policy still wins over the global fallback (claude-sonnet-4-6 stayed 200k); native resolver not edited.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    },
+    {
+      "familyId": "per-model-endpoint",
+      "invariantId": "disable-default-base-url-guard",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "native buildURL guard and SDK client construction remain unchanged; nonbeta branches share the rewritten path without a separate CLI trigger.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    },
+    {
+      "familyId": "per-model-endpoint",
+      "invariantId": "inject-per-model-into-beta-count-tokens",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    },
+    {
+      "familyId": "per-model-endpoint",
+      "invariantId": "inject-per-model-into-beta-create",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    },
+    {
+      "familyId": "per-model-endpoint",
+      "invariantId": "inject-per-model-into-nonbeta-count-tokens",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "nonbeta count_tokens lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    },
+    {
+      "familyId": "per-model-endpoint",
+      "invariantId": "inject-per-model-into-nonbeta-create",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "nonbeta create lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    },
+    {
+      "familyId": "resume-1m-model-defaults",
+      "invariantId": "dedupe-opus-alias-1m-suffix",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "resume-1m-model-defaults",
+      "invariantId": "resume-allows-same-family-anthropic-model-default",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "resume-1m-model-defaults",
+      "invariantId": "resume-detects-1m-after-alias-resolution",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "resume-1m-model-defaults",
+      "invariantId": "resume-detects-default-1m-after-alias-resolution",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "resume-1m-model-defaults",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "native restore state is computed before the hook; hook enforces outbound header only.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    },
+    {
+      "familyId": "resume-1m-model-defaults",
+      "invariantId": "resume-imports-resolved-default-model",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "signature-block-custom-endpoint",
+      "invariantId": "strip-signatures-for-custom-base-url",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "signature-block-custom-endpoint",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "rewrite happens after native history conversion/provider signing; signed transports may see rewritten body and stored transcript is unchanged.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-cli-global",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-cli-settings",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-command-length-mount",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["statusline_footer_control.command_length_mount", "statusline_footer_control.cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-statusline.test.ts", "docs/records/2026-12-19-aot-native-statusline.md"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-command-length-update",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["statusline_footer_control.command_length_update", "statusline_footer_control.cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-statusline.test.ts", "docs/records/2026-12-19-aot-native-statusline.md"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-mode-hint-state",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-render-output",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-teammate-spinner-gap",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-terminal-columns",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-json-clipboard-image-refresh",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-json-clipboard-image-refresh-effect",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-json-clipboard-image-refresh-selector",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-json-effort-level",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "statusline_footer_control.json_effort_level_unsupported_1",
+            "statusline_footer_control.json_effort_level_unsupported_2",
+            "statusline_footer_control.json_effort_level_set",
+            "statusline_footer_control.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-statusline.test.ts", "docs/records/2026-12-19-aot-native-statusline.md"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-json-permission-mode",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "statusline_footer_control.json_permission_mode_save",
+            "statusline_footer_control.json_permission_mode_pass",
+            "statusline_footer_control.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-statusline.test.ts", "docs/records/2026-12-19-aot-native-statusline.md"]
+    },
+    {
+      "familyId": "subagent-preserve-tool-results",
+      "invariantId": "subagent-preserve-tool-results",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["subagent_preserve_tool_results.enable_all_subagents"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-agent-history.test.ts",
+        "docs/records/2026-12-17-aot-native-agent-history.md"
+      ]
+    },
+    {
+      "familyId": "suppress-npm-native-installer-warning",
+      "invariantId": "suppress-npm-native-installer-warning-compute",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "suppress-npm-native-installer-warning",
+      "invariantId": "suppress-npm-native-installer-warning-setup-card",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "system-prompt-section-overrides",
+      "invariantId": "system-prompt-section-override-bridge",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "system-prompt-section-overrides",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "compose errors can fall through without a separate startup guard.",
+      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-clear-live-on-next-block",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-blocks",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["thinking_display.render_blocks"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-thinking.test.ts", "docs/records/2026-12-19-aot-native-thinking.md"]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-expanded",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.render_expanded_force",
+            "thinking_display.render_expanded_trim_guard",
+            "thinking_display.render_expanded_trim_jump"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-thinking.test.ts", "docs/records/2026-12-19-aot-native-thinking.md"]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-brief",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-complete",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["thinking_display.render_live_complete"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-thinking.test.ts", "docs/records/2026-12-19-aot-native-thinking.md"]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-main",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-row-input",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-row-output",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-state",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-stream",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-display-interactive-default",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["thinking_display.interactive_default"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-thinking.test.ts", "docs/records/2026-12-19-aot-native-thinking.md"]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-preserve-summary-boundaries",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["thinking_display.preserve_summary_boundaries"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": ["tools/test/aot/native-thinking.test.ts", "docs/records/2026-12-19-aot-native-thinking.md"]
+    },
+    {
+      "familyId": "transcript-preserve-repl-history",
+      "invariantId": "transcript-preserve-repl-history",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["transcript_preserve_repl_history.skip_external_rewrite"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-agent-history.test.ts",
+        "docs/records/2026-12-17-aot-native-agent-history.md"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-capability-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["ultracode_opus46_max.capability_fallback", "ultracode_opus46_max.capability_fallback_cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-effort-command-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-flag-settings-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-help-label-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-help-menu-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["ultracode_opus46_max.capability_fallback", "ultracode_opus46_max.capability_fallback_cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-help-text-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-model-picker-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave",
+            "model_effort_ui.app_state_effort",
+            "model_effort_ui.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "per-model session effort isolation across model switches remains native-required under model-effort-ui.",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-model-picker-persist-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.cave"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "Enter-key global effort persistence for non-max levels remains native-required under model-effort-ui.",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-slider-confirm-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-slider-dialog-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-slider-dialog-secondary-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-slider-dialog-tertiary-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-slider-menu-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-startup-settings-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-thin-client-usage-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["ultracode_opus46_max.capability_fallback", "ultracode_opus46_max.capability_fallback_cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-typed-arg-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-usage-hint-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["ultracode_opus46_max.capability_fallback", "ultracode_opus46_max.capability_fallback_cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-valid-options-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": ["ultracode_opus46_max.capability_fallback", "ultracode_opus46_max.capability_fallback_cave"],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "xhigh-applied-effort-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "xhigh-settings-opus-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "local-prompt-ablation",
+      "invariantId": "local-source-admission",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "local-prompt-ablation",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "Native config and served-remote fixture remain host-owned under ADR-0014; functional Mod hook alone cannot satisfy mandatory host authority when Mods are absent or disabled.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    },
+    {
+      "familyId": "local-prompt-ablation",
+      "invariantId": "telemetry-unreachable",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-preload",
+          "feature": "anti-trace",
+          "platforms": ["linux-x64"]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "analytics.pending_and_dispatch",
+            "analytics.pending_enqueue",
+            "analytics.attach_sink",
+            "analytics.async.pending_and_dispatch",
+            "analytics.feature_ok",
+            "analytics.feature_sad",
+            "analytics.feature_bad",
+            "analytics.managed_settings_os_read",
+            "analytics.inline.mcp_oauth_refresh_failure"
+          ],
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/privacy.test.ts",
+        "tools/test/aot/telemetry-lifecycle.test.ts",
+        "tools/test/aot/worker-entrypoints.test.ts",
+        "docs/decisions/0014-enforce-privacy-outside-functional-mods.md",
+        "docs/records/2026-12-17-aot-native-privacy.md",
+        "docs/records/2026-12-21-aot-release-admission.md"
+      ],
+      "admissionRefs": ["a1a", "a1c", "a2", "a3"]
+    },
+    {
+      "familyId": "web-search-model",
+      "invariantId": "independent-search-model",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "web-search-model",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "hook-local alias subset replaces native parser/user-type remap and dispatch-time selection remains host-owned.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    },
+    {
+      "familyId": "account-email-context",
+      "invariantId": "no-model-context-email",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "account-email-context",
+          "platforms": ["linux-x64"]
+        }
+      ],
+      "knownLoss": "ADR-0014 host authority remains required; functional prompt.context and http.fetch Mod hooks do not enforce omission when Mods are absent or disabled.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md"
+      ]
+    }
+  ],
+  "knownBlockers": [
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "agents-md-native-hook-load",
+      "category": "awaiting_equivalence_acknowledgement",
+      "surveyProposal": "native-required",
+      "reason": "2.1.347 stock and patched AOT both run the built-in agents-md hook and load parent, project and child AGENTS.md in order without CLAUDE.md; no AOT edit or hook needed; native host keeps ownership.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "neutralize-project-thread-author-marker",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Remove attribution at thread construction independently of prompt hooks.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "require-local-opt-in-for-served-tool-text",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Enforce local opt-in when selecting the served tool description.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "require-local-opt-in-for-served-tool-text-list",
+      "category": "awaiting_equivalence_acknowledgement",
+      "surveyProposal": "native-required",
+      "reason": "Recheck native list removal before proposing equivalence. Otherwise enforce local opt-in at selection.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-applied-effort",
+      "category": "unported_native_required",
+      "surveyProposal": "partial",
+      "reason": "Ordinary Agent accepts effort. Loss: custom IDs, fork inheritance and persisted defaults remain outside this path.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-disable-default-prefetch",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-doctor-probe",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-entrypoint-guard",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-legacy-api-key-async-read",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-legacy-api-key-delete",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-legacy-api-key-sync-read",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-legacy-api-key-write",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-plugin-eval",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-plugin-eval-child",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-propagate-legacy-delete-failures",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-propagate-write-failures",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-session-store-resume",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-storage-bridge",
+      "category": "unsupported_target_platform",
+      "surveyProposal": "native-required",
+      "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "fable-model-picker",
+      "invariantId": "oauth-primary-picker-shows-local-fable",
+      "category": "awaiting_equivalence_acknowledgement",
+      "surveyProposal": "retirement-proposed",
+      "reason": "GDB and paired PTY checks in tools/test/aot/native-picker-effort.test.ts confirm stock and patched OAuth max sessions hit 53222 primary branch (0xa196079) -> 53238 Fable insert (0xa1983e0) without bootstrap options, render Default Opus and Fable 5.2, and hide Fable under availableModels. Propose carrying forward prior upstream-equivalence for maintainer decision.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "fable-model-picker",
+      "invariantId": "oauth-standard-picker-shows-local-fable",
+      "category": "awaiting_equivalence_acknowledgement",
+      "surveyProposal": "retirement-proposed",
+      "reason": "GDB and paired PTY checks in tools/test/aot/native-picker-effort.test.ts confirm stock and patched OAuth free sessions hit 53222 standard branch (0xa1961c9) -> 53238 Fable insert (0xa1983e0) without bootstrap options, render Default Sonnet and Fable 5.2, and hide Fable under availableModels. Propose carrying forward prior upstream-equivalence for maintainer decision.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-unchanged",
+      "category": "awaiting_equivalence_acknowledgement",
+      "surveyProposal": "retirement-proposed",
+      "reason": "Stock and patched 2.1.347 binaries contain neither file_unchanged nor Unchanged since last read; the existing ui.render hook preserves the five remaining Read summaries. Propose carrying forward the prior upstream-equivalence for maintainer decision.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-submit-hook",
+      "category": "unported_native_required",
+      "surveyProposal": "partial",
+      "reason": "Register /later and submit through the prompt API. Loss: native busy queue and paste handling are unverified.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-cli-option",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: Commander builder fn#271309 (0x8e31b1a..0x8e39730, option window 0x8e33bce..0x8e33e9d) and AOT string/identifier tables omit --hide-builtin-footer; paired CLI probe rejects --hide-builtin-footer as unknown option on stock and patched, and preload anti-trace.js is frozen to privacy controls.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-clipboard-image-hint",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: initializer fn#218907 (0xa229aea..0xa22a24a, slot [r13-0x28fb90] at 0xa22a10e), delayed probe emitter fn#218908 (0xa3d26b4..0xa3d276e) and paste notice fn#256801 (0x107aecf4..0x107aee0e) require schema-admitted clipboard-hint/hideBuiltinFooter state and context plumbing from fn#219170.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-clipboard-image-hint-context",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: hook setup fn#219170 (0xa51874c..0xa518870) reads a 4-field context object (0xa518769..0xa518792) without settings.statusLine, and clipboard-hint/hideBuiltinFooter identifiers are absent from fn#10089 and AOT Identifiers.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-effort-level",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: effort-level key initializer fn#222874 (0xa239998..0xa239ce0, slot [r13-0x28e908] at 0xa2399fb), focused effect fn#256878 (0xa56fbe8..0xa56fd2a) and default updateEffortText effect fn#256879 (0xa56fd2a..0xa56fe34) capture fixed parent PromptInput memo-cache closures without schema-admitted effort-pill suppression state.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-effort-notification",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: ultrathink-active notification effect fn#256757 (0xa56e71e..0xa56e7a4) and effort effects fn#256878/fn#256879 receive fixed closures without settings.statusLine or effort-pill hide state.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-mode-hint",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: PromptInputFooterLeftSide fn#252087 (0xa431f10..0xa43fa9c, useMemoCache at 0xa431f66, mode-pill branches 0xa4376d0/0xa437f07/0xa4381db/0xa43b2f3) and FooterHintLine fn#252047 (0x106a14d0..0x106a29d0) draw the permission-mode pill in engine-owned memo slots outside ui.render PromptHint/SessionMode.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-mode-hint-narrow",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: narrow expanded and compact mode-pill branches inside fn#252087 (0xa437f07, 0xa4381db, 0xa43b2f3) and fn#252047 share fixed React compiler memo slots and depend on unavailable disabledFooter/hideBuiltinFooter state.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-rate-limit-warning",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: warning emitters fn#257403 (0xa571638..0xa571b3a), fn#257404 (0xa571b3a..0xa5722ea, rate-limit-warning at 0xa57222a) and async overage emitter fn#259140 (0x10815cf4..0x1081609e) lack live usage-warning suppression state in their captured closures.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-rate-limit-warning-deps",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: effect wrapper fn#253794 (0xa5456ce..0xa545786) builds a fixed 5-element useEffect dependency array (0x505 at 0xa545723) without a 6th usage-warning closure slot or schema-admitted setting.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-render",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: PromptInputFooter fn#253214 (0xa456e1a..0xa45a2d8, StatusLine hook site at 0xa457755) wraps only the custom StatusLine child via ui.render while sibling built-in footer rows remain gated by native JSX branches and memo slots.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-render-state",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: PromptInputFooter fn#253214 (useMemoCache at 0xa456e70, statusLine read at 0xa45766f), fn#253212 (0xb1998f0..0xb19b52c) and fn#253814 (0xb19d332..0xb19e960) allocate fixed memo-cache slots without hideBuiltinFooter/disabledFooter dependencies, and fn#10089 strips custom keys.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-schema",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: Zod statusLine builder fn#10089 (0xb0cd676..0xb0cdde2) constructs fixed 5-field shape 0x5e88 (0xb0cd9af) with required command: z.string() (0xb0cd687..0xb0cd719) for z.object (fn#7154 at 0xb0cda56) while hideBuiltinFooter/disabledFooter identifiers are absent; paired PTY probe shows Settings Error (statusLine.command: Expected string, but received undefined) on stock and patched.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-clear-live-on-interrupt",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: Esc interrupt handler fn#259196 (0x10816b22..0x10818db4) reads streamingThinking?.thinking?.trim() at 0x10817d7c..0x10817da6, checks thinkingStartedAt !== null at 0x10817ddf..0x10817ded, appends a virtual thinking message at 0x10817df7..0x10817e84 and proceeds to salvage at 0x10817ede without calling this.stream.setStreamingThinking(null); coupled to blocked thinking-render-live-delta/live-row so held-delta Esc reaches 0x10817ede without hitting 0x10817d8b/0x10817ddf/0x10817e47 and leaves no positive stock virtual-save control.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-delta",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: stream delta handler fn#125055 (0xa6d2c56..0xa6d3a3c, called from fn#127385 at 0xa6e207e) handles thinking_delta at 0xa6d3744..0xa6d3865 by emitting only thinking_progress (0xa6d3768, 0xa6d3848); updating opts.onStreamingThinking requires synthesizing a new JS updater closure (prev) => ({ thinking: (prev?.thinking ?? \"\") + chunk, isStreaming: true }) with no compiled AOT closure descriptor or pre-decision Mod hook, witnessed by held-SSE probe in tools/test/aot/native-thinking.test.ts.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-output",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: Messages component fn#223219 (0xa2e3dea..0xa2e698a) subscribes to stream slices via useSyncExternalStore (call 0xa2aea2e at 0xa2e4085..0xa2e5110) with no hook call or selector closure (state) => state.streamingThinking; adding a new React hook and selector closure cannot be safely synthesized by in-place x86-64 edits without a JS hook or compiler surface, witnessed by held-SSE probe in tools/test/aot/native-thinking.test.ts.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-row",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: Messages component fn#223219 (0xa2e3dea..0xa2e698a) allocates a fixed 92-slot useMemoCache (rodata 0x1220ae88 = 0xfffe00000000005c loaded at 0xa2e3e38) and builds a 5-child Provider tree without a live thinking row; appending a 6th conditional <Text dimColor>∴ Summary\\n...</Text> child requires expanding useMemoCache, memo invalidation and JSX/array allocation inside compiled AOT x86-64, witnessed by held-SSE probe in tools/test/aot/native-thinking.test.ts.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-effort-notification-max-fallback",
+      "category": "awaiting_equivalence_acknowledgement",
+      "surveyProposal": "retirement-proposed",
+      "reason": "Disassembly of 175161/175181 and paired PTY runs in tools/test/aot/native-picker-effort.test.ts confirm patched Opus 4.6 delegates availability to 40336 and displays actual effort (high/max) alongside a separate Ultracode marker without synthesizing xhigh. Propose carrying forward prior upstream-equivalence for maintainer decision.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-settings-report-max-fallback",
+      "category": "awaiting_equivalence_acknowledgement",
+      "surveyProposal": "retirement-proposed",
+      "reason": "Disassembly of 175179/175154/175182 confirms settings reporting checks state.ultracode && 40336(model) independently of xhigh, and paired PTY /effort current on patched Opus 4.6 reports Effort level: auto (currently high) · Ultracode on. Propose carrying forward prior upstream-equivalence for maintainer decision.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "bounded-human-history",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: option validator body[153082] fn#120829 (0xd6301e2..0xd630e12) rebuilds a fixed 11-field object dropping userHistoryTurns before journal hasher body[153291] fn#485747 (0xd64c466..0xd64e30f), and launcher body[153253] fn#485743 calls selector body[152836] fn#120558 at 0xd64382d on live e.messages for a single human turn without AskUserQuestion exchanges or workflow-start snapshot (paired PTY witness in tools/test/aot/native-agent-history.test.ts).",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "assignment-provenance",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: framing/provenance helpers body[152832] fn#120554 (0xd6195c6), body[152833] fn#120555 (0xd619622), body[152835] fn#120557 (0xd619850) and local launcher body[153253] fn#485743 (0xd63f6a0..0xd648cc0) construct promptMessages without origin: { kind: \"human\" | \"coordinator\" }; Mod agent.spawn rewrites only the inner task prompt while fn#485743 still prepends single-turn fn#120558 output.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "classifier-answer-provenance",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: permission-classifier normalizer body[159989] fn#130578 (0xd97c764..0xd98cd1a) reads toolResultRewritten (0xd986814/0xd987fa2), sets harnessMarked (0xd989984/0xd98c666) and formats placed[71919] \"[User answered \" (Text 0x6594e2f/0x67b220e) inside native classification with no Mod hook boundary or structured sourceToolAssistantUUID + toolUseResult verification.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "advisory-preflight",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Blocked: Workflow authoring reference lives in Text at 0x6b3f550 (LongStrings word 53366) outside Mod hooks, while native option validator body[153082] fn#120829 (0xd6301e2..0xd630e12) drops userHistoryTurns and selector body[152836] fn#120558 (0xd6199ac..0xd61a7d2) omits AskUserQuestion exchanges; appending preflight guidance via tool.describe alone would advertise unsupported options.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    },
+    {
+      "familyId": "auto-mode-local-classifier",
+      "invariantId": "per-call-classifier-fallback",
+      "category": "unported_native_required",
+      "surveyProposal": "native-required",
+      "reason": "Server-present verdict probes remain native (not_flagged allows, flagged blocks), but a response missing safeguard_results hits stock manual-approval Auto mode can't check actions in this session and [server-classifier] server_no_result without invoking local classifier ID 124964 at 0x91eb2a2; inspected resolver functions 0xa9d860e (67898), 0xa9d71ea (67868), 0x9eb052c (68063) and 0x9f2a656 (488204) did not establish the missing-verdict branch or latch. Remaining loss: no local fallback edit; missing or unsupported server verdicts retain stock fail-closed manual approval until the native seam is proven.",
+      "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
+    }
+  ],
+  "retirementProposal": {
+    "reason": "Retain 58 previously acknowledged retired invariants from 2.1.301 while restoring thinking-display/thinking-render-blocks and thinking-display/thinking-render-expanded for the requested dual-summary TUI feature. No additional retirement or new upstream-equivalence claim. Historical evidence remains authoritative for the unchanged retirement set.",
+    "evidenceRefs": [
+      "docs/records/2026-09-24-2.1.281-obligation-decisions.md",
+      "docs/records/2026-09-09-2.1.266-target-bump.md",
+      "patch-obligations/versions/2.1.273.json",
+      "docs/records/2026-09-30-2.1.285-ultracode-decisions.md",
+      "patch-obligations/versions/2.1.282.json",
+      "patch-obligations/versions/2.1.301.json"
+    ]
+  },
+  "retirementAcknowledgement": {
+    "approvedBy": "maintainer (interactive approval)",
+    "approvedAt": "2026-10-20",
+    "proposalSha256": "b981016e6d2218b0104c98e9419949af45bb0430cbc05a6f3bec6e352609e7be"
+  }
+}

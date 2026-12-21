@@ -125,7 +125,7 @@ The [local recorder closures](../../tools/test/aot/tier1-recorder-closures.test.
 Absence from the receiver cannot rule out internal discarded records.
 
 Run `just aot-producer-check` to repeat the eight strict pairs and two choke-point/profiler controls against the verified package.
-The original eight run directly and under [GDB](../../tools/test/aot/observe.gdb).
+The original eight run directly and under [GDB](../../tools/test/aot/observe.gdb); GDB probe addresses resolve through the target symbol table (`aot/targets/<version>/<platform>.gdb-symbols.json`) instead of literal offsets.
 The two additional GDB turns use a one-word prompt, successful hook and failing stdio MCP under telemetry-disabled and telemetry-enabled environments.
 They force the attachment sampling branch and select profiling when the random draw remains reachable.
 Stock must hit the Tier-1 profiler draw/builders, shared feature helpers, OS settings builder, sink attachment, pending queue pushes (growing from 0 to 1 and 1 to 2), and sink dispatch.
@@ -154,7 +154,7 @@ jq -r '.calls[] | select(.pending) | [.pc,.functionId,.siteFunctionId,.pending.c
 Use [the seam-finder record](../records/2026-12-20-aot-seam-finder.md) to rediscover Tier-1 and Tier-2 privacy seams on future `BUNAOT01` targets (`--expected-sha256 <sha256>`) and review the resulting candidate manifest under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md).
 For a complete bump preflight with baseline comparison, prior-edit inventory, and relocation triage, follow the [AOT bump guide](AOT-Bumping.md).
 
-Filter the first column for `9586390` and `95863ba` to review both recorder entries.
+Filter the first column for the `otel_recorder_wrapper` and `otel_recorder_body` symbols.
 Treat nearby literals as leads until disassembly and runtime argument checks agree.
 The [native audit](../records/2026-12-17-aot-native-privacy.md) lists remaining analytics callers and untested entrypoints.
 Any dropped-event diagnostic identifies a reachable logger call even when receivers are quiet.

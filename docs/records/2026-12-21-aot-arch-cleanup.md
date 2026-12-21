@@ -26,10 +26,10 @@ These decisions remain field-by-field maintainer policy questions under ADR-0007
 
 ## Verification
 
-`just aot-test` covers 120 AOT tests (5 smoke, 63 strict/producer/obligations/lockfile, 29 lifecycle/worker/surface, 19 local closure, 4 package), `bun run --cwd tools typecheck` passed, and Biome reported no findings across 47 checked AOT/tool files (including `tools/patch/aot` and the lockfile tests); `just aot-admission --report-only` reproduces the 107/155 satisfied and 48 blocked report above.
+`just aot-test` covers 122 AOT tests (5 smoke, 65 strict/producer/obligations/lockfile, 29 lifecycle/worker/surface, 19 local closure, 4 package), `bun run --cwd tools typecheck` passed, and Biome reported no findings across 47 checked AOT/tool files (including `tools/patch/aot` and the lockfile tests); `just aot-admission --report-only` reproduces the 107/155 satisfied and 48 blocked report above.
 CI changed-path routing includes `aot/*` so target-lockfile edits trigger the full AOT check.
+GDB witness and probe addresses resolve through `aot/targets/<version>/<platform>.gdb-symbols.json`; tests assert symbolic offsets rather than bare target hex.
 
 ## Remaining follow-up
 
-- Convert `observe.gdb` and paired tests' hardcoded offsets to seam-ID lookup from the target lockfile/seam manifest.
 - Resolve or explicitly acknowledge the 48 obligation blockers (or narrow the release scope) before derived `releaseEligible` can return to true.

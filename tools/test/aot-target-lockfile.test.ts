@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test"
+import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { validateAotHeader } from "../patch/aot/blob"
 import { getContainerBackend } from "../patch/aot/engine"
 import { type AotTargetLockfile, loadTargetLockfile, parseTargetLockfile, selectTargetEdits } from "../patch/aot/target"
 import { directory, inputHash, stock, target, targetPath } from "../patch/aot-linux"
+import { observeSymbolArgs, sym, whex } from "./aot/target-symbols"
 
 const root = resolve(import.meta.dir, "../..")
 const lockfilePath = resolve(root, "aot/targets/2.1.347/linux-x64.json")
@@ -110,5 +112,38 @@ describe("AOT target lockfile", () => {
     expect(() => validateAotHeader(header(1, 16), 0)).not.toThrow()
     expect(() => validateAotHeader(header(1, 20), 0)).toThrow(/imageForm 1/)
     expect(() => validateAotHeader(header(2, 16), 0)).toThrow(/unsupported AOT image form 2/)
+  })
+
+  test("GDB probes resolve by target symbol ID instead of hardcoded offsets", () => {
+    const observe = readFileSync(resolve(root, "tools/test/aot/observe.gdb"), "utf8")
+    expect(observe).not.toMatch(/0x[0-9a-f]{5,}/)
+    expect(observe).toContain("$SYM_")
+    expect(observeSymbolArgs().length).toBeGreaterThan(0)
+    expect(sym("mapping_aot_offset")).toBeGreaterThan(0)
+    expect(whex("otel_recorder_wrapper", 5)).toBe((sym("otel_recorder_wrapper") + 5).toString(16))
+    const symbolsPath = resolve(root, "aot/targets", target.version, `${target.platform}.gdb-symbols.json`)
+    const raw = JSON.parse(readFileSync(symbolsPath, "utf8")) as {
+      version: string
+      platform: string
+      symbols: Record<string, string>
+    }
+    expect(raw.version).toBe(target.version)
+    expect(raw.platform).toBe(target.platform)
+    const offsets = new Set<string>()
+    for (const [id, offset] of Object.entries(raw.symbols)) {
+      expect(id, `address-like symbol key ${id}`).not.toMatch(/(^|[._-])[0-9a-f]{6,8}($|[._-])/)
+      expect(offsets.has(offset), `duplicate symbol offset ${offset}`).toBe(false)
+      offsets.add(offset)
+    }
+    const testDir = resolve(root, "tools/test/aot")
+    for (const file of readdirSync(testDir).filter((name) => name.endsWith(".test.ts"))) {
+      const source = readFileSync(resolve(testDir, file), "utf8")
+      expect(source, file).not.toMatch(/break \*\(\$base\+0x[0-9a-f]{5,}/)
+      expect(source, file).not.toMatch(/condition 1 \$r9 == 0x[0-9a-f]{5,}/)
+      expect(source, file).not.toMatch(/set \$base=\$rax-0x[0-9a-f]{5,}/)
+      expect(source, file).not.toMatch(
+        /\b(argument|recorder|body|constructor|append|inline-[a-z-]+|queue-entry|async-entry|wrapper-entry)\s+[0-9a-f]{6,8}\b/,
+      )
+    }
   })
 })

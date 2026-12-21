@@ -17,6 +17,7 @@ import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
 import { submitPtyText } from "../helpers/pty-input"
 import { hasToolResult, requestBody, respond } from "../helpers/workflow-history-stub"
+import { sym } from "./target-symbols"
 
 type AskQuestionSchema = {
   description?: string
@@ -331,14 +332,16 @@ test("extended AskUserQuestion schema pairs capped stock with unbounded patched"
 }, 45000)
 
 test("host and tool description strings differ in stock and patched image storage", () => {
-  expect(readDescription(0x6296fd2, 199, true, control)).toContain("Questions to ask the user (1-4 questions)")
-  expect(readDescription(0x6296fd2, 173, true)).toBe(
+  expect(readDescription(sym("native_tools_ask_description_stock"), 199, true, control)).toContain(
+    "Questions to ask the user (1-4 questions)",
+  )
+  expect(readDescription(sym("native_tools_ask_description_stock"), 173, true)).toBe(
     "Questions to ask the user (one or more; no fixed maximum). Group related questions in one call when that is easier to answer. Each choice question still accepts 2-4 options.",
   )
-  expect(readDescription(0x607940b, 143, false, control)).toBe(
+  expect(readDescription(sym("native_tools_ask_description_patched"), 143, false, control)).toBe(
     "Asks the user multiple choice questions to gather information, clarify ambiguity, understand preferences, make decisions or offer them choices.",
   )
-  expect(readDescription(0x607940b, 137, false)).toBe(
+  expect(readDescription(sym("native_tools_ask_description_patched"), 137, false)).toBe(
     "Asks the user multiple choice questions in one call to gather information, clarify ambiguity, or decide. No fixed question-count maximum.",
   )
 })

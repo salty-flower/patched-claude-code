@@ -120,8 +120,11 @@ family order:
    error reporting).
 5. Non-privacy functional and Mod-backed edits, plus `runtime/aot/manifest.toml` and
    package routes or `obligation_ids` when feature membership changes.
-6. Update `tools/test/aot/smoke.test.ts` exact edit counts/spot checks and any
-   paired tests whose offsets or witnesses changed.
+6. Update `aot/targets/<version>/<platform>.gdb-symbols.json` with the re-anchored GDB
+   probe IDs (`observe.gdb` and paired GDB tests resolve breakpoints through
+   `tools/test/aot/target-symbols.ts`, never literal target offsets), then update
+   `tools/test/aot/smoke.test.ts` exact edit counts/spot checks and any paired
+   tests whose witnesses changed.
 
 Every edit must remain equal-length, uniquely named, and disjoint from every
 other edit; `verifyOutput` enforces this.

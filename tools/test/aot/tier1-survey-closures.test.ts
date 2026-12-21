@@ -6,6 +6,7 @@ import { directory, inputHash, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
 import { emptyPrompt } from "../helpers/pty-input"
+import { editOffset, hx, sym } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-tier1-surveys-"))
@@ -26,149 +27,149 @@ type SurveySiteSpec = {
 
 const allSurveySites: readonly SurveySiteSpec[] = [
   {
-    site: 0x106c1c8c,
+    site: sym("survey_feedback_body_1"),
     label: "survey.106c1c8c",
     editName: "otel-recorder-body-fn252388-106c1c02",
-    editOffset: 0x106c1c02,
+    editOffset: editOffset("otel-recorder-body-fn252388-106c1c02"),
     original: "4157535648",
     patched: "418d460ac3",
   },
   {
-    site: 0x106c1d3e,
+    site: sym("survey_feedback_body_2"),
     label: "survey.106c1d3e",
     editName: "otel-recorder-body-fn252389-106c1c9e",
-    editOffset: 0x106c1c9e,
+    editOffset: editOffset("otel-recorder-body-fn252389-106c1c9e"),
     original: "4157534883",
     patched: "418d460ac3",
   },
   {
-    site: 0x106ca72a,
+    site: sym("survey_feedback_body_3"),
     label: "survey.106ca72a",
     editName: "otel-recorder-body-fn252435-106ca426",
-    editOffset: 0x106ca426,
+    editOffset: editOffset("otel-recorder-body-fn252435-106ca426"),
     original: "4157535756",
     patched: "418d460ac3",
   },
   {
-    site: 0x106cb228,
+    site: sym("survey_feedback_body_4"),
     label: "survey.106cb228",
     editName: "otel-recorder-body-fn252438-106cb1c0",
-    editOffset: 0x106cb1c0,
+    editOffset: editOffset("otel-recorder-body-fn252438-106cb1c0"),
     original: "4157535548",
     patched: "418d460ac3",
   },
   {
-    site: 0x106cb2b2,
+    site: sym("survey_feedback_body_5"),
     label: "survey.106cb2b2",
     editName: "otel-recorder-body-fn252439-106cb238",
-    editOffset: 0x106cb238,
+    editOffset: editOffset("otel-recorder-body-fn252439-106cb238"),
     original: "4157535548",
     patched: "418d460ac3",
   },
   {
-    site: 0x106cb32a,
+    site: sym("survey_feedback_body_6"),
     label: "survey.106cb32a",
     editName: "otel-recorder-body-fn252440-106cb2c2",
-    editOffset: 0x106cb2c2,
+    editOffset: editOffset("otel-recorder-body-fn252440-106cb2c2"),
     original: "4157535548",
     patched: "418d460ac3",
   },
   {
-    site: 0x107901fc,
+    site: sym("survey_caller_1"),
     label: "survey.107901fc",
     editName: "otel-recorder-caller-fn255756-10790008",
-    editOffset: 0x10790008,
+    editOffset: editOffset("otel-recorder-caller-fn255756-10790008"),
     original: "488b442420",
     patched: "e9f4010000",
   },
   {
-    site: 0x1079048a,
+    site: sym("survey_caller_2"),
     label: "survey.1079048a",
     editName: "otel-recorder-caller-fn255757-1079026b",
-    editOffset: 0x1079026b,
+    editOffset: editOffset("otel-recorder-caller-fn255757-1079026b"),
     original: "488b542410",
     patched: "e91f020000",
   },
   {
-    site: 0x10790983,
+    site: sym("survey_transcript_prompt_body"),
     label: "survey.10790983",
     editName: "otel-recorder-body-fn255759-10790806",
-    editOffset: 0x10790806,
+    editOffset: editOffset("otel-recorder-body-fn255759-10790806"),
     original: "498b701049",
     patched: "418d460ac3",
   },
   {
-    site: 0x107917a6,
+    site: sym("survey_caller_3"),
     label: "survey.107917a6",
     editName: "otel-recorder-body-fn255765-1079166c",
-    editOffset: 0x1079166c,
+    editOffset: editOffset("otel-recorder-body-fn255765-1079166c"),
     original: "498b501049",
     patched: "418d460ac3",
   },
   {
-    site: 0x10791906,
+    site: sym("survey_caller_arm1"),
     label: "survey.10791906",
     editName: "otel-recorder-caller-fn255766-arm1-107917f9",
-    editOffset: 0x107917f9,
+    editOffset: editOffset("otel-recorder-caller-fn255766-arm1-107917f9"),
     original: "488b442418",
     patched: "e90d010000",
   },
   {
-    site: 0x10791ac7,
+    site: sym("survey_caller_arm2"),
     label: "survey.10791ac7",
     editName: "otel-recorder-caller-fn255766-arm2-10791926",
-    editOffset: 0x10791926,
+    editOffset: editOffset("otel-recorder-caller-fn255766-arm2-10791926"),
     original: "488b442418",
     patched: "e9a1010000",
   },
   {
-    site: 0x107923bc,
+    site: sym("survey_body_7"),
     label: "survey.107923bc",
     editName: "otel-recorder-body-fn255774-10792148",
-    editOffset: 0x10792148,
+    editOffset: editOffset("otel-recorder-body-fn255774-10792148"),
     original: "498b701041",
     patched: "418d460ac3",
   },
   {
-    site: 0x10792672,
+    site: sym("survey_body_8"),
     label: "survey.10792672",
     editName: "otel-recorder-body-fn255775-107923ce",
-    editOffset: 0x107923ce,
+    editOffset: editOffset("otel-recorder-body-fn255775-107923ce"),
     original: "498b501041",
     patched: "418d460ac3",
   },
   {
-    site: 0x107928f8,
+    site: sym("survey_body_9"),
     label: "survey.107928f8",
     editName: "otel-recorder-body-fn255776-10792684",
-    editOffset: 0x10792684,
+    editOffset: editOffset("otel-recorder-body-fn255776-10792684"),
     original: "498b701041",
     patched: "418d460ac3",
   },
   {
-    site: 0x107f69c7,
+    site: sym("survey_pty_main_prompt"),
     label: "survey.107f69c7",
     editName: "otel-recorder-body-fn258423-107f6954",
-    editOffset: 0x107f6954,
+    editOffset: editOffset("otel-recorder-body-fn258423-107f6954"),
     original: "498b781049",
     patched: "418d460ac3",
   },
   {
-    site: 0x109bd1d7,
+    site: sym("survey_claude_vscode_notification"),
     label: "survey.109bd1d7",
     editName: "otel-recorder-caller-fn265412-109bd137",
-    editOffset: 0x109bd137,
+    editOffset: editOffset("otel-recorder-caller-fn265412-109bd137"),
     original: "498b952013d3ff",
     patched: "e9a00000009090",
   },
 ]
 
 const postGuardProbes: readonly [number, string][] = [
-  [0x8efba84, "ctor.BatchProcessor"],
-  [0x8efc17c, "ctor.LoggerProvider"],
-  [0x9586390, "otel.recorder_wrapper"],
-  [0x95863a8, "otel.wrapper_to_body"],
-  [0x8f5cd1c, "tier2.sink_attached"],
+  [sym("otel_blrp_ctor"), "ctor.BatchProcessor"],
+  [sym("ctor.LoggerProvider"), "ctor.LoggerProvider"],
+  [sym("otel_recorder_wrapper"), "otel.recorder_wrapper"],
+  [sym("otel.wrapper_to_body"), "otel.wrapper_to_body"],
+  [sym("analytics_sink_attached"), "tier2.sink_attached"],
 ]
 
 beforeAll(async () => {
@@ -188,26 +189,26 @@ beforeAll(async () => {
     "set print thread-events off",
     "handle SIGTERM SIGPWR SIGUSR1 SIGUSR2 SIGPIPE nostop noprint pass",
     "catch syscall mmap",
-    "condition 1 $r9 == 0x89d2000 && $rdx == 5 && $rax == $rdi",
+    `condition 1 $r9 == ${hx("mapping_aot_offset")} && $rdx == 5 && $rax == $rdi`,
     "run",
     "disable 1",
-    "set $base=$rax-0x89d2000",
-    "tbreak *($base+0x89f9572)",
+    `set $base=$rax-${hx("mapping_aot_offset")}`,
+    `tbreak *($base+${hx("runtime_live_pc")})`,
     "commands",
     "silent",
     'printf "S1 live\\n"',
     "continue",
     "end",
     "if $clamp_post_compact",
-    "  tbreak *($base+0xa2568fc)",
+    `  tbreak *($base+${hx("survey_clamp_pc")})`,
     "  commands",
     "  silent",
-    "  set *(long*)($r13-0x269168)=0x3ff0000000000000",
+    `  set *(long*)($r13-${hx("survey_clamp_flag_disp")})=0x3ff0000000000000`,
     "  continue",
     "  end",
     "end",
     "if $force_transcript_ask",
-    "  break *($base+0x107904f8)",
+    `  break *($base+${hx("survey_force_transcript_ask_pc")})`,
     "  commands",
     "  silent",
     "  set $rax=7",
@@ -476,7 +477,7 @@ test("all 17 feedback_survey recorder sites, pre-construction edits, offline gat
     // Every target site in stock is a 5-byte E8 call to OTelRecorderWrapper 0x9586390.
     expect(stockBytes[spec.site]).toBe(0xe8)
     const target = spec.site + 5 + stockBytes.readInt32LE(spec.site + 1)
-    expect(target).toBe(0x9586390)
+    expect(target).toBe(sym("otel_recorder_wrapper"))
 
     const byteLen = spec.original.length / 2
     expect(stockBytes.subarray(spec.editOffset, spec.editOffset + byteLen).toString("hex")).toBe(spec.original)
@@ -491,15 +492,25 @@ test("all 17 feedback_survey recorder sites, pre-construction edits, offline gat
 
   // Binary proofs for offline-blocked gates documented in 2026-12-20-aot-local-tier1-surveys.md:
   // 1. fn#252387 (memory survey shouldShowTranscriptPrompt at 0x106c1be0) folds "external" !== "ant" to `return false`.
-  expect(stockBytes.subarray(0x106c1be0, 0x106c1be5).toString("hex")).toBe("418d4606c3")
+  expect(stockBytes.subarray(sym("survey_memory_fold_site"), sym("survey_memory_fold_site") + 5).toString("hex")).toBe(
+    "418d4606c3",
+  )
   // 2. DEFAULT_PLUGIN_FEEDBACK_SURVEY_CONFIG (0xa33f365) initializes probability (+0x18) to tagged int 0 (0x60(%r13)).
-  expect(stockBytes.subarray(0xa33f365, 0xa33f36d).toString("hex")).toBe("498b7d6048897e18")
+  expect(
+    stockBytes.subarray(sym("survey_feedback_config_site"), sym("survey_feedback_config_site") + 8).toString("hex"),
+  ).toBe("498b7d6048897e18")
   // 3. useLongContextSurvey (0xa560d1c) exits immediately when offline GrowthBook leaves probability === undefined ($0xa).
-  expect(stockBytes.subarray(0xa560d1c, 0xa560d22).toString("hex")).toBe("4883fb0a7409")
+  expect(
+    stockBytes.subarray(sym("survey_long_context_site"), sym("survey_long_context_site") + 6).toString("hex"),
+  ).toBe("4883fb0a7409")
   // 4. claude-vscode log_event registration (0x109be02a) and mcp_message dispatch (0x10a62ef7) both gate on 0x8d5a0b8
   // (CLAUDE_CODE_ENTRYPOINT === "claude-vscode" && !CLAUDE_CODE_CHILD_SESSION && !CLAUDECODE).
-  expect(0x109be02a + 5 + stockBytes.readInt32LE(0x109be02b)).toBe(0x8d5a0b8)
-  expect(0x10a62ef7 + 5 + stockBytes.readInt32LE(0x10a62ef8)).toBe(0x8d5a0b8)
+  expect(
+    sym("survey_vscode_registration_site") + 5 + stockBytes.readInt32LE(sym("survey_vscode_registration_site") + 1),
+  ).toBe(sym("survey_vscode_gate"))
+  expect(sym("survey_vscode_dispatch_site") + 5 + stockBytes.readInt32LE(sym("survey_vscode_dispatch_site") + 1)).toBe(
+    sym("survey_vscode_gate"),
+  )
 })
 
 test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 naturally", async () => {

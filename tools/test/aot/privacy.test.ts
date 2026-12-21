@@ -5,6 +5,7 @@ import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
 import { checkNative, debuggerArgs } from "./native-observer"
+import { whex } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-privacy-"))
@@ -206,14 +207,16 @@ async function turn(binary: string, mode: Mode, observe: boolean, prior?: { home
           "dispatch",
           "feature-builder",
           "settings-builder",
-          "constructor b235c21",
-          "recorder cf43643",
-          "body 95863ad",
-          "recorder 9aba86c",
-          "recorder 9febe39",
-          "recorder 9febfce",
+          `constructor ${whex("privacy_constructor_caller")}`,
+          `recorder ${whex("privacy_recorder_caller_1")}`,
+          `body ${whex("otel.wrapper_to_body", 5)}`,
+          `recorder ${whex("privacy_recorder_caller_2")}`,
+          `recorder ${whex("privacy_recorder_caller_3")}`,
+          `recorder ${whex("privacy_recorder_caller_4")}`,
           "flush-check",
-          ...(delegated ? ["recorder ac25d9a", "recorder 9f40b15"] : []),
+          ...(delegated
+            ? [`recorder ${whex("privacy_delegated_recorder")}`, `recorder ${whex("telemetry_recorder_3")}`]
+            : []),
         ],
         ["attach-sink-entry"],
       )
@@ -374,13 +377,13 @@ for (const enabled of [false, true])
           exit,
           [
             "profiler draw",
-            "argument 8cc8f96",
-            "argument 9a76f0f",
-            "argument a087ded",
+            `argument ${whex("profiler_startup_builder")}`,
+            `argument ${whex("profiler_startup_timing_builder")}`,
+            `argument ${whex("profiler_headless_builder")}`,
             "feature-builder",
             "settings-builder",
-            "argument a0808f2",
-            "argument a080931",
+            `argument ${whex("feature_sad_builder")}`,
+            `argument ${whex("feature_sad_second_probe")}`,
             "wrapper-body",
             "sink-attached",
             "dispatch",
@@ -390,10 +393,10 @@ for (const enabled of [false, true])
           ],
           [
             "attach-sink-entry",
-            "wrapper-entry 9fe988a",
-            "wrapper-entry 97e1e48",
-            "wrapper-entry 9708329",
-            "wrapper-entry 9b0f657",
+            `wrapper-entry ${whex("privacy_analytics_wrapper_caller_1")}`,
+            `wrapper-entry ${whex("privacy_analytics_wrapper_caller_2")}`,
+            `wrapper-entry ${whex("privacy_analytics_wrapper_caller_3")}`,
+            `wrapper-entry ${whex("privacy_analytics_wrapper_caller_4")}`,
           ],
         )
       } finally {

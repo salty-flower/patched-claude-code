@@ -3,6 +3,7 @@ import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync } from "node
 import { resolve } from "node:path"
 import { directory, stock } from "../../patch/aot-linux"
 import { packageSources, verifyRegistrations } from "../../patch/aot-package"
+import { editOffset } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
 test("stock and packaged CLI agree on version with no preload diagnostics", () => {
@@ -84,7 +85,7 @@ test("clean offline build matches the package and verification rejects producer 
       aotEdits.find((edit: { name: string }) => edit.name === "subagent_preserve_tool_results.enable_all_subagents"),
     ).toEqual({
       name: "subagent_preserve_tool_results.enable_all_subagents",
-      fileOffset: 0xaaef8e7,
+      fileOffset: editOffset("subagent_preserve_tool_results.enable_all_subagents"),
       original: "488b9568feffff",
       patched: "418d5607909090",
     })
@@ -92,7 +93,7 @@ test("clean offline build matches the package and verification rejects producer 
       aotEdits.find((edit: { name: string }) => edit.name === "transcript_preserve_repl_history.skip_external_rewrite"),
     ).toEqual({
       name: "transcript_preserve_repl_history.skip_external_rewrite",
-      fileOffset: 0x9ac105d,
+      fileOffset: editOffset("transcript_preserve_repl_history.skip_external_rewrite"),
       original: "e8787292ff",
       patched: "eb23909090",
     })
@@ -100,7 +101,7 @@ test("clean offline build matches the package and verification rejects producer 
       aotEdits.find((edit: { name: string }) => edit.name === "tier1.otel.init.initialize_telemetry_async.fn485035"),
     ).toEqual({
       name: "tier1.otel.init.initialize_telemetry_async.fn485035",
-      fileOffset: 0x9e47de7,
+      fileOffset: editOffset("tier1.otel.init.initialize_telemetry_async.fn485035"),
       original: "b814510000e89d16bbfe4889c7",
       patched: "4889ce418d5602e9dca9c9fe90",
     })
@@ -108,7 +109,7 @@ test("clean offline build matches the package and verification rejects producer 
       aotEdits.find((edit: { name: string }) => edit.name === "tier1.profiler.frame_timing_log_env.fn242316"),
     ).toEqual({
       name: "tier1.profiler.frame_timing_log_env.fn242316",
-      fileOffset: 0xa24cd48,
+      fileOffset: editOffset("tier1.profiler.frame_timing_log_env.fn242316"),
       original: "498b952013d3ffbf4c974301e8276883fe",
       patched: "418d460a90909090909090909090909090",
     })
@@ -116,7 +117,7 @@ test("clean offline build matches the package and verification rejects producer 
       aotEdits.find((edit: { name: string }) => edit.name === "tier1.trace.get_current_traceparent.fn71583"),
     ).toEqual({
       name: "tier1.trace.get_current_traceparent.fn71583",
-      fileOffset: 0x9a9d242,
+      fileOffset: editOffset("tier1.trace.get_current_traceparent.fn71583"),
       original: "534883ec10",
       patched: "418d460ac3",
     })
@@ -126,13 +127,13 @@ test("clean offline build matches the package and verification rejects producer 
       ),
     ).toEqual({
       name: "tier1.spool.write_failed_events_to_spool_async.fn475738",
-      fileOffset: 0xb94402f,
+      fileOffset: editOffset("tier1.spool.write_failed_events_to_spool_async.fn475738"),
       original: "4889d841bab29d4901",
       patched: "e9a407000090909090",
     })
     expect(aotEdits.find((edit: { name: string }) => edit.name === "tier1.error.log_error_dispatcher.fn4471")).toEqual({
       name: "tier1.error.log_error_dispatcher.fn4471",
-      fileOffset: 0xb339c82,
+      fileOffset: editOffset("tier1.error.log_error_dispatcher.fn4471"),
       original: "554889e548",
       patched: "418d460ac3",
     })
@@ -144,18 +145,18 @@ test("clean offline build matches the package and verification rejects producer 
     }
     // Verify all Tier-2 structural choke-point guards and shared feature helpers are present.
     for (const [name, fileOffset] of [
-      ["analytics.pending_and_dispatch", 0x8e68732],
-      ["analytics.pending_enqueue", 0x8e6880a],
-      ["analytics.attach_sink", 0x8f5cc94],
-      ["analytics.async.pending_and_dispatch", 0x8f5ce00],
-      ["otel.recorder_wrapper", 0x9586399],
-      ["otel.recorder_body", 0x95863e2],
-      ["otel.blrp_ctor.exporting", 0x8efbd2d],
-      ["otel.blrp_ctor.shutdown", 0x8efbd49],
-      ["otel.blrp_enqueue", 0x8fa9814],
-      ["analytics.feature_ok", 0x8e689a6],
-      ["analytics.feature_sad", 0xa0808e2],
-      ["analytics.feature_bad", 0xa58b106],
+      ["analytics.pending_and_dispatch", editOffset("analytics.pending_and_dispatch")],
+      ["analytics.pending_enqueue", editOffset("analytics.pending_enqueue")],
+      ["analytics.attach_sink", editOffset("analytics.attach_sink")],
+      ["analytics.async.pending_and_dispatch", editOffset("analytics.async.pending_and_dispatch")],
+      ["otel.recorder_wrapper", editOffset("otel.recorder_wrapper")],
+      ["otel.recorder_body", editOffset("otel.recorder_body")],
+      ["otel.blrp_ctor.exporting", editOffset("otel.blrp_ctor.exporting")],
+      ["otel.blrp_ctor.shutdown", editOffset("otel.blrp_ctor.shutdown")],
+      ["otel.blrp_enqueue", editOffset("otel.blrp_enqueue")],
+      ["analytics.feature_ok", editOffset("analytics.feature_ok")],
+      ["analytics.feature_sad", editOffset("analytics.feature_sad")],
+      ["analytics.feature_bad", editOffset("analytics.feature_bad")],
     ] as const) {
       expect(byName.get(name)?.fileOffset).toBe(fileOffset)
     }
@@ -182,7 +183,7 @@ test("clean offline build matches the package and verification rejects producer 
     }
     const prompt = byName.get("user_prompt")
     if (!prompt) throw new Error("missing user_prompt edit")
-    expect(prompt.fileOffset).toBe(0x9aba7c4)
+    expect(prompt.fileOffset).toBe(editOffset("user_prompt"))
     expect(bytes.toString("hex", prompt.fileOffset, prompt.fileOffset + 5)).toBe(prompt.patched)
     bytes.write(prompt.original, prompt.fileOffset, "hex")
     await Bun.write(binary, bytes)

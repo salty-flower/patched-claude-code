@@ -21,6 +21,7 @@ import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
 import { emptyPrompt, submitPtyText } from "../helpers/pty-input"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
+import { hx, sym } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-tier1-"))
@@ -32,63 +33,63 @@ const answer = "AOT_TIER1_SURFACE_OK"
 
 const tier1Breakpoints: readonly [number, string][] = [
   // Surface 2: OTel providers, metric readers, span/log processors, setMeter, and claude_code.* spans
-  [0x9e46204, "ctor.MeterProvider"],
-  [0xa92caac, "ctor.PeriodicExportingMetricReader"],
-  [0xd374e80, "ctor.BasicTracerProvider"],
-  [0x8efba84, "ctor.BatchProcessor"],
-  [0xb935128, "ctor.SimpleSpanProcessor"],
-  [0x8efc17c, "ctor.LoggerProvider"],
-  [0x9d73a86, "metrics.setMeter"],
-  [0x92d858d, "span.bash_subprocess"],
-  [0x9972f1c, "span.interaction"],
-  [0x9dcce04, "span.llm_request"],
-  [0x9eb4f7c, "span.tool_execution"],
-  [0x9eb5784, "span.tool"],
-  [0xa0a4dc3, "span.hook"],
+  [sym("ctor.MeterProvider"), "ctor.MeterProvider"],
+  [sym("ctor.PeriodicExportingMetricReader"), "ctor.PeriodicExportingMetricReader"],
+  [sym("ctor.BasicTracerProvider"), "ctor.BasicTracerProvider"],
+  [sym("otel_blrp_ctor"), "ctor.BatchProcessor"],
+  [sym("ctor.SimpleSpanProcessor"), "ctor.SimpleSpanProcessor"],
+  [sym("ctor.LoggerProvider"), "ctor.LoggerProvider"],
+  [sym("metrics.setMeter"), "metrics.setMeter"],
+  [sym("span.bash_subprocess"), "span.bash_subprocess"],
+  [sym("span.interaction"), "span.interaction"],
+  [sym("span.llm_request"), "span.llm_request"],
+  [sym("span.tool_execution"), "span.tool_execution"],
+  [sym("span.tool"), "span.tool"],
+  [sym("span.hook"), "span.hook"],
   // Surface 3: Local profilers (startup, query, Perfetto, frame-timing, startup-timing, GC, CPU, diagnostics)
-  [0x8cc92f8, "profiler.startup_checkpoint"],
-  [0x9067265, "profiler.startup_report_writer"],
-  [0x9dccb0b, "profiler.perfetto_init"],
-  [0xa24cdac, "profiler.frame_timing_path"],
-  [0x8e6dfb5, "profiler.diagnostics_log"],
-  [0x8c69e51, "profiler.gc_timer_init"],
-  [0x8c6a3ce, "profiler.gc_count_init"],
-  [0x8c7e12c, "profiler.thread_cpu_init"],
-  [0x9a77d2d, "profiler.startup_timing_emit"],
-  [0xa5c2620, "profiler.query_start"],
-  [0x9ab28aa, "profiler.query_checkpoint"],
-  [0xa7de2cd, "profiler.query_report_logger"],
-  [0xcf94814, "profiler.query_report_getter"],
+  [sym("profiler.startup_checkpoint"), "profiler.startup_checkpoint"],
+  [sym("profiler.startup_report_writer"), "profiler.startup_report_writer"],
+  [sym("profiler.perfetto_init"), "profiler.perfetto_init"],
+  [sym("profiler.frame_timing_path"), "profiler.frame_timing_path"],
+  [sym("profiler.diagnostics_log"), "profiler.diagnostics_log"],
+  [sym("profiler.gc_timer_init"), "profiler.gc_timer_init"],
+  [sym("profiler.gc_count_init"), "profiler.gc_count_init"],
+  [sym("profiler.thread_cpu_init"), "profiler.thread_cpu_init"],
+  [sym("profiler.startup_timing_emit"), "profiler.startup_timing_emit"],
+  [sym("profiler.query_start"), "profiler.query_start"],
+  [sym("profiler.query_checkpoint"), "profiler.query_checkpoint"],
+  [sym("profiler.query_report_logger"), "profiler.query_report_logger"],
+  [sym("profiler.query_report_getter"), "profiler.query_report_getter"],
   // Surface 4: Outbound W3C/env/API/MCP/query/subprocess trace propagation
-  [0xb62e6b0, "trace.w3c_extract"],
-  [0xb62e497, "trace.w3c_inject"],
-  [0x9587336, "trace.extract_env_context"],
-  [0x966c844, "trace.should_propagate"],
-  [0x9a9d247, "trace.get_current_traceparent"],
-  [0x92ac2b0, "trace.get_active_traceparent"],
-  [0x9dcd4b6, "trace.get_trace_headers"],
-  [0x9e2f0ea, "trace.api_propagate_branch"],
-  [0x92b5637, "trace.query_metadata_traceparent"],
-  [0xab244a5, "trace.subprocess_tracker"],
-  [0x9710260, "trace.mcp_caller"],
-  [0x9fe2e69, "trace.mcp_helper"],
+  [sym("trace.w3c_extract"), "trace.w3c_extract"],
+  [sym("trace.w3c_inject"), "trace.w3c_inject"],
+  [sym("trace.extract_env_context"), "trace.extract_env_context"],
+  [sym("trace.should_propagate"), "trace.should_propagate"],
+  [sym("trace.get_current_traceparent"), "trace.get_current_traceparent"],
+  [sym("trace.get_active_traceparent"), "trace.get_active_traceparent"],
+  [sym("trace.get_trace_headers"), "trace.get_trace_headers"],
+  [sym("trace.api_propagate_branch"), "trace.api_propagate_branch"],
+  [sym("trace.query_metadata_traceparent"), "trace.query_metadata_traceparent"],
+  [sym("trace.subprocess_tracker"), "trace.subprocess_tracker"],
+  [sym("trace_mcp_caller"), "trace.mcp_caller"],
+  [sym("trace_mcp_helper"), "trace.mcp_helper"],
   // Surface 5: Exporters (Prometheus, console, BigQuery, Datadog), 1p_failed_events. spool/replay, error dispatchers
-  [0xd36d52a, "ctor.PrometheusExporter"],
-  [0xb236d04, "exporter.wrap_console"],
-  [0xd37be38, "exporter.console_wrapper_fn"],
-  [0xa92ddcb, "exporter.bigquery_builder"],
-  [0x8eeb76e, "spool.init_1p"],
-  [0x8ef001b, "spool.flush_queued_1p"],
-  [0xb9439e9, "spool.export_1p"],
-  [0xb943c8c, "spool.shutdown_1p"],
-  [0xb944038, "spool.write_failed"],
-  [0x9383229, "spool.replay_failed"],
-  [0x93848d1, "spool.send_1p_batch"],
-  [0x8fd5ca0, "exporter.datadog_gate"],
-  [0xa7b649b, "exporter.datadog_flush"],
-  [0xa8a5894, "exporter.datadog_send"],
-  [0xb339c43, "error.attach_sink"],
-  [0xb339c8d, "error.log_error"],
+  [sym("ctor.PrometheusExporter"), "ctor.PrometheusExporter"],
+  [sym("exporter.wrap_console"), "exporter.wrap_console"],
+  [sym("exporter.console_wrapper_fn"), "exporter.console_wrapper_fn"],
+  [sym("exporter.bigquery_builder"), "exporter.bigquery_builder"],
+  [sym("spool.init_1p"), "spool.init_1p"],
+  [sym("spool.flush_queued_1p"), "spool.flush_queued_1p"],
+  [sym("spool.export_1p"), "spool.export_1p"],
+  [sym("spool.shutdown_1p"), "spool.shutdown_1p"],
+  [sym("spool.write_failed"), "spool.write_failed"],
+  [sym("spool.replay_failed"), "spool.replay_failed"],
+  [sym("spool.send_1p_batch"), "spool.send_1p_batch"],
+  [sym("exporter.datadog_gate"), "exporter.datadog_gate"],
+  [sym("exporter.datadog_flush"), "exporter.datadog_flush"],
+  [sym("exporter.datadog_send"), "exporter.datadog_send"],
+  [sym("error.attach_sink"), "error.attach_sink"],
+  [sym("error.log_error"), "error.log_error"],
 ]
 
 beforeAll(async () => {
@@ -106,21 +107,21 @@ beforeAll(async () => {
     "set print thread-events off",
     "handle SIGTERM SIGPWR SIGUSR1 SIGUSR2 SIGPIPE nostop noprint pass",
     "catch syscall mmap",
-    "condition 1 $r9 == 0x89d2000 && $rdx == 5 && $rax == $rdi",
+    `condition 1 $r9 == ${hx("mapping_aot_offset")} && $rdx == 5 && $rax == $rdi`,
     "run",
     "disable 1",
-    "set $base=$rax-0x89d2000",
-    "tbreak *($base+0x89f9572)",
+    `set $base=$rax-${hx("mapping_aot_offset")}`,
+    `tbreak *($base+${hx("runtime_live_pc")})`,
     "commands",
     "silent",
     'printf "T1 live\\n"',
     "continue",
     "end",
     "if $force_query_profile",
-    "  tbreak *($base+0x93b0d0c)",
+    `  tbreak *($base+${hx("profiler_query_fold_end")})`,
     "  commands",
     "  silent",
-    "  set *(long*)($r13-0x2a93e8)=7",
+    `  set *(long*)($r13-${hx("profiler_query_flag_disp")})=7`,
     '  printf "T1 forced_query_profile\\n"',
     "  continue",
     "  end",
@@ -256,8 +257,8 @@ function stageSpoolBatch(home: string, seed: string) {
 test("paired OTel claude_code.* metrics, spans, and provider/reader/processor constructors stay unconstructed in patched", async () => {
   const toolId = "toolu_tier1_otel_bash"
   const stockBytes = readFileSync(stock)
-  const bashFlagWord = stockBytes.readUInt32LE(0x6c38bb0 + 4 * 0x2a53)
-  const bashFlagOffset = 0x5df12d0 + (bashFlagWord >>> 7)
+  const bashFlagWord = stockBytes.readUInt32LE(sym("string_table_bash_flag_base") + 4 * 0x2a53)
+  const bashFlagOffset = sym("string_table_encoding_base") + (bashFlagWord >>> 7)
   const bashSubprocessFlag = stockBytes.toString("utf8", bashFlagOffset, bashFlagOffset + (bashFlagWord & 127))
   const stub = await startClaudeApiStub({
     responder(req) {
@@ -606,7 +607,9 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
     // 3. CLAUDE_CODE_PROFILE_QUERY static constant-folding proof + paired GDB-forced interactive REPL turn control.
     const stockBytes = readFileSync(stock)
     // movq $0x6, -0x2a93e8(%r13) at 0x93b0d01..0x93b0d0c folds PROFILE_QUERY to false upstream.
-    expect(stockBytes.subarray(0x93b0d01, 0x93b0d0c).toString("hex")).toBe("49c785186cd5ff06000000")
+    expect(stockBytes.subarray(sym("profiler_query_fold_start"), sym("profiler_query_fold_end")).toString("hex")).toBe(
+      "49c785186cd5ff06000000",
+    )
     for (const binary of [stock, patched]) {
       const home = mkdtempSync(resolve(suite, "query-profile-"))
       writeFileSync(

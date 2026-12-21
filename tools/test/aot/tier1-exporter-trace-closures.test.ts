@@ -6,6 +6,7 @@ import { createSecureContext, TLSSocket } from "node:tls"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { respond } from "../helpers/workflow-history-stub"
+import { hx, sym } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-tier1-closures-"))
@@ -21,37 +22,37 @@ const w3cTraceparentPattern = /^00-([0-9a-f]{32})-([0-9a-f]{16})-01$/
 
 const closureBreakpoints: readonly [number, string][] = [
   // Target 1: Datadog downstream gates, lookahead/flush, env allowlist, and HTTP intake
-  [0x8fd5ca0, "dd.is_enabled_body"],
-  [0xa7b475d, "dd.track_event"],
-  [0xa7b6c29, "dd.init_body"],
-  [0xa7b649b, "dd.flush_async_body"],
-  [0xa7b6600, "dd.flush_calls_allowed"],
-  [0xbc1101b, "dd.is_allowed_in_env_body"],
-  [0xa8a5894, "dd.send_async_body"],
-  [0xa8a5915, "dd.send_axios_post"],
+  [sym("exporter.datadog_gate"), "dd.is_enabled_body"],
+  [sym("dd.track_event"), "dd.track_event"],
+  [sym("dd.init_body"), "dd.init_body"],
+  [sym("exporter.datadog_flush"), "dd.flush_async_body"],
+  [sym("dd.flush_calls_allowed"), "dd.flush_calls_allowed"],
+  [sym("dd.is_allowed_in_env_body"), "dd.is_allowed_in_env_body"],
+  [sym("exporter.datadog_send"), "dd.send_async_body"],
+  [sym("dd.send_axios_post"), "dd.send_axios_post"],
   // Target 2: BigQuery downstream metrics_enabled check, export, flush, and shutdown
-  [0x9e48d61, "bq.is_enabled_body"],
-  [0xa92ddcb, "bq.reader_builder_body"],
-  [0xa92ded6, "bq.exporter_ctor"],
-  [0xa92e194, "bq.export_entry"],
-  [0xa92e371, "bq.do_export_entry"],
-  [0xa92e5ed, "bq.check_metrics_enabled_call"],
-  [0xa8e8b61, "bq.fetch_metrics_enabled_entry"],
-  [0xa92e756, "bq.post_metrics_call"],
-  [0xa9308e3, "bq.force_flush_entry"],
-  [0xa9307b5, "bq.shutdown_entry"],
+  [sym("bq.is_enabled_body"), "bq.is_enabled_body"],
+  [sym("exporter.bigquery_builder"), "bq.reader_builder_body"],
+  [sym("bq.exporter_ctor"), "bq.exporter_ctor"],
+  [sym("bq.export_entry"), "bq.export_entry"],
+  [sym("bq.do_export_entry"), "bq.do_export_entry"],
+  [sym("bq.check_metrics_enabled_call"), "bq.check_metrics_enabled_call"],
+  [sym("bq.fetch_metrics_enabled_entry"), "bq.fetch_metrics_enabled_entry"],
+  [sym("bq.post_metrics_call"), "bq.post_metrics_call"],
+  [sym("bq.force_flush_entry"), "bq.force_flush_entry"],
+  [sym("bq.shutdown_entry"), "bq.shutdown_entry"],
   // Target 3: First-party traceparent emission & fn#71582 -> 0x9dcd5ab -> 0xb62e492
-  [0x966c844, "tr.should_propagate_body"],
-  [0x9710260, "tr.mcp_propagate"],
-  [0x92ac2b0, "tr.get_active_tp_body"],
-  [0x92ac305, "tr.71611_calls_71582"],
-  [0x9e2f0e8, "tr.api_is_1p_branch"],
-  [0x9e2f125, "tr.api_calls_71582"],
-  [0x9dcd4b6, "tr.71582_body"],
-  [0x9dcd5ab, "tr.71582_calls_b62e492"],
-  [0xb62e497, "tr.w3c_inject_body"],
-  [0x9dcd404, "tr.record_llm_attempt_body"],
-  [0x9a9d247, "tr.get_current_tp_body"],
+  [sym("trace.should_propagate"), "tr.should_propagate_body"],
+  [sym("trace_mcp_caller"), "tr.mcp_propagate"],
+  [sym("trace.get_active_traceparent"), "tr.get_active_tp_body"],
+  [sym("trace_active_traceparent_calls_get_trace_headers"), "tr.71611_calls_71582"],
+  [sym("trace_api_is_1p_branch"), "tr.api_is_1p_branch"],
+  [sym("trace_api_propagate_calls_trace_headers"), "tr.api_calls_71582"],
+  [sym("trace.get_trace_headers"), "tr.71582_body"],
+  [sym("trace_get_trace_headers_calls_inject"), "tr.71582_calls_b62e492"],
+  [sym("trace.w3c_inject"), "tr.w3c_inject_body"],
+  [sym("tr.record_llm_attempt_body"), "tr.record_llm_attempt_body"],
+  [sym("trace.get_current_traceparent"), "tr.get_current_tp_body"],
 ]
 
 type CapturedProxyRequest = {
@@ -332,11 +333,11 @@ beforeAll(async () => {
     "set print thread-events off",
     "handle SIGTERM SIGPWR SIGUSR1 SIGUSR2 SIGPIPE nostop noprint pass",
     "catch syscall mmap",
-    "condition 1 $r9 == 0x89d2000 && $rdx == 5 && $rax == $rdi",
+    `condition 1 $r9 == ${hx("mapping_aot_offset")} && $rdx == 5 && $rax == $rdi`,
     "run",
     "disable 1",
-    "set $base=$rax-0x89d2000",
-    "tbreak *($base+0x89f9572)",
+    `set $base=$rax-${hx("mapping_aot_offset")}`,
+    `tbreak *($base+${hx("runtime_live_pc")})`,
     "commands",
     "silent",
     'printf "T1C live\\n"',

@@ -7,6 +7,7 @@ import { type ClaudeApiRequest, startClaudeApiStub } from "../helpers/claude-api
 import { EventConditions } from "../helpers/event-conditions"
 import { submitPtyText } from "../helpers/pty-input"
 import { hasToolResult, requestBody, respond } from "../helpers/workflow-history-stub"
+import { editOffset, hx } from "./target-symbols"
 
 type ThinkingRequestBody = {
   model?: string
@@ -435,23 +436,23 @@ async function runLiveCompleteGdbProbe(binary: string) {
       "set print thread-events off",
       "handle SIGTERM SIGPWR SIGUSR1 SIGUSR2 SIGPIPE nostop noprint pass",
       "catch syscall mmap",
-      "condition 1 $r9 == 0x89d2000 && $rdx == 5 && $rax == $rdi",
+      `condition 1 $r9 == ${hx("mapping_aot_offset")} && $rdx == 5 && $rax == $rdi`,
       "run",
       "disable 1",
-      "set $base=$rax-0x89d2000",
-      "tbreak *($base+0x89f9572)",
+      `set $base=$rax-${hx("mapping_aot_offset")}`,
+      `tbreak *($base+${hx("runtime_live_pc")})`,
       "commands",
       "silent",
       'printf "AOT live\\n"',
       "continue",
       "end",
-      "break *($base+0xa6e2312)",
+      `break *($base+${hx("thinking_clear_probe")})`,
       "commands",
       "silent",
       'printf "AOT complete-clear\\n"',
       "continue",
       "end",
-      "break *($base+0xa6e2338)",
+      `break *($base+${hx("thinking_mirror_30s_probe")})`,
       "commands",
       "silent",
       'printf "AOT complete-mirror\\n"',
@@ -640,7 +641,7 @@ test("normal interactive PTY renders expanded thinking blocks, omits blank block
   expect(patchedRun.transcriptScreen).toContain("R2-BETWEEN-READS-MARKER")
 }, 180000)
 
-test("completed ordinary thinking block clears onStreamingThinking via 0xa6e2312 instead of 30s mirror 0xa6e2338", async () => {
+test("completed ordinary thinking block clears onStreamingThinking via the clear probe instead of the 30s mirror probe", async () => {
   const stockProbe = await runLiveCompleteGdbProbe(control)
   expect(stockProbe.events).toContain("AOT live")
   expect(stockProbe.events).toContain("AOT complete-mirror")
@@ -664,33 +665,48 @@ test("receipt records all seven additive thinking_display edits and fail-closed 
   expect(receipt.releaseEligible).toBe(false)
   const thinkingEdits = receipt.aotEdits.filter((edit) => edit.name.startsWith("thinking_display."))
   expect(thinkingEdits).toEqual([
-    { name: "thinking_display.interactive_default", fileOffset: 0x9579f25, original: "06", patched: "07" },
-    { name: "thinking_display.render_blocks", fileOffset: 0xa751424, original: "7517", patched: "eb17" },
+    {
+      name: "thinking_display.interactive_default",
+      fileOffset: editOffset("thinking_display.interactive_default"),
+      original: "06",
+      patched: "07",
+    },
+    {
+      name: "thinking_display.render_blocks",
+      fileOffset: editOffset("thinking_display.render_blocks"),
+      original: "7517",
+      patched: "eb17",
+    },
     {
       name: "thinking_display.render_expanded_force",
-      fileOffset: 0xb01af35,
+      fileOffset: editOffset("thinking_display.render_expanded_force"),
       original: "0f85af000000",
       patched: "90e9af000000",
     },
     {
       name: "thinking_display.render_expanded_trim_guard",
-      fileOffset: 0xb01af3b,
+      fileOffset: editOffset("thinking_display.render_expanded_trim_guard"),
       original: "4d8b8550eed6ff4c89442448498bbde0f2d6ff48897c2440",
       patched: "493b45f80f8473ffffffbffb5a0000e9b700000090909090",
     },
     {
       name: "thinking_display.render_expanded_trim_jump",
-      fileOffset: 0xb01b001,
+      fileOffset: editOffset("thinking_display.render_expanded_trim_jump"),
       original: "bffb5a0000",
       patched: "e935ffffff",
     },
     {
       name: "thinking_display.preserve_summary_boundaries",
-      fileOffset: 0xa29a9fd,
+      fileOffset: editOffset("thinking_display.preserve_summary_boundaries"),
       original: "488b5010bfe4f44301",
       patched: "e9c000000090909090",
     },
-    { name: "thinking_display.render_live_complete", fileOffset: 0xa6e2310, original: "7426", patched: "9090" },
+    {
+      name: "thinking_display.render_live_complete",
+      fileOffset: editOffset("thinking_display.render_live_complete"),
+      original: "7426",
+      patched: "9090",
+    },
   ])
 })
 

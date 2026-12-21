@@ -7,6 +7,7 @@ import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
 import { submitPtyText } from "../helpers/pty-input"
 import { requestBody, respond } from "../helpers/workflow-history-stub"
+import { editOffset, sym } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-native-picker-effort-"))
@@ -266,8 +267,8 @@ test("receipt records additive ultracode edits and model-effort-capabilities Mod
   const cave = receipt.aotEdits.find((edit) => edit.name === "ultracode_opus46_max.capability_fallback_cave")
   expect(gate).toBeDefined()
   expect(cave).toBeDefined()
-  expect(gate?.fileOffset).toBe(0x9863e49)
-  expect(cave?.fileOffset).toBe(0x114c2100)
+  expect(gate?.fileOffset).toBe(editOffset("ultracode_opus46_max.capability_fallback"))
+  expect(cave?.fileOffset).toBe(editOffset("ultracode_opus46_max.capability_fallback_cave"))
   for (const edit of [gate, cave]) {
     if (!edit) throw new Error("missing ultracode edit")
     expect(edit.original.length).toBe(edit.patched.length)
@@ -786,7 +787,9 @@ test("model-effort-ui native edits isolate per-model effort, guard CLI --effort,
   const bytes = readFileSync(patched)
   const stockBytes = readFileSync(control)
   // Verify RW .data alignment padding used by the per-model effort table (VA 0x0a3e8800..0x0a3e8fff) is all-zero in stock ELF.
-  expect(stockBytes.subarray(0x51bd800, 0x51be000).every((b) => b === 0)).toBe(true)
+  expect(
+    stockBytes.subarray(sym("model_effort_padding_start"), sym("model_effort_padding_end")).every((b) => b === 0),
+  ).toBe(true)
 
   for (const name of [
     "model_effort_ui.app_state_effort",

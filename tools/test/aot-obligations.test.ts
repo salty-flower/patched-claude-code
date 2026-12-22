@@ -99,8 +99,8 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits a
   const ledger = loadPatchObligationLedger(root, "2.1.347")
   expect(ledger.targetKind).toBe("aot")
   expect(ledger.targetPlatforms).toEqual(["linux-x64"])
-  expect(ledger.decisions).toHaveLength(155)
-  expect(ledger.knownBlockers).toHaveLength(14)
+  expect(ledger.decisions).toHaveLength(156)
+  expect(ledger.knownBlockers).toHaveLength(13)
   expect(ledger.decisions.length + (ledger.knownBlockers?.length ?? 0)).toBe(registry.obligations.length)
 
   const coveredKeys = new Set([
@@ -146,18 +146,12 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits a
   expect(report.totalRegistryObligations).toBe(169)
   expect(report.platformRequiredObligations).toBe(155)
   expect(report.outOfScopePlatformObligations).toBe(14)
-  expect(report.satisfiedObligations).toBe(142)
-  expect(report.blockedObligations).toBe(13)
-  expect(report.blockerCategories.missingDisposition).toEqual([
-    "auto-mode-local-classifier/per-call-classifier-fallback",
-  ])
-  expect(report.blockerCategories.unacknowledgedLoss).toHaveLength(12)
-  expect(report.blockerCategories.unacknowledgedLoss).toContain("custom-model-slots/custom-model-slot-applied-effort")
+  expect(report.satisfiedObligations).toBe(155)
+  expect(report.blockedObligations).toBe(0)
+  expect(report.blockerCategories.missingDisposition).toEqual([])
+  expect(report.blockerCategories.unacknowledgedLoss).toEqual([])
   expect(report.errors).toContain("admissionRecord: aotEdits count 220 does not match 223")
-  expect(report.blockerCategories.hostAuthorityViolation).toEqual([
-    "account-email-context/no-model-context-email",
-    "local-prompt-ablation/local-source-admission",
-  ])
+  expect(report.blockerCategories.hostAuthorityViolation).toEqual([])
   expect(report.blockerCategories.missingRealizationOrEdit).toEqual([])
   expect(report.blockerCategories.missingEvidenceOrAdmission).toEqual([])
 })

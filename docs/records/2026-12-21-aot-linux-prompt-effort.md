@@ -33,9 +33,9 @@ The [paired tests](../../tools/test/aot/native-tools.test.ts) exercise the follo
 The [picker tests](../../tools/test/aot/native-picker-effort.test.ts) exercise the existing [effort resolver](2026-12-19-aot-native-picker-effort.md).
 At `0x92881d4`, the redirect to `0x114c2fa4` checks CLI, turn and model session state before calling the slot lookup at `0x114c2fc9`.
 A Sonnet tier alias pointing to a custom slot sends global high on stock and slot medium on the built image, with high retained on the parent.
-Explicit child low still loses to medium in this fixture.
-Both images reject a direct custom ID before dispatch.
-Fork, teammate and persistence coverage remains open.
+With a persisted `effortLevel: "high"` setting and no `CLAUDE_CODE_EFFORT_LEVEL` override, the slot alias applies medium on the built image; an explicit Agent `low` wins over the slot medium when the Agent schema exposes effort.
+Forks inherit the custom parent model and its effort despite conflicting child inputs.
+The remaining partial loss is narrower: both images still reject a direct custom model ID, and with `CLAUDE_CODE_EFFORT_LEVEL=high`, Agent omits effort from its schema and an explicit child `low` still yields slot medium; teammate overrides remain unverified.
 
 ## Missing server verdict
 

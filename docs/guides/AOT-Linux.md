@@ -4,9 +4,9 @@
 
 The executable embeds the host policy.
 The sibling plugin supplies optional prompt and Read changes through the official hooks.
+This is the active release path for Claude Code 2.1.347 on Linux x64; the legacy JavaScript bundle release path is retired.
 The pinned 2.1.347 Linux x64 artifact has maintainer-recorded privacy admission evidence under [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) (see the [2026-12-22 release admission record](../records/2026-12-22-aot-release-admission.md)); after the [architecture cleanup](../records/2026-12-21-aot-arch-cleanup.md), `receipt.releaseEligible` is derived by `tools/patch/aot-admission.ts`; all 155 Linux x64 platform obligations are dispositioned (14 Darwin-only obligations remain out of scope), and the 223-edit artifact derives `releaseEligible: true`.
 Use isolated fixtures with synthetic data for testing.
-Keep the JS release on 2.1.337.
 
 ## Build from stock
 
@@ -34,7 +34,8 @@ For a new upstream Linux x64 `BUNAOT01` release, start with the [AOT bump guide]
 
 `just aot-package <version> <release_id>` rebuilds from the pinned stock ELF in a temporary directory, verifies the fresh output, rejects repository build drift, and writes a deterministic private artifact under `dist/aot/package/2.1.347/linux-x64/`.
 Packaging fails closed if `receipt.releaseEligible` is false, missing, or non-boolean; the current 223-edit build derives `true`, so non-experimental packaging is permitted.
-`just aot-package 2.1.347 patch.local --experimental` writes an explicitly experimental local artifact whose base name ends in `-experimental` and whose manifest records `experimental: true`, `releaseTag: null`, and `admission: "experimental-local-only"`; it is not a release tag.
+`just aot-package 2.1.347 patch.1 --experimental` writes an explicitly experimental local artifact whose base name ends in `-experimental` and whose manifest records `experimental: true`, `releaseTag: null`, `sourceCommit: null`, and `admission: "experimental-local-only"`; it is not a release tag.
+Linux x64 prerelease artifacts are built and published by the standalone [`aot-release.yml`](../../.github/workflows/aot-release.yml) workflow with `--release-tag`, `--source-commit`, `--prerelease`, and `--latest=false`; a formal release requires admitted dual-platform coverage.
 Pass `--stock /path/to/claude` for an offline package from a supplied pinned ELF.
 The [artifact guide](AOT-Linux-Artifact.md) covers installation, verification, and the [packaging admission rule](../rules/AOT-Patches.md#packaging-admission).
 

@@ -24,6 +24,7 @@ import {
   artifactBaseName,
   assertAotPackagingAdmission,
   validateCoordinates,
+  validateReleaseMetadata,
 } from "../../patch/aot-release-package"
 
 const root = resolve(import.meta.dir, "../../..")
@@ -61,6 +62,22 @@ test("admission fails closed unless releaseEligible is true or experimental is e
   expect(artifactBaseName(AOT_VERSION, "patch.1", true)).toBe(
     "patched-claude-code-2.1.347-linux-x64-patch.1-experimental",
   )
+  const sourceCommit = "0123456789abcdef0123456789abcdef01234567"
+  const releaseTag = "aot-claude-code-2.1.347-linux-x64-patch.1"
+  const metadata = {
+    version: AOT_VERSION,
+    releaseId: "patch.1",
+    releaseTag,
+    sourceCommit,
+    experimental: false,
+  }
+  expect(() => validateReleaseMetadata(metadata)).not.toThrow()
+  expect(() => validateReleaseMetadata({ ...metadata, releaseTag: null })).toThrow(/provided together/)
+  expect(() => validateReleaseMetadata({ ...metadata, releaseTag: "claude-code-2.1.347-patch.1" })).toThrow(
+    /release tag must match/,
+  )
+  expect(() => validateReleaseMetadata({ ...metadata, sourceCommit: "not-a-sha" })).toThrow(/invalid source commit SHA/)
+  expect(() => validateReleaseMetadata({ ...metadata, experimental: true })).toThrow(/not allowed with --experimental/)
 })
 
 test("experimental packaging writes verifiable manifests and identical bytes on rebuild", async () => {
@@ -98,6 +115,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(manifest.experimental).toBe(true)
   expect(manifest.releaseEligible).toBe(true)
   expect(manifest.releaseTag).toBeNull()
+  expect(manifest.sourceCommit).toBeNull()
   expect(manifest.admission).toBe("experimental-local-only")
   expect(manifest.stockInputHash).toBe(inputHash)
   expect(manifest.stock.sha256Hex).toBe(inputHash)
@@ -198,15 +216,40 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
 
 test("packaging writes the release-eligible artifact without the experimental flag", () => {
   const outDir = join(suite, "release")
-  const result = runPackager([AOT_VERSION, "patch.test", "--stock", stockPath, "--out-dir", outDir])
+  const sourceCommit = "0123456789abcdef0123456789abcdef01234567"
+  const releaseTag = "aot-claude-code-2.1.347-linux-x64-patch.test"
+  const result = runPackager([
+    AOT_VERSION,
+    "patch.test",
+    "--release-tag",
+    releaseTag,
+    "--source-commit",
+    sourceCommit,
+    "--stock",
+    stockPath,
+    "--out-dir",
+    outDir,
+  ])
   expect(result.exitCode, result.stderr.toString()).toBe(0)
   const base = "patched-claude-code-2.1.347-linux-x64-patch.test"
   expect(existsSync(join(outDir, `${base}.tar.gz`))).toBe(true)
   const manifest = JSON.parse(readFileSync(join(outDir, `${base}.manifest.json`), "utf8"))
   expect(manifest.experimental).toBe(false)
   expect(manifest.releaseEligible).toBe(true)
-  expect(manifest.releaseTag).toBeNull()
+  expect(manifest.releaseTag).toBe(releaseTag)
+  expect(manifest.sourceCommit).toBe(sourceCommit)
   expect(manifest.admission).toBe("release-eligible")
+
+  const extractDir = join(suite, "release-extract")
+  mkdirSync(extractDir, { recursive: true })
+  const extracted = spawnSync("tar", ["-xzf", join(outDir, `${base}.tar.gz`), "-C", extractDir], {
+    encoding: "utf8",
+  })
+  expect(extracted.status, extracted.stderr).toBe(0)
+  const insideManifest = JSON.parse(readFileSync(join(extractDir, base, "manifest.json"), "utf8"))
+  expect(insideManifest.releaseTag).toBe(releaseTag)
+  expect(insideManifest.sourceCommit).toBe(sourceCommit)
+  expect(insideManifest.artifact).toBeUndefined()
 }, 180000)
 
 test("packaging rejects stock drift, unknown coordinates, and tampered existing builds", async () => {

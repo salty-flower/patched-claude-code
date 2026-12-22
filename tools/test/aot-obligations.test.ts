@@ -94,7 +94,7 @@ function extractLinuxAotEdits(): AotEditRecord[] {
   return selectTargetEdits(target, false)
 }
 
-test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits and 14 features, and fails closed on open gaps", () => {
+test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits and 14 features, and reports release eligible", () => {
   const registry = loadPatchObligationRegistry(root)
   const ledger = loadPatchObligationLedger(root, "2.1.347")
   expect(ledger.targetKind).toBe("aot")
@@ -113,7 +113,7 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits a
   const admissionBinding = ledger.aotAdmissionRecord
   if (!admissionBinding) throw new Error("missing aotAdmissionRecord in 2.1.347 ledger")
   const loadedAdmission = loadAotMaintainerAdmissionRecord(root, admissionBinding.path, admissionBinding.sha256)
-  expect(loadedAdmission.record.aotEdits).toBe(220)
+  expect(loadedAdmission.record.aotEdits).toBe(223)
   expect(loadedAdmission.record.patches).toBe(14)
 
   const { files, patches } = packageSources()
@@ -141,8 +141,8 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits a
     admissionRecord: loadedAdmission,
   })
 
-  expect(report.releaseEligible).toBe(false)
-  expect(report.status).toBe("blocked")
+  expect(report.releaseEligible).toBe(true)
+  expect(report.status).toBe("passed")
   expect(report.totalRegistryObligations).toBe(169)
   expect(report.platformRequiredObligations).toBe(155)
   expect(report.outOfScopePlatformObligations).toBe(14)
@@ -150,7 +150,7 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits a
   expect(report.blockedObligations).toBe(0)
   expect(report.blockerCategories.missingDisposition).toEqual([])
   expect(report.blockerCategories.unacknowledgedLoss).toEqual([])
-  expect(report.errors).toContain("admissionRecord: aotEdits count 220 does not match 223")
+  expect(report.errors).toEqual([])
   expect(report.blockerCategories.hostAuthorityViolation).toEqual([])
   expect(report.blockerCategories.missingRealizationOrEdit).toEqual([])
   expect(report.blockerCategories.missingEvidenceOrAdmission).toEqual([])

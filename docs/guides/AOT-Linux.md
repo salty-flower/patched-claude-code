@@ -4,7 +4,7 @@
 
 The executable embeds the host policy.
 The sibling plugin supplies optional prompt and Read changes through the official hooks.
-The pinned 2.1.347 Linux x64 artifact has maintainer-recorded privacy admission evidence under [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) (see the [release admission record](../records/2026-12-21-aot-release-admission.md)); after the [architecture cleanup](../records/2026-12-21-aot-arch-cleanup.md), `receipt.releaseEligible` is derived by `tools/patch/aot-admission.ts`; all 155 Linux x64 platform obligations are now dispositioned (14 Darwin-only obligations remain out of scope), so the only remaining failure is the historical admission record binding the old 220-edit artifact and old executable hash. A new maintainer admission record for the 223-edit artifact is required before `releaseEligible` can return to true.
+The pinned 2.1.347 Linux x64 artifact has maintainer-recorded privacy admission evidence under [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) (see the [2026-12-22 release admission record](../records/2026-12-22-aot-release-admission.md)); after the [architecture cleanup](../records/2026-12-21-aot-arch-cleanup.md), `receipt.releaseEligible` is derived by `tools/patch/aot-admission.ts`; all 155 Linux x64 platform obligations are dispositioned (14 Darwin-only obligations remain out of scope), and the 223-edit artifact derives `releaseEligible: true`.
 Use isolated fixtures with synthetic data for testing.
 Keep the JS release on 2.1.337.
 
@@ -33,7 +33,7 @@ For a new upstream Linux x64 `BUNAOT01` release, start with the [AOT bump guide]
 ## Package the artifact
 
 `just aot-package <version> <release_id>` rebuilds from the pinned stock ELF in a temporary directory, verifies the fresh output, rejects repository build drift, and writes a deterministic private artifact under `dist/aot/package/2.1.347/linux-x64/`.
-Packaging fails closed if `receipt.releaseEligible` is false, missing, or non-boolean; the current cleanup build derives `false`, so only `--experimental` packaging is permitted until the open obligation decisions are resolved.
+Packaging fails closed if `receipt.releaseEligible` is false, missing, or non-boolean; the current 223-edit build derives `true`, so non-experimental packaging is permitted.
 `just aot-package 2.1.347 patch.local --experimental` writes an explicitly experimental local artifact whose base name ends in `-experimental` and whose manifest records `experimental: true`, `releaseTag: null`, and `admission: "experimental-local-only"`; it is not a release tag.
 Pass `--stock /path/to/claude` for an offline package from a supplied pinned ELF.
 The [artifact guide](AOT-Linux-Artifact.md) covers installation, verification, and the [packaging admission rule](../rules/AOT-Patches.md#packaging-admission).

@@ -6,7 +6,7 @@ This artifact is Linux x64 only for Claude Code 2.1.347.
 No Darwin arm64 or cross-platform claim is admitted.
 The JS release remains 2.1.337; these recipes do not change `just release-dry`, the release workflows, or automatic releases.
 The pinned 2.1.347 Linux x64 artifact has maintainer-recorded privacy admission evidence in the [AOT release admission](../records/2026-12-21-aot-release-admission.md).
-After the [architecture cleanup](../records/2026-12-21-aot-arch-cleanup.md), `receipt.releaseEligible` is derived by `tools/patch/aot-admission.ts`; all 155 Linux x64 platform obligations are dispositioned (14 Darwin-only obligations out of scope), and fail-closed behavior now only remains blocked by the historical admission record binding the old 220-edit artifact/executable hash. A new maintainer admission record for the 223-edit artifact is required; `--experimental` is still required until then.
+After the [architecture cleanup](../records/2026-12-21-aot-arch-cleanup.md), `receipt.releaseEligible` is derived by `tools/patch/aot-admission.ts`; all 155 Linux x64 platform obligations are dispositioned (14 Darwin-only obligations out of scope), and the 223-edit artifact is bound by the [2026-12-22 release admission record](../records/2026-12-22-aot-release-admission.md) with `releaseEligible: true`.
 
 ## Build and package
 

@@ -4,8 +4,8 @@
   "targetKind": "aot",
   "targetPlatforms": ["linux-x64"],
   "aotAdmissionRecord": {
-    "path": "docs/records/2026-12-21-aot-release-admission.json",
-    "sha256": "5a96edd566e010f98d7465fa63065f4ab0f959f21fa324ad3a8e21cea2f9ded5"
+    "path": "docs/records/2026-12-22-aot-release-admission.json",
+    "sha256": "07eef6857070529a66f06ba5521a162229ffb6d32dd3497f577bd752e9402c2c"
   },
   "decisions": [
     {

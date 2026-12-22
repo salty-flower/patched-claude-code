@@ -96,7 +96,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(manifest.releaseId).toBe("patch.test")
   expect(manifest.artifactBase).toBe(base)
   expect(manifest.experimental).toBe(true)
-  expect(manifest.releaseEligible).toBe(false)
+  expect(manifest.releaseEligible).toBe(true)
   expect(manifest.releaseTag).toBeNull()
   expect(manifest.admission).toBe("experimental-local-only")
   expect(manifest.stockInputHash).toBe(inputHash)
@@ -111,7 +111,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(manifest.receipt.bytes).toBe(statSync(builtReceiptPath).size)
   expect(manifest.receipt.sha256Hex).toBe(builtReceiptSha)
   expect(manifest.receipt.sha256).toBe(`sha256-${Buffer.from(builtReceiptSha, "hex").toString("base64")}`)
-  expect(manifest.receipt.releaseEligible).toBe(false)
+  expect(manifest.receipt.releaseEligible).toBe(true)
   expect(manifest.receipt.inputHash).toBe(inputHash)
   expect(builtReceipt.aotEdits.length).toBeGreaterThan(0)
   expect(manifest.aotEdits).toEqual(builtReceipt.aotEdits)
@@ -154,7 +154,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(insideManifest).toEqual(expectedInside)
 
   const receipt = JSON.parse(readFileSync(join(unpacked, "receipt.json"), "utf8"))
-  expect(receipt.releaseEligible).toBe(false)
+  expect(receipt.releaseEligible).toBe(true)
   expect(receipt.inputHash).toBe(inputHash)
   expect(receipt.aotEdits).toEqual(manifest.aotEdits)
   expect(receipt.patches).toEqual(manifest.patches)
@@ -196,14 +196,18 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(readFileSync(shaPath).equals(shaBytes)).toBe(true)
 }, 180000)
 
-test("packaging refuses receipt.releaseEligible=false without the experimental flag", () => {
-  const outDir = join(suite, "refused")
+test("packaging writes the release-eligible artifact without the experimental flag", () => {
+  const outDir = join(suite, "release")
   const result = runPackager([AOT_VERSION, "patch.test", "--stock", stockPath, "--out-dir", outDir])
-  expect(result.exitCode).not.toBe(0)
-  expect(result.stderr.toString()).toContain("receipt.releaseEligible is false")
-  expect(result.stderr.toString()).toContain("--experimental")
-  expect(existsSync(outDir)).toBe(false)
-}, 60000)
+  expect(result.exitCode, result.stderr.toString()).toBe(0)
+  const base = "patched-claude-code-2.1.347-linux-x64-patch.test"
+  expect(existsSync(join(outDir, `${base}.tar.gz`))).toBe(true)
+  const manifest = JSON.parse(readFileSync(join(outDir, `${base}.manifest.json`), "utf8"))
+  expect(manifest.experimental).toBe(false)
+  expect(manifest.releaseEligible).toBe(true)
+  expect(manifest.releaseTag).toBeNull()
+  expect(manifest.admission).toBe("release-eligible")
+}, 180000)
 
 test("packaging rejects stock drift, unknown coordinates, and tampered existing builds", async () => {
   const invalidVersion = runPackager([AOT_VERSION.replace("347", "348"), "patch.test", "--experimental"])

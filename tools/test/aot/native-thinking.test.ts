@@ -657,12 +657,12 @@ test("completed ordinary thinking block clears onStreamingThinking via the clear
   expect(patchedProbe.renderedScreen.split("GDB-COMPLETE-SUMMARY").length - 1).toBe(1)
 }, 180000)
 
-test("receipt records all seven additive thinking_display edits and fail-closed releaseEligible state", async () => {
+test("receipt records all seven additive thinking_display edits and releaseEligible state", async () => {
   const receipt = (await Bun.file(resolve(root, directory, "receipt.json")).json()) as {
     releaseEligible: boolean
     aotEdits: Array<{ name: string; fileOffset: number; original: string; patched: string }>
   }
-  expect(receipt.releaseEligible).toBe(false)
+  expect(receipt.releaseEligible).toBe(true)
   const thinkingEdits = receipt.aotEdits.filter((edit) => edit.name.startsWith("thinking_display."))
   expect(thinkingEdits).toEqual([
     {

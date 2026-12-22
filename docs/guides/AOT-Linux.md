@@ -11,7 +11,7 @@ Use isolated fixtures with synthetic data for testing.
 ## Build from stock
 
 Run from the repository root with Bun, just and a Linux x64 PTY.
-Use the Nix development shell or put GDB, strace and mkfifo on PATH.
+Use the Nix development shell or put GDB, strace, mkfifo and pdftoppm (poppler-utils) on PATH.
 Allow ptrace of child processes for the native and replay controls.
 The [format rule](../rules/AOT-Patches.md) pins the input.
 On a cache miss the build downloads the official Linux binary and checks its SHA-256 before caching it.

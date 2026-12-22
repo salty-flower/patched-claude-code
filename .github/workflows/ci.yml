@@ -149,7 +149,7 @@ jobs:
       - name: Install missing Ubuntu tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y just ripgrep strace gdb
+          sudo apt-get install -y just poppler-utils ripgrep strace gdb
 
       - name: Check Linux AOT dependencies
         run: |
@@ -162,6 +162,7 @@ jobs:
           flock --version
           gdb --version
           strace --version
+          pdftoppm -v >/dev/null
           rg --version
           sha256sum --version
           tar --version

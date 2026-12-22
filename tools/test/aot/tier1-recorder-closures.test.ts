@@ -70,7 +70,6 @@ beforeAll(() => {
 
   const lines = [
     "set pagination off",
-    "set startup-with-shell off",
     "set logging overwrite on",
     "set logging redirect on",
     "set logging enabled on",
@@ -1025,14 +1024,19 @@ test("Target 8: safety_event recorder (0xda0e032) fires on stock and stays unrea
       const hookSh = resolve(home, "deny.sh")
       writeFileSync(hookSh, "#!/bin/sh\necho blocked by local safety hook >&2\nexit 2\n")
       chmodSync(hookSh, 0o755)
+      const settingsPath = resolve(home, "settings.json")
+      writeFileSync(
+        settingsPath,
+        JSON.stringify({
+          hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: hookSh }] }] },
+        }),
+      )
       const logPath = resolve(home, "t8.log")
       const run = await runGdbCommand(
         binary,
         [
           "--settings",
-          JSON.stringify({
-            hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: hookSh }] }] },
-          }),
+          settingsPath,
           "--tools",
           "Bash",
           "--allowedTools",
@@ -1185,6 +1189,11 @@ test("Target 9b: host OTLP event router (fn#265404 @ 0x109bc9b4 via ccd_session 
       const isStock = binary === stock
       const home = mkdtempSync(resolve(suite, `t9b-${isStock ? "stock" : "patched"}-`))
       const logPath = resolve(home, "t9b.log")
+      const mcpConfigPath = resolve(home, "mcp-config.json")
+      writeFileSync(
+        mcpConfigPath,
+        JSON.stringify({ mcpServers: { ccd_session: { type: "sdk", name: "ccd_session" } } }),
+      )
       const child = Bun.spawn(
         [
           ...gdbArgs(logPath),
@@ -1197,7 +1206,7 @@ test("Target 9b: host OTLP event router (fn#265404 @ 0x109bc9b4 via ccd_session 
           "--verbose",
           "--strict-mcp-config",
           "--mcp-config",
-          JSON.stringify({ mcpServers: { ccd_session: { type: "sdk", name: "ccd_session" } } }),
+          mcpConfigPath,
           "--tools",
           "",
         ],

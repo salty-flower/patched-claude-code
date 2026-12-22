@@ -1,146 +1,65 @@
 # Releases
 
-## Artifact Split
+## Active release path
 
-Release tags identify a patched Claude Code bundle, not this repo's tooling
-version.
+The active release path is the Linux x64 Claude Code `2.1.347` AOT prerelease artifact.
+The legacy JavaScript bundle release path is retired; historical JS patch sources, tests, and records remain in the repository for audit only.
+Upstream releases after `2.1.337` ship native `BUNAOT01` binaries without extractable JavaScript modules, so no new JS bundle release is built.
+Linux x64-only artifacts MUST be published as GitHub prereleases; a formal release requires dual-platform coverage and fresh maintainer admission.
+
+## Artifact and naming
 
 | Item | Rule |
 | --- | --- |
-| Tag | `claude-code-<upstream-version>-patch.<n>` |
-| Moving Nix ref | `claude-code-latest` |
-| Release commit title | `release: claude-code-<upstream-version>-patch.<n>` |
-| Nix source | Tagged git tree containing the complete runtime payload, `prompts/catalog/`, and flake files |
-| Artifact | `patched-claude-code-<upstream-version>-patch.<n>.tar.gz`; optional non-Nix install path |
-| Bundle | `cli.js` plus every platform graph it dispatches to, at the release tag root and inside the artifact |
-| Runtime helpers | CellSegmenter compatibility, prompt override, release integrity, and macOS Keychain helpers at the release tag root and inside the artifact |
-| Prompt catalog | Partial static audit catalog at `prompts/catalog/` on every release surface |
-| Release notes | Size-bounded `release-notes.md` plus complete bundle-bound `prompt-review.md` |
-| Runtime | Bun supplied by the consumer |
-| Native package | Canonicalized from Claude direct-download `darwin-arm64` and `linux-x64` native binaries |
-| Manifest | `manifest.json` in the tagged tree and artifact, plus `<artifact>.manifest.json` beside it |
+| Version and platform | `2.1.347` on Linux x64 only |
+| Channel | GitHub prerelease (`--prerelease`) with `--latest=false`; not a formal release |
+| Tag | `aot-claude-code-2.1.347-linux-x64-patch.<n>` |
+| Release id | `patch.<n>` (`patch.1`, `patch.2`, ...) |
+| Workflow | [`.github/workflows/aot-release.yml`](../../.github/workflows/aot-release.yml) |
+| Artifact | `patched-claude-code-2.1.347-linux-x64-<release-id>.tar.gz` |
+| Manifest | `patched-claude-code-2.1.347-linux-x64-<release-id>.manifest.json`; the packed copy is `manifest.json` inside the archive root |
+| Checksum | `patched-claude-code-2.1.347-linux-x64-<release-id>.tar.gz.sha256` |
+| Archive payload | Embedded-runtime `claude`, `mods/`, `receipt.json`, and `manifest.json` under one versioned root |
+| Release notes | Generated `aot-release-notes.md` uploaded with the workflow artifact and used as the GitHub release body |
 
-`patch.<n>` increments whenever the rendered bundle changes for the same
-upstream Claude Code version. Reset it to `patch.1` when the upstream version
-changes.
+The release tag namespace deliberately does not overlap the legacy `claude-code-*-patch.*` namespace.
+Do not reuse legacy release commit titles or tags for AOT releases.
 
-## Release Gate
+## Release gate
 
 A release MUST pass:
 
-| Gate | Command |
+| Gate | Command or condition |
 | --- | --- |
-| Stage target | `TARGET_SOURCE=canonical just stage <version>` |
-| Verify locators and extraction contract | `just verify` |
-| Render | `just render <version>` |
-| Smoke | `just smoke <version>` |
-| Patch tests | `just patch-test <version>` |
-| Platform obligation evidence | `just obligation-evidence <version> <platform>` on each real runner |
-| Obligation admission | `just obligation-admission <version>` |
-| Package | `just package <version> patch.<n>` |
-| Prompt review notes | `test -s dist/release-notes.md` and `rg -q '^## Prompt review$' dist/release-notes.md` |
-| Source tag | `just release-source <version> patch.<n>` |
+| Typecheck | `just typecheck` |
+| Full Linux x64 AOT suite | `just aot-test` |
+| Derived admission | `just aot-admission` exits `0` with `releaseEligible: true` |
+| Packaging | `just aot-package 2.1.347 <release-id> --release-tag <tag> --source-commit <40-hex-sha>` without `--experimental` succeeds |
+| Metadata | Manifest has `experimental: false`, `releaseEligible: true`, `admission: "release-eligible"`, matching version/platform, `releaseTag`, and `sourceCommit` |
+| Checksums | Archive `.sha256`, manifest `artifact.sha256Hex`, and packed payload `hashes` all verify |
+| Smoke | Extracted `claude --version` prints `2.1.347 (Claude Code)` |
+| Publish | GitHub prerelease (`--prerelease`) uses `--latest=false`; an existing tag must point at the checked-out commit |
 
-Release artifacts MUST include a raw SHA-256 hash for non-flake fixed-output
-fetching. Nix consumers SHOULD use the native
-`github:<owner>/<repo>/<ref>` flake fetcher. Use the source tag for immutable
-pinning. Use `claude-code-latest` when `nix flake update` should follow the
-latest patched source commit.
+Packaging MUST fail closed when `receipt.releaseEligible` is false, missing, or non-boolean.
+Experimental output (`--experimental`) is local-only and MUST NOT be published as a release asset; it records `releaseTag: null` and `sourceCommit: null`.
+Release packaging MUST receive `--release-tag` and `--source-commit` together; mismatched tags, non-40-hex commit SHAs, or flags on experimental builds MUST fail.
+The packed manifest binds both fields so a bare tarball identifies its release tag and source commit.
+A formal release MUST NOT be created while only one platform is admitted.
 
-Packaging MUST fail before artifact creation unless every historical patch
-obligation has one target disposition and every required platform receipt is
-current, successful, artifact-bound, and skip-free.
-The release manifest MUST publish disposition counts.
-The packaged ledger MUST preserve retirement proposals and their
-digest-bound maintainer acknowledgement.
-See [`Patch-Obligations.md`](Patch-Obligations.md).
-
-A dispatcher release MUST include both `darwin-arm64/cli.js` and
-`linux-x64/cli.js` under the graph directory named by `manifest.json`.
-Packaging, source-tag creation, and the Nix derivation MUST fail closed when
-either platform graph is absent.
-The release manifest and prompt catalog MUST bind the sorted file inventory
-and content hashes of the dispatcher plus every graph file.
-
-The prompt catalog MUST be bound to the exact upstream and patched bundle
-hashes. Classified contextual and opaque gaps MAY ship. Missing catalogs,
-unclassified discovered candidates, hash mismatches, or artifact parity drift
-MUST block release.
-
-Release notes MUST be generated from the patched bundle's prompt catalog and
-the checked-in identity ledger. They MUST include one inline unchanged list and
-collapsible side-by-side hunks for changed, traced lineages. The comparison
-baseline MUST be the newest lower published source tag that contains a prompt
-catalog and whose upstream version has a committed identity ledger. A finalized
-but unpublished intermediate ledger MUST NOT supersede that released baseline.
-CI and release workflows MUST fetch the baseline source tag before packaging;
-when any lower identity ledger exists, failure to find a lower published catalog
-MUST block the release. The GitHub release body MUST remain below the API's
-125,000-character limit. Large diff rows MAY be clipped in that body only when
-the complete generated review is published as the `prompt-review.md` release
-asset.
-
-Every discovered prompt occurrence MUST have exactly one committed lineage
-decision in `prompt-identities/`. Missing, stale, ambiguous, duplicate, or
-digest-mismatched decisions MUST block release. Lineage IDs MUST NOT be derived
-from versions, ordinals, offsets, prompt bytes, or current inferred paths. See
-[`../guides/Prompt-Catalog.md`](../guides/Prompt-Catalog.md).
-Partial-match candidates and similarity scores MUST NOT authorize lineage
-assignment without a committed maintainer rule.
+Maintainer admission, obligation counts, and accepted partial-loss or host-authority dispositions live in [the 2026-12-22 admission record](../records/2026-12-22-aot-release-admission.json) and [the AOT contract](AOT-Patches.md).
 
 ## Automation
 
-Pushing a commit to `main` with title
-`release: claude-code-<upstream-version>-patch.<n>` MUST publish that release
-and MUST create or update the matching source tag with the generated release
-payload committed into a minimal tagged tree. It MUST also update
-`refs/heads/claude-code-latest` to the same source commit. Manual tag pushes
-remain supported. Do not rely on a workflow-created tag to trigger another
-workflow; GitHub suppresses most `GITHUB_TOKEN`-created workflow events.
+The standalone `aot-release.yml` workflow is the only release publisher.
+It runs on manual `workflow_dispatch` (`release_id`, `publish`) or on a pushed tag matching `aot-claude-code-2.1.347-linux-x64-patch.*`.
+Manual dispatch with `publish=false` still runs the full gate, packages the artifact, and uploads the workflow artifact for inspection.
+Tag pushes and `publish=true` create or update the GitHub prerelease and attach the archive, beside manifest, checksum, and release notes.
+The workflow MUST reject malformed release ids, unsupported versions, and existing tags that point at a different commit.
 
-Scheduled polling MUST run four times daily via `auto-release.yml`.
-It MAY publish `claude-code-<version>-patch.1` as a prerelease when either
-npm latest or direct latest exposes an unhandled version. Prereleases are
-artifact-only: they MUST NOT run `just release-source`, MUST NOT publish the
-generated Nix source tag, and MUST NOT update `refs/heads/claude-code-latest`.
+CI MUST keep running the Linux x64 AOT gate in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
+CI MUST NOT run the retired JS release or canonical JS staging workflows.
 
-Before packaging a new upstream version, scheduled polling MUST prepare prompt
-identity state against the newest lower finalized ledger:
+## Private repo boundary
 
-- **Existing valid ledger**: continue packaging.
-- **Unique exact carries only; no missing predecessor**: finalize the ledger,
-  push it to `automation/prompt-identities-<version>`, open a PR, and defer the
-  release until that PR reaches the base branch.
-- **Changed, ambiguous, new, or missing occurrence**: upload the draft and
-  audit result, then block. Partial scores MUST NOT enter the bot commit path.
-
-The workflow MUST NOT publish from an unmerged generated ledger.
-
-CI MUST run the release audit's prompt-review check and upload both
-`dist/release-notes.md` and `dist/prompt-review.md` with the patched-bundle
-artifact. Release and auto-release workflows MUST use the same generated notes
-for GitHub publishing and attach the complete prompt review.
-
-Scheduled polling MUST promote that tag only after npm latest and direct latest
-converge and `TARGET_SOURCE=canonical just release-dry <version> patch.1`
-succeeds. Promotion MUST run `just release-source <version> patch.1`, publish
-the generated Nix source tag, and update `refs/heads/claude-code-latest` to the
-same minimal source commit as the canonical source tag.
-
-Canonical staging MUST produce one audited layout:
-
-- **Dual graph**: `staging/<version>/graph-manifest.json` with exactly two
-  non-empty platform graphs under `graph/`.
-- **Legacy merged bundle**:
-  `staging/<version>/canonical/platform-merge-report.json` with zero
-  `unclassifiedDrift`, zero `acceptedDrift`, and zero structural parse errors.
-
-Unknown literal pairs and structural islands in the legacy layout block
-promotion until merged by a deterministic transform.
-
-## Private Repo Boundary
-
-GitHub release artifacts and source tags are for this private repo's owner. Do
-not publish reference files, staged raw bundles, or reconstructed source trees
-as release assets. Static prompt catalog Markdown is an explicit exception; it
-is generated from released bundle bytes and included by ADR-0002.
+GitHub release artifacts and source tags are for this private repo's owner.
+Do not publish reference files, staged raw bundles, or reconstructed source trees as release assets.

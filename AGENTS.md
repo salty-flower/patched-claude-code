@@ -84,10 +84,10 @@ When writing or editing docs, apply the `doc-style` skill if available.
 
 See [`docs/guides/Adding-Patches.md`](docs/guides/Adding-Patches.md).
 
-### Build experimental AOT packages
+### Build and release AOT packages
 
-Use [the Linux guide](docs/guides/AOT-Linux.md) and [AOT contract](docs/rules/AOT-Patches.md) for the pinned 2.1.347 experiment.
-Keep AOT artifacts outside the JS release path.
+Use [the Linux guide](docs/guides/AOT-Linux.md), [the artifact guide](docs/guides/AOT-Linux-Artifact.md), and [the AOT contract](docs/rules/AOT-Patches.md) for the pinned 2.1.347 Linux x64 package.
+The legacy JS bundle release path is retired; historical JS patch sources and tests remain in the repository for audit.
 
 ### Bump the target Claude Code version (the version we patch)
 
@@ -99,9 +99,8 @@ Native bundle extraction support is governed by
 
 See [`docs/rules/Releases.md`](docs/rules/Releases.md) and
 [`docs/guides/Releasing.md`](docs/guides/Releasing.md).
-To publish from `main`, use commit title
-`release: claude-code-<upstream-version>-patch.<n>`; the release workflow
-creates the matching tag and GitHub release.
+Publishing uses the standalone [`aot-release.yml`](.github/workflows/aot-release.yml) workflow and the isolated `aot-claude-code-<version>-linux-x64-patch.<n>` tag namespace.
+Linux x64-only artifacts are GitHub prereleases (`--prerelease --latest=false`); a formal release requires dual-platform coverage.
 
 ### Add a new reference version (rare, audit-grade decision)
 

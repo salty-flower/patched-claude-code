@@ -1,0 +1,287 @@
+name: aot-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: "Patch release id, for example patch.1"
+        required: true
+        default: "patch.1"
+      publish:
+        description: "Create or update the GitHub prerelease"
+        type: boolean
+        required: true
+        default: false
+  push:
+    tags:
+      - "aot-claude-code-2.1.347-linux-x64-patch.*"
+
+permissions:
+  contents: write
+
+env:
+  AOT_VERSION: "2.1.347"
+  AOT_PLATFORM: "linux-x64"
+
+concurrency:
+  group: aot-release-2.1.347-linux-x64
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: aot-release (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release coordinates
+        id: coord
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_RELEASE_ID: ${{ inputs.release_id }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            tag="$REF_NAME"
+            if [[ ! "$tag" =~ ^aot-claude-code-([0-9]+\.[0-9]+\.[0-9]+)-linux-x64-(patch\.[0-9]+)$ ]]; then
+              echo "tag must match aot-claude-code-<version>-linux-x64-patch.<n>" >&2
+              exit 2
+            fi
+            version="${BASH_REMATCH[1]}"
+            release_id="${BASH_REMATCH[2]}"
+            publish=true
+          else
+            version="$AOT_VERSION"
+            release_id="$INPUT_RELEASE_ID"
+            if [[ ! "$release_id" =~ ^patch\.[0-9]+$ ]]; then
+              echo "release_id must match patch.<n>: $release_id" >&2
+              exit 2
+            fi
+            tag="aot-claude-code-${version}-linux-x64-${release_id}"
+            publish="${INPUT_PUBLISH:-false}"
+          fi
+          if [[ "$version" != "$AOT_VERSION" ]]; then
+            echo "unsupported AOT version: $version; only $AOT_VERSION Linux x64 is supported" >&2
+            exit 2
+          fi
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$publish" == "true" && "${GITHUB_REF:-}" != "refs/heads/main" ]]; then
+            echo "publish=true workflow_dispatch must run from refs/heads/main; use publish=false for branch dry-runs" >&2
+            exit 2
+          fi
+          head_commit="$(git rev-parse HEAD)"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            tag_commit="$(git rev-parse "${tag}^{commit}")"
+            if [[ "$tag_commit" != "$head_commit" ]]; then
+              echo "existing tag $tag points to $tag_commit, not checked-out commit $head_commit" >&2
+              exit 1
+            fi
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            echo "pushed tag $tag is missing from checkout" >&2
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "release_id=$release_id"
+            echo "tag=$tag"
+            echo "publish=$publish"
+            echo "head_commit=$head_commit"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install missing Ubuntu tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y just jq ripgrep strace gdb
+
+      - name: Tool availability
+        run: |
+          set -euo pipefail
+          bun --version
+          just --version
+          jq --version
+          gh --version
+          git --version
+          tar --version
+          curl --version
+          sha256sum --version
+          timeout --version
+          script --version
+          flock --version
+          gdb --version
+          strace --version
+          rg --version
+
+      - name: Install tool dependencies
+        run: bun install --cwd tools --frozen-lockfile
+
+      - name: Configure Linux AOT swap
+        run: |
+          sudo fallocate -l 8G /mnt/pcc-aot.swap
+          sudo chmod 600 /mnt/pcc-aot.swap
+          sudo mkswap /mnt/pcc-aot.swap
+          sudo swapon /mnt/pcc-aot.swap
+          free -h
+
+      - name: Typecheck tools
+        run: just typecheck
+
+      - name: Run full Linux x64 AOT suite
+        run: just aot-test
+
+      - name: Verify AOT release admission
+        run: just aot-admission
+
+      - name: Build release-eligible AOT package
+        env:
+          RELEASE_ID: ${{ steps.coord.outputs.release_id }}
+          TAG: ${{ steps.coord.outputs.tag }}
+          HEAD_COMMIT: ${{ steps.coord.outputs.head_commit }}
+        run: just aot-package "$AOT_VERSION" "$RELEASE_ID" --release-tag "$TAG" --source-commit "$HEAD_COMMIT"
+
+      - name: Validate AOT package metadata and checksums
+        shell: bash
+        env:
+          VERSION: ${{ steps.coord.outputs.version }}
+          RELEASE_ID: ${{ steps.coord.outputs.release_id }}
+          TAG: ${{ steps.coord.outputs.tag }}
+          HEAD_COMMIT: ${{ steps.coord.outputs.head_commit }}
+        run: |
+          set -euo pipefail
+          base="patched-claude-code-${VERSION}-${AOT_PLATFORM}-${RELEASE_ID}"
+          dir="dist/aot/package/${VERSION}/${AOT_PLATFORM}"
+          archive="${dir}/${base}.tar.gz"
+          manifest="${dir}/${base}.manifest.json"
+          sha_file="${archive}.sha256"
+          test -s "$archive"
+          test -s "$manifest"
+          test -s "$sha_file"
+          (cd "$dir" && sha256sum -c "${base}.tar.gz.sha256")
+          jq -e --arg version "$VERSION" --arg platform "$AOT_PLATFORM" --arg tag "$TAG" --arg commit "$HEAD_COMMIT" \
+            '.experimental == false and .releaseEligible == true and .admission == "release-eligible" and .version == $version and .platform == $platform and .releaseTag == $tag and .sourceCommit == $commit' \
+            "$manifest" >/dev/null
+          expected="$(jq -r '.artifact.sha256Hex' "$manifest")"
+          actual_line="$(sha256sum "$archive")"
+          actual="${actual_line%% *}"
+          test "$expected" = "$actual"
+          recorded="$(awk '{print $1}' "$sha_file")"
+          test "$recorded" = "$actual"
+          verify_dir="$(mktemp -d)"
+          trap 'rm -rf "$verify_dir"' EXIT
+          tar -xzf "$archive" -C "$verify_dir"
+          "$verify_dir/$base/claude" --version | rg -qx '2\.1\.347 \(Claude Code\)'
+          jq -r '.hashes | to_entries[] | "\(.value)  \(.key)"' "$verify_dir/$base/manifest.json" |
+            (cd "$verify_dir/$base" && sha256sum -c -)
+
+      - name: Write AOT release notes
+        shell: bash
+        env:
+          VERSION: ${{ steps.coord.outputs.version }}
+          RELEASE_ID: ${{ steps.coord.outputs.release_id }}
+          TAG: ${{ steps.coord.outputs.tag }}
+          HEAD_COMMIT: ${{ steps.coord.outputs.head_commit }}
+        run: |
+          set -euo pipefail
+          base="patched-claude-code-${VERSION}-${AOT_PLATFORM}-${RELEASE_ID}"
+          dir="dist/aot/package/${VERSION}/${AOT_PLATFORM}"
+          manifest="${dir}/${base}.manifest.json"
+          executable_sha="$(jq -r '.executable.sha256Hex' "$manifest")"
+          receipt_sha="$(jq -r '.receipt.sha256Hex' "$manifest")"
+          archive_sha="$(jq -r '.artifact.sha256Hex' "$manifest")"
+          stock_sha="$(jq -r '.stockInputHash' "$manifest")"
+          admission_sha="$(sha256sum docs/records/2026-12-22-aot-release-admission.json)"
+          admission_sha="${admission_sha%% *}"
+          {
+            printf '# Claude Code %s Linux x64 AOT patch prerelease (%s)\n\n' "$VERSION" "$RELEASE_ID"
+            printf 'Linux x64 only GitHub prerelease. Built from the pinned official %s stock ELF.\n' "$VERSION"
+            printf 'A formal release requires dual-platform coverage; no Darwin arm64 artifact is admitted.\n\n'
+            printf '## Artifacts\n\n'
+            printf -- '- %s.tar.gz\n' "$base"
+            printf -- '- %s.manifest.json\n' "$base"
+            printf -- '- %s.tar.gz.sha256\n\n' "$base"
+            printf '## Verification\n\n'
+            printf -- '- Release tag: %s\n' "$TAG"
+            printf -- '- Source commit: %s\n' "$HEAD_COMMIT"
+            printf -- '- Archive SHA-256: %s\n' "$archive_sha"
+            printf -- '- Executable SHA-256: %s\n' "$executable_sha"
+            printf -- '- Receipt SHA-256: %s\n' "$receipt_sha"
+            printf -- '- Pinned stock SHA-256: %s\n' "$stock_sha"
+            printf -- '- Maintainer admission record SHA-256: %s\n' "$admission_sha"
+            printf -- '- Admission: releaseEligible true; 155/155 Linux x64 obligations satisfied; 14 Darwin-only out of scope; 0 blocked.\n'
+            printf -- '- Artifact: 223 aotEdits; 14 features; non-experimental release-eligible package.\n\n'
+            printf '## Install\n\n'
+            printf '    sha256sum -c %s.tar.gz.sha256\n' "$base"
+            printf '    tar -xzf %s.tar.gz\n' "$base"
+            printf '    cd %s\n' "$base"
+            printf '    ./claude --version\n\n'
+            printf 'Mods are optional. Copy mods/ to a writable absolute path before using --plugin-dir; do not point --plugin-dir at the pristine packaged directory.\n\n'
+            printf '## Known limits\n\n'
+            printf -- '- Linux x64 only; published as a prerelease with --latest=false. No Darwin arm64 or Nix support claim is admitted.\n'
+            printf -- '- The maintainer admission record documents accepted partial-loss and host-authority dispositions for this artifact.\n'
+            printf -- '- An intermittent PTY startup SIGSEGV was observed on an earlier artifact and did not reproduce in the final verification; its root cause remains unknown.\n'
+            printf -- '- The legacy JavaScript bundle release path is retired; upstream releases after the last JS-bearing release ship native BUNAOT01 binaries without extractable JavaScript modules.\n'
+          } > dist/aot-release-notes.md
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: aot-release-${{ steps.coord.outputs.version }}-${{ env.AOT_PLATFORM }}-${{ steps.coord.outputs.release_id }}
+          path: |
+            dist/aot/package/${{ steps.coord.outputs.version }}/${{ env.AOT_PLATFORM }}/
+            dist/aot-release-notes.md
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: steps.coord.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.coord.outputs.version }}
+          RELEASE_ID: ${{ steps.coord.outputs.release_id }}
+          TAG: ${{ steps.coord.outputs.tag }}
+          HEAD_COMMIT: ${{ steps.coord.outputs.head_commit }}
+        run: |
+          set -euo pipefail
+          base="patched-claude-code-${VERSION}-${AOT_PLATFORM}-${RELEASE_ID}"
+          dir="dist/aot/package/${VERSION}/${AOT_PLATFORM}"
+          assets=(
+            "${dir}/${base}.tar.gz"
+            "${dir}/${base}.manifest.json"
+            "${dir}/${base}.tar.gz.sha256"
+          )
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$TAG" \
+              --notes-file dist/aot-release-notes.md \
+              --prerelease \
+              --latest=false
+            gh release upload "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber \
+              "${assets[@]}"
+          elif git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --title "$TAG" \
+              --notes-file dist/aot-release-notes.md \
+              --prerelease \
+              --latest=false \
+              "${assets[@]}"
+          else
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$HEAD_COMMIT" \
+              --title "$TAG" \
+              --notes-file dist/aot-release-notes.md \
+              --prerelease \
+              --latest=false \
+              "${assets[@]}"
+          fi

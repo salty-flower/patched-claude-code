@@ -84,6 +84,8 @@ type Args = {
   buildDir?: string
   outDir: string
   experimental: boolean
+  releaseTag: string | null
+  sourceCommit: string | null
 }
 
 type Options = {
@@ -93,6 +95,8 @@ type Options = {
   buildDir?: string
   outDir?: string
   experimental?: boolean
+  releaseTag?: string
+  sourceCommit?: string
 }
 
 type TarEntry = {
@@ -119,6 +123,8 @@ export function parseArgs(argv: string[]): Args {
     .option("--build-dir <dir>", "existing AOT build directory to verify against a fresh pinned rebuild")
     .option("--out-dir <dir>", "packaged artifact output directory")
     .option("--experimental", "allow releaseEligible=false and mark the output experimental", false)
+    .option("--release-tag <tag>", "release tag bound into the manifest")
+    .option("--source-commit <sha>", "git commit SHA bound into the manifest")
     .parse(argv, { from: "user" })
 
   const options = program.opts<Options>()
@@ -133,6 +139,9 @@ export function parseArgs(argv: string[]): Args {
   const version = options.version ?? positionalVersion ?? AOT_VERSION
   const releaseId = options.releaseId ?? positionalReleaseId ?? "patch.local"
   validateCoordinates(version, releaseId)
+  const releaseTag = options.releaseTag ?? null
+  const sourceCommit = options.sourceCommit ?? null
+  validateReleaseMetadata({ version, releaseId, releaseTag, sourceCommit, experimental: options.experimental === true })
   const stock = resolve(options.stock ?? DEFAULT_STOCK)
   const outDir = resolve(options.outDir ?? DEFAULT_OUT_DIR)
   const buildDir = options.buildDir === undefined ? undefined : resolve(options.buildDir)
@@ -143,6 +152,8 @@ export function parseArgs(argv: string[]): Args {
     ...(buildDir === undefined ? {} : { buildDir }),
     outDir,
     experimental: options.experimental === true,
+    releaseTag,
+    sourceCommit,
   }
 }
 
@@ -157,6 +168,30 @@ export function validateCoordinates(version: string, releaseId: string): void {
     !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(releaseId)
   ) {
     throw new Error(`invalid release id: ${releaseId}`)
+  }
+}
+
+export function validateReleaseMetadata(input: {
+  version: string
+  releaseId: string
+  releaseTag: string | null
+  sourceCommit: string | null
+  experimental: boolean
+}): void {
+  const { version, releaseId, releaseTag, sourceCommit, experimental } = input
+  if ((releaseTag === null) !== (sourceCommit === null)) {
+    throw new Error("--release-tag and --source-commit must be provided together")
+  }
+  if (releaseTag === null || sourceCommit === null) return
+  if (experimental) {
+    throw new Error("--release-tag and --source-commit are not allowed with --experimental")
+  }
+  const expectedTag = `aot-claude-code-${version}-${AOT_PLATFORM}-${releaseId}`
+  if (releaseTag !== expectedTag) {
+    throw new Error(`release tag must match ${expectedTag}: ${releaseTag}`)
+  }
+  if (!/^[0-9a-f]{40}$/.test(sourceCommit)) {
+    throw new Error(`invalid source commit SHA: ${sourceCommit}`)
   }
 }
 
@@ -469,7 +504,8 @@ function createPayloadManifest(facts: PayloadFacts, args: Args, stockBytes: numb
     artifactBase: artifactBaseName(args.version, args.releaseId, args.experimental),
     experimental: args.experimental,
     releaseEligible: facts.receipt.releaseEligible,
-    releaseTag: null,
+    releaseTag: args.releaseTag,
+    sourceCommit: args.sourceCommit,
     admission: args.experimental ? "experimental-local-only" : "release-eligible",
     stockInputHash: STOCK_SHA256,
     stock: {

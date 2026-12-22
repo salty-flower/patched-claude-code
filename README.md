@@ -7,8 +7,9 @@ v2.1.88 TypeScript source via sourcemap correspondence.
 Entry point: **`flake.nix`** (Nix devShell with the toolchain) and
 **`AGENTS.md`** (operating instructions for AI agents and humans).
 
-For the experimental 2.1.347 Linux x64 package, see [Build and test AOT patches](docs/guides/AOT-Linux.md).
-The JS release stays on 2.1.337 until host privacy admission.
+The current release path is the Linux x64 Claude Code 2.1.347 AOT prerelease package; see [Build and test AOT patches](docs/guides/AOT-Linux.md) and [Release the Linux x64 AOT artifact](docs/guides/Releasing.md).
+Formal releases require dual-platform coverage; only Linux x64 is admitted today.
+The legacy JavaScript bundle release path is retired; upstream releases after 2.1.337 ship native `BUNAOT01` binaries without extractable JavaScript modules.
 
 ## Project direction
 
@@ -108,12 +109,12 @@ For each new Claude Code release we want to ship, we:
 direnv allow                         # loads the Nix devShell
 bun install --cwd tools --frozen-lockfile
 prek install --overwrite
-just release-dry 2.1.181 patch.local
+just aot-verify
 ```
 
 Versions and patch authoring workflow: see [`docs/guides/Adding-Patches.md`](docs/guides/Adding-Patches.md).
-Release and installation workflow: see [`docs/guides/Releasing.md`](docs/guides/Releasing.md)
-and [`docs/guides/Installing.md`](docs/guides/Installing.md).
+AOT release and installation workflow: see [`docs/guides/Releasing.md`](docs/guides/Releasing.md)
+and [`docs/guides/AOT-Linux-Artifact.md`](docs/guides/AOT-Linux-Artifact.md).
 Custom picker rows, deduplication, and effort configuration:
 [`docs/guides/Custom-Model-Slots.md`](docs/guides/Custom-Model-Slots.md).
 Per-process macOS credential isolation: see

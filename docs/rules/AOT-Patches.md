@@ -2,7 +2,8 @@
 
 ## Target and release boundary
 
-Only the Linux x64 ELF for Claude Code 2.1.347 is supported by this experimental builder.
+Only the Linux x64 ELF for Claude Code 2.1.347 is supported by this builder.
+The legacy JS bundle release path is retired; historical JS patch sources and tests remain in the repository for audit.
 Require SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9` from the [official manifest](https://downloads.claude.ai/claude-code-releases/2.1.347/manifest.json) before parsing or executing stock.
 Preserve its embedded runtime because the [public runtime comparison](../records/2026-12-16-bun-external-aot.md) does not establish compatibility.
 Keep [JS extraction](Native-Bundle-Extraction.md) separate.
@@ -54,7 +55,7 @@ Keep the marker probe limited to the two header edits and its original preload.
 Reject alternate inputs, pre-existing preloads and unexpected plugin files.
 Rebuild from pinned stock during verification and compare the binary, packaged plugin and receipt byte for byte.
 Require the [Linux suite](../guides/AOT-Linux.md) with unpatched positive controls.
-Before bumping a Linux x64 `BUNAOT01` target, run the [AOT bump preflight guide](../guides/AOT-Bumping.md); preflight and relocation output are planning evidence only and do not relax these gates.
+Before bumping a Linux x64 `BUNAOT01` target, run the [AOT bump preflight guide](../guides/AOT-Bumping.md); preflight output is planning evidence only and does not relax these gates.
 
 Keep the executable responsible for mandatory privacy even if functional Mods are missing, disabled or failing.
 Never count configuration suppression, a quiet receiver or a discarded event as proof of producer removal or choke-point isolation.
@@ -81,11 +82,15 @@ Repeated packaging of the same inputs MUST produce byte-identical archive, manif
 Packaging MUST reject stock SHA-256 mismatches, unsupported versions or platforms, unexpected payload files, and drift in an existing repository build.
 The package MUST contain `claude`, `mods/`, `receipt.json`, and `manifest.json` under one versioned root, and MUST write the manifest and raw SHA-256 beside the archive.
 The packed `manifest.json` MUST bind the stock input hash and size, receipt hash, executable hash, mods file hashes, `aotEdits`, and `patches`, and the beside-archive manifest MUST additionally bind the archive hash and size.
+Release builds MUST pass `--release-tag` and `--source-commit` together; the manifest MUST record both and the packager MUST reject mismatched tags, non-40-hex commits, or either flag alone.
 The archive MUST use deterministic ordering, zero timestamps and owners, and fixed modes so rebuilding yields identical bytes.
 By default packaging MUST fail closed unless `receipt.releaseEligible === true`; a false, missing, or non-boolean value MUST block artifact creation.
-`--experimental` MAY allow a false `releaseEligible` only to write a local experimental artifact whose base name ends in `-experimental` and whose manifest sets `experimental: true`, `releaseTag: null`, and `admission: "experimental-local-only"`.
+`--experimental` MAY allow a false `releaseEligible` only to write a local experimental artifact whose base name ends in `-experimental` and whose manifest sets `experimental: true`, `releaseTag: null`, `sourceCommit: null`, and `admission: "experimental-local-only"`.
 Experimental output MUST NOT be treated as a release tag, published as a release asset, or used to claim [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) admission.
 Packaging MUST NOT change `receipt.releaseEligible`, the AOT build, or any in-image edits.
 On a cache miss for the default stock path, the official 2.1.347 Linux x64 ELF MAY be downloaded and MUST be cached under gitignored `staging/` only after matching the pinned SHA-256; a supplied stock path MUST work offline.
-Only `2.1.347` on Linux x64 is supported, and the JS release remains `2.1.337`.
+Only `2.1.347` on Linux x64 is supported; the legacy JS release path is retired.
+The standalone [`.github/workflows/aot-release.yml`](../../.github/workflows/aot-release.yml) workflow is the only release publisher.
+It MUST publish only `aot-claude-code-<version>-linux-x64-patch.<n>` tags (never the legacy `claude-code-*-patch.*` namespace), run `just typecheck`, `just aot-test`, `just aot-admission`, and non-experimental `just aot-package` with `--release-tag` and `--source-commit`, verify package metadata and hashes, and create or update GitHub prereleases with `--prerelease --latest=false`.
+Linux x64-only artifacts MUST be published as prereleases; promoting to a formal release requires dual-platform coverage and fresh maintainer admission.
 See the [artifact guide](../guides/AOT-Linux-Artifact.md) for installation and verification.

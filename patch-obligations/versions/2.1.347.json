@@ -468,11 +468,21 @@
           "platforms": ["linux-x64"]
         }
       ],
-      "knownLoss": "Tier aliases apply the slot effort, but Agent still rejects direct custom IDs and explicit per-call effort can lose to the slot. Fork inheritance, teammate overrides and persisted defaults remain unverified.",
+      "knownLoss": "Agent rejects direct configured IDs. With CLAUDE_CODE_EFFORT_LEVEL=high, Agent omits effort from its schema and child low yields slot medium. Teammate overrides remain unverified.",
       "evidenceRefs": [
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-21-aot-linux-prompt-effort.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the narrowed custom-model-slot applied-effort partial loss on Linux x64 AOT after reviewing the layered Paseo workaround and astra verification.",
+        "evidenceRefs": [
+          "tools/test/aot/native-picker-effort.test.ts",
+          "docs/records/2026-12-21-aot-linux-prompt-effort.md"
+        ],
+        "decisionSha256": "fc47481259687dcfa0992d4ed6ba1a0136a14e74dc5577dc9933c8676a8872b9"
+      }
     },
     {
       "familyId": "custom-model-slots",
@@ -509,7 +519,17 @@
       "evidenceRefs": [
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-19-aot-native-picker-effort.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the remaining custom-model-slot capability partial loss on Linux x64 AOT under the Paseo/Agent SDK usage scope after reviewing the detailed blocker breakdown.",
+        "evidenceRefs": [
+          "tools/test/aot/native-picker-effort.test.ts",
+          "docs/records/2026-12-19-aot-native-picker-effort.md"
+        ],
+        "decisionSha256": "2c08da01cc1fb503e59bf2f03b3f42cbb137b3f64bd40af03a0882a89d6f610b"
+      }
     },
     {
       "familyId": "custom-model-slots",
@@ -977,7 +997,17 @@
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the remaining per-model context-window fallback partial loss on Linux x64 AOT after reviewing the detailed blocker breakdown.",
+        "evidenceRefs": [
+          "tools/test/aot/routing-context.test.ts",
+          "docs/records/2026-12-17-aot-routing-context-family-map.md"
+        ],
+        "decisionSha256": "66bfa6f7ece888dbf1c9c8aa5cd393cb9850e8b58d1ff2ffefa6a16ab5baa0c3"
+      }
     },
     {
       "familyId": "per-model-endpoint",
@@ -994,7 +1024,17 @@
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the remaining per-model endpoint guard and SDK client construction partial loss on Linux x64 AOT after reviewing the detailed blocker breakdown.",
+        "evidenceRefs": [
+          "tools/test/aot/routing-context.test.ts",
+          "docs/records/2026-12-17-aot-routing-context-family-map.md"
+        ],
+        "decisionSha256": "63e5b879431fb3d6cfb16bd53e6f9a17c9d634f23a2873a2b92b1a6413104dd0"
+      }
     },
     {
       "familyId": "per-model-endpoint",
@@ -1043,7 +1083,17 @@
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the nonbeta count_tokens evidence-only partial loss on Linux x64 AOT; the shared /v1/messages/count_tokens hook path covers the branch but lacks a separate CLI trigger.",
+        "evidenceRefs": [
+          "tools/test/aot/routing-context.test.ts",
+          "docs/records/2026-12-17-aot-routing-context-family-map.md"
+        ],
+        "decisionSha256": "4c1f16a05419bfef0bfcec6060e446c9bd26a91dcd48bd27e9c3cba00f7ce755"
+      }
     },
     {
       "familyId": "per-model-endpoint",
@@ -1060,7 +1110,17 @@
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the nonbeta create evidence-only partial loss on Linux x64 AOT; the shared /v1/messages hook path covers the branch but lacks a separate CLI trigger.",
+        "evidenceRefs": [
+          "tools/test/aot/routing-context.test.ts",
+          "docs/records/2026-12-17-aot-routing-context-family-map.md"
+        ],
+        "decisionSha256": "acaa3cab8409bc527dddabad5b489fd7d1b32c8809b5be202da8286622649b67"
+      }
     },
     {
       "familyId": "resume-1m-model-defaults",
@@ -1092,7 +1152,17 @@
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the resume 1m restore-state partial loss on Linux x64 AOT; outbound beta is enforced by the hook and users may explicitly declare /model ... [1m] when internal restore state needs to match.",
+        "evidenceRefs": [
+          "tools/test/aot/routing-context.test.ts",
+          "docs/records/2026-12-17-aot-routing-context-family-map.md"
+        ],
+        "decisionSha256": "d99d1eb02d389d063307cf8cbaa6247823f028a478d221fbb4947cea04b81353"
+      }
     },
     {
       "familyId": "resume-1m-model-defaults",
@@ -1114,7 +1184,17 @@
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the signature-block custom-endpoint partial loss on Linux x64 AOT: Mod strips signed thinking at http.fetch, after native history conversion/signing.",
+        "evidenceRefs": [
+          "tools/test/aot/routing-context.test.ts",
+          "docs/records/2026-12-17-aot-routing-context-family-map.md"
+        ],
+        "decisionSha256": "a7bd9e36e9cbac550f650cb679a3eada5d7398ec03e8664d672d4c52ba6ce70f"
+      }
     },
     {
       "familyId": "statusline-footer-control",
@@ -1260,7 +1340,14 @@
         }
       ],
       "knownLoss": "compose errors can fall through without a separate startup guard.",
-      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"]
+      "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the system-prompt-section-overrides partial loss on Linux x64 AOT: Mod performs digest-gated single-section replacement, while compose failures may fall through without a startup guard.",
+        "evidenceRefs": ["tools/test/aot/mods.test.ts", "docs/rules/AOT-Patches.md"],
+        "decisionSha256": "6a9d170cc3bada72fbed3695c1a3417af032a6ec62c4ad9f9c5954c04c21cad7"
+      }
     },
     {
       "familyId": "thinking-display",
@@ -1606,7 +1693,17 @@
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the local-prompt-ablation host-authority partial loss on Linux x64 AOT: Mod enforces local admission while native config and served-remote fixture remain host-owned; runtime warning detection is diagnostic only and does not replace mandatory host enforcement.",
+        "evidenceRefs": [
+          "tools/test/aot/routing-context.test.ts",
+          "docs/records/2026-12-17-aot-routing-context-family-map.md"
+        ],
+        "decisionSha256": "68dd81ceeb0fe008d81647def1759803ca6f0069ae5fee225790a4482e08d7cd"
+      }
     },
     {
       "familyId": "local-prompt-ablation",
@@ -1659,7 +1756,17 @@
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the web-search-model partial loss on Linux x64 AOT: hook-local alias resolution covers common cases while native parser/user-type remap and dispatch-time selection remain host-owned.",
+        "evidenceRefs": [
+          "tools/test/aot/routing-context.test.ts",
+          "docs/records/2026-12-17-aot-routing-context-family-map.md"
+        ],
+        "decisionSha256": "4f19d1f81f4b02f6f0c339b20999bb1a40c505b049c916dd81b1ad4bb5c30baf"
+      }
     },
     {
       "familyId": "account-email-context",
@@ -1676,7 +1783,17 @@
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md"
-      ]
+      ],
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted the account-email-context host-authority partial loss on Linux x64 AOT: Mod hooks omit userEmail while loaded, while native enforcement with Mods absent or disabled remains open.",
+        "evidenceRefs": [
+          "tools/test/aot/routing-context.test.ts",
+          "docs/records/2026-12-17-aot-routing-context-family-map.md"
+        ],
+        "decisionSha256": "2127d649134b5a5cffb7b09f6d6f682f7bceb2dcded0b9e5433b1b59b51c20f9"
+      }
     },
     {
       "familyId": "statusline-footer-control",
@@ -2022,6 +2139,22 @@
         "evidenceRefs": ["docs/records/2026-12-17-aot-native-agent-history.md"],
         "decisionSha256": "17a9f30b3d85aae479896c7d8011e2c770efe4328eb48a7821e0b7bac8bd709d"
       }
+    },
+    {
+      "familyId": "auto-mode-local-classifier",
+      "invariantId": "per-call-classifier-fallback",
+      "disposition": "retired",
+      "maintainerAcknowledgement": {
+        "decidedBy": "salty-flower",
+        "decidedAt": "2026-12-22",
+        "reason": "Maintainer accepted retirement of auto-mode local classifier fallback on Linux x64 AOT; missing or unsupported server verdicts retain stock fail-closed manual approval.",
+        "evidenceRefs": [
+          "docs/research/2026-12-16-aot-obligations.tsv",
+          "docs/records/2026-12-17-aot-native-tools-policy.md",
+          "docs/records/2026-12-21-aot-linux-prompt-effort.md"
+        ],
+        "decisionSha256": "ac256523ce280b8e0c71b671b6fc810a24f19909a13f8e3447e00339537a0583"
+      }
     }
   ],
   "knownBlockers": [
@@ -2128,17 +2261,6 @@
       "surveyProposal": "native-required",
       "reason": "Darwin only. Enforce storage selection in the native credential path before any Mod can load.",
       "evidenceRefs": ["docs/research/2026-12-16-aot-obligations.tsv"]
-    },
-    {
-      "familyId": "auto-mode-local-classifier",
-      "invariantId": "per-call-classifier-fallback",
-      "category": "unported_native_required",
-      "surveyProposal": "native-required",
-      "reason": "Server-present verdict probes remain native (not_flagged allows, flagged blocks), but a response missing safeguard_results hits stock manual-approval Auto mode can't check actions in this session and [server-classifier] server_no_result without invoking local classifier ID 124964 at 0x91eb2a2; inspected resolver functions 0xa9d860e (67898), 0xa9d71ea (67868), 0x9eb052c (68063) and 0x9f2a656 (488204) did not establish the missing-verdict branch or latch. Remaining loss: no local fallback edit; missing or unsupported server verdicts retain stock fail-closed manual approval until the native seam is proven.",
-      "evidenceRefs": [
-        "docs/research/2026-12-16-aot-obligations.tsv",
-        "docs/records/2026-12-21-aot-linux-prompt-effort.md"
-      ]
     }
   ],
   "retirementProposal": {

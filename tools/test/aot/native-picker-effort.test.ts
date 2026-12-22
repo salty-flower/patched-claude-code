@@ -77,9 +77,10 @@ async function runPrint(
   withPlugin: boolean,
   args: string[],
   extraEnv: Record<string, string | undefined> = {},
-  agent?: { model: string; effort?: string },
+  agent?: { model: string; effort?: string; subagent_type?: "fork" },
+  settings?: Record<string, unknown>,
 ) {
-  const { home, configDir } = setupHome("print-")
+  const { home, configDir } = setupHome("print-", { settings })
   const stub = await startClaudeApiStub({
     responder(request) {
       if (request.path.endsWith("/count_tokens")) return Response.json({ input_tokens: 1 })
@@ -141,11 +142,20 @@ async function runPrint(
         const body = requestBody(request) as { model?: string; output_config?: { effort?: string } }
         return { model: body.model, effort: body.output_config?.effort }
       })
+    const schema = stub.requests.flatMap((r) => requestBody(r).tools ?? []).find((tool) => tool.name === "Agent") as
+      | { input_schema?: { properties?: { effort?: unknown; model?: { enum?: string[] } } } }
+      | undefined
     return {
       code,
       out: out.trim(),
       err: err.trim(),
       messages,
+      forkDispatched: stub.requests.some(
+        (r) =>
+          r.path.endsWith("/messages") &&
+          JSON.stringify(requestBody(r).messages ?? []).includes("Your directive: CHILD_EFFORT"),
+      ),
+      agentProperties: schema?.input_schema?.properties,
       rejectedModel: stub.requests.some(
         (r) =>
           hasToolResult(r, "toolu_effort") &&
@@ -1053,7 +1063,7 @@ test("model-effort-ui native edits isolate per-model effort, guard CLI --effort,
   })
 }, 120000)
 
-test("Agent applies custom slot effort through a tier alias but direct IDs and per-call priority remain open", async () => {
+test("Agent slot defaults, explicit effort, fork inheritance and direct model validation", async () => {
   const model = "provider/effort-child"
   const env = {
     ANTHROPIC_DEFAULT_SONNET_MODEL: model,
@@ -1066,11 +1076,34 @@ test("Agent applies custom slot effort through a tier alias but direct IDs and p
     for (const effort of [undefined, "low"]) {
       const result = await runPrint(binary, false, args, env, { model: "sonnet", effort })
       expect(result.code, result.err).toBe(0)
+      expect(result.agentProperties?.model?.enum).toEqual(["sonnet", "opus", "haiku", "fable"])
+      expect(result.agentProperties?.effort).toBeUndefined()
       expect(result.messages.filter((m) => m.model === model)).toEqual([
         { model, effort: binary === control ? "high" : "medium" },
       ])
       expect(result.messages.at(-1)).toEqual({ model: "claude-opus-4-6", effort: "high" })
     }
+    const inherited = { ...env, CLAUDE_CODE_EFFORT_LEVEL: undefined }
+    const settings = { effortLevel: "high" }
+    const slotDefault = binary === control ? "high" : "medium"
+    for (const effort of [undefined, "low"]) {
+      const child = await runPrint(binary, false, args, inherited, { model: "sonnet", effort }, settings)
+      expect(child.code, child.err).toBe(0)
+      expect(child.agentProperties?.effort).toBeDefined()
+      expect(child.messages.filter((m) => m.model === model)).toEqual([{ model, effort: effort ?? slotDefault }])
+      expect(child.messages.at(-1)).toEqual({ model: "claude-opus-4-6", effort: "high" })
+    }
+    const fork = await runPrint(
+      binary,
+      false,
+      ["--model", model, ...args.slice(2)],
+      inherited,
+      { model: "opus", effort: "low", subagent_type: "fork" },
+      settings,
+    )
+    expect(fork.code, fork.err).toBe(0)
+    expect(fork.forkDispatched).toBe(true)
+    for (const message of fork.messages) expect(message).toEqual({ model, effort: slotDefault })
     const direct = await runPrint(binary, false, args, env, { model, effort: "low" })
     expect(direct.code, direct.err).toBe(0)
     expect(direct.rejectedModel).toBe(true)

@@ -531,6 +531,11 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
       const home = mkdtempSync(resolve(suite, "sdk-vscode-"))
       stageMockOAuthHome(home)
       const logPath = resolve(home, "survey-sdk.log")
+      const mcpConfigPath = resolve(home, "mcp-config.json")
+      writeFileSync(
+        mcpConfigPath,
+        JSON.stringify({ mcpServers: { "claude-vscode": { type: "sdk", name: "claude-vscode" } } }),
+      )
       const child = Bun.spawn(
         [
           ...surveyGdbArgs(logPath),
@@ -545,7 +550,7 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
           "--verbose",
           "--strict-mcp-config",
           "--mcp-config",
-          JSON.stringify({ mcpServers: { "claude-vscode": { type: "sdk", name: "claude-vscode" } } }),
+          mcpConfigPath,
           "--tools",
           "",
         ],

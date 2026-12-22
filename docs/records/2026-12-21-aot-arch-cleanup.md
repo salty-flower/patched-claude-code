@@ -20,16 +20,16 @@ Current guides and `justfile` use seam evidence plus disassembly for re-anchorin
 
 ## Derived admission state
 
-`tools/patch/aot-admission.ts` at cleanup time reported `releaseEligible: false` for Linux x64 2.1.347: 107 of 155 platform obligations were satisfied, 14 obligations were Darwin-only out of scope, and 48 were blocked; after the maintainer completed all TUI, later-command, workflow-history, partial-loss, host-authority, auto-mode, and anti-trace prompt-privacy dispositions on 2026-12-21/22, the report is 155 of 155 Linux platform obligations satisfied (14 Darwin-only out of scope) with zero obligation blockers; `releaseEligible` stays false only because the historical admission record binds the old 220-edit artifact and executable hash, so a new admission record is required.
+`tools/patch/aot-admission.ts` at cleanup time reported `releaseEligible: false` for Linux x64 2.1.347: 107 of 155 platform obligations were satisfied, 14 obligations were Darwin-only out of scope, and 48 were blocked; after the maintainer completed all TUI, later-command, workflow-history, partial-loss, host-authority, auto-mode, and anti-trace prompt-privacy dispositions on 2026-12-21/22, the report is 155 of 155 Linux platform obligations satisfied (14 Darwin-only out of scope) with zero obligation blockers; the 223-edit artifact is bound by the [2026-12-22 maintainer admission record](2026-12-22-aot-release-admission.md) and derives `releaseEligible: true`.
 Blocker categories from the report: 32 missing platform dispositions (known blockers such as statusline footer-hide set, live thinking stream, workflow-history, auto-mode fallback, anti-trace native sites, later submit hook, custom-slot applied effort, and equivalence candidates), 16 unacknowledged partial-loss realizations, and 2 ADR-0014 host-authority obligations realized only by Mod hooks.
 These decisions remain field-by-field maintainer policy questions under ADR-0007; no approvals were fabricated.
 
 ## Verification
 
-`just aot-test` covers 122 AOT tests (5 smoke, 65 strict/producer/obligations/lockfile, 29 lifecycle/worker/surface, 19 local closure, 4 package), `bun run --cwd tools typecheck` passed, and Biome reported no findings across 47 checked AOT/tool files (including `tools/patch/aot` and the lockfile tests); `just aot-admission --report-only` now reports 155/155 satisfied, 14 out of scope, and zero obligation blockers after the TUI, later-command, workflow-history, partial-loss, host-authority, auto-mode, and anti-trace prompt-privacy dispositions.
+`just aot-test` covers 122 AOT tests (5 smoke, 65 strict/producer/obligations/lockfile, 29 lifecycle/worker/surface, 19 local closure, 4 package), `bun run --cwd tools typecheck` passed, and Biome reported no findings across 47 checked AOT/tool files (including `tools/patch/aot` and the lockfile tests); `just aot-admission --report-only` now reports 155/155 satisfied, 14 out of scope, zero obligation blockers, and `releaseEligible: true` under the 2026-12-22 admission record.
 CI changed-path routing includes `aot/*` so target-lockfile edits trigger the full AOT check.
 GDB witness and probe addresses resolve through `aot/targets/<version>/<platform>.gdb-symbols.json`; tests assert symbolic offsets rather than bare target hex.
 
 ## Remaining follow-up
 
-- Bind a new maintainer admission record to the 223-edit/14-group artifact so `releaseEligible` can return to true; the historical record remains unchanged.
+- The 223-edit/14-group artifact is bound by the [2026-12-22 maintainer admission record](2026-12-22-aot-release-admission.md) with `releaseEligible: true`; the historical 2026-12-21 record remains unchanged.

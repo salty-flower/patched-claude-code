@@ -305,7 +305,7 @@ async function runPty(options: {
 
 test("receipt records additive ultracode edits and model-effort-capabilities Mod without claiming release eligibility", () => {
   const receipt = JSON.parse(readFileSync(resolve(root, directory, "receipt.json"), "utf8")) as Receipt
-  expect(receipt.releaseEligible).toBe(false)
+  expect(receipt.releaseEligible).toBe(true)
   const bytes = readFileSync(patched)
   const gate = receipt.aotEdits.find((edit) => edit.name === "ultracode_opus46_max.capability_fallback")
   const cave = receipt.aotEdits.find((edit) => edit.name === "ultracode_opus46_max.capability_fallback_cave")
@@ -827,7 +827,7 @@ test("custom-model-slots native edits add slots 2..10 to picker with alias dedup
 
 test("model-effort-ui native edits isolate per-model effort, guard CLI --effort, scope slider non-persistently, and report effort echoes", async () => {
   const receipt = JSON.parse(readFileSync(resolve(root, directory, "receipt.json"), "utf8")) as Receipt
-  expect(receipt.releaseEligible).toBe(false)
+  expect(receipt.releaseEligible).toBe(true)
   const bytes = readFileSync(patched)
   const stockBytes = readFileSync(control)
   // Verify RW .data alignment padding used by the per-model effort table (VA 0x0a3e8800..0x0a3e8fff) is all-zero in stock ELF.

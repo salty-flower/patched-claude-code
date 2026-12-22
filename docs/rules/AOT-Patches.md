@@ -68,7 +68,7 @@ Enforce the [ADR-0014 Two-Tier AOT amendment](../decisions/0014-enforce-privacy-
 Require paired controls with telemetry enabled and disabled and verify both `smoke.test.ts` Tier-1 and Tier-2 reverted-edit drift checks.
 Treat unobserved workers, unpatched Tier-1 surfaces, and unwitnessed Tier-1 static branches without explicit maintainer acknowledgement as open evidence.
 Keep `releaseEligible` false while any amended [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) or target-platform [patch obligation](Patch-Obligations.md) is unresolved.
-Bind AOT realizations (`aot-preload`, `aot-mod`, `aot-native`), binary `aotEdits`, manifest `obligation_ids`, and the hash-bound [maintainer admission record](../records/2026-12-21-aot-release-admission.json) in [2.1.347.json](../../patch-obligations/versions/2.1.347.json), and derive `releaseEligible` fail-closed through [aot-admission.ts](../../tools/patch/aot-admission.ts).
+Bind AOT realizations (`aot-preload`, `aot-mod`, `aot-native`), binary `aotEdits`, manifest `obligation_ids`, and the hash-bound [maintainer admission record](../records/2026-12-22-aot-release-admission.json) in [2.1.347.json](../../patch-obligations/versions/2.1.347.json), and derive `releaseEligible` fail-closed through [aot-admission.ts](../../tools/patch/aot-admission.ts).
 The [inventory](../research/2026-12-16-aot-obligations.tsv) records proposals only.
 A portable candidate still requires runtime evidence, a partial route must specify its loss and remains blocked until acknowledged by the maintainer,
 and native-required means host authority or a native implementation is required.

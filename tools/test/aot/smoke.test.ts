@@ -79,7 +79,7 @@ test("clean offline build matches the package and verification rejects producer 
     const binary = resolve(cwd, directory, "claude")
     const bytes = readFileSync(binary)
     const { aotEdits, releaseEligible } = await Bun.file(receipt).json()
-    expect(releaseEligible).toBe(false)
+    expect(releaseEligible).toBe(true)
     expect(aotEdits).toHaveLength(223)
     expect(
       aotEdits.find((edit: { name: string }) => edit.name === "subagent_preserve_tool_results.enable_all_subagents"),

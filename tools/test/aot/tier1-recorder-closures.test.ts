@@ -76,6 +76,9 @@ beforeAll(() => {
     "set disable-randomization off",
     "set print thread-events off",
     "handle SIGTERM SIGPWR SIGUSR1 SIGUSR2 SIGPIPE nostop noprint pass",
+    "if $pty",
+    "  set startup-with-shell off",
+    "end",
     "catch syscall mmap",
     `condition 1 $r9 == ${hx("mapping_aot_offset")} && $rdx == 5 && $rax == $rdi`,
     "run",
@@ -324,16 +327,63 @@ function ptyHarness() {
     key: async (text: string) => {
       pty.write(text)
     },
-    waitFor: (predicate: () => boolean, description: string) => events.waitFor(predicate, description),
+    waitFor: async (predicate: () => boolean, description: string) => {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        await Promise.race([
+          events.waitFor(predicate, description),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`Timed out waiting for ${description}\n${screen()}`)), 20000)
+          }),
+        ])
+      } finally {
+        if (timer !== undefined) clearTimeout(timer)
+      }
+    },
   }
   const readyPrompt = (text: string) => /^\s*❯(?:\s+Try\s+".*")?\s*$/.test(text)
   const submit = async (text: string) => {
     await input.waitFor(() => readyPrompt(line()), `input prompt not ready for ${text}`)
-    await input.key(`\x1b[200~${text}\x1b[201~`)
-    await input.waitFor(() => line().trim() === `❯ ${text}`, `input did not echo ${text}`)
+    await Bun.sleep(150)
+    let echoed = false
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt > 0) {
+        await input.key("\x05\x15")
+        const clearDeadline = Date.now() + 1500
+        while (Date.now() < clearDeadline && !readyPrompt(line())) {
+          await input.key("\x7f".repeat(24))
+          await Bun.sleep(60)
+        }
+        await input.waitFor(() => readyPrompt(line()), `input prompt failed to clear before retry ${attempt}`)
+        await Bun.sleep(80)
+      }
+      for (const ch of text) {
+        await input.key(ch)
+        await Bun.sleep(12)
+      }
+      const echoDeadline = Date.now() + 1500
+      while (Date.now() < echoDeadline) {
+        if (line().trim() === `❯ ${text}`) {
+          await Bun.sleep(60)
+          if (line().trim() === `❯ ${text}`) {
+            echoed = true
+            break
+          }
+        }
+        await Bun.sleep(30)
+      }
+      if (echoed) break
+    }
+    if (!echoed)
+      throw new Error(`Input failed to echo cleanly for ${JSON.stringify(text)}; line=${JSON.stringify(line())}`)
     await input.key("\r")
+    for (let retry = 0; retry < 4; retry++) {
+      await Bun.sleep(250)
+      if (line().trim() !== `❯ ${text}`) return
+      await input.key("\r")
+    }
   }
-  return { terminal, pty, screen, line, input, readyPrompt, submit }
+  return { events, terminal, pty, screen, line, input, readyPrompt, submit }
 }
 
 async function runGdbCommand(
@@ -918,7 +968,7 @@ test("Target 7: tool_decision interactive approval site (0xa6dca56) fires on sto
       mkdirSync(resolve(home, ".claude"), { recursive: true })
       writeFileSync(resolve(home, ".claude/settings.json"), JSON.stringify({ effortLevel: "medium" }))
       const logPath = resolve(home, "t7.log")
-      const { terminal, pty, screen, line, input, readyPrompt, submit } = ptyHarness()
+      const { events: ptyEvents, terminal, pty, screen, line, input, readyPrompt, submit } = ptyHarness()
       const child = Bun.spawn(
         [
           ...gdbArgs(logPath, true),
@@ -945,6 +995,9 @@ test("Target 7: tool_decision interactive approval site (0xa6dca56) fires on sto
           },
         },
       )
+      void child.exited.then((code) => {
+        if (code !== 0) ptyEvents.fail(new Error(`PTY exited ${code}\n${screen()}`))
+      })
       try {
         await submit("create marker")
         await input.waitFor(
@@ -953,7 +1006,13 @@ test("Target 7: tool_decision interactive approval site (0xa6dca56) fires on sto
         )
         // Wait past the permission dialog's accidental-Enter guard before confirming "1. Yes".
         await Bun.sleep(500)
-        await input.key("1")
+        for (let attempt = 0; attempt < 3 && /Do you want to proceed\?/i.test(screen()); attempt++) {
+          await input.key("1")
+          const deadline = Date.now() + 1500
+          while (Date.now() < deadline && /Do you want to proceed\?/i.test(screen())) {
+            await Bun.sleep(50)
+          }
+        }
         await input.waitFor(
           () => screen().includes("PERM_DONE_OK") && readyPrompt(line()),
           "post-approval assistant answer",

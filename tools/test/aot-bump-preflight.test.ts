@@ -173,11 +173,23 @@ test("compareToBaseline reports regressions, new seams, count drift and unchange
 
 test("validateBaseline rejects malformed baseline manifests", () => {
   expect(validateBaseline(baselineFixture())).toEqual(baselineFixture())
+  expect(validateBaseline({ ...baselineFixture(), platform: "darwin-arm64" })).toMatchObject({
+    platform: "darwin-arm64",
+  })
+  const committedDarwinBaseline = validateBaseline(
+    JSON.parse(
+      readFileSync(resolve(root, "docs/records/2026-12-23-aot-seam-baseline-2.1.347-darwin-arm64.json"), "utf8"),
+    ),
+  )
+  expect(committedDarwinBaseline.platform).toBe("darwin-arm64")
+  expect(committedDarwinBaseline.seams).toHaveLength(42)
+  expect(committedDarwinBaseline.seams.every((s) => s.status === "resolved")).toBe(true)
+
   expect(() => validateBaseline({})).toThrow("schemaVersion")
   expect(() => validateBaseline({ ...baselineFixture(), tool: "wrong" })).toThrow("tool must be aot-seam-baseline")
   expect(() => validateBaseline({ ...baselineFixture(), version: "latest" })).toThrow("invalid version label")
-  expect(() => validateBaseline({ ...baselineFixture(), platform: "darwin-arm64" })).toThrow(
-    "platform must be linux-x64",
+  expect(() => validateBaseline({ ...baselineFixture(), platform: "win32-x64" })).toThrow(
+    "platform must be linux-x64 or darwin-arm64",
   )
   const invalidSeam = baselineFixture()
   invalidSeam.seams[0] = { ...invalidSeam.seams[0], candidateCount: 2 }

@@ -118,7 +118,7 @@ export function runBumpPreflightCli(options: BumpCliOptions): { report: BumpPref
   })
   if (options.outputPath) writeFileSync(options.outputPath, `${JSON.stringify(report, null, 2)}\n`)
   if (options.writeBaselinePath) {
-    const baselineJson = `${JSON.stringify(createBaseline(report.seamManifest, options.version), null, 2)}\n`
+    const baselineJson = `${JSON.stringify(createBaseline(report.seamManifest, options.version, report.platform), null, 2)}\n`
     writeFileSync(options.writeBaselinePath, baselineJson)
   }
   return {

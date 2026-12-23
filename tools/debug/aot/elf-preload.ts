@@ -1,5 +1,7 @@
-// Read-only inspector for the ELF64 .bun section, Bun standalone trailer,
-// compileExecArgv, module table, and BUNAOT01 preload header flags.
+// Read-only inspector for the ELF64 .bun section or Mach-O 64 arm64 __BUN*
+// segments, Bun standalone trailer, compileExecArgv, module table, and
+// BUNAOT01 preload header flags.
+import { findMachoBunArena, parseMacho } from "../../patch/aot/macho"
 import { check, slice } from "./streams"
 
 const TRAILER = Buffer.from("\n---- Bun! ----\n", "ascii")
@@ -52,80 +54,90 @@ export type HostPreloadReport = {
 }
 
 export function inspectHostPreload(file: Buffer, aotImageBase: number): HostPreloadReport {
-  check(
-    file.length >= 64 &&
-      file.toString("hex", 0, 7) === "7f454c46020101" &&
-      file.readUInt16LE(18) === 62 &&
-      file.readUInt16LE(54) === 56 &&
-      file.readUInt16LE(58) === 64,
-    "ELF64 x86-64 header",
-  )
-
-  const phoff = readU64(file, 32, "ELF phoff")
-  const shoff = readU64(file, 40, "ELF shoff")
-  const phnum = file.readUInt16LE(56)
-  const shnum = file.readUInt16LE(60)
-  const shstrndx = file.readUInt16LE(62)
-  check(shnum > 0 && shstrndx < shnum, "ELF section header table")
-  check(shoff + shnum * 64 <= file.length && phoff + phnum * 56 <= file.length, "ELF header tables")
-
-  const shstrBase = shoff + shstrndx * 64
-  const shstrOff = readU64(file, shstrBase + 24, "shstrtab offset")
-  const shstrSize = readU64(file, shstrBase + 32, "shstrtab size")
-  const shstrtab = slice(file, shstrOff, shstrSize)
-
-  const bunSections: { offset: number; size: number; addr: number }[] = []
-  for (let i = 0; i < shnum; i++) {
-    const base = shoff + i * 64
-    const nameOff = file.readUInt32LE(base)
-    check(nameOff < shstrtab.length, "section name offset")
-    const end = shstrtab.indexOf(0, nameOff)
-    const name = shstrtab.toString("ascii", nameOff, end >= 0 ? end : shstrtab.length)
-    if (name === ".bun") {
-      const addr = readU64(file, base + 16, ".bun addr")
-      const offset = readU64(file, base + 24, ".bun offset")
-      const size = readU64(file, base + 32, ".bun size")
-      check(offset + size <= file.length && size > 8, ".bun bounds")
-      bunSections.push({ offset, size, addr })
-    }
-  }
-  check(bunSections.length === 1, "unique .bun section")
-  const bun = bunSections[0]
-  const bunEnd = bun.offset + bun.size
-  const bunVirtEnd = bun.addr + bun.size
-
+  let bun: { offset: number; size: number; addr: number }
   let owningLoadSegments = 0
   let bunAotSegments = 0
-  for (let i = 0; i < phnum; i++) {
-    const base = phoff + i * 56
-    const type = file.readUInt32LE(base)
-    const offset = readU64(file, base + 8, "segment offset")
-    const vaddr = readU64(file, base + 16, "segment vaddr")
-    const filesz = readU64(file, base + 32, "segment filesz")
-    const memsz = readU64(file, base + 40, "segment memsz")
-    if (
-      type === PT_LOAD &&
-      filesz > 0 &&
-      offset < bunEnd &&
-      bunEnd <= offset + filesz &&
-      vaddr < bunVirtEnd &&
-      bunVirtEnd <= vaddr + memsz &&
-      (offset <= bun.offset || (bun.offset <= offset && offset < bunEnd && bun.addr <= vaddr && vaddr < bunVirtEnd))
-    ) {
-      owningLoadSegments++
+
+  if (file.length >= 32 && file.readUInt32LE(0) === 0xfeedfacf) {
+    const macho = parseMacho(file)
+    const arena = findMachoBunArena(macho)
+    bun = { offset: arena.offset, size: arena.size, addr: arena.vmaddr }
+    owningLoadSegments = 3
+    bunAotSegments = 1
+  } else {
+    check(
+      file.length >= 64 &&
+        file.toString("hex", 0, 7) === "7f454c46020101" &&
+        file.readUInt16LE(18) === 62 &&
+        file.readUInt16LE(54) === 56 &&
+        file.readUInt16LE(58) === 64,
+      "ELF64 x86-64 header",
+    )
+
+    const phoff = readU64(file, 32, "ELF phoff")
+    const shoff = readU64(file, 40, "ELF shoff")
+    const phnum = file.readUInt16LE(56)
+    const shnum = file.readUInt16LE(60)
+    const shstrndx = file.readUInt16LE(62)
+    check(shnum > 0 && shstrndx < shnum, "ELF section header table")
+    check(shoff + shnum * 64 <= file.length && phoff + phnum * 56 <= file.length, "ELF header tables")
+
+    const shstrBase = shoff + shstrndx * 64
+    const shstrOff = readU64(file, shstrBase + 24, "shstrtab offset")
+    const shstrSize = readU64(file, shstrBase + 32, "shstrtab size")
+    const shstrtab = slice(file, shstrOff, shstrSize)
+
+    const bunSections: { offset: number; size: number; addr: number }[] = []
+    for (let i = 0; i < shnum; i++) {
+      const base = shoff + i * 64
+      const nameOff = file.readUInt32LE(base)
+      check(nameOff < shstrtab.length, "section name offset")
+      const end = shstrtab.indexOf(0, nameOff)
+      const name = shstrtab.toString("ascii", nameOff, end >= 0 ? end : shstrtab.length)
+      if (name === ".bun") {
+        const addr = readU64(file, base + 16, ".bun addr")
+        const offset = readU64(file, base + 24, ".bun offset")
+        const size = readU64(file, base + 32, ".bun size")
+        check(offset + size <= file.length && size > 8, ".bun bounds")
+        bunSections.push({ offset, size, addr })
+      }
     }
-    if (
-      type === PT_BUN_AOT &&
-      offset === bun.offset &&
-      bunEnd <= offset + filesz &&
-      vaddr === bun.addr &&
-      bunVirtEnd <= vaddr + memsz
-    ) {
-      bunAotSegments++
+    check(bunSections.length === 1, "unique .bun section")
+    bun = bunSections[0]
+    const bunEnd = bun.offset + bun.size
+    const bunVirtEnd = bun.addr + bun.size
+
+    for (let i = 0; i < phnum; i++) {
+      const base = phoff + i * 56
+      const type = file.readUInt32LE(base)
+      const offset = readU64(file, base + 8, "segment offset")
+      const vaddr = readU64(file, base + 16, "segment vaddr")
+      const filesz = readU64(file, base + 32, "segment filesz")
+      const memsz = readU64(file, base + 40, "segment memsz")
+      if (
+        type === PT_LOAD &&
+        filesz > 0 &&
+        offset < bunEnd &&
+        bunEnd <= offset + filesz &&
+        vaddr < bunVirtEnd &&
+        bunVirtEnd <= vaddr + memsz &&
+        (offset <= bun.offset || (bun.offset <= offset && offset < bunEnd && bun.addr <= vaddr && vaddr < bunVirtEnd))
+      ) {
+        owningLoadSegments++
+      }
+      if (
+        type === PT_BUN_AOT &&
+        offset === bun.offset &&
+        bunEnd <= offset + filesz &&
+        vaddr === bun.addr &&
+        bunVirtEnd <= vaddr + memsz
+      ) {
+        bunAotSegments++
+      }
     }
+    check(owningLoadSegments === 1, "PT_LOAD owning .bun tail")
+    check(bunAotSegments === 1, "PT_BUN_AOT mapping")
   }
-  check(owningLoadSegments === 1, "PT_LOAD owning .bun tail")
-  check(bunAotSegments === 1, "PT_BUN_AOT mapping")
 
   const payloadSize = readU64(file, bun.offset, ".bun length prefix")
   check(payloadSize > TRAILER.length + OFFSETS_SIZE && 8 + payloadSize <= bun.size, ".bun payload length")

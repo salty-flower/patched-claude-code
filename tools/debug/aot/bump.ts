@@ -26,11 +26,13 @@ export type BaselineSeam = {
   candidates: BaselineSeamCandidate[]
 }
 
+export type AotSeamPlatform = "linux-x64" | "darwin-arm64"
+
 export type SeamBaseline = {
   schemaVersion: 1
   tool: "aot-seam-baseline"
   version: string
-  platform: "linux-x64"
+  platform: AotSeamPlatform
   input: {
     sha256: string
     fileSize: number
@@ -67,7 +69,7 @@ export type BumpPreflightReport = {
   schemaVersion: 1
   tool: "aot-bump-preflight"
   version: string
-  platform: "linux-x64"
+  platform: AotSeamPlatform
   input: SeamManifest["input"]
   hostPreload: SeamManifest["hostPreload"]
   seamManifest: SeamManifest
@@ -97,7 +99,11 @@ export function assertSha256(sha: string): void {
   ensure(SHA256_PATTERN.test(sha), `invalid expected SHA-256: ${sha}`)
 }
 
-export function createBaseline(manifest: SeamManifest, version: string): SeamBaseline {
+export function createBaseline(
+  manifest: SeamManifest,
+  version: string,
+  platform: AotSeamPlatform = "linux-x64",
+): SeamBaseline {
   ensure(manifest.tool === "aot-seam-finder", "unexpected seam manifest tool")
   ensure(manifest.schemaVersion === 1, "unexpected seam manifest schema version")
   assertVersion(version)
@@ -119,7 +125,7 @@ export function createBaseline(manifest: SeamManifest, version: string): SeamBas
     schemaVersion: 1,
     tool: "aot-seam-baseline",
     version,
-    platform: "linux-x64",
+    platform,
     input: {
       sha256: manifest.input.sha256,
       fileSize: manifest.input.fileSize,
@@ -138,7 +144,10 @@ export function validateBaseline(data: unknown): SeamBaseline {
   ensure(baseline.schemaVersion === 1, "unsupported baseline schemaVersion")
   ensure(baseline.tool === "aot-seam-baseline", "baseline tool must be aot-seam-baseline")
   assertVersion(baseline.version ?? "")
-  ensure(baseline.platform === "linux-x64", "baseline platform must be linux-x64")
+  ensure(
+    baseline.platform === "linux-x64" || baseline.platform === "darwin-arm64",
+    "baseline platform must be linux-x64 or darwin-arm64",
+  )
   ensure(typeof baseline.input === "object" && baseline.input !== null, "baseline input is required")
   assertSha256(baseline.input.sha256 ?? "")
   ensure(
@@ -273,6 +282,14 @@ export type PreflightInput = {
 export function buildPreflightReport(input: PreflightInput): BumpPreflightReport {
   assertVersion(input.version)
   assertSha256(input.expectedSha256)
+  const platform: AotSeamPlatform =
+    input.file.length >= 32 && input.file.readUInt32LE(0) === 0xfeedfacf ? "darwin-arm64" : "linux-x64"
+  if (input.baseline) {
+    ensure(
+      input.baseline.platform === platform,
+      `baseline platform mismatch: ${input.baseline.platform} vs ${platform}`,
+    )
+  }
   const manifest = locateSeams(input.file, {
     inputPath: input.stockPath,
     expectedSha256: input.expectedSha256,
@@ -283,7 +300,7 @@ export function buildPreflightReport(input: PreflightInput): BumpPreflightReport
     schemaVersion: 1,
     tool: "aot-bump-preflight",
     version: input.version,
-    platform: "linux-x64",
+    platform,
     input: manifest.input,
     hostPreload: manifest.hostPreload,
     seamManifest: manifest,

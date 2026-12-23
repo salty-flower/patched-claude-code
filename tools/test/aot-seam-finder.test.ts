@@ -10,14 +10,19 @@ import {
   type SeamManifest,
   WORKER_FLAGS,
 } from "../debug/aot/seam-finder"
+import { resolveArm64BranchTarget } from "../debug/aot/seam-index"
 import { parseCliArgs } from "../debug/aot-seam-finder"
+import { inputHash as darwinInputHash, stock as darwinStock } from "../patch/aot-darwin"
 import { inputHash, stock } from "../patch/aot-linux"
 
 const root = resolve(import.meta.dir, "../..")
 const stockPath = resolve(root, stock)
+const darwinStockPath = resolve(root, darwinStock)
 const cliPath = resolve(root, "tools/debug/aot-seam-finder.ts")
 const hasStock = await Bun.file(stockPath).exists()
+const hasDarwinStock = await Bun.file(darwinStockPath).exists()
 const stockTest = test.skipIf(!hasStock)
+const darwinStockTest = test.skipIf(!hasDarwinStock)
 
 let cachedStockBuffer: Buffer | null = null
 let cachedManifest: SeamManifest | null = null
@@ -391,6 +396,116 @@ stockTest(
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  },
+  45000,
+)
+
+test("resolveArm64BranchTarget resolves both direct BL/B targets and ADRP+ADD+BR long-branch veneers", () => {
+  const buf = Buffer.alloc(0x10000)
+  // Direct BL at 0x1000 -> +0x200 (imm26 = 0x80) = 0x1200
+  const directBl = (0b100101 << 26) | 0x80
+  buf.writeUInt32LE(directBl >>> 0, 0x1000)
+  expect(resolveArm64BranchTarget(buf, 0x1000, directBl >>> 0, 0, buf.length)).toBe(0x1200)
+
+  // BL at 0x2000 -> veneer at 0x2100 (imm26 = 0x40), veneer jumps -1 page (0x1000) + 0x348 = 0x1348:
+  //   ADRP X16, -1 => imm21 = -1 (0x1fffff): immlo=3 (bits 30:29), immhi=0x7ffff (bits 23:5)
+  //   ADD X16, X16, #0x348 => 0x91000210 | (0x348 << 10)
+  //   BR X16 => 0xd61f0200
+  const veneerBl = (0b100101 << 26) | 0x40
+  const adrpNeg1 = (0x90000010 | (3 << 29) | (0x7ffff << 5)) >>> 0
+  const add348 = (0x91000210 | (0x348 << 10)) >>> 0
+  buf.writeUInt32LE(veneerBl >>> 0, 0x2000)
+  buf.writeUInt32LE(adrpNeg1, 0x2100)
+  buf.writeUInt32LE(add348, 0x2104)
+  buf.writeUInt32LE(0xd61f0200, 0x2108)
+  expect(resolveArm64BranchTarget(buf, 0x2000, veneerBl >>> 0, 0, buf.length)).toBe(0x1348)
+})
+
+darwinStockTest(
+  "rediscovers all 42 Tier-2 and Tier-1 seams on pinned 2.1.347 darwin-arm64 Mach-O with zero ambiguity",
+  () => {
+    const file = readFileSync(darwinStockPath)
+    const manifest = locateSeams(file, { inputPath: darwinStock, validateOracle: "2.1.347" })
+
+    expect(manifest.schemaVersion).toBe(1)
+    expect(manifest.input).toMatchObject({
+      sha256: darwinInputHash,
+      pinned: true,
+      profile: "stock",
+      imageBase: "0x3eac000",
+      codeBase: "0x73dc000",
+      formatVersion: 6,
+      functionCount: 309100,
+    })
+    expect(manifest.summary).toEqual({
+      totalSeams: 42,
+      resolved: 42,
+      ambiguous: 0,
+      missing: 0,
+      tier2Total: 10,
+      tier2Resolved: 10,
+      tier1Total: 32,
+      tier1Resolved: 32,
+      recorderCallSites: 53,
+      allResolved: true,
+    })
+    expect(manifest.oracleValidation).toEqual({
+      version: "2.1.347",
+      passed: true,
+      checkedCount: 31,
+      mismatches: [],
+    })
+
+    const byId = new Map(manifest.seams.map((s) => [s.id, s]))
+    expect(byId.get("tier2.analytics.sync_wrapper")?.candidates[0]).toMatchObject({
+      functionId: 6547,
+      bodyStart: "0x760ad24",
+      incomingDirectCalls: 3580,
+    })
+    expect(byId.get("tier2.analytics.async_wrapper")?.candidates[0]).toMatchObject({
+      functionId: 475201,
+      bodyStart: "0x89233b0",
+      incomingDirectCalls: 54,
+    })
+    expect(byId.get("tier2.analytics.pending_enqueue")?.candidates[0]).toMatchObject({
+      functionId: 6550,
+      bodyStart: "0x760ae48",
+      incomingDirectCalls: 181,
+    })
+    expect(byId.get("tier2.otel.recorder_wrapper")?.candidates[0]).toMatchObject({
+      functionId: 39303,
+      bodyStart: "0x7a1e3f8",
+      incomingDirectCalls: 49,
+    })
+    expect(byId.get("tier2.otel.recorder_body")?.candidates[0]).toMatchObject({
+      functionId: 478570,
+      bodyStart: "0x7a1e44c",
+      incomingDirectCalls: 5,
+    })
+    expect(byId.get("tier2.otel.blrp_constructor")?.candidates[0]).toMatchObject({
+      functionId: 30913,
+      bodyStart: "0x8a51df4",
+      incomingDirectCalls: 7,
+    })
+    expect(byId.get("tier2.otel.blrp_enqueue")?.candidates[0]).toMatchObject({
+      functionId: 30920,
+      bodyStart: "0x8a529e8",
+    })
+    expect(byId.get("tier2.otel.logger_emit")?.candidates[0]).toMatchObject({
+      functionId: 39334,
+      bodyStart: "0x7a1ff38",
+      incomingDirectCalls: 3,
+    })
+    expect(manifest.recorderCallSites.filter((c) => c.targetKind === "wrapper")).toHaveLength(49)
+    expect(manifest.recorderCallSites.filter((c) => c.targetKind === "body")).toHaveLength(4)
+
+    // Mutating the ARM64 flag=6 store (`f8028001` = stur x1, [x0, #0x28]) inside sync_wrapper fails closed
+    const broken = Buffer.from(file)
+    expect(broken.readUInt32LE(0x760add0)).toBe(0xf8028001)
+    broken.writeUInt32LE(0xd503201f, 0x760add0) // nop
+    const brokenRes = locateSeams(broken, { allowUnpinned: true })
+    expect(brokenRes.summary.allResolved).toBe(false)
+    expect(brokenRes.seams.find((s) => s.id === "tier2.analytics.sync_wrapper")?.status).toBe("missing")
   },
   45000,
 )

@@ -2,12 +2,12 @@
 
 ## Target and release boundary
 
-Only the Linux x64 ELF for Claude Code 2.1.347 is supported by this builder.
+The builder supports two container backends for Claude Code 2.1.347: `elf64-x86_64` on Linux x64 and `macho64-arm64` on Darwin arm64.
 The legacy JS bundle release path is retired; historical JS patch sources and tests remain in the repository for audit.
-Require SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9` from the [official manifest](https://downloads.claude.ai/claude-code-releases/2.1.347/manifest.json) before parsing or executing stock.
+Require SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9` on Linux x64 and `5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57` on Darwin arm64 from the [official manifest](https://downloads.claude.ai/claude-code-releases/2.1.347/manifest.json) before parsing or executing stock.
 Preserve its embedded runtime because the [public runtime comparison](../records/2026-12-16-bun-external-aot.md) does not establish compatibility.
 Keep [JS extraction](Native-Bundle-Extraction.md) separate.
-Darwin arm64 requires a Mach-O writer, signing verification and native runtime evidence.
+Darwin arm64 currently carries only the Mach-O container backend, deterministic ad-hoc code signing, and header preload edits, so its receipt derives `releaseEligible: false` until native AArch64 privacy edits, `explicit-macos-keychain` obligations, and runtime evidence are recorded.
 No Darwin artifact or cross-platform claim is admitted.
 
 ## One feature per record
@@ -47,7 +47,7 @@ Record remaining loss after native client, history or restore boundaries in the 
 
 ## Verification and admission
 
-Verify one ELF container, its owning load and AOT mapping, the original entry point, prior module table,
+Verify one container (`elf64-x86_64` `.bun` load/`PT_BUN_AOT` mapping, or `macho64-arm64` contiguous `__BUN`/`__BUN_CODE`/`__BUN_DATA` segments plus `__LINKEDIT` and deterministic ad-hoc `LC_CODE_SIGNATURE`), the original entry point, prior module table,
 the two header changes, producer edits, appended module and argument, and all unaffected bytes.
 Record each in-place AOT edit in `receipt.json` under `aotEdits` with its unique name, absolute ELF file offset and equal-length original and patched hex strings across strictly disjoint byte intervals.
 Check both byte sequences against stock and output, then compare the entire arena against stock with only those edits applied.

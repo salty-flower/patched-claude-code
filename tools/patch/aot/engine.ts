@@ -16,11 +16,13 @@ import { packageSources, verifyRegistrations } from "../aot-package"
 import { buildPatchedBlob } from "./blob"
 import { check, fail, sha256 } from "./bytes"
 import { type ContainerBackend, elf64X64Backend } from "./elf"
+import { macho64Arm64Backend } from "./macho"
 import { type AotMode, type AotTargetLockfile, type ContainerFormat, selectTargetEdits } from "./target"
 
 // biome-ignore lint/suspicious/noExplicitAny: heterogeneous container backend registry
 const BACKENDS: Record<ContainerFormat, ContainerBackend<any, any, any>> = {
   "elf64-x86_64": elf64X64Backend,
+  "macho64-arm64": macho64Arm64Backend,
 }
 
 export function getContainerBackend(format: ContainerFormat): ContainerBackend {

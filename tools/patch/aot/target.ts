@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { check } from "./bytes"
 
-export type ContainerFormat = "elf64-x86_64"
+export type ContainerFormat = "elf64-x86_64" | "macho64-arm64"
 export type AotMode = "probe" | "build" | "verify"
 
 export type AotEdit = {
@@ -52,7 +52,7 @@ export type AotTargetLockfile = {
   editGroups: AotEditGroup[]
 }
 
-const SUPPORTED_FORMATS = new Set<ContainerFormat>(["elf64-x86_64"])
+const SUPPORTED_FORMATS = new Set<ContainerFormat>(["elf64-x86_64", "macho64-arm64"])
 const SHA256_RE = /^[0-9a-f]{64}$/
 const HEX_RE = /^[0-9a-f]+$/
 

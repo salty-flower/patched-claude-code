@@ -1,6 +1,7 @@
-// Linux x64 fixed-address images only. WebKit d7aecd3f AOTImageFormat.h,
-// AOTFunctionTable.cpp and AOTImage.cpp. Body extents are ELF file offsets,
-// return and prologue offsets are relative to the start of the body.
+// Fixed-address Linux x64 ELF and positional Darwin arm64 Mach-O images.
+// WebKit d7aecd3f AOTImageFormat.h, AOTFunctionTable.cpp and AOTImage.cpp.
+// Body extents are container file offsets; return and prologue offsets are
+// relative to the start of the body.
 import { programTables, strings } from "./program"
 import { check, codes, sideTables, slice } from "./streams"
 
@@ -39,6 +40,9 @@ const profiles = {
   stock: "315caa03dca54455c2673b2090b4698d0a4651bcd73953c8",
   canary: "a675ed240917d3963c456c7dc451b15c8ce003c32dc8a69a",
 }
+const darwinProfiles: Partial<Record<keyof typeof profiles, string>> = {
+  stock: "204362efda89ac154c4c44e955553144a1056b1d47073dcb",
+}
 const flagNames = [
   "IsObfuscated",
   "AdmitsUnknownJavaScript",
@@ -62,9 +66,47 @@ function wide(buf: Buffer, p: number) {
   return n
 }
 
-function loads(file: Buffer) {
+type ImageContainer = "elf64-x86_64" | "macho64-arm64"
+
+function loads(file: Buffer): {
+  container: ImageContainer
+  segments: { offset: number; address: number; size: number; flags: number }[]
+} {
+  if (file.length >= 32 && file.readUInt32LE(0) === 0xfeedfacf) {
+    check(file.readUInt32LE(4) === 0x0100000c && file.readUInt32LE(12) === 2, "Mach-O 64 arm64")
+    const ncmds = file.readUInt32LE(16),
+      sizeofcmds = file.readUInt32LE(20)
+    check(ncmds > 0 && 32 + sizeofcmds <= file.length, "Mach-O load commands")
+    const segments = []
+    let pos = 32
+    for (let i = 0; i < ncmds; i++) {
+      const head = slice(file, pos, 8)
+      const cmd = head.readUInt32LE(0),
+        cmdsize = head.readUInt32LE(4)
+      check(cmdsize >= 8 && cmdsize % 8 === 0 && pos + cmdsize <= 32 + sizeofcmds, "Mach-O command")
+      if (cmd === 0x19) {
+        const seg = slice(file, pos, 72)
+        const address = wide(seg, 24),
+          vmsize = wide(seg, 32),
+          offset = wide(seg, 40),
+          size = wide(seg, 48),
+          initprot = seg.readInt32LE(60)
+        check(size <= vmsize && offset + size <= file.length, "Mach-O segment")
+        if (size > 0) {
+          const flags = (initprot & 1 ? 4 : 0) | (initprot & 2 ? 2 : 0) | (initprot & 4 ? 1 : 0)
+          segments.push({ offset, address, size, flags })
+        }
+      }
+      pos += cmdsize
+    }
+    check(pos === 32 + sizeofcmds, "Mach-O command extent")
+    return { container: "macho64-arm64", segments }
+  }
   check(
-    file.toString("hex", 0, 7) === "7f454c46020101" && file.readUInt16LE(18) === 62 && file.readUInt16LE(54) === 56,
+    file.length >= 64 &&
+      file.toString("hex", 0, 7) === "7f454c46020101" &&
+      file.readUInt16LE(18) === 62 &&
+      file.readUInt16LE(54) === 56,
     "ELF64 x86-64",
   )
   const segments = []
@@ -78,13 +120,13 @@ function loads(file: Buffer) {
     check(size <= wide(p, 40) && offset + size <= file.length, "ELF segment")
     segments.push({ offset, address, size, flags: p.readUInt32LE(4) })
   }
-  return segments
+  return { container: "elf64-x86_64", segments }
 }
 
 export type ImageProfile = keyof typeof profiles | "any"
 
 export function parseHeader(file: Buffer, profile: ImageProfile = "stock") {
-  const segments = loads(file)
+  const { container, segments } = loads(file)
   const candidates = segments
     .map((s) => s.offset + 0x4000)
     .filter((p) => file.toString("latin1", p, p + 8) === "BUNAOT01")
@@ -94,7 +136,18 @@ export function parseHeader(file: Buffer, profile: ImageProfile = "stock") {
   const u = (p: number) => h.readUInt32LE(p)
   const stamp = h.toString("hex", 8, 16),
     identity = h.toString("hex", 16, 32)
-  check(profile === "any" || stamp + identity === profiles[profile], "stamp or identity")
+  const expectedProfile =
+    container === "macho64-arm64"
+      ? profile === "any"
+        ? undefined
+        : darwinProfiles[profile]
+      : profile === "any"
+        ? undefined
+        : profiles[profile]
+  check(
+    profile === "any" || (expectedProfile !== undefined && stamp + identity === expectedProfile),
+    "stamp or identity",
+  )
   const size = wide(h, 32),
     codeOffset = wide(h, 40),
     codeSize = wide(h, 48),
@@ -102,12 +155,17 @@ export function parseHeader(file: Buffer, profile: ImageProfile = "stock") {
     executableSize = wide(h, 64),
     formatVersion = u(72),
     sizeOfCodeOfStart = u(76)
+  const expectedArch = container === "macho64-arm64" ? 0 : 1
+  const expectedForm = container === "macho64-arm64" ? 1 : 0
+  const expectedFeatures = container === "macho64-arm64" ? 63 : 31
+  const stringHeaderWidth = expectedForm === 1 ? 8 : 24
   check(
     formatVersion === 6 &&
-      wide(h, 80) === 31 &&
-      h[90] === 1 &&
+      wide(h, 80) === expectedFeatures &&
+      h[90] === expectedArch &&
       h[91] === 1 &&
-      h[93] === 0 &&
+      h[93] === expectedForm &&
+      (expectedForm === 0 || address === 0) &&
       h[95] === 0 &&
       u(108) === 0 &&
       [h[88], h[89], h[94]].every((v) => v <= 1),
@@ -123,6 +181,9 @@ export function parseHeader(file: Buffer, profile: ImageProfile = "stock") {
     "image size",
   )
   const codeBase = base + codeOffset
+  const baseSegment = segments.find((s) => s.offset <= base && base < s.offset + s.size)
+  const mappedAddress =
+    expectedForm === 1 ? (baseSegment ? baseSegment.address + (base - baseSegment.offset) : -1) : address
   for (const [start, end, flags] of [
     [base, codeBase, 4],
     [codeBase, codeBase + executableSize, 5],
@@ -130,22 +191,24 @@ export function parseHeader(file: Buffer, profile: ImageProfile = "stock") {
   ]) {
     if (start !== end)
       check(
-        segments.some(
-          (s) =>
-            s.flags === flags &&
-            s.offset <= start &&
-            s.offset + s.size >= end &&
-            s.address - s.offset === address - base,
-        ),
-        "ELF mapping",
+        mappedAddress >= 0 &&
+          segments.some(
+            (s) =>
+              s.flags === flags &&
+              s.offset <= start &&
+              s.offset + s.size >= end &&
+              s.address - s.offset === mappedAddress - base,
+          ),
+        "segment mapping",
       )
   }
   const sections = {} as Record<Section, { offset: number; size: number; fileOffset: number }>
   let last = 584
   for (const [i, name] of (Object.keys(widths) as Section[]).entries()) {
     const offset = u(112 + i * 8),
-      length = u(116 + i * 8)
-    check(offset % 16 === 0 && offset >= last && offset + length <= codeOffset && length % widths[name] === 0, name)
+      length = u(116 + i * 8),
+      width = name === "StringHeaders" ? stringHeaderWidth : widths[name]
+    check(offset % 16 === 0 && offset >= last && offset + length <= codeOffset && length % width === 0, name)
     last = offset + length
     sections[name] = { offset, size: length, fileOffset: base + offset }
   }
@@ -215,10 +278,11 @@ export function parseHeader(file: Buffer, profile: ImageProfile = "stock") {
       sections.Functions.size >= 12 &&
       file.readUInt32LE(sections.Functions.fileOffset + 8) === counts.functions &&
       numbers.endOfIdentifiers <= numbers.endOfStringHeaders &&
-      numbers.endOfStringHeaders <= sections.StringHeaders.size / 24,
+      numbers.endOfStringHeaders <= sections.StringHeaders.size / stringHeaderWidth,
     "counts",
   )
   return {
+    container,
     base,
     stamp,
     identity,
@@ -320,7 +384,7 @@ export function parseImage(file: Buffer, profile: ImageProfile = "stock") {
       (data.Identifiers.length - 4 * Math.ceil(numbers.endOfIdentifiers / 4)) % 8 === 0,
     "instance counts",
   )
-  const text = strings(data, header.address + sections.Text.offset, numbers)
+  const text = strings(data, header.address + sections.Text.offset, numbers, header.options.imageForm)
   const starts = boundaries(data.FunctionStarts, counts.functions, code.functionsEnd)
   const { offsets, roots } = functions(data.Functions, counts.functions, p.ranges.functionRecordNumbers.count)
   const decode = sideTables(

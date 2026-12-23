@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "version": "2.1.347",
+  "platform": "darwin-arm64",
+  "os": "darwin",
+  "arch": "arm64",
+  "format": "macho64-arm64",
+  "stock": {
+    "path": "staging/2.1.347/platform-merge/darwin-arm64/claude",
+    "sha256": "5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57",
+    "binaryName": "claude"
+  },
+  "output": {
+    "directory": "dist/aot/2.1.347/darwin-arm64",
+    "binaryName": "claude",
+    "probeBinaryName": "claude.probe"
+  },
+  "preload": {
+    "moduleName": "/$bunfs/root/anti-trace.js",
+    "sourceFile": "anti-trace.js"
+  },
+  "probe": {
+    "moduleName": "/$bunfs/root/__flash_347_probe.js",
+    "marker": "__FLASH_347_PRELOAD_OK__",
+    "source": "process.stderr.write(\"__FLASH_347_PRELOAD_OK__\\n\");\n",
+    "sha256": "cdd7a0680b0919318659bab047a667e7fa2021aeea6269251488a4813a4ce8d9"
+  },
+  "aot": {
+    "magic": "BUNAOT01",
+    "fileOffset": 65716224
+  },
+  "editGroups": [
+    {
+      "id": "header",
+      "description": "BUNAOT01 header flags (disable function-source compilation, enable inspector compilation).",
+      "applyInProbe": true,
+      "edits": [
+        {
+          "name": "no_compile_function_source",
+          "fileOffset": 65716313,
+          "original": "01",
+          "patched": "00"
+        },
+        {
+          "name": "compile_inspector",
+          "fileOffset": 65716316,
+          "original": "00",
+          "patched": "01"
+        }
+      ]
+    }
+  ]
+}

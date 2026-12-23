@@ -553,11 +553,34 @@ test("WebSearch selects cached text only on exact local opt-in and keeps the loc
   writeFileSync(native, bytes, { mode: 0o700 })
   const served = { mode_description: "MODE_FIXTURE", system_hint: "HINT_FIXTURE", web_search_addendum: "ADD_FIXTURE" }
   // Block live GrowthBook remote-eval refreshes to api.anthropic.com from overwriting cachedGrowthBookFeatures.
+  // Use mock Pro OAuth credentials without ANTHROPIC_API_KEY so isPolicyLimitsEligible() stays false under
+  // _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL=1 instead of retrying policy_limits through the 403 proxy.
   const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
   async function capture(binary: string, allow?: string, fast?: string) {
     const home = makeHome()
+    writeFileSync(
+      resolve(home, ".claude/.credentials.json"),
+      JSON.stringify({
+        claudeAiOauth: {
+          accessToken: "sk-ant-oat01-local-dummy-token",
+          refreshToken: "rt-local-dummy",
+          expiresAt: 4102444800000,
+          scopes: ["user:inference", "user:profile"],
+          subscriptionType: "pro",
+        },
+      }),
+    )
     const config = JSON.stringify({
       hasCompletedOnboarding: true,
+      hasSeenAutoModeEntryWarning: true,
+      lastOnboardingVersion: "2.1.347",
+      oauthAccount: {
+        accountUuid: "00000000-0000-4000-8000-000000000001",
+        organizationUuid: "00000000-0000-4000-8000-000000000002",
+        emailAddress: "local-selector@example.invalid",
+      },
+      projects: { [home]: { hasTrustDialogAccepted: true } },
+      theme: "dark",
       cachedGrowthBookFeatures: { tengu_sleepy_shore: { enabled: true, ...served } },
     })
     for (const file of [".claude.json", ".claude/.claude.json"]) writeFileSync(resolve(home, file), config)
@@ -573,7 +596,6 @@ test("WebSearch selects cached text only on exact local opt-in and keeps the loc
         env: {
           HOME: home,
           PATH: process.env.PATH,
-          ANTHROPIC_API_KEY: apiKey,
           ANTHROPIC_BASE_URL: stub.baseUrl,
           HTTP_PROXY: proxy.url.origin,
           HTTPS_PROXY: proxy.url.origin,

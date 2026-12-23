@@ -155,6 +155,7 @@ export function sideTables(
   frames: number,
   mapWords: number,
   programFunctions: number,
+  callSize = 5,
 ) {
   const book = codes(bytes, 38)
   const unique = Array.from(new Set(offsets)).sort((a, b) => a - b)
@@ -205,7 +206,7 @@ export function sideTables(
       for (let n = r.integer(16); n; n--) {
         const call = r.integer(17, 18),
           resume = r.integer(19)
-        check(call + 5 <= size && resume <= size, "prologue")
+        check(call + callSize <= size && resume <= size, "prologue")
         prologue.push({ call, resume })
       }
     const withoutCode = bits & 8 ? r.integer(20) : 0

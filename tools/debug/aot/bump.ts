@@ -33,6 +33,7 @@ export type SeamBaseline = {
   tool: "aot-seam-baseline"
   version: string
   platform: AotSeamPlatform
+  recorderCallSites?: number
   input: {
     sha256: string
     fileSize: number
@@ -60,6 +61,7 @@ export type BaselineComparison = {
   regressions: { id: string; previousStatus: SeamStatus; currentStatus: BaselineSeamStatus }[]
   newlyResolved: { id: string; previousStatus: SeamStatus; currentStatus: SeamStatus }[]
   candidateCountChanges: { id: string; from: number; to: number }[]
+  recorderCallSitesChange?: { from: number; to: number }
   newSeams: string[]
   removedSeams: string[]
   unchangedCount: number
@@ -126,6 +128,7 @@ export function createBaseline(
     tool: "aot-seam-baseline",
     version,
     platform,
+    recorderCallSites: manifest.summary.recorderCallSites,
     input: {
       sha256: manifest.input.sha256,
       fileSize: manifest.input.fileSize,
@@ -147,6 +150,11 @@ export function validateBaseline(data: unknown): SeamBaseline {
   ensure(
     baseline.platform === "linux-x64" || baseline.platform === "darwin-arm64",
     "baseline platform must be linux-x64 or darwin-arm64",
+  )
+  ensure(
+    baseline.recorderCallSites === undefined ||
+      (Number.isSafeInteger(baseline.recorderCallSites) && baseline.recorderCallSites >= 0),
+    "baseline recorderCallSites must be a non-negative integer",
   )
   ensure(typeof baseline.input === "object" && baseline.input !== null, "baseline input is required")
   assertSha256(baseline.input.sha256 ?? "")
@@ -177,7 +185,11 @@ export function validateBaseline(data: unknown): SeamBaseline {
   return baseline as SeamBaseline
 }
 
-export function compareToBaseline(current: readonly ComparableSeam[], baseline: SeamBaseline): BaselineComparison {
+export function compareToBaseline(
+  current: readonly ComparableSeam[],
+  baseline: SeamBaseline,
+  currentRecorderCallSites?: number,
+): BaselineComparison {
   const previous = new Map(baseline.seams.map((seam) => [seam.id, seam]))
   const now = new Map(current.map((seam) => [seam.id, seam]))
   const ids = [...new Set([...previous.keys(), ...now.keys()])].sort(byString)
@@ -218,6 +230,13 @@ export function compareToBaseline(current: readonly ComparableSeam[], baseline: 
     }
   }
 
+  const recorderCallSitesChange =
+    baseline.recorderCallSites !== undefined &&
+    currentRecorderCallSites !== undefined &&
+    baseline.recorderCallSites !== currentRecorderCallSites
+      ? { from: baseline.recorderCallSites, to: currentRecorderCallSites }
+      : undefined
+
   return {
     baselineVersion: baseline.version,
     baselineSha256: baseline.input.sha256,
@@ -225,6 +244,7 @@ export function compareToBaseline(current: readonly ComparableSeam[], baseline: 
     regressions,
     newlyResolved,
     candidateCountChanges,
+    ...(recorderCallSitesChange ? { recorderCallSitesChange } : {}),
     newSeams,
     removedSeams,
     unchangedCount,
@@ -294,7 +314,9 @@ export function buildPreflightReport(input: PreflightInput): BumpPreflightReport
     inputPath: input.stockPath,
     expectedSha256: input.expectedSha256,
   })
-  const baselineComparison = input.baseline ? compareToBaseline(manifest.seams, input.baseline) : null
+  const baselineComparison = input.baseline
+    ? compareToBaseline(manifest.seams, input.baseline, manifest.summary.recorderCallSites)
+    : null
   const editInventory = input.receipt ? buildEditInventory(input.receipt.source, input.receipt.data) : null
   return {
     schemaVersion: 1,
@@ -335,8 +357,11 @@ export function formatPreflightSummary(report: BumpPreflightReport): string {
   ]
   if (report.baselineComparison) {
     const diff = report.baselineComparison
+    const recDiff = diff.recorderCallSitesChange
+      ? ` recorderCallSites=${diff.recorderCallSitesChange.from}->${diff.recorderCallSitesChange.to}`
+      : ""
     lines.push(
-      `baseline: ${diff.baselineVersion} (${diff.baselineSha256.slice(0, 12)}) regressions=${diff.regressions.length} statusChanges=${diff.statusChanges.length} candidateCountChanges=${diff.candidateCountChanges.length} newlyResolved=${diff.newlyResolved.length} new=${diff.newSeams.length} removed=${diff.removedSeams.length}`,
+      `baseline: ${diff.baselineVersion} (${diff.baselineSha256.slice(0, 12)}) regressions=${diff.regressions.length} statusChanges=${diff.statusChanges.length} candidateCountChanges=${diff.candidateCountChanges.length}${recDiff} newlyResolved=${diff.newlyResolved.length} new=${diff.newSeams.length} removed=${diff.removedSeams.length}`,
     )
   } else {
     lines.push("baseline: none")

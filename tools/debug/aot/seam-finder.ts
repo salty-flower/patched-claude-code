@@ -16,10 +16,14 @@ export type AnchorKind =
   | "body_entry"
   | "internal_entry"
   | "call_site"
+  | "literal_ref"
   | "branch_guard"
   | "inline_gate"
   | "header_flag"
   | "trailer_field"
+
+const refAnchorKind = (kind: RefKind): AnchorKind =>
+  kind === "literal_resolver" || kind === "ident_stub" ? "call_site" : "literal_ref"
 
 export type CandidateAnchor = {
   kind: AnchorKind
@@ -564,40 +568,85 @@ function locateProfilerGateAnchors(idx: SeamIndex, b: BodyInfo): CandidateAnchor
   if (idx.container === "macho64-arm64") {
     // Detailed env read gate: `sub x<r>, x26, #hi12, lsl #12 ; ldr x<r>, [x<r>, #off] ; mov x0, x<r>` before `bl identStub`
     const envLoadPc = envCall.pc - 12
-    if (
-      envLoadPc >= b.start &&
-      (file.readUInt32LE(envLoadPc) & 0xffc003e0) >>> 0 === 0xd1400340 &&
-      (file.readUInt32LE(envLoadPc + 4) & 0xffc00000) >>> 0 === 0xf9400000
-    ) {
-      const blInsn = file.readUInt32LE(envCall.pc)
-      const callee = resolveArm64BranchTarget(file, envCall.pc, blInsn, idx.codeStart, idx.funcEnd)
-      anchors.push({
-        kind: "inline_gate",
-        label: "profiler_detailed_env_gate",
-        fileOffset: hex(envLoadPc),
-        endOffset: hex(envCall.pc),
-        byteLength: 12,
-        calleeOffset: hex(callee),
-        detail: "CLAUDE_CODE_PROFILE_STARTUP env read before detailed profiler store",
-      })
-    }
-    // Random sample draw gate: `mov x<r>, x0 ; bl <ToBoolean>` shortly after env store
-    const searchEnd = Math.min(b.end - 8, envCall.pc + 48)
-    for (let p = envCall.pc + 4; p <= searchEnd; p += 4) {
-      const w0 = file.readUInt32LE(p)
-      const w1 = file.readUInt32LE(p + 4)
-      if ((w0 & 0xffffffe0) >>> 0 === 0xaa0003e0 && w1 >>> 26 === 0b100101) {
-        const callee = resolveArm64BranchTarget(file, p + 4, w1, idx.codeStart, idx.funcEnd)
+    if (envLoadPc >= b.start) {
+      const i0 = file.readUInt32LE(envLoadPc)
+      const i1 = file.readUInt32LE(envLoadPc + 4)
+      const i2 = file.readUInt32LE(envLoadPc + 8)
+      const rSub = i0 & 0x1f
+      const rLdrBase = (i1 >>> 5) & 0x1f
+      const rLdrDst = i1 & 0x1f
+      const rMovSrc = (i2 >>> 16) & 0x1f
+      if (
+        rSub < 31 &&
+        (i0 & 0xffc003e0) >>> 0 === 0xd1400340 &&
+        (i1 & 0xffc00000) >>> 0 === 0xf9400000 &&
+        rLdrBase === rSub &&
+        rLdrDst === rSub &&
+        (i2 & 0xffe0ffe0) >>> 0 === 0xaa0003e0 &&
+        (i2 & 0x1f) === 0 &&
+        rMovSrc === rSub
+      ) {
+        const blInsn = file.readUInt32LE(envCall.pc)
+        const callee = resolveArm64BranchTarget(file, envCall.pc, blInsn, idx.codeStart, idx.funcEnd)
         anchors.push({
           kind: "inline_gate",
-          label: "profiler_sample_draw_gate",
-          fileOffset: hex(p),
-          endOffset: hex(p + 8),
-          byteLength: 8,
+          label: "profiler_detailed_env_gate",
+          fileOffset: hex(envLoadPc),
+          endOffset: hex(envCall.pc + 4),
+          byteLength: 16,
           calleeOffset: hex(callee),
-          detail: "sampled profiler random-draw branch after detailed env read",
+          detail: "CLAUDE_CODE_PROFILE_STARTUP env read before detailed profiler store",
         })
-        break
+      }
+    }
+    // Random sample draw gate:
+    //   p+0:  mov x<tmp>, x0
+    //   p+4:  bl <Math_getter>
+    //   p+8:  mov x8, x0
+    //   p+12: mov x<saved>, x<tmp>
+    //   p+16: bl <identStub("random")>
+    //   ...
+    //   resume: mov w0, #0 ; orr x0, x0, #0x6
+    const randomCall = refs.find(
+      (r) => r.kind === "ident_stub" && r.text === "random" && r.pc > envCall.pc && r.pc <= envCall.pc + 64,
+    )
+    if (randomCall && randomCall.pc - 16 > envCall.pc && randomCall.pc + 48 <= b.end) {
+      const p = randomCall.pc - 16
+      const w0 = file.readUInt32LE(p)
+      const w1 = file.readUInt32LE(p + 4)
+      const w2 = file.readUInt32LE(p + 8)
+      const w3 = file.readUInt32LE(p + 12)
+      const rTmp = w0 & 0x1f
+      const rSaved = w3 & 0x1f
+      if (
+        (w0 & 0xffffffe0) >>> 0 === 0xaa0003e0 &&
+        w1 >>> 26 === 0b100101 &&
+        w2 === 0xaa0003e8 &&
+        (w3 & 0xffe0ffe0) >>> 0 === 0xaa0003e0 &&
+        ((w3 >>> 16) & 0x1f) === rTmp &&
+        rSaved >= 19 &&
+        rSaved <= 25
+      ) {
+        let resumePc: number | null = null
+        for (let q = randomCall.pc + 4; q + 8 <= Math.min(b.end, randomCall.pc + 64); q += 4) {
+          if (file.readUInt32LE(q) === 0x52800000 && file.readUInt32LE(q + 4) === 0xb27f0400) {
+            resumePc = q
+            break
+          }
+        }
+        if (resumePc !== null) {
+          const callee = resolveArm64BranchTarget(file, p + 4, w1, idx.codeStart, idx.funcEnd)
+          anchors.push({
+            kind: "inline_gate",
+            label: "profiler_sample_draw_gate",
+            fileOffset: hex(p),
+            endOffset: hex(p + 8),
+            byteLength: 8,
+            calleeOffset: hex(callee),
+            resumeOffset: hex(resumePc),
+            detail: `sampled profiler Math.random() bypass preserving x${rSaved} and jumping to false branch`,
+          })
+        }
       }
     }
     return anchors
@@ -979,9 +1028,10 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
       description: "Async 1P analytics wrapper (logEventAsync) — completion-token bypass isolates all async callers",
       signature:
         'compact body (<=512B) with property keys "sink"+"logEventAsync" and flag=7 pending record store before enqueue call',
-      candidates: asyncHits.map((h) => {
+      candidates: asyncHits.flatMap((h) => {
         const b = image.body(h.bodyIndex)
         const guard = locateAsyncGuardAnchor(idx, b, h.pending.callPc)
+        if (!guard) return []
         const extra: CandidateAnchor[] = [
           {
             kind: "call_site",
@@ -991,20 +1041,22 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
             byteLength: idx.callSize,
             calleeOffset: hex(h.pending.targetPc),
           },
+          guard,
         ]
-        if (guard) extra.push(guard)
-        return makeCandidate(
-          idx,
-          h.bodyIndex,
-          [
-            "key:sink",
-            "key:logEventAsync",
-            `pending_flag:${h.pending.flag}`,
-            `pending_enqueue:${hex(h.pending.targetPc)}`,
-            `allocator:${hex(h.pending.allocatorPc)}`,
-          ],
-          extra,
-        )
+        return [
+          makeCandidate(
+            idx,
+            h.bodyIndex,
+            [
+              "key:sink",
+              "key:logEventAsync",
+              `pending_flag:${h.pending.flag}`,
+              `pending_enqueue:${hex(h.pending.targetPc)}`,
+              `allocator:${hex(h.pending.allocatorPc)}`,
+            ],
+            extra,
+          ),
+        ]
       }),
       requiredWitnesses: [
         "paired stock/patched async CLI controls (mcp list/add/remove/get absent) with absent-sink GDB probe verifying stock flag=7 queue push and zero patched pushes",
@@ -1375,7 +1427,7 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
         bi,
         refs.map((r) => `flag:${r.text}`),
         refs.map((r) => ({
-          kind: "call_site" as const,
+          kind: refAnchorKind(r.kind),
           label: `worker_flag:${r.text}`,
           fileOffset: hex(r.pc),
         })),
@@ -1410,8 +1462,8 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
   for (const { targetPc, kind } of targetsToScan) {
     const edges = idx.incomingCalls.get(targetPc) ?? []
     for (const edge of edges) {
-      if (edge.kind !== "call") continue
-      // Skip internal forwarder call from otel_recorder_wrapper -> otel_recorder_body.
+      // Capture both direct calls and cross-body tail jumps, excluding only
+      // the internal forwarder from otel_recorder_wrapper -> otel_recorder_body.
       if (kind === "body" && recorderWrapperPc !== null && image.body(edge.callerIndex).start === recorderWrapperPc) {
         continue
       }
@@ -1675,7 +1727,7 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
       candidates: candidatesForRecorderSites(sitesByEvent(["internal_error"]), (bi) => {
         const guard = locateInternalErrorGuardAnchor(idx, image.body(bi))
         return guard ? [guard] : []
-      }),
+      }).filter((c) => c.anchors.some((a) => a.label === "internal_error_recursion_guard")),
       requiredWitnesses: [
         "paired stock/patched internal error probe confirming recursion-guard exit prevents error field reads and recorder call",
       ],
@@ -1901,7 +1953,7 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
         bi,
         refs.map((r) => `literal:${r.text}`),
         refs.map((r) => ({
-          kind: "call_site" as const,
+          kind: refAnchorKind(r.kind),
           label: `metric_or_span:${r.text}`,
           fileOffset: hex(r.pc),
         })),
@@ -2168,19 +2220,23 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
       description: "Startup/headless profiler initializer (CLAUDE_CODE_PROFILE_STARTUP + detailed/sampled gates)",
       signature:
         'unique body calling uncached ident stub "CLAUDE_CODE_PROFILE_STARTUP" and resolving literal "profiler_initialized"',
-      candidates: startupProfilerIndices.map((bi) => {
+      candidates: startupProfilerIndices.flatMap((bi) => {
         const b = image.body(bi)
         const gateAnchors = locateProfilerGateAnchors(idx, b)
-        return makeCandidate(
-          idx,
-          bi,
-          [
-            "ident_stub:CLAUDE_CODE_PROFILE_STARTUP",
-            "literal:profiler_initialized",
-            ...gateAnchors.map((a) => `gate:${a.label}@${a.fileOffset}`),
-          ],
-          gateAnchors,
-        )
+        const labels = new Set(gateAnchors.map((a) => a.label))
+        if (!labels.has("profiler_detailed_env_gate") || !labels.has("profiler_sample_draw_gate")) return []
+        return [
+          makeCandidate(
+            idx,
+            bi,
+            [
+              "ident_stub:CLAUDE_CODE_PROFILE_STARTUP",
+              "literal:profiler_initialized",
+              ...gateAnchors.map((a) => `gate:${a.label}@${a.fileOffset}`),
+            ],
+            gateAnchors,
+          ),
+        ]
       }),
       requiredWitnesses: [
         "paired stock/patched run with CLAUDE_CODE_PROFILE_STARTUP=1 and forced random draw (<0.05) verifying patched skips both detailed and sampled profiling",
@@ -2205,7 +2261,7 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
         bi,
         refs.map((r) => `${r.kind}:${r.text}`),
         refs.map((r) => ({
-          kind: "call_site" as const,
+          kind: refAnchorKind(r.kind),
           label: `query_profiler_ref:${r.kind}`,
           fileOffset: hex(r.pc),
         })),
@@ -2245,7 +2301,7 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
         bi,
         refs.map((r) => `${r.kind}:${r.text}`),
         refs.map((r) => ({
-          kind: "call_site" as const,
+          kind: refAnchorKind(r.kind),
           label: `trace_header:${r.text}`,
           fileOffset: hex(r.pc),
         })),
@@ -2408,7 +2464,7 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
         bi,
         refs.map((r) => `${r.kind}:${r.text}`),
         refs.map((r) => ({
-          kind: "call_site" as const,
+          kind: refAnchorKind(r.kind),
           label: "spool_filename_prefix",
           fileOffset: hex(r.pc),
         })),

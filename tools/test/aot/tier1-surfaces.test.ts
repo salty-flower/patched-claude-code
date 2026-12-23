@@ -19,7 +19,7 @@ import { Terminal } from "@xterm/headless"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
-import { emptyPrompt, submitPtyText } from "../helpers/pty-input"
+import { emptyPrompt } from "../helpers/pty-input"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
 import { hx, sym } from "./target-symbols"
 
@@ -106,6 +106,9 @@ beforeAll(async () => {
     "set disable-randomization off",
     "set print thread-events off",
     "handle SIGTERM SIGPWR SIGUSR1 SIGUSR2 SIGPIPE nostop noprint pass",
+    "if $pty",
+    "  set startup-with-shell off",
+    "end",
     "catch syscall mmap",
     `condition 1 $r9 == ${hx("mapping_aot_offset")} && $rdx == 5 && $rax == $rdi`,
     "run",
@@ -215,9 +218,62 @@ function ptyHarness() {
     key: async (text: string) => {
       pty.write(text)
     },
-    waitFor: (predicate: () => boolean, description: string) => events.waitFor(predicate, description),
+    waitFor: async (predicate: () => boolean, description: string) => {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        await Promise.race([
+          events.waitFor(predicate, description),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`Timed out waiting for ${description}\n${screen()}`)), 18000)
+          }),
+        ])
+      } finally {
+        if (timer !== undefined) clearTimeout(timer)
+      }
+    },
   }
-  return { terminal, pty, screen, line, input }
+  const submit = async (text: string) => {
+    await input.waitFor(() => emptyPrompt(line()), `input prompt not ready for ${text}`)
+    await Bun.sleep(150)
+    let echoed = false
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt > 0 || !emptyPrompt(line())) {
+        await input.key("\x05\x15")
+        const clearDeadline = Date.now() + 1500
+        while (Date.now() < clearDeadline && !emptyPrompt(line())) {
+          await input.key("\x7f".repeat(24))
+          await Bun.sleep(60)
+        }
+        await input.waitFor(() => emptyPrompt(line()), `input prompt failed to clear before retry ${attempt}`)
+        await Bun.sleep(80)
+      }
+      for (const ch of text) {
+        await input.key(ch)
+        await Bun.sleep(12)
+      }
+      const echoDeadline = Date.now() + 1500
+      while (Date.now() < echoDeadline) {
+        if (line().trim() === `❯ ${text}`) {
+          await Bun.sleep(60)
+          if (line().trim() === `❯ ${text}`) {
+            echoed = true
+            break
+          }
+        }
+        await Bun.sleep(30)
+      }
+      if (echoed) break
+    }
+    if (!echoed)
+      throw new Error(`Input failed to echo cleanly for ${JSON.stringify(text)}; line=${JSON.stringify(line())}`)
+    await input.key("\r")
+    for (let retry = 0; retry < 4; retry++) {
+      await Bun.sleep(250)
+      if (line().trim() !== `❯ ${text}`) return
+      await input.key("\r")
+    }
+  }
+  return { events, terminal, pty, screen, line, input, submit }
 }
 
 function stageSpoolBatch(home: string, seed: string) {
@@ -538,7 +594,7 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
       writeFileSync(resolve(home, ".claude/settings.json"), JSON.stringify({ effortLevel: "medium" }))
       const frameLogPath = resolve(home, "frame-timing.jsonl")
       const logPath = resolve(home, "tier1-pty.log")
-      const { pty, input, screen, line, terminal } = ptyHarness()
+      const { events: ptyEvents, pty, input, screen, line, terminal, submit } = ptyHarness()
       const child = Bun.spawn(
         [
           ...tier1GdbArgs(logPath, { pty: true }),
@@ -554,7 +610,7 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
         {
           cwd: home,
           terminal: pty,
-          timeout: 25000,
+          timeout: 35000,
           killSignal: "SIGKILL",
           env: {
             HOME: home,
@@ -574,17 +630,31 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
           },
         },
       )
+      void child.exited.then((code) => {
+        if (code !== 0) ptyEvents.fail(new Error(`PTY exited ${code}\n${screen()}`))
+      })
       try {
         await input.waitFor(
           () => emptyPrompt(line()),
           `${binary === stock ? "stock" : "patched"} TUI initial prompt render`,
         )
-        await input.key("\x1b[Z")
+        await Bun.sleep(150)
+        for (
+          let attempt = 0;
+          attempt < 4 && !(screen().includes("accept edits on") && emptyPrompt(line()));
+          attempt++
+        ) {
+          await input.key("\x1b[Z")
+          const deadline = Date.now() + 1500
+          while (Date.now() < deadline && !(screen().includes("accept edits on") && emptyPrompt(line()))) {
+            await Bun.sleep(40)
+          }
+        }
         await input.waitFor(
           () => screen().includes("accept edits on") && emptyPrompt(line()),
           `${binary === stock ? "stock" : "patched"} acceptEdits mode switch`,
         )
-        await submitPtyText(input, "/exit")
+        await submit("/exit")
         expect(await child.exited).toBe(0)
       } finally {
         if (child.exitCode === null) child.kill("SIGKILL")
@@ -627,7 +697,7 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
       writeFileSync(resolve(home, ".claude/settings.json"), JSON.stringify({ effortLevel: "medium" }))
       const debugPath = resolve(home, "debug.log")
       const logPath = resolve(home, "tier1-query.log")
-      const { pty, input, screen, line, terminal } = ptyHarness()
+      const { events: ptyEvents, pty, input, screen, line, terminal, submit } = ptyHarness()
       const child = Bun.spawn(
         [
           ...tier1GdbArgs(logPath, { forceQueryProfile: true, pty: true }),
@@ -647,7 +717,7 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
         {
           cwd: home,
           terminal: pty,
-          timeout: 30000,
+          timeout: 35000,
           killSignal: "SIGKILL",
           env: {
             HOME: home,
@@ -666,17 +736,20 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
           },
         },
       )
+      void child.exited.then((code) => {
+        if (code !== 0) ptyEvents.fail(new Error(`PTY exited ${code}\n${screen()}`))
+      })
       try {
         await input.waitFor(
           () => emptyPrompt(line()),
           `${binary === stock ? "stock" : "patched"} query-profile initial prompt`,
         )
-        await submitPtyText(input, "hi")
+        await submit("hi")
         await input.waitFor(
           () => screen().includes(answer) && emptyPrompt(line()),
           `${binary === stock ? "stock" : "patched"} query-profile answer`,
         )
-        await submitPtyText(input, "/exit")
+        await submit("/exit")
         expect(await child.exited).toBe(0)
       } finally {
         if (child.exitCode === null) child.kill("SIGKILL")

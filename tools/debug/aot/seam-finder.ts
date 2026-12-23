@@ -2,10 +2,11 @@
 // Rediscovers Tier-2 structural choke points and Tier-1 sensitive telemetry
 // surfaces strictly from image metadata, string/property tables, disassembly
 // byte signatures, and call graphs—never by hardcoding release offsets.
+import { inputHash as PINNED_DARWIN_2_1_347_HASH } from "../../patch/aot-darwin"
 import { inputHash as PINNED_2_1_347_HASH } from "../../patch/aot-linux"
 import { type HostPreloadReport, inspectHostPreload } from "./elf-preload"
 import { type ImageProfile, parseImage } from "./image"
-import { type BodyInfo, buildSeamIndex, type RefKind, type SeamIndex } from "./seam-index"
+import { type BodyInfo, buildSeamIndex, type RefKind, resolveArm64BranchTarget, type SeamIndex } from "./seam-index"
 import { check } from "./streams"
 
 export type SeamTier = "tier2" | "tier1"
@@ -339,6 +340,56 @@ function findPendingEnqueueCall(
   expectedFlag: 6 | 7,
 ): { callPc: number; targetPc: number; allocPc: number; allocatorPc: number; flag: number } | null {
   const { file } = idx
+  if (idx.container === "macho64-arm64") {
+    const expectedOrrPrefix = expectedFlag === 6 ? 0xb27f07e0 : 0xb2400be0
+    const expectedMovzW = expectedFlag === 6 ? 0x528000c0 : 0x528000e0
+    const expectedMovzX = expectedFlag === 6 ? 0xd28000c0 : 0xd28000e0
+
+    for (let pc = b.start + 16; pc + 4 <= b.end; pc += 4) {
+      const callInsn = file.readUInt32LE(pc)
+      if (callInsn >>> 26 !== 0b100101) continue
+      const targetPc = resolveArm64BranchTarget(file, pc, callInsn, idx.codeStart, idx.funcEnd)
+      if (idx.isSharedPc(targetPc) || targetPc < idx.codeStart || targetPc >= idx.funcEnd) continue
+
+      // Look back up to 8 instructions for `orr/mov x<r>, #flag` followed by `stur/str x<r>, [x0, #0x28]`
+      let matchedFlagStore = false
+      for (let s = Math.max(b.start, pc - 32); s + 8 <= pc; s += 4) {
+        const w0 = file.readUInt32LE(s)
+        const rd = w0 & 0x1f
+        const isFlagImm =
+          (w0 & 0xffffffe0) >>> 0 === expectedOrrPrefix ||
+          (w0 & 0xffffffe0) >>> 0 === expectedMovzW ||
+          (w0 & 0xffffffe0) >>> 0 === expectedMovzX
+        if (!isFlagImm) continue
+        const w1 = file.readUInt32LE(s + 4)
+        const isStore28 =
+          w1 === (0xf8028000 | rd) >>> 0 || // stur x<rd>, [x0, #0x28]
+          w1 === (0xf9001400 | rd) >>> 0 // str x<rd>, [x0, #0x28]
+        if (isStore28) {
+          matchedFlagStore = true
+          break
+        }
+      }
+      if (!matchedFlagStore) continue
+
+      const winStart = Math.max(b.start, pc - 68)
+      let foundAlloc: { allocPc: number; allocatorPc: number } | null = null
+      for (let a = pc - 16; a >= winStart; a -= 4) {
+        const aInsn = file.readUInt32LE(a)
+        if (aInsn >>> 26 !== 0b100101) continue
+        const dst = resolveArm64BranchTarget(file, a, aInsn, idx.codeStart, idx.funcEnd)
+        if (idx.allocators.has(dst)) {
+          foundAlloc = { allocPc: a, allocatorPc: dst }
+          break
+        }
+      }
+      if (foundAlloc) {
+        return { callPc: pc, targetPc, ...foundAlloc, flag: expectedFlag }
+      }
+    }
+    return null
+  }
+
   for (let pc = b.start + 16; pc + 5 <= b.end; pc++) {
     if (file[pc] !== 0xe8) continue
     if (file[pc - 11] !== 0x48 || file[pc - 10] !== 0xc7 || file[pc - 9] !== 0x46 || file[pc - 8] !== 0x28) {
@@ -368,12 +419,13 @@ function findPendingEnqueueCall(
 function attribution(
   b: BodyInfo,
   returnPc: number,
+  callSize: 4 | 5 = 5,
 ): {
   match: RecorderCallSite["attributionMatch"]
   siteFunctionId: number | null
 } {
   const offset = returnPc - b.start
-  if (b.prologue.some((p) => p.call + 5 === offset)) return { match: "prologue", siteFunctionId: b.functionId }
+  if (b.prologue.some((p) => p.call + callSize === offset)) return { match: "prologue", siteFunctionId: b.functionId }
   const exact = b.sites.filter((s) => s.returnOffset === offset)
   if (exact.length > 0) {
     const frame = exact[0].inlineFrame
@@ -418,26 +470,35 @@ function resolveRecorderSiteEvent(
   eventName: string | null
   nearbyLiterals: string[]
 } {
-  const { file, stringResolvers, stringCellsOffset, decodeLiteral } = idx
   const winStart = Math.max(b.start, callPc - 96)
   const found: string[] = []
-  for (let p = winStart; p + 5 <= callPc; p++) {
-    const op = file[p]
-    // Resolver stub call: mov $id, %reg; call resolver
-    if (op >= 0xb8 && op <= 0xbf && p + 10 <= callPc && file[p + 5] === 0xe8) {
-      const dst = p + 10 + file.readInt32LE(p + 6)
-      if (stringResolvers.has(dst)) {
-        const s = decodeLiteral(file.readUInt32LE(p + 1))
-        if (s) found.push(s)
+  if (idx.container === "macho64-arm64") {
+    for (const ref of idx.bodyRefs(b.index)) {
+      if (ref.pc < winStart || ref.pc >= callPc) continue
+      if (ref.kind === "literal_resolver" || ref.kind === "literal_cached_r13" || ref.kind === "literal_inline_cell") {
+        found.push(ref.text)
       }
-      continue
     }
-    // Cached 32-bit StringCell load: 41/45 8b <modrm=0x85+reg> <disp32>(%r13)
-    if ((op === 0x41 || op === 0x45) && p + 7 <= callPc && file[p + 1] === 0x8b && (file[p + 2] & 0xc7) === 0x85) {
-      const disp = file.readInt32LE(p + 3)
-      if (disp >= stringCellsOffset && (disp - stringCellsOffset) % 4 === 0) {
-        const s = decodeLiteral((disp - stringCellsOffset) / 4)
-        if (s) found.push(s)
+  } else {
+    const { file, stringResolvers, stringCellsOffset, decodeLiteral } = idx
+    for (let p = winStart; p + 5 <= callPc; p++) {
+      const op = file[p]
+      // Resolver stub call: mov $id, %reg; call resolver
+      if (op >= 0xb8 && op <= 0xbf && p + 10 <= callPc && file[p + 5] === 0xe8) {
+        const dst = p + 10 + file.readInt32LE(p + 6)
+        if (stringResolvers.has(dst)) {
+          const s = decodeLiteral(file.readUInt32LE(p + 1))
+          if (s) found.push(s)
+        }
+        continue
+      }
+      // Cached 32-bit StringCell load: 41/45 8b <modrm=0x85+reg> <disp32>(%r13)
+      if ((op === 0x41 || op === 0x45) && p + 7 <= callPc && file[p + 1] === 0x8b && (file[p + 2] & 0xc7) === 0x85) {
+        const disp = file.readInt32LE(p + 3)
+        if (disp >= stringCellsOffset && (disp - stringCellsOffset) % 4 === 0) {
+          const s = decodeLiteral((disp - stringCellsOffset) / 4)
+          if (s) found.push(s)
+        }
       }
     }
   }
@@ -451,33 +512,43 @@ function resolveRecorderSiteEvent(
 }
 
 function locateAsyncGuardAnchor(idx: SeamIndex, b: BodyInfo, enqueueCallPc: number): CandidateAnchor | null {
-  const { file, image } = idx
+  const { file, image, callSize } = idx
   const siteReturns = new Set(b.sites.map((s) => s.returnOffset))
-  // First valid direct E8 user-body call after prologue (fetches sink state before pending/dispatch).
-  // Require both exact call-site attribution and target === callee body start so
-  // embedded 0xe8 displacement bytes (e.g. -0x18(%rbp)) are never mistaken for CALL.
   let firstCallPc: number | null = null
-  for (let p = b.start; p + 5 <= enqueueCallPc; p++) {
-    if (file[p] !== 0xe8) continue
-    if (!siteReturns.has(p + 5 - b.start)) continue
-    const dst = p + 5 + file.readInt32LE(p + 1)
-    if (dst < idx.sharedEnd || dst >= idx.funcEnd) continue
-    const ti = image.locate(dst)
-    if (ti === null || image.body(ti).start !== dst) continue
-    firstCallPc = p
-    break
+
+  if (idx.container === "macho64-arm64") {
+    for (const edge of idx.bodyCalls(b.index)) {
+      if (edge.kind !== "call" || edge.pc >= enqueueCallPc) continue
+      if (!siteReturns.has(edge.pc + 4 - b.start)) continue
+      const ti = image.locate(edge.target)
+      if (ti === null || image.body(ti).start !== edge.target) continue
+      firstCallPc = edge.pc
+      break
+    }
+  } else {
+    // First valid direct E8 user-body call after prologue (fetches sink state before pending/dispatch).
+    // Require both exact call-site attribution and target === callee body start so
+    // embedded 0xe8 displacement bytes (e.g. -0x18(%rbp)) are never mistaken for CALL.
+    for (let p = b.start; p + 5 <= enqueueCallPc; p++) {
+      if (file[p] !== 0xe8) continue
+      if (!siteReturns.has(p + 5 - b.start)) continue
+      const dst = p + 5 + file.readInt32LE(p + 1)
+      if (dst < idx.sharedEnd || dst >= idx.funcEnd) continue
+      const ti = image.locate(dst)
+      if (ti === null || image.body(ti).start !== dst) continue
+      firstCallPc = p
+      break
+    }
   }
   if (firstCallPc === null) return null
-  // Resume immediately after `call pending_enqueue` (`enqueueCallPc + 5`) where
-  // completion token is reloaded from frame and jumped to async continuation.
-  const resumePc = enqueueCallPc + 5
-  if (resumePc + 5 > b.end) return null
+  const resumePc = enqueueCallPc + callSize
+  if (resumePc + callSize > b.end) return null
   return {
     kind: "inline_gate",
     label: "async_completion_bypass",
     fileOffset: hex(firstCallPc),
-    endOffset: hex(firstCallPc + 5),
-    byteLength: 5,
+    endOffset: hex(firstCallPc + callSize),
+    byteLength: callSize,
     resumeOffset: hex(resumePc),
     detail: "jump over sink lookup, pending allocation, and dispatch to completion-token resume",
   }
@@ -489,6 +560,48 @@ function locateProfilerGateAnchors(idx: SeamIndex, b: BodyInfo): CandidateAnchor
   const refs = idx.bodyRefs(b.index)
   const envCall = refs.find((r) => r.kind === "ident_stub" && r.text === "CLAUDE_CODE_PROFILE_STARTUP")
   if (!envCall) return anchors
+
+  if (idx.container === "macho64-arm64") {
+    // Detailed env read gate: `sub x<r>, x26, #hi12, lsl #12 ; ldr x<r>, [x<r>, #off] ; mov x0, x<r>` before `bl identStub`
+    const envLoadPc = envCall.pc - 12
+    if (
+      envLoadPc >= b.start &&
+      (file.readUInt32LE(envLoadPc) & 0xffc003e0) >>> 0 === 0xd1400340 &&
+      (file.readUInt32LE(envLoadPc + 4) & 0xffc00000) >>> 0 === 0xf9400000
+    ) {
+      const blInsn = file.readUInt32LE(envCall.pc)
+      const callee = resolveArm64BranchTarget(file, envCall.pc, blInsn, idx.codeStart, idx.funcEnd)
+      anchors.push({
+        kind: "inline_gate",
+        label: "profiler_detailed_env_gate",
+        fileOffset: hex(envLoadPc),
+        endOffset: hex(envCall.pc),
+        byteLength: 12,
+        calleeOffset: hex(callee),
+        detail: "CLAUDE_CODE_PROFILE_STARTUP env read before detailed profiler store",
+      })
+    }
+    // Random sample draw gate: `mov x<r>, x0 ; bl <ToBoolean>` shortly after env store
+    const searchEnd = Math.min(b.end - 8, envCall.pc + 48)
+    for (let p = envCall.pc + 4; p <= searchEnd; p += 4) {
+      const w0 = file.readUInt32LE(p)
+      const w1 = file.readUInt32LE(p + 4)
+      if ((w0 & 0xffffffe0) >>> 0 === 0xaa0003e0 && w1 >>> 26 === 0b100101) {
+        const callee = resolveArm64BranchTarget(file, p + 4, w1, idx.codeStart, idx.funcEnd)
+        anchors.push({
+          kind: "inline_gate",
+          label: "profiler_sample_draw_gate",
+          fileOffset: hex(p),
+          endOffset: hex(p + 8),
+          byteLength: 8,
+          calleeOffset: hex(callee),
+          detail: "sampled profiler random-draw branch after detailed env read",
+        })
+        break
+      }
+    }
+    return anchors
+  }
 
   // Detailed env read gate: `mov <disp32>(%r13), %rax` (49 8b 85 ...) right before `call identStub`
   const envLoadPc = envCall.pc - 7
@@ -530,6 +643,32 @@ function locateProfilerGateAnchors(idx: SeamIndex, b: BodyInfo): CandidateAnchor
 
 function locateInternalErrorGuardAnchor(idx: SeamIndex, b: BodyInfo): CandidateAnchor | null {
   const { file } = idx
+  if (idx.container === "macho64-arm64") {
+    const limit = Math.min(b.end - 8, b.start + 64)
+    for (let p = b.start; p <= limit; p += 4) {
+      const w0 = file.readUInt32LE(p)
+      const w1 = file.readUInt32LE(p + 4)
+      // cmp x<r>, #0x7 (0xf1001c1f | (rn << 5)) ; b.eq <exit> (0x54000000 | (imm19 << 5))
+      if ((w0 & 0xfffffc1f) >>> 0 === 0xf1001c1f && (w1 & 0xff00001f) >>> 0 === 0x54000000) {
+        const bEqPc = p + 4
+        const imm19 = (w1 << 8) >> 13
+        const targetPc = bEqPc + imm19 * 4
+        if (targetPc > bEqPc && targetPc < b.end) {
+          return {
+            kind: "branch_guard",
+            label: "internal_error_recursion_guard",
+            fileOffset: hex(bEqPc),
+            endOffset: hex(bEqPc + 4),
+            byteLength: 4,
+            resumeOffset: hex(targetPc),
+            detail: "b.eq no-report exit before reading error fields",
+          }
+        }
+      }
+    }
+    return null
+  }
+
   // Recursion guard right after prologue:
   // 49 83 bd <disp32> 07 (cmpq $7, disp(%r13)) ; 0f 84 <rel32> (je exit)
   const limit = Math.min(b.end - 14, b.start + 64)
@@ -606,16 +745,94 @@ const ORACLE_2_1_347: Record<string, { functionIds: number[]; bodyStarts: string
   },
 }
 
+// Reference oracle for the pinned 2.1.347 Darwin arm64 stock Mach-O.
+// Used ONLY when `validateOracle: "2.1.347"` is explicitly requested; NEVER read by discovery.
+const ORACLE_2_1_347_DARWIN: Record<string, { functionIds: number[]; bodyStarts: string[]; extraAnchors?: string[] }> =
+  {
+    "tier2.analytics.sync_wrapper": { functionIds: [6547], bodyStarts: ["0x760ad24"] },
+    "tier2.analytics.async_wrapper": {
+      functionIds: [475201],
+      bodyStarts: ["0x89233b0"],
+      extraAnchors: ["0x89233e4"],
+    },
+    "tier2.analytics.pending_enqueue": { functionIds: [6550], bodyStarts: ["0x760ae48"] },
+    "tier2.otel.recorder_wrapper": { functionIds: [39303], bodyStarts: ["0x7a1e3f8"] },
+    "tier2.otel.recorder_body": { functionIds: [478570], bodyStarts: ["0x7a1e44c"] },
+    "tier2.otel.blrp_constructor": { functionIds: [30913], bodyStarts: ["0x8a51df4"] },
+    "tier2.otel.blrp_enqueue": {
+      functionIds: [30920],
+      bodyStarts: ["0x8a529e8"],
+      extraAnchors: ["0x8a529f0"],
+    },
+    "tier2.otel.logger_emit": { functionIds: [39334], bodyStarts: ["0x7a1ff38"] },
+    "tier1.event.user_prompt": { functionIds: [120192], bodyStarts: ["0x82bb88c"] },
+    "tier1.event.assistant_response": {
+      functionIds: [102045, 133549],
+      bodyStarts: ["0x867e0f0", "0x88a6cec"],
+    },
+    "tier1.event.api_request": { functionIds: [102045], bodyStarts: ["0x867e0f0"] },
+    "tier1.event.tool_decision": {
+      functionIds: [129331, 129471],
+      bodyStarts: ["0x87a9b14", "0x8eb8128"],
+    },
+    "tier1.event.tool_result": { functionIds: [138826], bodyStarts: ["0x88bba78"] },
+    "tier1.event.auth": { functionIds: [39324], bodyStarts: ["0xaa91960"] },
+    "tier1.event.api_error": { functionIds: [102034], bodyStarts: ["0xc21c040"] },
+    "tier1.event.api_refusal": {
+      functionIds: [102035, 102822],
+      bodyStarts: ["0xc21e748", "0xc285cb8"],
+    },
+    "tier1.event.internal_error": {
+      functionIds: [39314],
+      bodyStarts: ["0xaa91508"],
+      extraAnchors: ["0xaa91528"],
+    },
+    "tier1.event.raw_api_bodies": {
+      functionIds: [101748, 101755],
+      bodyStarts: ["0x856bfa4", "0xc205e14"],
+    },
+    "tier1.event.beta_tracing_system_prompt_and_tools": {
+      functionIds: [71597, 71662],
+      bodyStarts: ["0x8152b00", "0xb744a10"],
+    },
+    "tier1.event.hook_registered": { functionIds: [179840], bodyStarts: ["0x80ce3b4"] },
+    "tier1.event.hook_execution": { functionIds: [490022], bodyStarts: ["0x7b75414"] },
+    "tier1.event.plugin_lifecycle": {
+      functionIds: [64436, 179839, 488373],
+      bodyStarts: ["0x80594f0", "0x80cd380", "0xcc325a8"],
+    },
+    "tier1.event.managed_settings_resolved": {
+      functionIds: [153331, 153346],
+      bodyStarts: ["0x7acfad8", "0xd412d34"],
+    },
+    "tier1.event.retention_sweep": { functionIds: [39306], bodyStarts: ["0x90990d8"] },
+    "tier1.event.mcp_server_connection": { functionIds: [94371], bodyStarts: ["0x92a501c"] },
+    "tier1.event.subagent_completed": { functionIds: [120559], bodyStarts: ["0x98a5164"] },
+    "tier1.profiler.startup": {
+      functionIds: [19810],
+      bodyStarts: ["0x745ba4c"],
+      extraAnchors: ["0x745baf4", "0x745bb18"],
+    },
+    "tier1.spool.failed_events": {
+      functionIds: [31092, 477561, 477564, 478267],
+      bodyStarts: ["0x8a543a4", "0x8e4182c", "0xa830e20", "0xaa1c390"],
+    },
+  }
+
 function validateAgainstOracle21347(
   seams: SeamEntry[],
   recorderCallSites: RecorderCallSite[],
   hostPreload: HostPreloadReport,
+  container: SeamIndex["container"],
 ): OracleCheckResult {
+  const oracle = container === "macho64-arm64" ? ORACLE_2_1_347_DARWIN : ORACLE_2_1_347
+  const expectedNoCompileSourceOff = container === "macho64-arm64" ? "0x3eac059" : "0x51ca059"
+  const expectedCompileInspectorOff = container === "macho64-arm64" ? "0x3eac05c" : "0x51ca05c"
   const byId = new Map(seams.map((s) => [s.id, s]))
   const mismatches: string[] = []
   let checkedCount = 0
 
-  for (const [id, expected] of Object.entries(ORACLE_2_1_347)) {
+  for (const [id, expected] of Object.entries(oracle)) {
     checkedCount++
     const entry = byId.get(id)
     if (!entry) {
@@ -649,13 +866,13 @@ function validateAgainstOracle21347(
     mismatches.push(`recorderCallSites: got ${recorderCallSites.length} expected 53`)
   }
   checkedCount++
-  if (hostPreload.aotHeader.noCompileFunctionSourceOffset !== "0x51ca059") {
+  if (hostPreload.aotHeader.noCompileFunctionSourceOffset !== expectedNoCompileSourceOff) {
     mismatches.push(
       `hostPreload.noCompileFunctionSourceOffset: got ${hostPreload.aotHeader.noCompileFunctionSourceOffset}`,
     )
   }
   checkedCount++
-  if (hostPreload.aotHeader.compileInspectorOffset !== "0x51ca05c") {
+  if (hostPreload.aotHeader.compileInspectorOffset !== expectedCompileInspectorOff) {
     mismatches.push(`hostPreload.compileInspectorOffset: got ${hostPreload.aotHeader.compileInspectorOffset}`)
   }
 
@@ -671,15 +888,17 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
   const inputPath = options.inputPath ?? "<buffer>"
   const sha256 = new Bun.CryptoHasher("sha256").update(file).digest("hex")
   const allowUnpinned = options.allowUnpinned === true
+  const isMacho = file.length >= 32 && file.readUInt32LE(0) === 0xfeedfacf
+  const defaultPinnedHash = isMacho ? PINNED_DARWIN_2_1_347_HASH : PINNED_2_1_347_HASH
   const expectedSha256 =
-    options.expectedSha256 === undefined ? (allowUnpinned ? null : PINNED_2_1_347_HASH) : options.expectedSha256
+    options.expectedSha256 === undefined ? (allowUnpinned ? null : defaultPinnedHash) : options.expectedSha256
 
   if (expectedSha256 !== null) {
     check(/^[0-9a-f]{64}$/.test(expectedSha256), "expected SHA-256 format")
     check(sha256 === expectedSha256, `input SHA-256 mismatch (got ${sha256}, expected ${expectedSha256})`)
   }
 
-  const profile: ImageProfile = options.profile ?? (expectedSha256 === PINNED_2_1_347_HASH ? "stock" : "any")
+  const profile: ImageProfile = options.profile ?? (expectedSha256 === defaultPinnedHash ? "stock" : "any")
 
   const image = parseImage(file, profile)
   const hostPreload = inspectHostPreload(file, image.header.base)
@@ -738,8 +957,8 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
               kind: "call_site",
               label: "pending_enqueue_call",
               fileOffset: hex(h.pending.callPc),
-              endOffset: hex(h.pending.callPc + 5),
-              byteLength: 5,
+              endOffset: hex(h.pending.callPc + idx.callSize),
+              byteLength: idx.callSize,
               calleeOffset: hex(h.pending.targetPc),
             },
           ],
@@ -768,8 +987,8 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
             kind: "call_site",
             label: "pending_enqueue_call",
             fileOffset: hex(h.pending.callPc),
-            endOffset: hex(h.pending.callPc + 5),
-            byteLength: 5,
+            endOffset: hex(h.pending.callPc + idx.callSize),
+            byteLength: idx.callSize,
             calleeOffset: hex(h.pending.targetPc),
           },
         ]
@@ -899,8 +1118,8 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
               kind: "call_site",
               label: "forward_to_recorder_body",
               fileOffset: hex(h.callPc),
-              endOffset: hex(h.callPc + 5),
-              byteLength: 5,
+              endOffset: hex(h.callPc + idx.callSize),
+              byteLength: idx.callSize,
               calleeOffset: hex(h.targetPc),
             },
           ],
@@ -984,8 +1203,9 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
   )
 
   // 8. OTel BatchLogRecordProcessor enqueue helper:
-  // Unique callee of Logger.emit whose body starts with 6-byte method adapter
-  // (48 89 fe 48 89 c7), called at body.start + 6, and loads 0x28(%rdi) & 0x48(%rdi).
+  // Unique callee of Logger.emit whose body starts with a method adapter
+  // (6-byte 4889fe4889c7 on x86_64; 8-byte aa0003e1 aa0803e0 on arm64),
+  // called right after the adapter, and loads backing array (+0x28) & maxQueueSize (+0x48).
   const blrpEnqueueHits: { bodyIndex: number; internalEntryPc: number; emitCallPcs: number[] }[] = []
   if (loggerEmitCandidates.length === 1) {
     const emitCalls = idx.bodyCalls(loggerEmitCandidates[0]).filter((e) => e.kind === "call")
@@ -995,29 +1215,54 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
       if (arr) arr.push(e.pc)
       else byTarget.set(e.target, [e.pc])
     }
-    const methodAdapter = Buffer.from("4889fe4889c7", "hex")
-    const loadArray = Buffer.from("488b4f28", "hex")
-    const loadMax = Buffer.from("488b5748", "hex")
-    for (const [targetPc, callPcs] of byTarget) {
-      const ti = image.locate(targetPc)
-      if (ti === null) continue
-      const tb = image.body(ti)
-      if (targetPc !== tb.start + 6) continue
-      if (!file.subarray(tb.start, tb.start + 6).equals(methodAdapter)) continue
-      const probeWin = file.subarray(targetPc, Math.min(tb.end, targetPc + 96))
-      if (probeWin.includes(loadArray) && probeWin.includes(loadMax)) {
-        blrpEnqueueHits.push({ bodyIndex: ti, internalEntryPc: targetPc, emitCallPcs: callPcs })
+    if (idx.container === "macho64-arm64") {
+      for (const [targetPc, callPcs] of byTarget) {
+        const ti = image.locate(targetPc)
+        if (ti === null) continue
+        const tb = image.body(ti)
+        if (targetPc !== tb.start + 8) continue
+        if (file.readUInt32LE(tb.start) !== 0xaa0003e1 || file.readUInt32LE(tb.start + 4) !== 0xaa0803e0) continue
+        const probeEnd = Math.min(tb.end, targetPc + 96)
+        let has28 = false
+        let has48 = false
+        for (let p = targetPc; p + 4 <= probeEnd; p += 4) {
+          const w = file.readUInt32LE(p)
+          if ((w & 0xffffffe0) >>> 0 === 0xf8428000 || (w & 0xffffffe0) >>> 0 === 0xf9401400) has28 = true
+          if ((w & 0xffffffe0) >>> 0 === 0xf8448000 || (w & 0xffffffe0) >>> 0 === 0xf9402400) has48 = true
+        }
+        if (has28 && has48) {
+          blrpEnqueueHits.push({ bodyIndex: ti, internalEntryPc: targetPc, emitCallPcs: callPcs })
+        }
+      }
+    } else {
+      const methodAdapter = Buffer.from("4889fe4889c7", "hex")
+      const loadArray = Buffer.from("488b4f28", "hex")
+      const loadMax = Buffer.from("488b5748", "hex")
+      for (const [targetPc, callPcs] of byTarget) {
+        const ti = image.locate(targetPc)
+        if (ti === null) continue
+        const tb = image.body(ti)
+        if (targetPc !== tb.start + 6) continue
+        if (!file.subarray(tb.start, tb.start + 6).equals(methodAdapter)) continue
+        const probeWin = file.subarray(targetPc, Math.min(tb.end, targetPc + 96))
+        if (probeWin.includes(loadArray) && probeWin.includes(loadMax)) {
+          blrpEnqueueHits.push({ bodyIndex: ti, internalEntryPc: targetPc, emitCallPcs: callPcs })
+        }
       }
     }
   }
+  const blrpAdapterEvidence =
+    idx.container === "macho64-arm64"
+      ? ["adapter:aa0003e1aa0803e0", "loads:[x0+0x28],[x0+0x48]"]
+      : ["adapter:4889fe4889c7", "loads:[rdi+0x28],[rdi+0x48]"]
   seams.push(
     finalizeUniqueSeam({
       id: "tier2.otel.blrp_enqueue",
       tier: "tier2",
       category: "otel_choke_point",
-      description: "OTel BatchLogRecordProcessor enqueue helper (method entry + direct internal entry at +6)",
+      description: "OTel BatchLogRecordProcessor enqueue helper (method entry + direct internal entry)",
       signature:
-        "callee of otel_logger_emit targeting body.start+6 after 6-byte method adapter (4889fe4889c7) loading backing array [rdi+0x28] and maxQueueSize [rdi+0x48]",
+        "callee of otel_logger_emit targeting internal entry after method adapter and loading backing array (+0x28) and maxQueueSize (+0x48)",
       candidates: blrpEnqueueHits.map((h) => {
         const b = image.body(h.bodyIndex)
         const internalCallers = idx.bodyDirectCallCount(h.internalEntryPc)
@@ -1025,8 +1270,7 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
           idx,
           h.bodyIndex,
           [
-            "adapter:4889fe4889c7",
-            "loads:[rdi+0x28],[rdi+0x48]",
+            ...blrpAdapterEvidence,
             `called_by_logger_emit:${h.emitCallPcs.map(hex).join(",")}`,
             `internal_entry_callers:${internalCallers}`,
           ],
@@ -1172,7 +1416,7 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
         continue
       }
       const b = image.body(edge.callerIndex)
-      const attr = attribution(b, edge.pc + 5)
+      const attr = attribution(b, edge.pc + idx.callSize, idx.callSize)
       const { eventName, nearbyLiterals } = resolveRecorderSiteEvent(idx, b, edge.pc)
       recorderCallSites.push({
         pc: hex(edge.pc),
@@ -1209,8 +1453,8 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
         kind: "call_site",
         label: `recorder_${s.targetKind}:${s.eventName ?? "unlabeled"}`,
         fileOffset: s.pc,
-        endOffset: hex(Number.parseInt(s.pc, 16) + 5),
-        byteLength: 5,
+        endOffset: hex(Number.parseInt(s.pc, 16) + idx.callSize),
+        byteLength: idx.callSize,
         calleeOffset: s.targetOffset,
       }))
       if (extraByBody) anchors.push(...extraByBody(bi))
@@ -1396,8 +1640,8 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
                 kind: "call_site",
                 label: "call_api_refusal_logger",
                 fileOffset: hex(edge.pc),
-                endOffset: hex(edge.pc + 5),
-                byteLength: 5,
+                endOffset: hex(edge.pc + idx.callSize),
+                byteLength: idx.callSize,
                 calleeOffset: hex(refusalBodyPc),
               },
             ],
@@ -1472,8 +1716,8 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
             kind: "call_site",
             label: "raw_api_bodies_recorder_call",
             fileOffset: s.pc,
-            endOffset: hex(Number.parseInt(s.pc, 16) + 5),
-            byteLength: 5,
+            endOffset: hex(Number.parseInt(s.pc, 16) + idx.callSize),
+            byteLength: idx.callSize,
             calleeOffset: s.targetOffset,
           })),
         ),
@@ -2198,7 +2442,9 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
   const missing = seams.filter((s) => s.status === "missing").length
 
   const oracleValidation =
-    options.validateOracle === "2.1.347" ? validateAgainstOracle21347(seams, recorderCallSites, hostPreload) : undefined
+    options.validateOracle === "2.1.347"
+      ? validateAgainstOracle21347(seams, recorderCallSites, hostPreload, idx.container)
+      : undefined
 
   return {
     schemaVersion: 1,

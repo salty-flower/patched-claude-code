@@ -23,6 +23,8 @@ admission.
   writes a deterministic bump report.
 - [`docs/records/2026-12-20-aot-seam-baseline-2.1.347.json`](../records/2026-12-20-aot-seam-baseline-2.1.347.json)
   is the compact baseline for the first Linux x64 `2.1.347` target.
+- [`docs/records/2026-12-23-aot-seam-baseline-2.1.347-darwin-arm64.json`](../records/2026-12-23-aot-seam-baseline-2.1.347-darwin-arm64.json)
+  is the compact baseline for the Darwin arm64 `2.1.347` Mach-O target.
 
 Both scripts are read-only with respect to their input ELF and require an
 explicit SHA-256 pin or oracle check where applicable.

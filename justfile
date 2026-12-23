@@ -228,7 +228,7 @@ aot-test: aot-probe aot-build aot-smoke
   bun test tools/test/aot/tier1-recorder-closures.test.ts tools/test/aot/tier1-exporter-trace-closures.test.ts tools/test/aot/tier1-survey-closures.test.ts
   bun test tools/test/aot/package.test.ts
   bun test tools/test/aot-image.test.ts tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts tools/test/aot-macho.test.ts
-  tools/node_modules/.bin/biome check tools/patch/aot-*.ts tools/patch/aot runtime/aot tools/test/aot tools/test/aot-obligations.test.ts tools/test/aot-target-lockfile.test.ts tools/test/aot-workflows.test.ts tools/test/aot-macho.test.ts tools/debug/check-aot-survey.ts tools/test/background-agent-interrupt-pty.ts
+  tools/node_modules/.bin/biome check tools/patch/aot-*.ts tools/patch/aot tools/debug/aot tools/debug/aot-*.ts runtime/aot tools/test/aot tools/test/aot-obligations.test.ts tools/test/aot-target-lockfile.test.ts tools/test/aot-workflows.test.ts tools/test/aot-macho.test.ts tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts tools/debug/check-aot-survey.ts tools/test/background-agent-interrupt-pty.ts
 
 # Run the paired privacy gate alone against the verified package.
 aot-producer-check: aot-verify

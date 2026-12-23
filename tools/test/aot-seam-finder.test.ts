@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { parseImage } from "../debug/aot/image"
 import {
   finalizeSetSeam,
   finalizeUniqueSeam,
@@ -10,7 +11,7 @@ import {
   type SeamManifest,
   WORKER_FLAGS,
 } from "../debug/aot/seam-finder"
-import { resolveArm64BranchTarget } from "../debug/aot/seam-index"
+import { buildSeamIndex, resolveArm64BranchTarget } from "../debug/aot/seam-index"
 import { parseCliArgs } from "../debug/aot-seam-finder"
 import { inputHash as darwinInputHash, stock as darwinStock } from "../patch/aot-darwin"
 import { inputHash, stock } from "../patch/aot-linux"
@@ -499,6 +500,38 @@ darwinStockTest(
     expect(manifest.recorderCallSites.filter((c) => c.targetKind === "wrapper")).toHaveLength(49)
     expect(manifest.recorderCallSites.filter((c) => c.targetKind === "body")).toHaveLength(4)
 
+    // SharedCodeCopies boundary regression: body(235040) (fn#212646) must clamp before shared copy 0xf170220..0xf3d87c0
+    const image = parseImage(file)
+    const boundaryBody = image.body(235040)
+    expect(boundaryBody.functionId).toBe(212646)
+    expect(boundaryBody.start).toBe(0xf16fedc)
+    expect(boundaryBody.end).toBe(0xf170220)
+    expect(boundaryBody.end - boundaryBody.start).toBe(836)
+    const seamIndex = buildSeamIndex(file, image, () => false)
+    expect(seamIndex.bodyRefs(235040).every((r) => r.pc >= 0xf16fedc && r.pc < 0xf170220)).toBe(true)
+    expect(seamIndex.bodyCalls(235040).every((e) => e.pc >= 0xf16fedc && e.pc < 0xf170220)).toBe(true)
+
+    // Anchor classification & call-PC regression: literal_resolver emits call_site at BL (not MOVZ), cached/inline refs emit literal_ref
+    const tunnelAnchor = byId
+      .get("tier2.host.worker_entrypoints")
+      ?.candidates.flatMap((c) => c.anchors)
+      .find((a) => a.label === "worker_flag:--session-tunnel")
+    expect(tunnelAnchor).toMatchObject({ kind: "call_site", fileOffset: "0x73dd284" })
+    expect(file.readUInt32LE(0x73dd284) >>> 26).toBe(0b100101) // BL
+
+    const spoolPrefixAnchor = byId
+      .get("tier1.spool.failed_events")
+      ?.candidates.flatMap((c) => c.anchors)
+      .find((a) => a.label === "spool_filename_prefix")
+    expect(spoolPrefixAnchor).toMatchObject({ kind: "call_site", fileOffset: "0x8a544b0" })
+    expect(file.readUInt32LE(0x8a544b0) >>> 26).toBe(0b100101) // BL
+
+    const cachedOrInlineAnchors = manifest.seams
+      .flatMap((s) => s.candidates)
+      .flatMap((c) => c.anchors)
+      .filter((a) => a.kind === "literal_ref")
+    expect(cachedOrInlineAnchors.length).toBeGreaterThan(0)
+
     // Mutating the ARM64 flag=6 store (`f8028001` = stur x1, [x0, #0x28]) inside sync_wrapper fails closed
     const broken = Buffer.from(file)
     expect(broken.readUInt32LE(0x760add0)).toBe(0xf8028001)
@@ -506,6 +539,20 @@ darwinStockTest(
     const brokenRes = locateSeams(broken, { allowUnpinned: true })
     expect(brokenRes.summary.allResolved).toBe(false)
     expect(brokenRes.seams.find((s) => s.id === "tier2.analytics.sync_wrapper")?.status).toBe("missing")
+
+    // Mutating required guard anchors in async_wrapper, internal_error, or profiler.startup fails closed
+    for (const [guardPc, expectedMissingId] of [
+      [0x89233e4, "tier2.analytics.async_wrapper"],
+      [0xaa91528, "tier1.event.internal_error"],
+      [0x745baf4, "tier1.profiler.startup"],
+      [0x745bb28, "tier1.profiler.startup"],
+    ] as const) {
+      const mutatedGuard = Buffer.from(file)
+      mutatedGuard.writeUInt32LE(0xd503201f, guardPc) // nop
+      const guardRes = locateSeams(mutatedGuard, { allowUnpinned: true })
+      expect(guardRes.summary.allResolved).toBe(false)
+      expect(guardRes.seams.find((s) => s.id === expectedMissingId)?.status).toBe("missing")
+    }
   },
-  45000,
+  90000,
 )

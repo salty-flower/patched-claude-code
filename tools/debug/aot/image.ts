@@ -387,13 +387,6 @@ export function parseImage(file: Buffer, profile: ImageProfile = "stock") {
   const text = strings(data, header.address + sections.Text.offset, numbers, header.options.imageForm)
   const starts = boundaries(data.FunctionStarts, counts.functions, code.functionsEnd)
   const { offsets, roots } = functions(data.Functions, counts.functions, p.ranges.functionRecordNumbers.count)
-  const decode = sideTables(
-    data.SideTables,
-    offsets,
-    data.Frames.length / 8,
-    data.FrameMaps.length / 4,
-    p.ranges.functionRecordNumbers.count,
-  )
   const shared = Array.from({ length: data.SharedCodeCopies.length / 4 }, (_, i) =>
     data.SharedCodeCopies.readUInt32LE(i * 4),
   )
@@ -402,6 +395,14 @@ export function parseImage(file: Buffer, profile: ImageProfile = "stock") {
     check(start >= previous && start + code.sharedCodeSize <= code.functionsEnd, "shared code")
     previous = start + code.sharedCodeSize
   }
+  const decode = sideTables(
+    data.SideTables,
+    offsets,
+    data.Frames.length / 8,
+    data.FrameMaps.length / 4,
+    p.ranges.functionRecordNumbers.count,
+    header.container === "macho64-arm64" ? 4 : 5,
+  )
   const granule = 2 ** code.codeGranuleShift
   const entries = Math.ceil(code.functionsEnd / granule)
   check(data.CodeGranules.length === 4 * (entries + 1), "granule count")
@@ -425,8 +426,16 @@ export function parseImage(file: Buffer, profile: ImageProfile = "stock") {
   }
   function body(index: number) {
     check(Number.isInteger(index) && index >= 0 && index < counts.functions, "body index")
-    const start = codeBase + starts[index],
-      end = codeBase + starts[index + 1],
+    const relStart = starts[index]
+    let relEnd = starts[index + 1]
+    for (const s of shared) {
+      if (s >= relStart && s < relEnd) {
+        relEnd = s
+        break
+      }
+    }
+    const start = codeBase + relStart,
+      end = codeBase + relEnd,
       functionId = roots[index]
     const sideOffset = offsets[index]
     const nameId = program.nameId(functionId)

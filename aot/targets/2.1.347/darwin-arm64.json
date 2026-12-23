@@ -48,6 +48,1122 @@
           "patched": "01"
         }
       ]
+    },
+    {
+      "id": "tier2-chokepoints",
+      "description": "ADR-0014 Two-Tier Amendment Tier-2 structural choke points guaranteeing zero pending-queue pushes, zero sink attachment/dispatch, zero OTel recording, and zero BatchLogRecordProcessor buffering/timers.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "analytics.pending_and_dispatch",
+          "fileOffset": 123776292,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "analytics.pending_enqueue",
+          "fileOffset": 123776584,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "analytics.attach_sink",
+          "fileOffset": 124767120,
+          "original": "fd7bbfa9fd030091",
+          "patched": "00008052c0035fd6"
+        },
+        {
+          "name": "analytics.async.pending_and_dispatch",
+          "fileOffset": 143799268,
+          "original": "3b000094",
+          "patched": "18000014"
+        },
+        {
+          "name": "otel.recorder_wrapper",
+          "fileOffset": 128050184,
+          "original": "bf2800f1a1010054a10100b43f001cea",
+          "patched": "e10300aa420180d25da5e19509000014"
+        },
+        {
+          "name": "otel.recorder_body",
+          "fileOffset": 128050320,
+          "original": "5f2800f1",
+          "patched": "67010014"
+        },
+        {
+          "name": "otel.blrp_ctor.exporting",
+          "fileOffset": 145039564,
+          "original": "e4077fb2",
+          "patched": "e40b40b2"
+        },
+        {
+          "name": "otel.blrp_ctor.shutdown",
+          "fileOffset": 145039584,
+          "original": "01009052a100a072018000b8",
+          "patched": "21204011018000b8e40b40b2"
+        },
+        {
+          "name": "otel.blrp_ctor.shutdown_slow_cbnz",
+          "fileOffset": 145040304,
+          "original": "e1e9ffb5",
+          "patched": "c1e9ffb5"
+        },
+        {
+          "name": "otel.blrp_ctor.shutdown_slow_jmp",
+          "fileOffset": 145040316,
+          "original": "4cffff17",
+          "patched": "4bffff17"
+        },
+        {
+          "name": "otel.blrp_enqueue",
+          "fileOffset": 145041904,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "analytics.feature_ok",
+          "fileOffset": 124768468,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "analytics.feature_sad",
+          "fileOffset": 149057244,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "analytics.feature_bad",
+          "fileOffset": 135400432,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        }
+      ]
+    },
+    {
+      "id": "tier1-producers",
+      "description": "ADR-0014 Tier-1 strict pre-construction edits for sensitive and low-cardinality producers, beta tracing, external OTel recorder sites, and outbound W3C trace headers.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "analytics.profiler.detailed",
+          "fileOffset": 122010356,
+          "original": "423f4bd142a441f9e00302aa2e86fc95",
+          "patched": "c00080d21f2003d51f2003d51f2003d5"
+        },
+        {
+          "name": "analytics.profiler.sample",
+          "fileOffset": 122010392,
+          "original": "e30300aa02c9f895",
+          "patched": "f30300aa0c000014"
+        },
+        {
+          "name": "analytics.managed_settings_os_read",
+          "fileOffset": 124012296,
+          "original": "e08341f8",
+          "patched": "0a000014"
+        },
+        {
+          "name": "analytics.inline.mcp_oauth_refresh_failure",
+          "fileOffset": 197542968,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "managed_settings_resolved",
+          "fileOffset": 128774628,
+          "original": "3d020094",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "mcp_server_connection",
+          "fileOffset": 153767964,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "hook_execution_start",
+          "fileOffset": 129462480,
+          "original": "899d82d2",
+          "patched": "70000014"
+        },
+        {
+          "name": "hook_execution_complete",
+          "fileOffset": 129519592,
+          "original": "00230054",
+          "patched": "18010014"
+        },
+        {
+          "name": "hook_registered",
+          "fileOffset": 135062452,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "retention_sweep",
+          "fileOffset": 151621848,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "internal_error",
+          "fileOffset": 178853128,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "api_error",
+          "fileOffset": 203538496,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "user_prompt",
+          "fileOffset": 137083020,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tool_decision",
+          "fileOffset": 142252820,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tool_result",
+          "fileOffset": 143374968,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "plugin_loaded",
+          "fileOffset": 134575392,
+          "original": "293884d2",
+          "patched": "1c000014"
+        },
+        {
+          "name": "api_request.merge",
+          "fileOffset": 141031040,
+          "original": "e2834cf8",
+          "patched": "0d000014"
+        },
+        {
+          "name": "api_request.input",
+          "fileOffset": 141031092,
+          "original": "e06741f9",
+          "patched": "53000014"
+        },
+        {
+          "name": "assistant_response",
+          "fileOffset": 141031432,
+          "original": "e1cb40f9",
+          "patched": "6c000014"
+        },
+        {
+          "name": "api_request.span_input",
+          "fileOffset": 141032744,
+          "original": "3debb597",
+          "patched": "35000014"
+        },
+        {
+          "name": "subagent_completed",
+          "fileOffset": 160062948,
+          "original": "423f4bd1",
+          "patched": "de000014"
+        },
+        {
+          "name": "api_refusal",
+          "fileOffset": 203548488,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "api_refusal.non_streaming",
+          "fileOffset": 203971768,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "api_refusal.streaming",
+          "fileOffset": 136966572,
+          "original": "c91f95d2",
+          "patched": "e4ffff17"
+        },
+        {
+          "name": "plugin_skipped",
+          "fileOffset": 135060740,
+          "original": "ec8340f8",
+          "patched": "b4000014"
+        },
+        {
+          "name": "beta_tracing_gate",
+          "fileOffset": 135604992,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "system_prompt_and_tools",
+          "fileOffset": 192170512,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "auth_transition",
+          "fileOffset": 178854240,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "auth_transition.oauth_login",
+          "fileOffset": 178896072,
+          "original": "a9d98ed2",
+          "patched": "12000014"
+        },
+        {
+          "name": "auth_transition.cli_logout",
+          "fileOffset": 208847668,
+          "original": "e93595d2",
+          "patched": "10000014"
+        },
+        {
+          "name": "auth_transition.token_login",
+          "fileOffset": 260443652,
+          "original": "e93595d2",
+          "patched": "10000014"
+        },
+        {
+          "name": "auth_transition.callback_login",
+          "fileOffset": 267130040,
+          "original": "e93595d2",
+          "patched": "10000014"
+        },
+        {
+          "name": "auth_transition.slash_logout_alloc",
+          "fileOffset": 267321452,
+          "original": "e93595d2",
+          "patched": "03000014"
+        },
+        {
+          "name": "auth_transition.slash_logout_emit",
+          "fileOffset": 267321480,
+          "original": "81fe43d3",
+          "patched": "0a000014"
+        },
+        {
+          "name": "otel-recorder-body-fn133549-88a6cec",
+          "fileOffset": 143289580,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn64436-80594f0",
+          "fileOffset": 134583536,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn129471-8eb8128",
+          "fileOffset": 149651752,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn64395-964c308",
+          "fileOffset": 157598472,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn39327-9a50480",
+          "fileOffset": 161809536,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn39328-9a505bc",
+          "fileOffset": 161809852,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn39321-9c57c3c",
+          "fileOffset": 163937340,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn101755-c205e14",
+          "fileOffset": 203447828,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn132983-cef758c",
+          "fileOffset": 217019788,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn135362-d016d6c",
+          "fileOffset": 218197356,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn253480-105f48a4",
+          "fileOffset": 274679972,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn253481-105f49a4",
+          "fileOffset": 274680228,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn253527-105feb48",
+          "fileOffset": 274721608,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn253530-105ffa6c",
+          "fileOffset": 274725484,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn253531-105ffb4c",
+          "fileOffset": 274725708,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn253532-105ffc40",
+          "fileOffset": 274725952,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn256851-106eeb3c",
+          "fileOffset": 275704636,
+          "original": "410141f8428141f8",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn256857-106efd54",
+          "fileOffset": 275709268,
+          "original": "420141f8438141f8",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn256866-106f0b1c",
+          "fileOffset": 275712796,
+          "original": "410141f8fd7bbfa9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn256867-106f0f14",
+          "fileOffset": 275713812,
+          "original": "420141f8fd7bbfa9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn256868-106f1344",
+          "fileOffset": 275714884,
+          "original": "410141f8fd7bbfa9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn259515-1076e078",
+          "fileOffset": 276226168,
+          "original": "400141f8418141f8",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-caller-fn153346-7acfd0c",
+          "fileOffset": 128777484,
+          "original": "21ea85d2",
+          "patched": "13000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn488373-cc3b664",
+          "fileOffset": 214152804,
+          "original": "ae289594",
+          "patched": "7a000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn131591-ce40918",
+          "fileOffset": 216271128,
+          "original": "e10300aa",
+          "patched": "1e000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn153331-d412d80",
+          "fileOffset": 222375296,
+          "original": "c90598d2",
+          "patched": "28000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn256848-106ee0fc",
+          "fileOffset": 275702012,
+          "original": "e0c2fb97",
+          "patched": "75000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn256849-106ee3f8",
+          "fileOffset": 275702776,
+          "original": "21c2fb97",
+          "patched": "81000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn256858-arm1-106eff8c",
+          "fileOffset": 275709836,
+          "original": "3cbbfb97",
+          "patched": "49000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn256858-arm2-106f00f8",
+          "fileOffset": 275710200,
+          "original": "e1bafb97",
+          "patched": "70000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn266496-109aba74",
+          "fileOffset": 278575732,
+          "original": "4b274ad1",
+          "patched": "2f000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn266504-109ac3b0",
+          "fileOffset": 278578096,
+          "original": "423f4bd1",
+          "patched": "3f000014"
+        },
+        {
+          "name": "refusal-nonstreaming-caller1-828e148",
+          "fileOffset": 136896840,
+          "original": "616a42f9",
+          "patched": "0e000014"
+        },
+        {
+          "name": "refusal-nonstreaming-caller2-82986a4",
+          "fileOffset": 136939172,
+          "original": "604242b8",
+          "patched": "12000014"
+        },
+        {
+          "name": "refusal-nonstreaming-caller3-c284318",
+          "fileOffset": 203965208,
+          "original": "e00340f8",
+          "patched": "1b000014"
+        },
+        {
+          "name": "otel-trace-header-helper-fn101550-8880c78",
+          "fileOffset": 143133816,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-trace-header-caller-fn484558-92b4508",
+          "fileOffset": 153830664,
+          "original": "d2d7fd97",
+          "patched": "1d000014"
+        },
+        {
+          "name": "otel-trace-propagator-inject-fn17919-a4626e8",
+          "fileOffset": 172369640,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        }
+      ]
+    },
+    {
+      "id": "tier1-otel-metrics-spans",
+      "description": "Tier-1 strict pre-construction cuts for OTel metrics/meter, span creation/end, enhanced-telemetry gates, and 3P telemetry initialization.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "tier1.otel.metrics.set_meter_arity_entry.fn3060",
+          "fileOffset": 149054872,
+          "original": "e30302aae20301aa",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.metrics.set_meter_body_entry.fn3060",
+          "fileOffset": 149054888,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.span.bash_subprocess.fn488427",
+          "fileOffset": 144201632,
+          "original": "e06741f9",
+          "patched": "67000014"
+        },
+        {
+          "name": "tier1.otel.span.compaction.fn485278",
+          "fileOffset": 203373108,
+          "original": "e11f41b9a1000034c2f69ed2",
+          "patched": "400180d2e0830df821000014"
+        },
+        {
+          "name": "tier1.otel.span.interaction_nonrecording.fn71689",
+          "fileOffset": 135607048,
+          "original": "41100054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.llm_request_nonrecording.fn71606",
+          "fileOffset": 137601360,
+          "original": "61110054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.tool_blocked_on_user_nonrecording.fn71602",
+          "fileOffset": 142019064,
+          "original": "41100054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.tool_execution_nonrecording.fn71607",
+          "fileOffset": 142020244,
+          "original": "e1060054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.tool_fast_gate_nonrecording.fn71625",
+          "fileOffset": 142021292,
+          "original": "c1000054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.tool_body_gate_nonrecording.fn71625",
+          "fileOffset": 142021432,
+          "original": "c1100054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.hook_nonrecording.fn71620",
+          "fileOffset": 155543892,
+          "original": "e1060054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.gate.enhanced_telemetry_env.fn71640",
+          "fileOffset": 135606484,
+          "original": "fd7bbfa9fd030091",
+          "patched": "00008052c0035fd6"
+        },
+        {
+          "name": "tier1.otel.gate.enhanced_telemetry_enabled.fn71609",
+          "fileOffset": 135605556,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.span_end.hook.fn71627",
+          "fileOffset": 155543060,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.span_end.tool_blocked_on_user.fn71599",
+          "fileOffset": 142022888,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.span_end.tool.fn71633",
+          "fileOffset": 143057540,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.span_end.llm_request.fn71605",
+          "fileOffset": 140900564,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.gate.is_telemetry_enabled.fn114916",
+          "fileOffset": 149553264,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.gate.is_bigquery_metrics_enabled.fn114941",
+          "fileOffset": 149553332,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.init.configure_global_context.fn114911",
+          "fileOffset": 149547388,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.init.initialize_telemetry_async.fn487158",
+          "fileOffset": 149548648,
+          "original": "c0328bd20000a0f2",
+          "patched": "400080d290030014"
+        },
+        {
+          "name": "tier1.otel.init.initialize_beta_tracing.fn114973",
+          "fileOffset": 208779912,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.init.do_initialize_beta_tracing_async.fn487168",
+          "fileOffset": 208782068,
+          "original": "423f4bd1",
+          "patched": "08000014"
+        },
+        {
+          "name": "tier1.otel.readers.build_metric_readers_async.fn487169",
+          "fileOffset": 167605424,
+          "original": "423f4bd142a441f9",
+          "patched": "f22c48959a040014"
+        },
+        {
+          "name": "tier1.otel.processors.build_span_processors_async.fn487170",
+          "fileOffset": 208783448,
+          "original": "423f4bd142a441f9",
+          "patched": "0818ab945a030014"
+        },
+        {
+          "name": "tier1.otel.processors.build_3p_log_processors_async.fn487157",
+          "fileOffset": 167587996,
+          "original": "3f2800f181000054",
+          "patched": "f73d489552030014"
+        }
+      ]
+    },
+    {
+      "id": "tier1-profilers",
+      "description": "Tier-1 strict pre-construction cuts for startup/query/Perfetto/frame-timing and runtime timing/GC/CPU/diagnostics profilers.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "tier1.profiler.startup_report_flag.fn19810",
+          "fileOffset": 122010748,
+          "original": "413f4bd121a441f9e00301aacc85fc95",
+          "patched": "c00080d21f2003d51f2003d51f2003d5"
+        },
+        {
+          "name": "tier1.profiler.startup_report_sample_skip.fn19810",
+          "fileOffset": 122010784,
+          "original": "e20300aaa0c8f895",
+          "patched": "f40300aa0c000014"
+        },
+        {
+          "name": "tier1.profiler.startup_checkpoint.fn19816",
+          "fileOffset": 122011428,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_report_writer.fn19835",
+          "fileOffset": 144911796,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_report_getter.fn19834",
+          "fileOffset": 172758840,
+          "original": "401f4bd1",
+          "patched": "04000014"
+        },
+        {
+          "name": "tier1.profiler.query_start.fn101515",
+          "fileOffset": 135673492,
+          "original": "40a74ad100dc42f9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.query_checkpoint.fn101607",
+          "fileOffset": 135673636,
+          "original": "41a74ad121dc42f9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.query_report_logger.fn101504",
+          "fileOffset": 145233552,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.query_report_getter.fn102544",
+          "fileOffset": 203835908,
+          "original": "40a74ad1",
+          "patched": "eb020014"
+        },
+        {
+          "name": "tier1.profiler.perfetto_init.fn71589",
+          "fileOffset": 149364916,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.perfetto_getter.fn71591",
+          "fileOffset": 135604732,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400080d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.frame_timing_log_env.fn243399",
+          "fileOffset": 128950404,
+          "original": "423f4bd142a441f9c9479ad24928a0f2eb81dc95",
+          "patched": "400180d21f2003d51f2003d51f2003d51f2003d5"
+        },
+        {
+          "name": "tier1.profiler.frame_timing_sample_env.fn243399",
+          "fileOffset": 128950436,
+          "original": "413f4bd121a441f9",
+          "patched": "e10300aa08000014"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_gate.fn35960",
+          "fileOffset": 148056908,
+          "original": "fd7bbfa9fd030091",
+          "patched": "00008052c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_record_arity.fn35841",
+          "fileOffset": 124025140,
+          "original": "e30302aae20301aa",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_record_entry.fn35841",
+          "fileOffset": 124025156,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_emit_helper.fn35815",
+          "fileOffset": 129138672,
+          "original": "411f4bd1211440f9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_emit.fn35876",
+          "fileOffset": 148050156,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_emit_method.fn35856",
+          "fileOffset": 158585428,
+          "original": "1f001ceae1190054",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.per_turn_timing_gate.fn28945",
+          "fileOffset": 136463032,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.gc_timer_init.fn1061",
+          "fileOffset": 121586384,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.gc_count_init.fn1068",
+          "fileOffset": 121588072,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.thread_cpu_init.fn4508",
+          "fileOffset": 121668972,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.diagnostics_file_path.fn7032",
+          "fileOffset": 122566048,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.diagnostics_log_event.fn7023",
+          "fileOffset": 122565176,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.resource_watchdog_telemetry_gate.fn54866",
+          "fileOffset": 128122732,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.resource_watchdog_raw_gate.fn87226",
+          "fileOffset": 153687096,
+          "original": "40bb4ad1009043f9",
+          "patched": "00008052c0035fd6"
+        }
+      ]
+    },
+    {
+      "id": "tier1-trace-propagation",
+      "description": "Tier-1 strict pre-construction cuts for remaining W3C/env/API/MCP/query/subprocess trace propagation surfaces.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "tier1.trace.w3c_propagator_extract.fn17920",
+          "fileOffset": 172370296,
+          "original": "fd7bbfa9fd030091",
+          "patched": "e00300aac0035fd6"
+        },
+        {
+          "name": "tier1.trace.extract_env_context.fn39305",
+          "fileOffset": 128053140,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.should_propagate_traceparent.fn7639",
+          "fileOffset": 153265232,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.get_current_traceparent.fn71644",
+          "fileOffset": 139848500,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.get_active_traceparent.fn71612",
+          "fileOffset": 143058308,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.get_trace_headers_for_span.fn71616",
+          "fileOffset": 139846072,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.record_llm_attempt_trace_event.fn71608",
+          "fileOffset": 139845812,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.extract_span_context_from_traceparent.fn71636",
+          "fileOffset": 192163472,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.api_request_skip_propagate_branch.fn102650",
+          "fileOffset": 139953000,
+          "original": "ae3bb095a0010054",
+          "patched": "560180d211000014"
+        },
+        {
+          "name": "tier1.trace.query_metadata_skip_traceparent.fn75718",
+          "fileOffset": 143084260,
+          "original": "7867ba97",
+          "patched": "1c000014"
+        },
+        {
+          "name": "tier1.trace.subprocess_traceparent_tracker.fn130137",
+          "fileOffset": 159140160,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        }
+      ]
+    },
+    {
+      "id": "tier1-exporters-spool-error",
+      "description": "Tier-1 strict pre-construction cuts for console/BigQuery/Datadog exporters, 1p_failed_events spool/retry/replay, and error-reporting dispatch.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "tier1.exporter.bigquery_reader_builder.fn114990",
+          "fileOffset": 157125368,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400080d2c0035fd6"
+        },
+        {
+          "name": "tier1.exporter.wrap_console_exporter.fn115124",
+          "fileOffset": 208828240,
+          "original": "fd7bbfa9fd030091",
+          "patched": "e00300aac0035fd6"
+        },
+        {
+          "name": "tier1.spool.is_1p_event_logging_disabled.fn28345",
+          "fileOffset": 125240228,
+          "original": "fd7bbfa9fd030091",
+          "patched": "20008052c0035fd6"
+        },
+        {
+          "name": "tier1.spool.initialize_1p_event_logging.fn29090",
+          "fileOffset": 125258300,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.spool.flush_queued_1p_events.fn30305",
+          "fileOffset": 144991208,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.spool.export_1p_events_sync.fn477566",
+          "fileOffset": 149167572,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.spool.export_1p_events_async.fn477567",
+          "fileOffset": 149168176,
+          "original": "e20317aa",
+          "patched": "6d000014"
+        },
+        {
+          "name": "tier1.spool.schedule_1p_retry_sync.fn31116",
+          "fileOffset": 176365112,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.spool.schedule_1p_retry_loop_async.fn477570",
+          "fileOffset": 176365516,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.spool.force_flush_1p_async.fn477585",
+          "fileOffset": 151353424,
+          "original": "c2458a95",
+          "patched": "12000014"
+        },
+        {
+          "name": "tier1.spool.shutdown_1p_async.fn477584",
+          "fileOffset": 151353000,
+          "original": "1f031cea",
+          "patched": "3c000014"
+        },
+        {
+          "name": "tier1.spool.signal_final_flush_1p_async.fn477583",
+          "fileOffset": 151352588,
+          "original": "3f2800f1",
+          "patched": "34000014"
+        },
+        {
+          "name": "tier1.spool.save_events_to_file_1p_async.fn477555",
+          "fileOffset": 176354732,
+          "original": "e80318aa",
+          "patched": "46000014"
+        },
+        {
+          "name": "tier1.spool.append_events_to_file_1p_async.fn477556",
+          "fileOffset": 176355424,
+          "original": "e00316aa",
+          "patched": "5c000014"
+        },
+        {
+          "name": "tier1.spool.append_events_to_stream_1p_async.fn477560",
+          "fileOffset": 176358832,
+          "original": "e00315aa",
+          "patched": "43000014"
+        },
+        {
+          "name": "tier1.spool.queue_failed_events_1p_async.fn477569",
+          "fileOffset": 176364692,
+          "original": "e80318aa",
+          "patched": "44000014"
+        },
+        {
+          "name": "tier1.spool.replay_failed_events_from_spool_async.fn477561",
+          "fileOffset": 145048536,
+          "original": "e80318aa",
+          "patched": "b9000014"
+        },
+        {
+          "name": "tier1.spool.replay_failed_events_v5_async.fn477563",
+          "fileOffset": 176359848,
+          "original": "15364797",
+          "patched": "52000014"
+        },
+        {
+          "name": "tier1.spool.migrate_legacy_flat_batches_async.fn477564",
+          "fileOffset": 176361068,
+          "original": "e80318aa",
+          "patched": "c8010014"
+        },
+        {
+          "name": "tier1.spool.do_retry_failed_events_async.fn477574",
+          "fileOffset": 149173204,
+          "original": "e80318aa",
+          "patched": "e7000014"
+        },
+        {
+          "name": "tier1.spool.send_1p_batch_async.fn477579",
+          "fileOffset": 149178056,
+          "original": "5f2800f1",
+          "patched": "2c000014"
+        },
+        {
+          "name": "tier1.spool.direct_post_1p_async.fn477580",
+          "fileOffset": 149181716,
+          "original": "1f031cea01460054",
+          "patched": "400180d2c7010014"
+        },
+        {
+          "name": "tier1.exporter.is_datadog_logs_enabled.fn93722",
+          "fileOffset": 125531560,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.exporter.is_datadog_allowed_in_env.fn39154",
+          "fileOffset": 178833132,
+          "original": "fd7bbfa9fd030091",
+          "patched": "00008052c0035fd6"
+        },
+        {
+          "name": "tier1.exporter.datadog_flush_async.fn478553",
+          "fileOffset": 145112788,
+          "original": "1f031cea",
+          "patched": "31010014"
+        },
+        {
+          "name": "tier1.exporter.datadog_send_async.fn478551",
+          "fileOffset": 149233596,
+          "original": "e80317aa",
+          "patched": "bd000014"
+        },
+        {
+          "name": "tier1.error.is_error_reporting_disabled.fn34476",
+          "fileOffset": 125412200,
+          "original": "fd7bbfa9fd030091",
+          "patched": "20008052c0035fd6"
+        },
+        {
+          "name": "tier1.error.attach_error_log_sink.fn4476",
+          "fileOffset": 168757788,
+          "original": "413f4bd1219840f9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.error.log_error_dispatcher.fn4477",
+          "fileOffset": 168757924,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        }
+      ]
     }
   ]
 }

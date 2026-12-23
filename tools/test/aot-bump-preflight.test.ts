@@ -169,6 +169,11 @@ test("compareToBaseline reports regressions, new seams, count drift and unchange
   expect(diff.removedSeams).toEqual(["tier1.removed"])
   expect(diff.unchangedCount).toBe(1)
   expect(diff.baselineVersion).toBe("2.1.347")
+
+  const withCalls = { ...baselineFixture(), recorderCallSites: 53 }
+  const callDrift = compareToBaseline(current, withCalls, 54)
+  expect(callDrift.recorderCallSitesChange).toEqual({ from: 53, to: 54 })
+  expect(compareToBaseline(current, withCalls, 53).recorderCallSitesChange).toBeUndefined()
 })
 
 test("validateBaseline rejects malformed baseline manifests", () => {

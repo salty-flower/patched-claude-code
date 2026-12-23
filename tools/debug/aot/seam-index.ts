@@ -490,6 +490,7 @@ function buildArm64SeamIndex(
   ): void {
     const rVal = new Float64Array(32)
     const rPc = new Int32Array(32).fill(-1)
+    const inlineTablePc = new Int32Array(32).fill(-1)
 
     for (let pc = b.start; pc + 4 <= b.end; pc += 4) {
       const w = file.readUInt32LE(pc)
@@ -513,16 +514,36 @@ function buildArm64SeamIndex(
           const id = rVal[resolverInfo.reg]
           const lit = filtered ? watchedLiterals.get(id) : decodeLiteral(id)
           if (lit && (!filtered || watchPredicate(lit, resolverInfo.kind))) {
-            onRef(rPc[resolverInfo.reg], resolverInfo.kind, lit)
+            onRef(pc, resolverInfo.kind, lit)
           }
         }
-        for (let r = 0; r <= 18; r++) rPc[r] = -1
+        for (let r = 0; r <= 18; r++) {
+          rPc[r] = -1
+          inlineTablePc[r] = -1
+        }
+        continue
+      }
+
+      // 1b. Control-flow boundary (B, B.cond, CBZ/CBNZ, TBZ/TBNZ, BR/BLR/RET): invalidate tracked registers
+      if (
+        op6 === 0b000101 ||
+        (w & 0xff000010) >>> 0 === 0x54000000 ||
+        (w & 0x7e000000) >>> 0 === 0x34000000 ||
+        (w & 0x7e000000) >>> 0 === 0x36000000 ||
+        (w & 0xff9ffc1f) >>> 0 === 0xd61f0000
+      ) {
+        rPc.fill(-1)
+        inlineTablePc.fill(-1)
         continue
       }
 
       // 2. Cached 32-bit StringCell load: ADD Xd, X26, #hi12, LSL #12 ; LDR Wt, [Xd, #lo12*4]
       if ((w & 0xffc003e0) >>> 0 === 0x91400340 && pc + 8 <= b.end) {
         const rd = w & 0x1f
+        if (rd < 31) {
+          rPc[rd] = -1
+          inlineTablePc[rd] = -1
+        }
         const w1 = file.readUInt32LE(pc + 4)
         if ((w1 & 0xffc003e0) >>> 0 === (0xb9400000 | (rd << 5)) >>> 0) {
           const disp = (((w >>> 10) & 0xfff) << 12) + ((w1 >>> 10) & 0xfff) * 4
@@ -534,16 +555,19 @@ function buildArm64SeamIndex(
             }
           }
         }
+        continue
       }
 
       // 3. MOVZ Wd/Xd, #imm16, LSL #(hw*16) (optionally paired with MOVK at pc + 4)
       if ((w & 0x7f800000) === 0x52800000) {
         const rd = w & 0x1f
         if (rd < 31) {
-          const hw = (w >>> 21) & 3
+          const is64 = w >>> 31 === 1
+          const hw = (w >>> 21) & (is64 ? 3 : 1)
           const val = ((w >>> 5) & 0xffff) * 2 ** (hw * 16)
           rVal[rd] = val
           rPc[rd] = pc
+          inlineTablePc[rd] = -1
           const nextIsMovk =
             pc + 8 <= b.end &&
             (file.readUInt32LE(pc + 4) & 0x7f800000) === 0x72800000 &&
@@ -556,28 +580,73 @@ function buildArm64SeamIndex(
         continue
       }
 
-      // 3b. MOVK Wd/Xd, #imm16, LSL #(hw*16) completing preceding MOVZ
+      // 3b. MOVK Wd/Xd, #imm16, LSL #(hw*16) completing preceding MOVZ/MOVK
       if ((w & 0x7f800000) === 0x72800000) {
         const rd = w & 0x1f
-        if (rd < 31 && rPc[rd] === pc - 4) {
-          const hw = (w >>> 21) & 3
-          const val = rVal[rd] + ((w >>> 5) & 0xffff) * 2 ** (hw * 16)
-          rVal[rd] = val
-          const siteKey = filtered ? watchedSiteKeys.get(val) : siteNames.get(val)
-          if (siteKey) onRef(rPc[rd], "property_key", siteKey)
+        if (rd < 31) {
+          inlineTablePc[rd] = -1
+          if (rPc[rd] >= 0) {
+            const is64 = w >>> 31 === 1
+            const hw = (w >>> 21) & (is64 ? 3 : 1)
+            const shift = BigInt(hw * 16)
+            const prev = BigInt(Math.trunc(rVal[rd])) & (is64 ? 0xffffffffffffffffn : 0xffffffffn)
+            const next = (prev & ~(0xffffn << shift)) | (BigInt((w >>> 5) & 0xffff) << shift)
+            if (next <= BigInt(Number.MAX_SAFE_INTEGER)) {
+              const val = Number(next)
+              rVal[rd] = val
+              const siteKey = filtered ? watchedSiteKeys.get(val) : siteNames.get(val)
+              if (siteKey) onRef(rPc[rd], "property_key", siteKey)
+            } else {
+              rPc[rd] = -1
+            }
+          }
         }
         continue
       }
 
-      // 4. Inline StringCells indexed 64-bit load: LDR Xt, [Xn, Xm, LSL #3]
+      // 4a. Inline StringCells base table load: LDR X<rt>, [X26, #0x2438]
+      if ((w & 0xffffffe0) >>> 0 === 0xf9521f40) {
+        const rt = w & 0x1f
+        if (rt < 31) {
+          inlineTablePc[rt] = pc
+          rPc[rt] = -1
+        }
+        continue
+      }
+
+      // 4b. Inline StringCells indexed 64-bit load: LDR Xt, [Xn, Xm, LSL #3] where Xn holds [X26, #0x2438]
       if ((w & 0xffe0fc00) >>> 0 === 0xf8607800) {
+        const rt = w & 0x1f
+        const rn = (w >>> 5) & 0x1f
         const rm = (w >>> 16) & 0x1f
-        if (rm < 31 && rPc[rm] >= Math.max(b.start, pc - 16)) {
+        if (
+          rn < 31 &&
+          inlineTablePc[rn] >= Math.max(b.start, pc - 24) &&
+          rm < 31 &&
+          rPc[rm] >= Math.max(b.start, pc - 24)
+        ) {
           const id = rVal[rm]
           const lit = filtered ? watchedLiterals.get(id) : decodeLiteral(id)
           if (lit && (!filtered || watchPredicate(lit, "literal_inline_cell"))) {
-            onRef(rPc[rm], "literal_inline_cell", lit)
+            onRef(pc, "literal_inline_cell", lit)
           }
+        }
+        if (rt < 31) {
+          rPc[rt] = -1
+          inlineTablePc[rt] = -1
+        }
+        continue
+      }
+
+      // 5. Invalidate tracked destination registers on non-store instructions writing Rd/Rt (bits 4:0).
+      const isStorePair = (w & 0x3bc00000) >>> 0 === 0x29000000 || (w & 0x3bc00000) >>> 0 === 0x28000000
+      const isStoreSingle =
+        ((w & 0x3b000000) >>> 0 === 0x39000000 || (w & 0x3a000000) >>> 0 === 0x38000000) && (w & 0x00c00000) === 0
+      if (!isStorePair && !isStoreSingle) {
+        const rd = w & 0x1f
+        if (rd < 31) {
+          rPc[rd] = -1
+          inlineTablePc[rd] = -1
         }
       }
     }

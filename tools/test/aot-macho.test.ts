@@ -99,7 +99,12 @@ function buildSyntheticBunBlob(extraPaddingBytes = 1024): { blobBytes: Buffer; a
   return { blobBytes, aotRelOff }
 }
 
-function buildSyntheticMachoArm64(): { binary: Buffer; aotFileOffset: number } {
+function buildSyntheticMachoArm64(options: { withInfoPlist?: boolean } = {}): {
+  binary: Buffer
+  aotFileOffset: number
+  bunCodeFileOff: number
+} {
+  const withInfoPlist = options.withInfoPlist ?? true
   const { blobBytes, aotRelOff } = buildSyntheticBunBlob(PAGE + 512)
   const wrapped = wrapSection(blobBytes)
 
@@ -137,7 +142,7 @@ function buildSyntheticMachoArm64(): { binary: Buffer; aotFileOffset: number } {
   const funcStartsSize = 16
   const codeSigOff = funcStartsOff + funcStartsSize // 96 bytes into __LINKEDIT (divisible by 16)
 
-  const ident = "com.example.synthetic-claude"
+  const ident = withInfoPlist ? "com.example.synthetic-claude" : "claude"
   const nCodeSlots = Math.ceil(codeSigOff / PAGE)
   const sbTotalLen = 36 + (88 + ident.length + 1 + (2 + nCodeSlots) * 32) + 12 + 8
   const codeSigSize = Math.ceil(sbTotalLen / 16) * 16
@@ -197,24 +202,44 @@ function buildSyntheticMachoArm64(): { binary: Buffer; aotFileOffset: number } {
   }
 
   pushSeg("__PAGEZERO", 0, baseVm, 0, 0, 0, 0, [])
-  pushSeg("__TEXT", baseVm, textSize, textFileOff, textSize, 5, 5, [
-    {
-      sectname: "__info_plist",
-      segname: "__TEXT",
-      addr: baseVm + plistOff,
-      size: plistBytes.length,
-      offset: plistOff,
-      flags: 0,
-    },
-    {
-      sectname: "__text",
-      segname: "__TEXT",
-      addr: baseVm + 3072,
-      size: 16,
-      offset: 3072,
-      flags: 0x80000400,
-    },
-  ])
+  pushSeg(
+    "__TEXT",
+    baseVm,
+    textSize,
+    textFileOff,
+    textSize,
+    5,
+    5,
+    withInfoPlist
+      ? [
+          {
+            sectname: "__info_plist",
+            segname: "__TEXT",
+            addr: baseVm + plistOff,
+            size: plistBytes.length,
+            offset: plistOff,
+            flags: 0,
+          },
+          {
+            sectname: "__text",
+            segname: "__TEXT",
+            addr: baseVm + 3072,
+            size: 16,
+            offset: 3072,
+            flags: 0x80000400,
+          },
+        ]
+      : [
+          {
+            sectname: "__text",
+            segname: "__TEXT",
+            addr: baseVm + 3072,
+            size: 16,
+            offset: 3072,
+            flags: 0x80000400,
+          },
+        ],
+  )
   pushSeg("__BUN", baseVm + bunFileOff, bunSize, bunFileOff, bunSize, 1, 1, [
     {
       sectname: "__bun_data",
@@ -298,11 +323,14 @@ function buildSyntheticMachoArm64(): { binary: Buffer; aotFileOffset: number } {
   unsigned.writeUInt32LE(cmdsBuf.length, 20)
   unsigned.writeUInt32LE(0x00200085, 24)
   cmdsBuf.copy(unsigned, 32)
-  plistBytes.copy(unsigned, plistOff)
+  if (withInfoPlist) plistBytes.copy(unsigned, plistOff)
   // Minimal arm64 `mov w0, #0; ret` at __text (3072)
   unsigned.writeUInt32LE(0x52800000, 3072)
   unsigned.writeUInt32LE(0xd65f03c0, 3076)
   wrapped.copy(unsigned, bunFileOff)
+  // Seed an instruction pair inside __BUN_CODE so in-place code edits are exercised too
+  unsigned.writeUInt32LE(0xd503201f, bunCodeFileOff + 64) // nop
+  unsigned.writeUInt32LE(0xd65f03c0, bunCodeFileOff + 68) // ret
   // Sentinel bytes in pre-signature __LINKEDIT so shift integrity is verifiable
   unsigned.fill(0xaa, fixupsOff, codeSigOff)
 
@@ -310,12 +338,13 @@ function buildSyntheticMachoArm64(): { binary: Buffer; aotFileOffset: number } {
     unsignedPrefix: unsigned,
     textFileOff,
     textFileSize: textSize,
-    infoPlist: { offset: plistOff, size: plistBytes.length },
+    infoPlist: withInfoPlist ? { offset: plistOff, size: plistBytes.length } : null,
     identifier: ident,
   })
   return {
     binary: Buffer.concat([unsigned, sig]),
     aotFileOffset: bunFileOff + 8 + aotRelOff,
+    bunCodeFileOff,
   }
 }
 
@@ -459,6 +488,101 @@ describe("Mach-O 64 arm64 AOT container backend", () => {
     if (!bunCodeSeg) throw new Error("missing __BUN_CODE")
     writeU64(nonContig, bunCodeSeg.vmaddr + PAGE, bunCodeSeg.cmdOffset + 24)
     expect(() => findMachoBunArena(parseMacho(nonContig))).toThrow(/not contiguous/)
+  })
+
+  test("signs no-__info_plist Mach-O with in-place __BUN_CODE edits + trailer growth and rejects __LINKEDIT range overrun", () => {
+    const { binary, aotFileOffset, bunCodeFileOff } = buildSyntheticMachoArm64({ withInfoPlist: false })
+    const parsed = parseMacho(binary)
+    const arena = findMachoBunArena(parsed)
+    expect(arena.infoPlist).toBeNull()
+    expect(extractInfoPlistIdentifier(binary, arena.infoPlist)).toBe("claude")
+
+    const blob = macho64Arm64Backend.extractBlob(binary, arena)
+    const codeEditOffset = bunCodeFileOff + 64
+    const edits = [
+      { name: "no_compile_function_source", fileOffset: aotFileOffset + 0x59, original: "01", patched: "00" },
+      {
+        name: "bun_code_return_undefined",
+        fileOffset: codeEditOffset,
+        original: "1f2003d5c0035fd6",
+        patched: "400180d2c0035fd6",
+      },
+    ]
+    const source = Buffer.from(`// ${"z".repeat(24000)}\nprocess.stderr.write("code+grown\\n");\n`, "utf8")
+    const preloadName = "/$bunfs/root/__test_no_plist_code_edit.js"
+    const expected = buildPatchedBlob(blob, source, preloadName, edits, aotFileOffset)
+    const rewritten = rewriteMacho(binary, parsed, arena, expected.newBlob)
+    expect(rewritten.delta).toBeGreaterThanOrEqual(PAGE)
+
+    verifyMachoOutput({
+      originalBinary: binary,
+      originalParsed: parsed,
+      bunSection: arena,
+      pristineBlob: blob,
+      expected,
+      rewritten,
+      aotFileOffset,
+      preloadName,
+      source,
+    })
+
+    // Flipping 1 byte inside the edited __BUN_CODE page must fail both verifyMachoOutput and macOS codesign --strict.
+    const tamperedCode = Buffer.from(rewritten.out)
+    tamperedCode[codeEditOffset] ^= 0x20
+    expect(() =>
+      verifyMachoOutput({
+        originalBinary: binary,
+        originalParsed: parsed,
+        bunSection: arena,
+        pristineBlob: blob,
+        expected,
+        rewritten: { ...rewritten, out: tamperedCode },
+        aotFileOffset,
+        preloadName,
+        source,
+      }),
+    ).toThrow()
+
+    if (process.platform === "darwin") {
+      const tempDir = mkdtempSync(join(tmpdir(), "aot-macho-no-plist-"))
+      try {
+        const cleanBin = join(tempDir, "clean")
+        writeFileSync(cleanBin, rewritten.out, { mode: 0o755 })
+        const csOk = Bun.spawnSync(["/usr/bin/codesign", "--verify", "--strict", cleanBin], {
+          stdout: "pipe",
+          stderr: "pipe",
+        })
+        expect(csOk.exitCode, csOk.stderr.toString()).toBe(0)
+
+        const dirtyBin = join(tempDir, "dirty")
+        writeFileSync(dirtyBin, tamperedCode, { mode: 0o755 })
+        const csBad = Bun.spawnSync(["/usr/bin/codesign", "--verify", "--strict", dirtyBin], {
+          stdout: "pipe",
+          stderr: "pipe",
+        })
+        expect(csBad.exitCode).not.toBe(0)
+      } finally {
+        rmSync(tempDir, { recursive: true, force: true })
+      }
+    }
+
+    // Overrunning a pre-signature __LINKEDIT table past LC_CODE_SIGNATURE.dataoff must fail closed in rewriteMacho.
+    const overrun = Buffer.from(binary)
+    let pos = 32
+    const ncmds = overrun.readUInt32LE(16)
+    for (let i = 0; i < ncmds; i++) {
+      if (overrun.readUInt32LE(pos) === 0x26) {
+        // LC_FUNCTION_STARTS sits right before LC_CODE_SIGNATURE (size 16 -> inflate to 32 so offset + size > codeSigOff)
+        overrun.writeUInt32LE(32, pos + 12)
+        break
+      }
+      pos += overrun.readUInt32LE(pos + 4)
+    }
+    const overrunParsed = parseMacho(overrun)
+    const overrunArena = findMachoBunArena(overrunParsed)
+    expect(() => rewriteMacho(overrun, overrunParsed, overrunArena, expected.newBlob)).toThrow(
+      /linkedit table range outside pre-signature __LINKEDIT/,
+    )
   })
 
   darwinStockTest(

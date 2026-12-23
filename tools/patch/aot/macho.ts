@@ -109,6 +109,11 @@ export type MachoCodeSignatureCmd = {
   datasize: number
 }
 
+export type MachoLinkeditRange = {
+  fieldPos: number
+  size: number
+}
+
 export type MachoImage = {
   cputype: number
   cpusubtype: number
@@ -119,6 +124,7 @@ export type MachoImage = {
   headerEnd: number
   segments: MachoSegment[]
   linkeditOffsetFields: number[]
+  linkeditRanges: MachoLinkeditRange[]
   mainEntryOff: number | null
   codeSignature: MachoCodeSignatureCmd
 }
@@ -186,7 +192,9 @@ export function buildAdhocCodeSignature(params: {
   cmsBlob.writeUInt32BE(8, 4)
 
   const hasInfoPlist = infoPlist !== null && infoPlist.size > 0
-  const nSpecialSlots = hasInfoPlist ? 2 : 1
+  // Slot -2 is always CSSLOT_REQUIREMENTS (matching type 2 in SuperBlob);
+  // slot -1 is CSSLOT_INFOSLOT (SHA-256 of __info_plist, or 32 zero bytes when absent).
+  const nSpecialSlots = 2
   const nCodeSlots = Math.ceil(codeLimit / CODE_SIGN_PAGE_SIZE)
   const identOffset = 88
   const hashOffset = identOffset + identBytes.length + nSpecialSlots * 32
@@ -211,12 +219,10 @@ export function buildAdhocCodeSignature(params: {
   cd.writeBigUInt64BE(CS_EXECSEG_MAIN_BINARY, 80)
   identBytes.copy(cd, identOffset)
 
+  sha256Digest(reqBlob).copy(cd, hashOffset - 64)
   if (hasInfoPlist && infoPlist) {
     check(infoPlist.offset + infoPlist.size <= codeLimit, "__info_plist runs past codeLimit")
-    sha256Digest(reqBlob).copy(cd, hashOffset - 64)
     sha256Digest(unsignedPrefix.subarray(infoPlist.offset, infoPlist.offset + infoPlist.size)).copy(cd, hashOffset - 32)
-  } else {
-    sha256Digest(reqBlob).copy(cd, hashOffset - 32)
   }
 
   for (let slot = 0; slot < nCodeSlots; slot++) {
@@ -260,6 +266,7 @@ export function parseMacho(buf: Buffer): MachoImage {
 
   const segments: MachoSegment[] = []
   const linkeditOffsetFields: number[] = []
+  const linkeditRanges: MachoLinkeditRange[] = []
   let mainEntryOff: number | null = null
   let codeSignature: MachoCodeSignatureCmd | null = null
 
@@ -326,7 +333,12 @@ export function parseMacho(buf: Buffer): MachoImage {
       const dataoff = buf.readUInt32LE(pos + 8)
       const datasize = buf.readUInt32LE(pos + 12)
       check(dataoff + datasize <= buf.length, `linkedit_data_command 0x${cmd.toString(16)} out of file`)
-      if (dataoff > 0) linkeditOffsetFields.push(pos + 8)
+      if (dataoff > 0) {
+        linkeditOffsetFields.push(pos + 8)
+        linkeditRanges.push({ fieldPos: pos + 8, size: datasize })
+      } else {
+        check(datasize === 0, `linkedit_data_command 0x${cmd.toString(16)} non-zero size with zero offset`)
+      }
       if (cmd === LC_CODE_SIGNATURE) {
         check(codeSignature === null, "duplicate LC_CODE_SIGNATURE command")
         codeSignature = { cmdOffset: pos, dataoff, datasize }
@@ -337,17 +349,40 @@ export function parseMacho(buf: Buffer): MachoImage {
       const nsyms = buf.readUInt32LE(pos + 12)
       const stroff = buf.readUInt32LE(pos + 16)
       const strsize = buf.readUInt32LE(pos + 20)
-      check(symoff + nsyms * 16 <= buf.length, "LC_SYMTAB symbol table out of file")
+      const symBytes = nsyms * 16
+      check(symoff + symBytes <= buf.length, "LC_SYMTAB symbol table out of file")
       check(stroff + strsize <= buf.length, "LC_SYMTAB string table out of file")
-      if (symoff > 0) linkeditOffsetFields.push(pos + 8)
-      if (stroff > 0) linkeditOffsetFields.push(pos + 16)
+      if (symoff > 0) {
+        linkeditOffsetFields.push(pos + 8)
+        linkeditRanges.push({ fieldPos: pos + 8, size: symBytes })
+      } else {
+        check(nsyms === 0, "LC_SYMTAB non-zero nsyms with zero symoff")
+      }
+      if (stroff > 0) {
+        linkeditOffsetFields.push(pos + 16)
+        linkeditRanges.push({ fieldPos: pos + 16, size: strsize })
+      } else {
+        check(strsize === 0, "LC_SYMTAB non-zero strsize with zero stroff")
+      }
     } else if (cmd === LC_DYSYMTAB) {
       check(cmdsize === 80, "LC_DYSYMTAB invalid size")
-      for (const fieldOff of [32, 40, 48, 56, 64, 72]) {
+      for (const [fieldOff, elemSize] of [
+        [32, 8],
+        [40, 52],
+        [48, 4],
+        [56, 4],
+        [64, 8],
+        [72, 8],
+      ] as const) {
         const tableOff = buf.readUInt32LE(pos + fieldOff)
+        const tableCount = buf.readUInt32LE(pos + fieldOff + 4)
+        const byteSize = tableCount * elemSize
         if (tableOff > 0) {
-          check(tableOff <= buf.length, "LC_DYSYMTAB offset out of file")
+          check(tableOff + byteSize <= buf.length, "LC_DYSYMTAB range out of file")
           linkeditOffsetFields.push(pos + fieldOff)
+          linkeditRanges.push({ fieldPos: pos + fieldOff, size: byteSize })
+        } else {
+          check(tableCount === 0, "LC_DYSYMTAB non-zero count with zero offset")
         }
       }
     } else if (cmd === LC_DYLD_INFO || cmd === LC_DYLD_INFO_ONLY) {
@@ -358,6 +393,9 @@ export function parseMacho(buf: Buffer): MachoImage {
         if (infoOff > 0) {
           check(infoOff + infoSize <= buf.length, "LC_DYLD_INFO range out of file")
           linkeditOffsetFields.push(pos + fieldOff)
+          linkeditRanges.push({ fieldPos: pos + fieldOff, size: infoSize })
+        } else {
+          check(infoSize === 0, "LC_DYLD_INFO non-zero size with zero offset")
         }
       }
     } else if (cmd === LC_MAIN) {
@@ -383,6 +421,7 @@ export function parseMacho(buf: Buffer): MachoImage {
     headerEnd,
     segments,
     linkeditOffsetFields,
+    linkeditRanges,
     mainEntryOff,
     codeSignature,
   }
@@ -494,10 +533,13 @@ export function rewriteMacho(
 
   const oldCodeSigOff = macho.codeSignature.dataoff
   check(oldCodeSigOff >= arena.offset + arena.size, "LC_CODE_SIGNATURE precedes __LINKEDIT")
-  for (const fieldPos of macho.linkeditOffsetFields) {
-    if (fieldPos === macho.codeSignature.cmdOffset + 8) continue
-    const off = original.readUInt32LE(fieldPos)
-    check(off >= arena.offset + arena.size && off < oldCodeSigOff, "linkedit table offset outside pre-signature range")
+  for (const range of macho.linkeditRanges) {
+    if (range.fieldPos === macho.codeSignature.cmdOffset + 8) continue
+    const off = original.readUInt32LE(range.fieldPos)
+    check(
+      off >= arena.offset + arena.size && off + range.size <= oldCodeSigOff,
+      "linkedit table range outside pre-signature __LINKEDIT",
+    )
   }
   check(linkeditTailEqualsFileEnd(original, arena.linkedit), "__LINKEDIT does not end at EOF")
 
@@ -519,7 +561,7 @@ export function rewriteMacho(
   // Calculate deterministic ad-hoc signature dimensions before hashing page 0.
   const identifier = extractInfoPlistIdentifier(original, arena.infoPlist)
   const identLen = Buffer.byteLength(identifier, "utf8") + 1
-  const nSpecialSlots = arena.infoPlist && arena.infoPlist.size > 0 ? 2 : 1
+  const nSpecialSlots = 2
   const nCodeSlots = Math.ceil(newCodeSigOff / CODE_SIGN_PAGE_SIZE)
   const cdLen = 88 + identLen + (nSpecialSlots + nCodeSlots) * 32
   const sbTotalLen = 36 + cdLen + 12 + 8

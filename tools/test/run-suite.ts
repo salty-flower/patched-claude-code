@@ -17,6 +17,14 @@ function main(): number {
 
   if (testFiles.length === 0) throw new Error(`no test files found under ${import.meta.dir}`)
 
+  const {
+    GIT_COMMON_DIR: _gitCommonDir,
+    GIT_DIR: _gitDir,
+    GIT_INDEX_FILE: _gitIndexFile,
+    GIT_OBJECT_DIRECTORY: _gitObjectDirectory,
+    GIT_WORK_TREE: _gitWorkTree,
+    ...childEnv
+  } = process.env
   const results: Array<{ file: string; exitCode: number; seconds: number }> = []
   for (const testFile of testFiles) {
     const file = relative(TOOLS_ROOT, testFile)
@@ -25,7 +33,7 @@ function main(): number {
     const result = Bun.spawnSync({
       cmd: [process.execPath, "test", "--timeout", "0", testFile],
       cwd: TOOLS_ROOT,
-      env: process.env,
+      env: childEnv,
       stdout: "inherit",
       stderr: "inherit",
     })

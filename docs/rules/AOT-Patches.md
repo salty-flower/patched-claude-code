@@ -7,7 +7,7 @@ The legacy JS bundle release path is retired; historical JS patch sources and te
 Require SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9` on Linux x64 and `5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57` on Darwin arm64 from the [official manifest](https://downloads.claude.ai/claude-code-releases/2.1.347/manifest.json) before parsing or executing stock.
 Preserve its embedded runtime because the [public runtime comparison](../records/2026-12-16-bun-external-aot.md) does not establish compatibility.
 Keep [JS extraction](Native-Bundle-Extraction.md) separate.
-Darwin arm64 currently carries only the Mach-O container backend, deterministic ad-hoc code signing, and header preload edits, so its receipt derives `releaseEligible: false` until native AArch64 privacy edits, `explicit-macos-keychain` obligations, and runtime evidence are recorded.
+Darwin arm64 currently carries the Mach-O container backend, deterministic ad-hoc code signing, header preload edits, and the AArch64 Tier-2 and Tier-1 privacy edit groups, so its receipt continues to derive `releaseEligible: false` until native functional parity, `explicit-macos-keychain` obligations, and maintainer admission are recorded.
 No Darwin artifact or cross-platform claim is admitted.
 
 ## One feature per record

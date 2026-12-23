@@ -3,6 +3,7 @@
   "tool": "aot-seam-baseline",
   "version": "2.1.347",
   "platform": "darwin-arm64",
+  "recorderCallSites": 53,
   "input": {
     "sha256": "5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57",
     "fileSize": 325017088,

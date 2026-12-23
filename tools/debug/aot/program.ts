@@ -208,8 +208,10 @@ export function strings(
     numberOfCodedTexts: number
     numberOfPlacedConstants: number
   },
+  imageForm = 0,
 ) {
   const { Strings, LongStrings, Text, StringHeaders, InlinedStrings, NamesOfSites, StringConstants } = data
+  check(imageForm === 0 || imageForm === 1, "image form")
   check(n.numberOfStringWords * 4 <= Strings.length, "string words")
   const coded = texts(Strings.subarray(4 * n.numberOfStringWords), n.numberOfCodedTexts)
   const inlined = InlinedStrings.length ? texts(InlinedStrings.subarray(4), InlinedStrings.readUInt32LE(0)) : []
@@ -236,6 +238,25 @@ export function strings(
       offset = v & 255 ? v >>> 8 : LongStrings.readUInt32LE(p + 4)
       length = v & 255 ? v & 255 : LongStrings.readUInt32LE(p + 8)
       wide = !!(word & 0x1000000)
+    } else if (imageForm === 1) {
+      const p = 8 * number
+      const w0 = StringHeaders.readUInt32LE(p),
+        w1 = StringHeaders.readUInt32LE(p + 4)
+      if (!w1) {
+        check(w0 === 0, "positional string header")
+        return null
+      }
+      wide = Boolean(w1 & 0x01000000)
+      if (w0 & 255) {
+        offset = w0 >>> 8
+        length = w0 & 255
+      } else {
+        const lp = 4 * (w0 >>> 8)
+        check(LongStrings.readUInt32LE(lp) === 0, "positional long string")
+        offset = LongStrings.readUInt32LE(lp + 4)
+        length = LongStrings.readUInt32LE(lp + 8)
+      }
+      if (!length) return null
     } else {
       const p = 24 * number
       length = StringHeaders.readUInt32LE(p + 4)

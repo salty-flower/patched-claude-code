@@ -552,6 +552,8 @@ test("WebSearch selects cached text only on exact local opt-in and keeps the loc
   }
   writeFileSync(native, bytes, { mode: 0o700 })
   const served = { mode_description: "MODE_FIXTURE", system_hint: "HINT_FIXTURE", web_search_addendum: "ADD_FIXTURE" }
+  // Block live GrowthBook remote-eval refreshes to api.anthropic.com from overwriting cachedGrowthBookFeatures.
+  const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
   async function capture(binary: string, allow?: string, fast?: string) {
     const home = makeHome()
     const config = JSON.stringify({
@@ -573,6 +575,10 @@ test("WebSearch selects cached text only on exact local opt-in and keeps the loc
           PATH: process.env.PATH,
           ANTHROPIC_API_KEY: apiKey,
           ANTHROPIC_BASE_URL: stub.baseUrl,
+          HTTP_PROXY: proxy.url.origin,
+          HTTPS_PROXY: proxy.url.origin,
+          NO_PROXY: "127.0.0.1",
+          DISABLE_AUTOUPDATER: "1",
           _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
           CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT: allow,
           CLAUDE_CODE_WEB_SEARCH_FAST_ARG: fast,
@@ -596,13 +602,17 @@ test("WebSearch selects cached text only on exact local opt-in and keeps the loc
       stub.stop()
     }
   }
-  const enabled = { markers: Object.values(served), mode: true }
-  expect(await capture(control)).toEqual(enabled)
-  for (const allow of [undefined, "0", "true", " 1", "1 "])
-    expect(await capture(native, allow)).toEqual({ markers: [], mode: false })
-  expect(await capture(native, "1")).toEqual(enabled)
-  expect(await capture(native, "1", "1")).toEqual({ markers: [], mode: true })
-  expect(await capture(patched)).toEqual({ markers: [], mode: false })
+  try {
+    const enabled = { markers: Object.values(served), mode: true }
+    expect(await capture(control)).toEqual(enabled)
+    for (const allow of [undefined, "0", "true", " 1", "1 "])
+      expect(await capture(native, allow)).toEqual({ markers: [], mode: false })
+    expect(await capture(native, "1")).toEqual(enabled)
+    expect(await capture(native, "1", "1")).toEqual({ markers: [], mode: true })
+    expect(await capture(patched)).toEqual({ markers: [], mode: false })
+  } finally {
+    proxy.stop(true)
+  }
 }, 60000)
 
 test("WebSearch PTY retains local fast mode with served tool text disabled", async () => {

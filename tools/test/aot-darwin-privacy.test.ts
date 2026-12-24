@@ -32,19 +32,28 @@ const root = resolve(import.meta.dir, "../..")
 const stockFullPath = resolve(root, darwinStock)
 const canRunDarwinRuntime = process.platform === "darwin" && process.arch === "arm64" && existsSync(stockFullPath)
 
+const STRING_TABLE_EDIT_RE = /^ask_user_question_unlimited\..*_(length|text)$/
+
 describe("Darwin arm64 AOT privacy lockfile invariants", () => {
-  test("encodes all 6 Tier-2/Tier-1 privacy edit groups with 4-byte aligned AArch64 instruction patches", () => {
+  test("encodes all 14 privacy and functional edit groups with 4-byte aligned AArch64 code patches", () => {
     expect(darwinTarget.editGroups.map((g) => g.id)).toEqual([
       "header",
       "tier2-chokepoints",
       "tier1-producers",
+      "native-interrupt",
+      "native-prompt-privacy",
+      "native-tools-policy",
+      "native-picker-effort",
+      "statusline-footer-control",
+      "native-agent-history",
+      "thinking-display",
       "tier1-otel-metrics-spans",
       "tier1-profilers",
       "tier1-trace-propagation",
       "tier1-exporters-spool-error",
     ])
     const fullEdits = selectTargetEdits(darwinTarget, false)
-    expect(fullEdits).toHaveLength(181)
+    expect(fullEdits).toHaveLength(237)
 
     for (const group of darwinTarget.editGroups) {
       if (group.id === "header") {
@@ -54,9 +63,13 @@ describe("Darwin arm64 AOT privacy lockfile invariants", () => {
       expect(group.applyInProbe).toBe(false)
       expect(group.edits.length).toBeGreaterThan(0)
       for (const edit of group.edits) {
+        expect(edit.original.length).toBe(edit.patched.length)
+        if (STRING_TABLE_EDIT_RE.test(edit.name)) {
+          expect(group.id).toBe("native-tools-policy")
+          continue
+        }
         expect(edit.fileOffset % 4, `${edit.name} unaligned offset`).toBe(0)
         expect(edit.patched.length % 8, `${edit.name} non-instruction width`).toBe(0)
-        expect(edit.original.length).toBe(edit.patched.length)
       }
     }
   })
@@ -113,7 +126,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       expect(buildRes.exitCode, buildRes.stderr.toString()).toBe(0)
     }
 
-    // Build a synthetic binary with a no-op preload + all 181 binary edits so Tier-2 + Tier-1
+    // Build a synthetic binary with a no-op preload + all 237 binary edits so Tier-2 + Tier-1
     // machine-code patches are also tested directly without anti-trace.js scrubbing process.env.
     const originalBytes = readFileSync(stock)
     const parsedMacho = macho64Arm64Backend.parse(originalBytes)
@@ -209,7 +222,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       aotEdits: Array<{ name: string; fileOffset: number; original: string }>
     }
     expect(receiptJson.releaseEligible).toBe(false)
-    expect(receiptJson.aotEdits).toHaveLength(181)
+    expect(receiptJson.aotEdits).toHaveLength(237)
 
     const rebuiltBin = resolve(rebuildCwd, darwinDirectory, "claude")
     const goodBytes = readFileSync(rebuiltBin)

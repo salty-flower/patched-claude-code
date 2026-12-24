@@ -66,10 +66,18 @@ describe("AOT target lockfile", () => {
     expect(darwinInputHash).toBe("5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57")
     expect(darwinTarget.aot.magic).toBe("BUNAOT01")
     expect(darwinTarget.aot.fileOffset).toBe(0x3eac000)
+    expect(darwinTarget.editGroups.map((g) => g.id)).toEqual(target.editGroups.map((g) => g.id))
     expect(darwinTarget.editGroups.map((g) => g.id)).toEqual([
       "header",
       "tier2-chokepoints",
       "tier1-producers",
+      "native-interrupt",
+      "native-prompt-privacy",
+      "native-tools-policy",
+      "native-picker-effort",
+      "statusline-footer-control",
+      "native-agent-history",
+      "thinking-display",
       "tier1-otel-metrics-spans",
       "tier1-profilers",
       "tier1-trace-propagation",
@@ -78,7 +86,7 @@ describe("AOT target lockfile", () => {
     const probeEdits = selectTargetEdits(darwinTarget, true)
     expect(probeEdits.map((e) => e.name)).toEqual(["no_compile_function_source", "compile_inspector"])
     const fullEdits = selectTargetEdits(darwinTarget, false)
-    expect(fullEdits).toHaveLength(181)
+    expect(fullEdits).toHaveLength(237)
     expect(fullEdits[fullEdits.length - 1]?.name).toBe("tier1.error.log_error_dispatcher.fn4477")
     expect(getContainerBackend(darwinTarget.format).format).toBe("macho64-arm64")
   })

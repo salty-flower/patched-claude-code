@@ -3,13 +3,19 @@
 {
   const CLAUDE_CODE_KEYCHAIN_PATH = "CLAUDE_CODE_KEYCHAIN_PATH"
   const MACOS_KEYCHAIN_BRIDGE = Symbol.for("patched-claude-code.macos-keychain.v1")
+  const BIND_NATIVE_MUTATE = Symbol("patched-claude-code.macos-keychain.bind-native-mutate")
   const SECURITY_BIN = "/usr/bin/security"
   const SECURITY_STDIN_LINE_LIMIT = 4032
   const SECURITY_TIMEOUT_MS = 30_000
   const KEYCHAIN_CACHE_TTL_MS = 30_000
   const ITEM_NOT_FOUND = 44
-  const LOCK_STALE_MS = 15_000
-  const LOCK_MAX_WAIT_MS = 15_000
+  // Cross-process fallback lock invariants:
+  // - Live owners refresh lock mtime every 5s via heartbeat timer.
+  // - Stale eviction threshold (120s = 4x SECURITY_TIMEOUT_MS) strictly exceeds max subprocess runtime.
+  // - Lock removal and heartbeat updates verify { pid, token } ownership in owner.json.
+  const LOCK_HEARTBEAT_MS = 5_000
+  const LOCK_STALE_MS = 120_000
+  const LOCK_MAX_WAIT_MS = 35_000
 
   const makeErrorObject = (name, message) => {
     const text = String(message)
@@ -102,9 +108,13 @@
   const pathMod = process.getBuiltinModule("node:path")
 
   const lockReentrancy = new asyncHooks.AsyncLocalStorage()
+  const activeLockTokens = new Set()
   let inProcessQueue = Promise.resolve()
 
-  const resolveConfigDir = () => {
+  const resolveConfigDir = (overrideDir) => {
+    if (typeof overrideDir === "string" && overrideDir.length > 0) {
+      return overrideDir.normalize("NFC")
+    }
     const secureDir = process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR
     if (secureDir !== undefined) {
       return (secureDir || pathMod.join(osMod.homedir(), ".claude")).normalize("NFC")
@@ -113,31 +123,100 @@
     return (configDir || pathMod.join(osMod.homedir(), ".claude")).normalize("NFC")
   }
 
-  const acquireCrossProcessWriteLock = async () => {
-    const configDir = resolveConfigDir()
+  const readLockOwnerToken = async (ownerPath) => {
+    try {
+      const raw = await fsPromises.readFile(ownerPath, "utf8")
+      const parsed = JSON.parse(raw)
+      return parsed && typeof parsed === "object" && typeof parsed.token === "string" ? parsed.token : null
+    } catch {
+      return null
+    }
+  }
+
+  const acquireCrossProcessWriteLock = async (lockOptions = {}) => {
+    const configDir = resolveConfigDir(lockOptions.configDir)
+    const staleMs = lockOptions.staleMs ?? LOCK_STALE_MS
+    const maxWaitMs = lockOptions.maxWaitMs ?? LOCK_MAX_WAIT_MS
+    const heartbeatMs = lockOptions.heartbeatMs ?? LOCK_HEARTBEAT_MS
     await fsPromises.mkdir(configDir, { recursive: true })
     const lockDir = pathMod.join(configDir, ".storage-write.lock")
-    const deadline = Date.now() + LOCK_MAX_WAIT_MS
-    let delayMs = 40
+    const ownerPath = pathMod.join(lockDir, "owner.json")
+    const deadline = Date.now() + maxWaitMs
+    let delayMs = 25
+
     while (true) {
       try {
         await fsPromises.mkdir(lockDir)
-        return async () => {
+        const ownerToken = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+        try {
+          await fsPromises.writeFile(
+            ownerPath,
+            JSON.stringify({ pid: process.pid, token: ownerToken, acquiredAt: Date.now() }),
+            "utf8",
+          )
+        } catch (writeErr) {
           await fsPromises.rm(lockDir, { recursive: true, force: true }).catch(() => {})
+          throw writeErr
+        }
+
+        let released = false
+        const touchHeartbeat = async () => {
+          if (released) return
+          if ((await readLockOwnerToken(ownerPath)) !== ownerToken) return
+          const nowSec = Date.now() / 1000
+          await fsPromises.utimes(ownerPath, nowSec, nowSec).catch(() => {})
+          await fsPromises.utimes(lockDir, nowSec, nowSec).catch(() => {})
+        }
+        const heartbeatTimer =
+          heartbeatMs > 0
+            ? setInterval(() => {
+                void touchHeartbeat()
+              }, heartbeatMs)
+            : null
+        heartbeatTimer?.unref?.()
+
+        return async () => {
+          if (released) return
+          released = true
+          if (heartbeatTimer !== null) clearInterval(heartbeatTimer)
+          if ((await readLockOwnerToken(ownerPath)) !== ownerToken) return
+          const retireDir = `${lockDir}.release.${process.pid}.${Math.random().toString(36).slice(2)}`
+          try {
+            await fsPromises.rename(lockDir, retireDir)
+            await fsPromises.rm(retireDir, { recursive: true, force: true }).catch(() => {})
+          } catch {
+            // Another process already moved or cleaned up the directory after release race.
+          }
         }
       } catch (err) {
         if (err && typeof err === "object" && err.code === "EEXIST") {
+          let evictedStale = false
           try {
-            const info = await fsPromises.stat(lockDir)
-            if (Date.now() - info.mtimeMs > LOCK_STALE_MS) {
-              await fsPromises.rm(lockDir, { recursive: true, force: true }).catch(() => {})
+            const [dirInfo, ownerInfo] = await Promise.all([
+              fsPromises.stat(lockDir),
+              fsPromises.stat(ownerPath).catch(() => null),
+            ])
+            const newestMtimeMs = ownerInfo ? Math.max(dirInfo.mtimeMs, ownerInfo.mtimeMs) : dirInfo.mtimeMs
+            if (Date.now() - newestMtimeMs > staleMs) {
+              const staleStaging = `${lockDir}.stale.${process.pid}.${Math.random().toString(36).slice(2)}`
+              await fsPromises.rename(lockDir, staleStaging)
+              evictedStale = true
+              await fsPromises.rm(staleStaging, { recursive: true, force: true }).catch(() => {})
+            }
+          } catch {
+            // Stale inspection or atomic rename failed (e.g., race or permission error); fall through to bounded retry.
+          }
+          if (evictedStale && Date.now() < deadline) {
+            continue
+          }
+          if (Date.now() < deadline) {
+            const remaining = Math.max(1, deadline - Date.now())
+            const sleepFor = Math.min(remaining, delayMs + Math.floor(Math.random() * 20))
+            await Bun.sleep(sleepFor)
+            delayMs = Math.min(300, Math.floor(delayMs * 1.5))
+            if (Date.now() < deadline) {
               continue
             }
-          } catch {}
-          if (Date.now() < deadline) {
-            await Bun.sleep(delayMs + Math.floor(Math.random() * 25))
-            delayMs = Math.min(400, Math.floor(delayMs * 1.5))
-            continue
           }
         }
         throw err
@@ -145,8 +224,11 @@
     }
   }
 
-  const withStorageWriteLock = async (fn) => {
-    if (lockReentrancy.getStore()) return fn()
+  const withStorageWriteLock = async (fn, lockOptions = {}) => {
+    const heldToken = lockReentrancy.getStore()
+    if (heldToken !== undefined && activeLockTokens.has(heldToken)) {
+      return fn()
+    }
     const prev = inProcessQueue
     let releaseQueue
     inProcessQueue = new Promise((resolve) => {
@@ -154,10 +236,13 @@
     })
     try {
       await prev
-      const releaseDirLock = await acquireCrossProcessWriteLock()
+      const releaseDirLock = await acquireCrossProcessWriteLock(lockOptions)
+      const scopeToken = Symbol("macos-keychain-write-lock")
+      activeLockTokens.add(scopeToken)
       try {
-        return await lockReentrancy.run(true, fn)
+        return await lockReentrancy.run(scopeToken, fn)
       } finally {
+        activeLockTokens.delete(scopeToken)
         await releaseDirLock()
       }
     } finally {
@@ -165,17 +250,18 @@
     }
   }
 
-  const defaultMutateWithLock = (storage, mutator) =>
+  const defaultMutateWithLock = (storage, mutator, lockOptions) =>
     withStorageWriteLock(async () => {
       storage.invalidateCache?.()
       const current = (await (storage.readAsyncStrict ? storage.readAsyncStrict() : storage.readAsync())) ?? {}
       const next = mutator(current)
       return next === current ? { success: true } : await storage.update(next)
-    })
+    }, lockOptions)
 
   const createMacOsKeychainStorage = (options) => {
     const { path, serviceName, accountName } = options
-    const mutateWithLock = options.mutateWithLock ?? defaultMutateWithLock
+    const customMutateWithLock = options.mutateWithLock ?? null
+    let nativeMutate = typeof options.nativeMutate === "function" ? options.nativeMutate : null
     validateCredentialField("Keychain path", path)
     validateCredentialField("service name", serviceName)
     validateCredentialField("account name", accountName)
@@ -230,6 +316,7 @@
     const lookupArgs = () => ["find-generic-password", "-a", accountName, "-w", "-s", serviceName, path]
 
     const readFreshSync = () => {
+      cached = null
       preflightSync()
       const data = parseLookup(runner.runSync(lookupArgs()))
       cached = { data, at: now() }
@@ -267,6 +354,7 @@
       },
       async readAsync() {
         if (cached && now() - cached.at < KEYCHAIN_CACHE_TTL_MS) return cached.data
+        cached = null
         if (readInFlight) return readInFlight
 
         const readGeneration = generation
@@ -284,14 +372,21 @@
         return promise
       },
       async readAsyncStrict() {
+        cached = null
         const readGeneration = generation
         const data = await readFresh()
         if (readGeneration === generation) cached = { data, at: now() }
         return data
       },
       invalidateCache,
-      mutate(mutator) {
-        return mutateWithLock(storage, mutator)
+      mutate(mutator, opts) {
+        if (customMutateWithLock !== null) {
+          return customMutateWithLock(storage, mutator)
+        }
+        if (nativeMutate !== null) {
+          return nativeMutate(mutator, opts)
+        }
+        return defaultMutateWithLock(storage, mutator)
       },
       update,
       async delete() {
@@ -302,12 +397,50 @@
           throw accessError("delete credentials from")
         }
         invalidateCache()
-        cached = { data: {}, at: now() }
         return true
       },
     }
+    Object.defineProperty(storage, BIND_NATIVE_MUTATE, {
+      value(fn) {
+        if (!nativeMutate && typeof fn === "function") {
+          nativeMutate = fn
+        }
+      },
+      enumerable: false,
+      configurable: false,
+      writable: false,
+    })
     return storage
   }
+
+  const fdIsolatedStorage = Object.freeze({
+    name: "fd-isolated",
+    read() {
+      return {}
+    },
+    async readAsync() {
+      return {}
+    },
+    async readAsyncStrict() {
+      return {}
+    },
+    invalidateCache() {},
+    async mutate() {
+      throw new MacOsKeychainSelectionError(
+        "Descriptor-backed credential mode refuses Keychain and plaintext credential writes.",
+      )
+    },
+    async update() {
+      throw new MacOsKeychainSelectionError(
+        "Descriptor-backed credential mode refuses Keychain and plaintext credential writes.",
+      )
+    },
+    async delete() {
+      throw new MacOsKeychainSelectionError(
+        "Descriptor-backed credential mode refuses Keychain and plaintext credential deletion.",
+      )
+    },
+  })
 
   const createLegacyApiKeyStorage = (path, runner) => {
     const accessError = (operation) =>
@@ -420,7 +553,6 @@
           defaultStorage: a,
           serviceName: b,
           accountName: c,
-          mutateWithLock: defaultMutateWithLock,
         })
       }
       if (op === 2) {
@@ -468,12 +600,42 @@
       if (op === 7) {
         return makeErrorObject("Error", a)
       }
+      if (op === 8) {
+        if (a && typeof a === "object" && typeof a[BIND_NATIVE_MUTATE] === "function") {
+          a[BIND_NATIVE_MUTATE](b)
+        }
+        return a
+      }
+      if (op === 9) {
+        return fdIsolatedStorage
+      }
       throw new MacOsKeychainSelectionError(`Unknown AOT Keychain bridge operation: ${String(op)}`)
     }
     Object.defineProperty(bridge, "aot", {
       value: aotDispatch,
       enumerable: false,
       configurable: true,
+      writable: false,
+    })
+    Object.defineProperty(bridge, "__internal", {
+      value: Object.freeze({
+        SECURITY_STDIN_LINE_LIMIT,
+        KEYCHAIN_CACHE_TTL_MS,
+        LOCK_HEARTBEAT_MS,
+        LOCK_STALE_MS,
+        LOCK_MAX_WAIT_MS,
+        MacOsKeychainSelectionError,
+        quoteSecurityOperand,
+        serializeSecurityInteractiveCommand,
+        resolveExplicitKeychainPath,
+        withStorageWriteLock,
+        defaultMutateWithLock,
+        createMacOsKeychainStorage,
+        createLegacyApiKeyStorage,
+        fdIsolatedStorage,
+      }),
+      enumerable: false,
+      configurable: false,
       writable: false,
     })
     return bridge
@@ -523,7 +685,7 @@
             path: activePath,
             serviceName,
             accountName,
-            mutateWithLock: mutateWithLock ?? defaultMutateWithLock,
+            ...(mutateWithLock !== undefined ? { mutateWithLock } : {}),
             runner,
           })
           stores.set(key, store)

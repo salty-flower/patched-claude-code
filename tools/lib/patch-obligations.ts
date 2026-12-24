@@ -52,6 +52,53 @@ export type AotAdmissionRecordBinding = {
   sha256: string
 }
 
+export type AotEditRecord = {
+  name: string
+  fileOffset: number
+  original: string
+  patched: string
+}
+
+export type AotMaintainerAdmissionAcknowledgement = {
+  id: string
+  scope: string
+  disposition: string
+}
+
+export type AotMaintainerAdmissionRecord = {
+  schemaVersion: 1
+  kind: "aot-maintainer-admission-acknowledgement"
+  date: string
+  sourceCommit?: string
+  target: {
+    version: string
+    platform: ObligationPlatform
+    stockSha256: string
+  }
+  preAdmissionArtifact: {
+    executableSha256: string
+    receiptSha256: string
+  }
+  oracleReceipt?: AotAdmissionRecordBinding
+  evidenceDigests?: Record<string, string>
+  aotEdits: number
+  patches: number
+  acknowledgements: AotMaintainerAdmissionAcknowledgement[]
+  evidenceRecords: string[]
+}
+
+export type LoadedAotMaintainerAdmission = {
+  record: AotMaintainerAdmissionRecord
+  sha256: string
+}
+
+export type DecisionDigestContext = {
+  targetKind?: TargetKind
+  targetVersion?: string
+  targetPlatforms?: readonly ObligationPlatform[]
+  evidenceRefs?: readonly string[]
+}
+
 export type AotObligationBlocker = {
   familyId: string
   invariantId: string
@@ -321,9 +368,15 @@ function verifyAotLedgerObligations(
   decisionByKey: Map<string, PatchObligationDecision>,
   errors: string[],
 ): void {
-  const targetPlatforms = new Set<ObligationPlatform>(ledger.targetPlatforms ?? [])
+  const targetPlatformsList = ledger.targetPlatforms ?? []
+  const targetPlatforms = new Set<ObligationPlatform>(targetPlatformsList)
   if (targetPlatforms.size === 0) {
     errors.push("aot ledger: targetPlatforms must not be empty")
+  }
+  const ackContext: DecisionDigestContext = {
+    targetKind: "aot",
+    targetVersion: ledger.targetVersion,
+    targetPlatforms: targetPlatformsList,
   }
   const blockerByKey = uniqueMap(ledger.knownBlockers ?? [], obligationKey, "known blocker", errors)
   for (const key of blockerByKey.keys()) {
@@ -334,7 +387,12 @@ function verifyAotLedgerObligations(
   for (const [key, obligation] of obligationByKey) {
     const decision = decisionByKey.get(key)
     if (!decision) {
-      errors.push(`${key}: missing target disposition`)
+      const blocker = blockerByKey.get(key)
+      errors.push(
+        blocker
+          ? `${key}: missing target disposition (${blocker.category}: ${blocker.reason})`
+          : `${key}: missing target disposition`,
+      )
       continue
     }
     if (decision.patchEntries?.length) {
@@ -358,7 +416,10 @@ function verifyAotLedgerObligations(
       }
       if (isHostAuthorityFamily(obligation.familyId)) {
         for (const platform of coveredPlatforms) {
-          if (!nativeCoveredPlatforms.has(platform) && !resolveDecisionAcknowledgement(decision, platform)) {
+          if (
+            !nativeCoveredPlatforms.has(platform) &&
+            !resolveDecisionAcknowledgement(decision, platform, ackContext)
+          ) {
             errors.push(
               `${key}: ADR-0014 host-authority obligation requires aot-native realization or maintainerAcknowledgement on ${platform}`,
             )
@@ -367,17 +428,23 @@ function verifyAotLedgerObligations(
       }
       if (decision.knownLoss) {
         for (const platform of coveredPlatforms) {
-          if (!resolveDecisionAcknowledgement(decision, platform)) {
+          if (!resolveDecisionAcknowledgement(decision, platform, ackContext)) {
             errors.push(`${key}: partial realization has unacknowledged loss (${decision.knownLoss})`)
           } else {
-            validateAcknowledgement(key, decision, errors, platform)
+            validateAcknowledgement(key, decision, errors, platform, ackContext)
           }
         }
       } else {
-        if (decision.maintainerAcknowledgement) validateAcknowledgement(key, decision, errors)
+        if (decision.maintainerAcknowledgement) {
+          if (targetPlatforms.size > 1) {
+            errors.push(`${key}: multi-platform AOT decision must use platformAcknowledgements`)
+          } else {
+            validateAcknowledgement(key, decision, errors, targetPlatformsList[0], ackContext)
+          }
+        }
         for (const platform of OBLIGATION_PLATFORMS) {
           if (decision.platformAcknowledgements?.[platform]) {
-            validateAcknowledgement(key, decision, errors, platform)
+            validateAcknowledgement(key, decision, errors, platform, ackContext)
           }
         }
       }
@@ -389,7 +456,8 @@ function verifyAotLedgerObligations(
           errors.push(`${key}: ported AOT admission requires evidenceRefs`)
         } else {
           for (const ref of decision.evidenceRefs) {
-            const fullPath = join(options.root, ref)
+            const refFile = ref.split("#")[0] ?? ref
+            const fullPath = join(options.root, refFile)
             if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
               errors.push(`${key}: missing evidenceRef ${ref}`)
             }
@@ -400,16 +468,44 @@ function verifyAotLedgerObligations(
       if (decision.realizations?.length) errors.push(`${key}: ${decision.disposition} must not name realizations`)
       if (decision.knownLoss) errors.push(`${key}: ${decision.disposition} must not declare knownLoss`)
       if (decision.admissionRefs?.length) errors.push(`${key}: ${decision.disposition} must not name admissionRefs`)
+      const requiredForTarget = obligation.requiredPlatforms.filter((platform) => targetPlatforms.has(platform))
       if (decision.disposition === "upstream_equivalent") {
-        const requiredForTarget = obligation.requiredPlatforms.filter((platform) => targetPlatforms.has(platform))
+        if (decision.maintainerAcknowledgement && targetPlatforms.size > 1) {
+          errors.push(`${key}: multi-platform AOT upstream_equivalent decision must use platformAcknowledgements`)
+        }
         for (const platform of requiredForTarget) {
-          validateAcknowledgement(key, decision, errors, platform)
+          validateAcknowledgement(key, decision, errors, platform, ackContext)
+          const platformAck = resolveDecisionAcknowledgement(decision, platform, ackContext)
+          if (options.mode === "admission") {
+            for (const ref of platformAck?.evidenceRefs ?? []) {
+              const refFile = ref.split("#")[0] ?? ref
+              const fullPath = join(options.root, refFile)
+              if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
+                errors.push(`${key}: missing equivalence evidenceRef ${ref}`)
+              }
+            }
+          }
         }
       } else {
-        if (decision.maintainerAcknowledgement) validateAcknowledgement(key, decision, errors)
+        // retired
+        if (decision.maintainerAcknowledgement && targetPlatforms.size > 1) {
+          errors.push(`${key}: multi-platform AOT retired decision must use platformAcknowledgements`)
+        }
+        if (hasAnyPlatformAcknowledgement(decision) || !ledger.retirementAcknowledgement) {
+          for (const platform of requiredForTarget) {
+            const platformAck = resolveDecisionAcknowledgement(decision, platform, ackContext)
+            if (!platformAck) {
+              errors.push(`${key}: retired decision lacks maintainer acknowledgement for ${platform}`)
+            } else {
+              validateAcknowledgement(key, decision, errors, platform, ackContext)
+            }
+          }
+        } else if (decision.maintainerAcknowledgement) {
+          validateAcknowledgement(key, decision, errors, targetPlatformsList[0], ackContext)
+        }
         for (const platform of OBLIGATION_PLATFORMS) {
-          if (decision.platformAcknowledgements?.[platform]) {
-            validateAcknowledgement(key, decision, errors, platform)
+          if (decision.platformAcknowledgements?.[platform] && !requiredForTarget.includes(platform)) {
+            validateAcknowledgement(key, decision, errors, platform, ackContext)
           }
         }
       }
@@ -421,25 +517,129 @@ function verifyAotLedgerObligations(
   }
 
   if (options.mode === "admission") {
+    if (!options.sourceCommit) errors.push("admission requires a source commit")
     for (const platform of targetPlatforms) {
-      const binding =
-        ledger.aotAdmissionRecords?.[platform] ??
-        (ledger.aotAdmissionRecords === undefined ? ledger.aotAdmissionRecord : undefined)
+      const binding = resolveLedgerAotAdmissionBinding(ledger, platform)
       if (!binding) {
         errors.push(`aot admission: missing aotAdmissionRecord binding for ${platform}`)
+        continue
+      }
+      let loadedAdmission: LoadedAotMaintainerAdmission
+      try {
+        loadedAdmission = loadAotMaintainerAdmissionRecord(options.root, binding.path, binding.sha256)
+      } catch (error) {
+        errors.push(`aot admission: ${(error as Error).message}`)
+        continue
+      }
+      const { record } = loadedAdmission
+      if (record.target.version !== ledger.targetVersion) {
+        errors.push(
+          `aot admission: ${binding.path} target version ${record.target.version} does not match ${ledger.targetVersion}`,
+        )
+      }
+      if (record.target.platform !== platform) {
+        errors.push(
+          `aot admission: ${binding.path} target platform ${record.target.platform} does not match ${platform}`,
+        )
+      }
+      if (options.sourceCommit && record.sourceCommit && record.sourceCommit !== options.sourceCommit) {
+        errors.push(
+          `aot admission: ${binding.path} sourceCommit ${record.sourceCommit} does not match ${options.sourceCommit}`,
+        )
+      }
+
+      const lockfilePath = join(options.root, "aot", "targets", ledger.targetVersion, `${platform}.json`)
+      if (!existsSync(lockfilePath) || !lstatSync(lockfilePath).isFile()) {
+        errors.push(`aot admission: missing target lockfile aot/targets/${ledger.targetVersion}/${platform}.json`)
       } else {
-        const recordPath = join(options.root, binding.path)
-        if (!existsSync(recordPath) || !lstatSync(recordPath).isFile()) {
-          errors.push(`aot admission: missing admission record ${binding.path}`)
-        } else {
-          const digest = sha256Hex(readFileSync(recordPath))
-          if (digest !== binding.sha256) {
-            errors.push(`aot admission: digest mismatch for ${binding.path}`)
-          }
+        const lockParsed = readJson(lockfilePath)
+        const lockObj = requiredRecord(lockParsed, lockfilePath)
+        const stockObj = requiredRecord(lockObj.stock, `${lockfilePath}.stock`)
+        if (stockObj.sha256 !== record.target.stockSha256) {
+          errors.push(`aot admission: ${binding.path} stockSha256 does not match target lockfile for ${platform}`)
         }
+      }
+
+      const builtReceiptRel = join("dist", "aot", ledger.targetVersion, platform, "receipt.json")
+      const builtReceiptPath = join(options.root, builtReceiptRel)
+      if (!existsSync(builtReceiptPath) || !lstatSync(builtReceiptPath).isFile()) {
+        errors.push(`aot admission: missing built AOT receipt ${builtReceiptRel}`)
+      } else {
+        const receiptParsed = requiredRecord(readJson(builtReceiptPath), builtReceiptRel)
+        const hashes = isPlainRecord(receiptParsed.hashes) ? (receiptParsed.hashes as Record<string, string>) : {}
+        const aotEdits = Array.isArray(receiptParsed.aotEdits) ? (receiptParsed.aotEdits as AotEditRecord[]) : []
+        const patches = Array.isArray(receiptParsed.patches) ? receiptParsed.patches : []
+        const executableSha256 = typeof hashes.claude === "string" ? hashes.claude : ""
+        const inputHash = typeof receiptParsed.inputHash === "string" ? receiptParsed.inputHash : ""
+        if (receiptParsed.version !== ledger.targetVersion) {
+          errors.push(
+            `aot admission: ${builtReceiptRel} version ${String(receiptParsed.version)} does not match ${ledger.targetVersion}`,
+          )
+        }
+        if (receiptParsed.platform !== platform) {
+          errors.push(
+            `aot admission: ${builtReceiptRel} platform ${String(receiptParsed.platform)} does not match ${platform}`,
+          )
+        }
+        if (inputHash !== record.target.stockSha256) {
+          errors.push(`aot admission: ${builtReceiptRel} inputHash does not match ${binding.path}`)
+        }
+        if (executableSha256 !== record.preAdmissionArtifact.executableSha256) {
+          errors.push(`aot admission: ${builtReceiptRel} executableSha256 does not match ${binding.path}`)
+        }
+        if (aotEdits.length !== record.aotEdits) {
+          errors.push(
+            `aot admission: ${builtReceiptRel} aotEdits count ${aotEdits.length} does not match ${record.aotEdits}`,
+          )
+        }
+        if (patches.length !== record.patches) {
+          errors.push(
+            `aot admission: ${builtReceiptRel} patches count ${patches.length} does not match ${record.patches}`,
+          )
+        }
+        const canonicalReceiptSha = computeCanonicalPreAdmissionReceiptSha256({
+          version: ledger.targetVersion,
+          platform,
+          inputHash,
+          aotEdits,
+          hashes,
+          patches,
+        })
+        if (record.preAdmissionArtifact.receiptSha256 !== canonicalReceiptSha) {
+          errors.push(
+            `aot admission: ${binding.path} preAdmissionArtifact.receiptSha256 does not match canonical pre-admission receipt ${canonicalReceiptSha}`,
+          )
+        }
+        const platformObligations = [...obligationByKey.values()].filter((o) => o.requiredPlatforms.includes(platform))
+        verifyAotAdmissionProvenance({
+          root: options.root,
+          version: ledger.targetVersion,
+          platform,
+          inputHash,
+          executableSha256,
+          sourceCommit: options.sourceCommit ?? undefined,
+          record,
+          platformObligations,
+          decisionByKey,
+          ackContext,
+          errors,
+        })
       }
     }
   }
+}
+
+export function resolveLedgerAotAdmissionBinding(
+  ledger: PatchObligationLedger,
+  platform: ObligationPlatform,
+): AotAdmissionRecordBinding | undefined {
+  if (ledger.aotAdmissionRecords?.[platform]) {
+    return ledger.aotAdmissionRecords[platform]
+  }
+  if (ledger.aotAdmissionRecords === undefined && (ledger.targetPlatforms?.length ?? 0) <= 1) {
+    return ledger.aotAdmissionRecord
+  }
+  return undefined
 }
 
 export function hasAnyPlatformAcknowledgement(decision: PatchObligationDecision): boolean {
@@ -450,9 +650,18 @@ export function hasAnyPlatformAcknowledgement(decision: PatchObligationDecision)
 export function resolveDecisionAcknowledgement(
   decision: PatchObligationDecision,
   platform?: ObligationPlatform,
+  context?: Pick<DecisionDigestContext, "targetKind" | "targetPlatforms">,
 ): MaintainerAcknowledgement | undefined {
-  if (platform !== undefined && decision.platformAcknowledgements?.[platform]) {
-    return decision.platformAcknowledgements[platform]
+  if (platform !== undefined) {
+    if (decision.platformAcknowledgements?.[platform]) {
+      return decision.platformAcknowledgements[platform]
+    }
+    if (hasAnyPlatformAcknowledgement(decision)) {
+      return undefined
+    }
+    if (context?.targetKind === "aot" && (context.targetPlatforms?.length ?? 0) > 1) {
+      return undefined
+    }
   }
   return decision.maintainerAcknowledgement
 }
@@ -715,27 +924,65 @@ function verifyEvidence(
   }
 }
 
+export function allowsLegacyLinux21347DecisionDigest(
+  platform: ObligationPlatform | undefined,
+  targetVersion: string | undefined,
+  decidedAt: string,
+): boolean {
+  if (platform !== "linux-x64" || targetVersion !== "2.1.347") return false
+  if (!/^\d{4}-\d{2}-\d{2}/.test(decidedAt)) return false
+  return decidedAt.slice(0, 10) <= "2026-12-22"
+}
+
+export function allowsLegacyLinux21347AdmissionRecord(record: AotMaintainerAdmissionRecord): boolean {
+  return (
+    record.target.platform === "linux-x64" &&
+    record.target.version === "2.1.347" &&
+    /^\d{4}-\d{2}-\d{2}/.test(record.date) &&
+    record.date.slice(0, 10) <= "2026-12-22"
+  )
+}
+
 export function validateAcknowledgement(
   key: string,
   decision: PatchObligationDecision,
   errors: string[],
   platform?: ObligationPlatform,
+  context?: DecisionDigestContext,
 ): void {
-  const acknowledgement = resolveDecisionAcknowledgement(decision, platform)
+  const acknowledgement = resolveDecisionAcknowledgement(decision, platform, context)
   if (!acknowledgement) {
-    errors.push(`${key}: non-ported disposition requires maintainerAcknowledgement`)
+    errors.push(
+      platform !== undefined && context?.targetKind === "aot"
+        ? `${key}: non-ported disposition requires maintainerAcknowledgement for ${platform}`
+        : `${key}: non-ported disposition requires maintainerAcknowledgement`,
+    )
     return
   }
   if (!acknowledgement.decidedBy || !acknowledgement.decidedAt || !acknowledgement.reason) {
     errors.push(`${key}: maintainer acknowledgement is incomplete`)
   }
   if (acknowledgement.evidenceRefs.length === 0) errors.push(`${key}: maintainer acknowledgement needs evidenceRefs`)
-  if (acknowledgement.decisionSha256 !== decisionSha256(decision, platform)) {
+  if (context?.targetKind === "aot" && platform !== undefined) {
+    const expectedV2 = aotPlatformDecisionSha256(decision, platform, {
+      targetVersion: context.targetVersion ?? "",
+      evidenceRefs: acknowledgement.evidenceRefs,
+    })
+    const matchesV2 = acknowledgement.decisionSha256 === expectedV2
+    const matchesLegacyLinux =
+      allowsLegacyLinux21347DecisionDigest(platform, context.targetVersion, acknowledgement.decidedAt) &&
+      acknowledgement.decisionSha256 === legacyDecisionSha256(decision, platform)
+    if (!matchesV2 && !matchesLegacyLinux) {
+      errors.push(`${key}: maintainer acknowledgement digest does not match the decision`)
+    }
+    return
+  }
+  if (acknowledgement.decisionSha256 !== legacyDecisionSha256(decision, platform)) {
     errors.push(`${key}: maintainer acknowledgement digest does not match the decision`)
   }
 }
 
-export function decisionSha256(decision: PatchObligationDecision, platform?: ObligationPlatform): string {
+export function legacyDecisionSha256(decision: PatchObligationDecision, platform?: ObligationPlatform): string {
   const realizations =
     platform !== undefined && decision.realizations !== undefined
       ? decision.realizations
@@ -758,6 +1005,367 @@ export function decisionSha256(decision: PatchObligationDecision, platform?: Obl
           patchEntries: decision.patchEntries ?? [],
         })
   return sha256Hex(Buffer.from(canonical))
+}
+
+export function aotPlatformDecisionSha256(
+  decision: PatchObligationDecision,
+  platform: ObligationPlatform,
+  context: { targetVersion: string; evidenceRefs: readonly string[] },
+): string {
+  const realizations = (decision.realizations ?? [])
+    .filter((realization) => realization.platforms.includes(platform))
+    .map((realization) => ({ ...realization, platforms: [platform] }))
+  const canonical = JSON.stringify({
+    schema: 2,
+    targetKind: "aot",
+    targetVersion: context.targetVersion,
+    platform,
+    familyId: decision.familyId,
+    invariantId: decision.invariantId,
+    disposition: decision.disposition,
+    realizations,
+    ...(decision.knownLoss !== undefined ? { knownLoss: decision.knownLoss } : {}),
+    evidenceRefs: [...context.evidenceRefs],
+  })
+  return sha256Hex(Buffer.from(canonical))
+}
+
+export function decisionSha256(
+  decision: PatchObligationDecision,
+  platform?: ObligationPlatform,
+  context?: DecisionDigestContext,
+): string {
+  if (context?.targetKind === "aot" && platform !== undefined) {
+    const evidenceRefs =
+      context.evidenceRefs ??
+      decision.platformAcknowledgements?.[platform]?.evidenceRefs ??
+      decision.maintainerAcknowledgement?.evidenceRefs ??
+      []
+    return aotPlatformDecisionSha256(decision, platform, {
+      targetVersion: context.targetVersion ?? "",
+      evidenceRefs,
+    })
+  }
+  return legacyDecisionSha256(decision, platform)
+}
+
+export function computeCanonicalPreAdmissionReceiptSha256(input: {
+  version: string
+  platform: ObligationPlatform
+  inputHash: string
+  aotEdits: AotEditRecord[]
+  hashes: Record<string, string>
+  patches: unknown[]
+  orderedFileKeys?: readonly string[]
+}): string {
+  const orderedHashes: Record<string, string> = {}
+  const claudeHash = input.hashes.claude
+  if (typeof claudeHash === "string") {
+    orderedHashes.claude = claudeHash
+  }
+  for (const key of input.orderedFileKeys ?? []) {
+    const val = input.hashes[key]
+    if (typeof val === "string" && !Object.hasOwn(orderedHashes, key)) {
+      orderedHashes[key] = val
+    }
+  }
+  for (const [key, value] of Object.entries(input.hashes)) {
+    if (!Object.hasOwn(orderedHashes, key)) {
+      orderedHashes[key] = value
+    }
+  }
+  const preAdmissionReceipt = {
+    version: input.version,
+    platform: input.platform,
+    releaseEligible: false,
+    inputHash: input.inputHash,
+    aotEdits: input.aotEdits,
+    hashes: orderedHashes,
+    patches: input.patches,
+  }
+  return sha256Hex(Buffer.from(`${JSON.stringify(preAdmissionReceipt, null, 2)}\n`, "utf8"))
+}
+
+export function parseAotMaintainerAdmissionRecord(value: unknown, path: string): AotMaintainerAdmissionRecord {
+  const record = requiredRecord(value, path)
+  if (record.schemaVersion !== 1) throw new Error(`${path}: schemaVersion must be 1`)
+  if (record.kind !== "aot-maintainer-admission-acknowledgement") {
+    throw new Error(`${path}: unexpected kind ${String(record.kind)}`)
+  }
+  const date = requiredString(record.date, `${path}: missing date`)
+  let sourceCommit: string | undefined
+  if (record.sourceCommit !== undefined) {
+    sourceCommit = requiredString(record.sourceCommit, `${path}.sourceCommit`)
+    if (!/^[0-9a-f]{40}$/.test(sourceCommit)) {
+      throw new Error(`${path}.sourceCommit: expected 40-char lowercase hex commit SHA`)
+    }
+  }
+  const target = requiredRecord(record.target, `${path}.target`)
+  const targetVersion = requiredString(target.version, `${path}.target.version`)
+  const targetPlatform = platform(target.platform, `${path}.target.platform`)
+  const stockSha256 = sha256String(target.stockSha256, `${path}.target.stockSha256`)
+
+  const pre = requiredRecord(record.preAdmissionArtifact, `${path}.preAdmissionArtifact`)
+  const executableSha256 = sha256String(pre.executableSha256, `${path}.preAdmissionArtifact.executableSha256`)
+  const receiptSha256 = sha256String(pre.receiptSha256, `${path}.preAdmissionArtifact.receiptSha256`)
+
+  const oracleReceipt =
+    record.oracleReceipt === undefined
+      ? undefined
+      : parseAotAdmissionRecordBinding(record.oracleReceipt, `${path}.oracleReceipt`)
+
+  let evidenceDigests: Record<string, string> | undefined
+  if (record.evidenceDigests !== undefined) {
+    const rawDigests = requiredRecord(record.evidenceDigests, `${path}.evidenceDigests`)
+    evidenceDigests = {}
+    for (const [refPath, digest] of Object.entries(rawDigests)) {
+      if (refPath.length === 0) throw new Error(`${path}.evidenceDigests: empty file path key`)
+      evidenceDigests[refPath] = sha256String(digest, `${path}.evidenceDigests[${refPath}]`)
+    }
+  }
+
+  if (typeof record.aotEdits !== "number" || !Number.isSafeInteger(record.aotEdits) || record.aotEdits <= 0) {
+    throw new Error(`${path}.aotEdits: expected positive integer`)
+  }
+  if (typeof record.patches !== "number" || !Number.isSafeInteger(record.patches) || record.patches <= 0) {
+    throw new Error(`${path}.patches: expected positive integer`)
+  }
+
+  const rawAcks = requiredArray(record.acknowledgements, `${path}.acknowledgements`)
+  if (rawAcks.length === 0) throw new Error(`${path}.acknowledgements: expected non-empty array`)
+  const seenAckIds = new Set<string>()
+  const acknowledgements: AotMaintainerAdmissionAcknowledgement[] = []
+  for (const [index, entry] of rawAcks.entries()) {
+    if (
+      !isPlainRecord(entry) ||
+      typeof entry.id !== "string" ||
+      entry.id.length === 0 ||
+      typeof entry.scope !== "string" ||
+      entry.scope.length === 0 ||
+      typeof entry.disposition !== "string" ||
+      entry.disposition.length === 0
+    ) {
+      throw new Error(`${path}.acknowledgements[${index}]: invalid entry`)
+    }
+    if (seenAckIds.has(entry.id)) throw new Error(`${path}.acknowledgements: duplicate id ${entry.id}`)
+    seenAckIds.add(entry.id)
+    acknowledgements.push({ id: entry.id, scope: entry.scope, disposition: entry.disposition })
+  }
+
+  const evidenceRecords = stringArray(record.evidenceRecords, `${path}.evidenceRecords`, true)
+
+  return {
+    schemaVersion: 1,
+    kind: "aot-maintainer-admission-acknowledgement",
+    date,
+    ...(sourceCommit !== undefined ? { sourceCommit } : {}),
+    target: {
+      version: targetVersion,
+      platform: targetPlatform,
+      stockSha256,
+    },
+    preAdmissionArtifact: {
+      executableSha256,
+      receiptSha256,
+    },
+    ...(oracleReceipt !== undefined ? { oracleReceipt } : {}),
+    ...(evidenceDigests !== undefined ? { evidenceDigests } : {}),
+    aotEdits: record.aotEdits,
+    patches: record.patches,
+    acknowledgements,
+    evidenceRecords,
+  }
+}
+
+export function loadAotMaintainerAdmissionRecord(
+  root: string,
+  relativePath: string,
+  expectedSha256?: string,
+): LoadedAotMaintainerAdmission {
+  const fullPath = join(root, relativePath)
+  if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
+    throw new Error(`missing AOT maintainer admission record: ${relativePath}`)
+  }
+  const bytes = readFileSync(fullPath)
+  const sha256 = sha256Hex(bytes)
+  if (expectedSha256 !== undefined && sha256 !== expectedSha256) {
+    throw new Error(
+      `AOT maintainer admission SHA-256 mismatch for ${relativePath}: expected ${expectedSha256}, got ${sha256}`,
+    )
+  }
+  const parsed = JSON.parse(bytes.toString("utf8")) as unknown
+  return {
+    record: parseAotMaintainerAdmissionRecord(parsed, relativePath),
+    sha256,
+  }
+}
+
+export function verifyAotAdmissionProvenance(input: {
+  root: string
+  version: string
+  platform: ObligationPlatform
+  inputHash: string
+  executableSha256: string
+  sourceCommit?: string
+  record: AotMaintainerAdmissionRecord
+  platformObligations: readonly PatchObligation[]
+  decisionByKey: ReadonlyMap<string, PatchObligationDecision>
+  ackContext: DecisionDigestContext
+  errors: string[]
+}): void {
+  const { record, errors } = input
+  if (allowsLegacyLinux21347AdmissionRecord(record)) {
+    return
+  }
+
+  if (!record.sourceCommit) {
+    errors.push(`admissionRecord: sourceCommit is required for ${input.platform} ${input.version}`)
+  } else if (input.sourceCommit && record.sourceCommit !== input.sourceCommit) {
+    errors.push(`admissionRecord: sourceCommit ${record.sourceCommit} does not match ${input.sourceCommit}`)
+  }
+
+  const requiredEvidenceFiles = new Set<string>(record.evidenceRecords)
+  for (const obligation of input.platformObligations) {
+    const decision = input.decisionByKey.get(obligationKey(obligation))
+    if (!decision) continue
+    if (decision.disposition === "ported") {
+      for (const ref of decision.evidenceRefs ?? []) {
+        requiredEvidenceFiles.add(ref.split("#")[0] ?? ref)
+      }
+    } else if (decision.disposition === "upstream_equivalent") {
+      const ack = resolveDecisionAcknowledgement(decision, input.platform, input.ackContext)
+      for (const ref of ack?.evidenceRefs ?? []) {
+        requiredEvidenceFiles.add(ref.split("#")[0] ?? ref)
+      }
+    }
+  }
+
+  if (!record.evidenceDigests) {
+    errors.push(`admissionRecord: evidenceDigests is required for ${input.platform} ${input.version}`)
+  } else {
+    for (const refFile of requiredEvidenceFiles) {
+      const expectedDigest = record.evidenceDigests[refFile]
+      if (!expectedDigest) {
+        errors.push(`admissionRecord: missing evidenceDigest for ${refFile}`)
+        continue
+      }
+      const fullPath = join(input.root, refFile)
+      if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
+        errors.push(`admissionRecord: missing evidence file ${refFile}`)
+        continue
+      }
+      const actualDigest = sha256Hex(readFileSync(fullPath))
+      if (actualDigest !== expectedDigest) {
+        errors.push(`admissionRecord: evidenceDigest mismatch for ${refFile}`)
+      }
+    }
+  }
+
+  if (!record.oracleReceipt) {
+    errors.push(`admissionRecord: oracleReceipt is required for ${input.platform} ${input.version}`)
+    return
+  }
+
+  const oraclePath = join(input.root, record.oracleReceipt.path)
+  if (!existsSync(oraclePath) || !lstatSync(oraclePath).isFile()) {
+    errors.push(`admissionRecord: missing oracleReceipt ${record.oracleReceipt.path}`)
+    return
+  }
+  const oracleBytes = readFileSync(oraclePath)
+  const oracleSha = sha256Hex(oracleBytes)
+  if (oracleSha !== record.oracleReceipt.sha256) {
+    errors.push(`admissionRecord: oracleReceipt SHA-256 mismatch for ${record.oracleReceipt.path}`)
+    return
+  }
+  let parsedReceipt: PatchEvidenceReceipt
+  try {
+    parsedReceipt = parseReceipt(JSON.parse(oracleBytes.toString("utf8")) as unknown, record.oracleReceipt.path)
+  } catch (error) {
+    errors.push(`admissionRecord: invalid oracleReceipt ${(error as Error).message}`)
+    return
+  }
+
+  if (parsedReceipt.targetVersion !== input.version) {
+    errors.push(
+      `admissionRecord: oracleReceipt targetVersion ${parsedReceipt.targetVersion} does not match ${input.version}`,
+    )
+  }
+  if (parsedReceipt.platform !== input.platform) {
+    errors.push(`admissionRecord: oracleReceipt platform ${parsedReceipt.platform} does not match ${input.platform}`)
+  }
+  if (record.sourceCommit && parsedReceipt.sourceCommit !== record.sourceCommit) {
+    errors.push(
+      `admissionRecord: oracleReceipt sourceCommit ${parsedReceipt.sourceCommit} does not match ${record.sourceCommit}`,
+    )
+  }
+  if (parsedReceipt.upstreamEntrypointSha256 !== input.inputHash) {
+    errors.push("admissionRecord: oracleReceipt upstreamEntrypointSha256 does not match stock inputHash")
+  }
+  if (parsedReceipt.patchedEntrypointSha256 !== input.executableSha256) {
+    errors.push("admissionRecord: oracleReceipt patchedEntrypointSha256 does not match built executableSha256")
+  }
+  if (parsedReceipt.outcome !== "passed") {
+    errors.push(`admissionRecord: oracleReceipt outcome is ${parsedReceipt.outcome}`)
+  }
+  if (parsedReceipt.skippedOracleIds.length > 0) {
+    errors.push("admissionRecord: oracleReceipt skipped oracles are not admissible")
+  }
+
+  const obligationByOracle = new Map<string, PatchObligation>()
+  for (const obligation of input.platformObligations) {
+    for (const oracleId of obligation.oracleIds) {
+      obligationByOracle.set(oracleId, obligation)
+    }
+  }
+
+  const resultByOracle = new Map<string, OracleEvidenceResult>()
+  for (const res of parsedReceipt.oracleResults) {
+    if (resultByOracle.has(res.oracleId)) {
+      errors.push(`admissionRecord: duplicate oracleResult ${res.oracleId} in oracleReceipt`)
+      continue
+    }
+    if (res.outcome !== "passed") {
+      errors.push(`admissionRecord: oracle ${res.oracleId} outcome is ${res.outcome}`)
+    }
+    const owner = obligationByOracle.get(res.oracleId)
+    if (!owner) {
+      errors.push(`admissionRecord: unknown or wrong-platform oracle ${res.oracleId} in oracleReceipt`)
+      continue
+    }
+    const decision = input.decisionByKey.get(obligationKey(owner))
+    if (decision?.disposition === "retired" || decision?.disposition === "upstream_equivalent") {
+      errors.push(`admissionRecord: ${decision.disposition} oracle ${res.oracleId} must not appear in oracleReceipt`)
+      continue
+    }
+    resultByOracle.set(res.oracleId, res)
+  }
+
+  const expectedExecuted = parsedReceipt.oracleResults.filter((r) => r.outcome !== "skipped").map((r) => r.oracleId)
+  const expectedSkipped = parsedReceipt.oracleResults.filter((r) => r.outcome === "skipped").map((r) => r.oracleId)
+  if (!sameStringSet(parsedReceipt.executedOracleIds, expectedExecuted)) {
+    errors.push("admissionRecord: oracleReceipt executedOracleIds do not match oracleResults")
+  }
+  if (!sameStringSet(parsedReceipt.skippedOracleIds, expectedSkipped)) {
+    errors.push("admissionRecord: oracleReceipt skippedOracleIds do not match oracleResults")
+  }
+
+  for (const obligation of input.platformObligations) {
+    const key = obligationKey(obligation)
+    const decision = input.decisionByKey.get(key)
+    if (!decision || decision.disposition !== "ported") continue
+    const satisfied = obligation.oracleIds.every((oracleId) => {
+      const res = resultByOracle.get(oracleId)
+      return (
+        res !== undefined &&
+        res.outcome === "passed" &&
+        res.checks.length > 0 &&
+        evidenceRank(res.evidenceClass) >= evidenceRank(obligation.evidenceClass)
+      )
+    })
+    if (!satisfied) {
+      errors.push(`${key}: missing ${obligation.evidenceClass} oracle execution evidence for ${input.platform}`)
+    }
+  }
 }
 
 export function retirementProposalSha256(ledger: PatchObligationLedger): string {
@@ -1145,9 +1753,13 @@ function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8")) as unknown
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
 function requiredRecord(value: unknown, path: string): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${path}: expected object`)
-  return value as Record<string, unknown>
+  if (!isPlainRecord(value)) throw new Error(`${path}: expected object`)
+  return value
 }
 
 function requiredArray(value: unknown, path: string): unknown[] {

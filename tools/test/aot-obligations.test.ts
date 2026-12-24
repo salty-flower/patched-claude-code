@@ -4,14 +4,18 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { verifyAotSurvey } from "../debug/check-aot-survey"
 import {
+  aotPlatformDecisionSha256,
   catalogSha256,
+  computeCanonicalPreAdmissionReceiptSha256,
   decisionSha256,
   loadPatchObligationLedger,
   loadPatchObligationRegistry,
   obligationKey,
+  type PatchEvidenceReceipt,
   type PatchObligationLedger,
   type PatchObligationRegistry,
   retirementProposalSha256,
+  verifyPatchObligations,
 } from "../lib/patch-obligations"
 import { loadTargetLockfile, selectTargetEdits } from "../patch/aot/target"
 import {
@@ -27,6 +31,7 @@ import {
   packageSources,
   verifyRegistrations,
 } from "../patch/aot-package"
+import { assertRequestedPlatformMatchesTargetAndReceipt } from "../patch/aot-release-package"
 
 const root = resolve(import.meta.dir, "../..")
 const survey = await Bun.file(resolve(root, "docs/research/2026-12-16-aot-obligations.tsv")).text()
@@ -174,7 +179,7 @@ test("2.1.347 AOT ledger accounts for all 169 obligations across Linux and Darwi
   if (!darwinPreload) throw new Error("missing composed Darwin preload source")
   const darwinHashes: Record<string, string> = {
     ...hashes,
-    claude: "360286640e1bbddea45022d86e589e512c4d3dbcd6adb32c03f15e6cc56a6da9",
+    claude: "00ed32bceea8cd77bcb7bba7d048d4d19a2ef574683625f7dab5dcf59f5f018f",
     "anti-trace.js": createHash("sha256").update(darwinPreload).digest("hex"),
   }
 
@@ -338,6 +343,16 @@ function syntheticPassingFixture() {
     decisionSha256: decisionSha256(equivalentDecision),
   }
 
+  const receiptSha256 = computeCanonicalPreAdmissionReceiptSha256({
+    version,
+    platform: "linux-x64",
+    inputHash: stockSha256,
+    aotEdits,
+    hashes,
+    patches: manifestFeatures,
+    orderedFileKeys: manifestFeatures.map((f) => f.file),
+  })
+
   const admissionRecord: AotMaintainerAdmissionRecord = {
     schemaVersion: 1,
     kind: "aot-maintainer-admission-acknowledgement",
@@ -349,7 +364,7 @@ function syntheticPassingFixture() {
     },
     preAdmissionArtifact: {
       executableSha256,
-      receiptSha256: "5".repeat(64),
+      receiptSha256,
     },
     aotEdits: aotEdits.length,
     patches: manifestFeatures.length,
@@ -494,4 +509,506 @@ test("deriveAotAdmission passes when all target-platform obligations and binding
   const driftedBinaryReport = deriveAotAdmission(driftedBinary)
   expect(driftedBinaryReport.releaseEligible).toBe(false)
   expect(driftedBinaryReport.errors).toContain("admissionRecord: executableSha256 does not match built executable")
+
+  // 7. Mod or preload hash drift (or fabricated receiptSha256) with unchanged executableSha256 fails closed.
+  const driftedMod = structuredClone(base)
+  driftedMod.hashes["mods/hooks/file-read-path-context.js"] = "e".repeat(64)
+  const driftedModReport = deriveAotAdmission(driftedMod)
+  expect(driftedModReport.releaseEligible).toBe(false)
+  expect(
+    driftedModReport.errors.some(
+      (e) =>
+        e.includes("preAdmissionArtifact.receiptSha256") &&
+        e.includes("does not match canonical pre-admission receipt"),
+    ),
+  ).toBe(true)
+
+  const driftedPreload = structuredClone(base)
+  driftedPreload.hashes["anti-trace.js"] = "d".repeat(64)
+  const driftedPreloadReport = deriveAotAdmission(driftedPreload)
+  expect(driftedPreloadReport.releaseEligible).toBe(false)
+  expect(
+    driftedPreloadReport.errors.some(
+      (e) =>
+        e.includes("preAdmissionArtifact.receiptSha256") &&
+        e.includes("does not match canonical pre-admission receipt"),
+    ),
+  ).toBe(true)
+
+  const fabricatedReceiptDigest = structuredClone(base)
+  fabricatedReceiptDigest.admissionRecord.record.preAdmissionArtifact.receiptSha256 = "5".repeat(64)
+  fabricatedReceiptDigest.admissionRecord.sha256 = createHash("sha256")
+    .update(JSON.stringify(fabricatedReceiptDigest.admissionRecord.record))
+    .digest("hex")
+  fabricatedReceiptDigest.ledger.aotAdmissionRecord = {
+    path: "docs/records/2026-12-21-aot-release-admission.json",
+    sha256: fabricatedReceiptDigest.admissionRecord.sha256,
+  }
+  const fabricatedReceiptReport = deriveAotAdmission(fabricatedReceiptDigest)
+  expect(fabricatedReceiptReport.releaseEligible).toBe(false)
+  expect(
+    fabricatedReceiptReport.errors.some(
+      (e) =>
+        e.includes("preAdmissionArtifact.receiptSha256") &&
+        e.includes("does not match canonical pre-admission receipt"),
+    ),
+  ).toBe(true)
+
+  // 8. Injecting admissionRecord without a corresponding ledger binding fails closed.
+  const unboundInjection = structuredClone(base)
+  delete unboundInjection.ledger.aotAdmissionRecord
+  delete unboundInjection.ledger.aotAdmissionRecords
+  const unboundReport = deriveAotAdmission(unboundInjection)
+  expect(unboundReport.releaseEligible).toBe(false)
+  expect(unboundReport.errors).toContain("ledger: missing aotAdmissionRecord binding for linux-x64")
+})
+
+test("Linux acknowledgements and admission records cannot be replayed on Darwin, and post-2026-12-22 AOT admission enforces oracle receipts and evidence digests", () => {
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = require("node:fs") as typeof import("node:fs")
+  const { tmpdir } = require("node:os") as typeof import("node:os")
+  const { join } = require("node:path") as typeof import("node:path")
+
+  // 1. Replaying a real 2.1.347 Linux equivalence or retirement acknowledgement under darwin-arm64 is rejected
+  //    by BOTH deriveAotAdmission and verifyPatchObligations.
+  const realRegistry = loadPatchObligationRegistry(root)
+  const realLedger = loadPatchObligationLedger(root, "2.1.347")
+  const replayedLedger = structuredClone(realLedger)
+
+  const eqDecision = replayedLedger.decisions.find(
+    (d) => obligationKey(d) === "agent-memory-discovery/agents-md-native-hook-load",
+  )
+  const retDecision = replayedLedger.decisions.find(
+    (d) => obligationKey(d) === "auto-mode-local-classifier/per-call-classifier-fallback",
+  )
+  if (!eqDecision?.platformAcknowledgements?.["linux-x64"] || !retDecision?.platformAcknowledgements?.["linux-x64"]) {
+    throw new Error("expected Linux platformAcknowledgements in 2.1.347 ledger")
+  }
+  eqDecision.platformAcknowledgements["darwin-arm64"] = structuredClone(
+    eqDecision.platformAcknowledgements["linux-x64"],
+  )
+  retDecision.platformAcknowledgements["darwin-arm64"] = structuredClone(
+    retDecision.platformAcknowledgements["linux-x64"],
+  )
+
+  const coverageReplay = verifyPatchObligations({
+    root,
+    version: "2.1.347",
+    mode: "coverage",
+    registry: realRegistry,
+    ledger: replayedLedger,
+  })
+  expect(coverageReplay.status).toBe("blocked")
+  expect(coverageReplay.errors).toContain(
+    "agent-memory-discovery/agents-md-native-hook-load: maintainer acknowledgement digest does not match the decision",
+  )
+  expect(coverageReplay.errors).toContain(
+    "auto-mode-local-classifier/per-call-classifier-fallback: maintainer acknowledgement digest does not match the decision",
+  )
+
+  const darwinTarget = loadTargetLockfile(resolve(root, "aot/targets/2.1.347/darwin-arm64.json"))
+  const { files, patches } = packageSources()
+  const darwinPreload = composeTargetPreloadSource(files, darwinTarget.preload, { repoRoot: root })
+  if (!darwinPreload) throw new Error("missing composed Darwin preload")
+  const replayExecHash = "3".repeat(64)
+  const darwinHashes: Record<string, string> = { claude: replayExecHash }
+  for (const [f, bytes] of files) {
+    darwinHashes[f] = createHash("sha256")
+      .update(f === "anti-trace.js" ? darwinPreload : bytes)
+      .digest("hex")
+  }
+  const admissionReplay = deriveAotAdmission({
+    root,
+    version: "2.1.347",
+    platform: "darwin-arm64",
+    inputHash: darwinTarget.stock.sha256,
+    executableSha256: replayExecHash,
+    aotEdits: extractDarwinAotEdits(),
+    hashes: darwinHashes,
+    patches,
+    registry: realRegistry,
+    ledger: replayedLedger,
+    manifestFeatures: patches,
+  })
+  expect(admissionReplay.releaseEligible).toBe(false)
+  expect(admissionReplay.errors).toContain(
+    "agent-memory-discovery/agents-md-native-hook-load: maintainer acknowledgement digest does not match the decision",
+  )
+  expect(admissionReplay.errors).toContain(
+    "auto-mode-local-classifier/per-call-classifier-fallback: maintainer acknowledgement digest does not match the decision",
+  )
+
+  // 2. Packager explicitly rejects cross-wired target/receipt platforms.
+  const linuxTarget = loadTargetLockfile(resolve(root, "aot/targets/2.1.347/linux-x64.json"))
+  expect(() => assertRequestedPlatformMatchesTargetAndReceipt("darwin-arm64", linuxTarget)).toThrow(
+    /AOT packaging platform mismatch/,
+  )
+  expect(() =>
+    assertRequestedPlatformMatchesTargetAndReceipt("darwin-arm64", darwinTarget, { platform: "linux-x64" }),
+  ).toThrow(/AOT packaging platform mismatch/)
+
+  // 3. Darwin / post-2026-12-22 AOT admission enforces sourceCommit, live evidenceDigests, and schema-2 oracleReceipt
+  //    across both deriveAotAdmission and verifyPatchObligations({ mode: "admission" }).
+  const tmp = mkdtempSync(join(tmpdir(), "pcc-aot-darwin-adm-"))
+  try {
+    const version = "2.1.347"
+    const sourceCommit = "a".repeat(40)
+    const stockSha256 = "b".repeat(64)
+    const executableSha256 = "c".repeat(64)
+    const preloadSha256 = "d".repeat(64)
+
+    mkdirSync(join(tmp, "aot/targets/2.1.347"), { recursive: true })
+    mkdirSync(join(tmp, "dist/aot/2.1.347/darwin-arm64"), { recursive: true })
+    mkdirSync(join(tmp, "docs/records"), { recursive: true })
+    mkdirSync(join(tmp, "tools/test"), { recursive: true })
+
+    writeFileSync(
+      join(tmp, "aot/targets/2.1.347/darwin-arm64.json"),
+      JSON.stringify({ version, platform: "darwin-arm64", stock: { sha256: stockSha256 } }),
+    )
+    const evidenceRecordRel = "docs/records/darwin-keychain-audit.md"
+    const testEvidenceRel = "tools/test/darwin-keychain-oracle.test.ts"
+    const eqEvidenceRel = "docs/records/darwin-eq.md"
+    writeFileSync(join(tmp, evidenceRecordRel), "# Darwin Keychain Audit\n")
+    writeFileSync(join(tmp, testEvidenceRel), "// Real-OS Keychain oracle test\n")
+    writeFileSync(join(tmp, eqEvidenceRel), "# Darwin Equivalence\n")
+
+    const shaFile = (rel: string) =>
+      createHash("sha256")
+        .update(readFileSync(join(tmp, rel)))
+        .digest("hex")
+
+    const modSha256 = "e".repeat(64)
+
+    const manifestFeatures: AotManifestFeature[] = [
+      {
+        name: "anti-trace",
+        kind: "preload",
+        file: "anti-trace.js",
+        events: [],
+        rationale_ref: "reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L324-L326",
+        obligation_ids: ["explicit-macos-keychain/explicit-macos-keychain-storage-bridge"],
+      },
+      {
+        name: "file-read-path-context",
+        kind: "mod-hook",
+        file: "mods/hooks/file-read-path-context.js",
+        events: ["ui.render"],
+        rationale_ref: "reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L118-L127",
+        obligation_ids: ["file-read-path-context/read-result-path-text"],
+      },
+    ]
+    const aotEdits: AotEditRecord[] = [
+      { name: "explicit_macos_keychain.storage_bridge", fileOffset: 0x100, original: "00000014", patched: "01000014" },
+    ]
+    const hashes: Record<string, string> = {
+      claude: executableSha256,
+      "anti-trace.js": preloadSha256,
+      "mods/hooks/file-read-path-context.js": modSha256,
+    }
+    const preReceiptObj = {
+      version,
+      platform: "darwin-arm64",
+      releaseEligible: false,
+      inputHash: stockSha256,
+      aotEdits,
+      hashes,
+      patches: manifestFeatures,
+    }
+    const preReceiptJson = `${JSON.stringify(preReceiptObj, null, 2)}\n`
+    writeFileSync(join(tmp, "dist/aot/2.1.347/darwin-arm64/receipt.json"), preReceiptJson)
+    const preReceiptSha = createHash("sha256").update(preReceiptJson).digest("hex")
+
+    const oracleReceiptRel = "docs/records/darwin-oracle-receipt.json"
+    const oracleReceipt: PatchEvidenceReceipt = {
+      schema: 2,
+      targetVersion: version,
+      sourceCommit,
+      platform: "darwin-arm64",
+      upstreamEntrypointSha256: stockSha256,
+      patchedEntrypointSha256: executableSha256,
+      selectedPatchEntries: [],
+      executedOracleIds: [
+        "explicit-macos-keychain/explicit-macos-keychain-storage-bridge",
+        "file-read-path-context/read-result-path-text",
+      ],
+      evidenceClass: "real-os-runtime",
+      outcome: "passed",
+      skippedOracleIds: [],
+      oracleResults: [
+        {
+          oracleId: "explicit-macos-keychain/explicit-macos-keychain-storage-bridge",
+          evidenceClass: "real-os-runtime",
+          outcome: "passed",
+          checks: ["isolated temp Keychain read/write/delete passed with zero bare security calls"],
+        },
+        {
+          oracleId: "file-read-path-context/read-result-path-text",
+          evidenceClass: "runtime",
+          outcome: "passed",
+          checks: ["Read summary basename rendered on Darwin PTY"],
+        },
+      ],
+    }
+    const oracleReceiptBytes = Buffer.from(`${JSON.stringify(oracleReceipt, null, 2)}\n`)
+    writeFileSync(join(tmp, oracleReceiptRel), oracleReceiptBytes)
+
+    const miniRegistry: PatchObligationRegistry = {
+      schema: 1,
+      baselineVersion: "2.1.88",
+      obligations: [
+        {
+          familyId: "explicit-macos-keychain",
+          invariantId: "explicit-macos-keychain-storage-bridge",
+          introducedVersion: "2.1.220",
+          rationaleRefs: ["reference/v2.1.88/sources/src/utils/secureStorage/index.ts#L1-L17"],
+          requiredPlatforms: ["darwin-arm64"],
+          evidenceClass: "real-os-runtime",
+          oracleIds: ["explicit-macos-keychain/explicit-macos-keychain-storage-bridge"],
+        },
+        {
+          familyId: "file-read-path-context",
+          invariantId: "read-result-path-text",
+          introducedVersion: "2.1.281",
+          rationaleRefs: ["reference/v2.1.88/sources/src/tools/FileReadTool/UI.tsx#L118-L127"],
+          requiredPlatforms: ["darwin-arm64"],
+          evidenceClass: "runtime",
+          oracleIds: ["file-read-path-context/read-result-path-text"],
+        },
+        {
+          familyId: "fable-model-picker",
+          invariantId: "oauth-primary-picker-shows-local-fable",
+          introducedVersion: "2.1.197",
+          rationaleRefs: ["reference/v2.1.88/sources/src/components/ModelPicker.tsx#L68-L76"],
+          requiredPlatforms: ["darwin-arm64"],
+          evidenceClass: "runtime",
+          oracleIds: ["fable-model-picker/oauth-primary-picker-shows-local-fable"],
+        },
+      ],
+    }
+    miniRegistry.maintainerAcknowledgement = {
+      approvedBy: "sole-maintainer",
+      approvedAt: "2026-11-23",
+      catalogSha256: catalogSha256(miniRegistry),
+    }
+
+    const darwinEqDecision: PatchObligationLedger["decisions"][number] = {
+      familyId: "fable-model-picker",
+      invariantId: "oauth-primary-picker-shows-local-fable",
+      disposition: "upstream_equivalent",
+    }
+    darwinEqDecision.platformAcknowledgements = {
+      "darwin-arm64": {
+        decidedBy: "sole-maintainer",
+        decidedAt: "2026-12-25",
+        reason: "Verified on Darwin arm64 2.1.347.",
+        evidenceRefs: [eqEvidenceRel],
+        decisionSha256: aotPlatformDecisionSha256(darwinEqDecision, "darwin-arm64", {
+          targetVersion: version,
+          evidenceRefs: [eqEvidenceRel],
+        }),
+      },
+    }
+
+    const darwinRecordRel = "docs/records/2026-12-25-aot-darwin-admission.json"
+    const darwinRecord: AotMaintainerAdmissionRecord = {
+      schemaVersion: 1,
+      kind: "aot-maintainer-admission-acknowledgement",
+      date: "2026-12-25",
+      sourceCommit,
+      target: {
+        version,
+        platform: "darwin-arm64",
+        stockSha256,
+      },
+      preAdmissionArtifact: {
+        executableSha256,
+        receiptSha256: preReceiptSha,
+      },
+      oracleReceipt: {
+        path: oracleReceiptRel,
+        sha256: createHash("sha256").update(oracleReceiptBytes).digest("hex"),
+      },
+      evidenceDigests: {
+        [evidenceRecordRel]: shaFile(evidenceRecordRel),
+        [testEvidenceRel]: shaFile(testEvidenceRel),
+        [eqEvidenceRel]: shaFile(eqEvidenceRel),
+      },
+      aotEdits: 1,
+      patches: 2,
+      acknowledgements: [{ id: "d1", scope: "Darwin Keychain admission", disposition: "accepted" }],
+      evidenceRecords: [evidenceRecordRel],
+    }
+    const darwinRecordBytes = Buffer.from(`${JSON.stringify(darwinRecord, null, 2)}\n`)
+    writeFileSync(join(tmp, darwinRecordRel), darwinRecordBytes)
+    const darwinRecordSha = createHash("sha256").update(darwinRecordBytes).digest("hex")
+
+    const miniLedger: PatchObligationLedger = {
+      schema: 1,
+      targetVersion: version,
+      targetKind: "aot",
+      targetPlatforms: ["darwin-arm64"],
+      aotAdmissionRecords: {
+        "darwin-arm64": {
+          path: darwinRecordRel,
+          sha256: darwinRecordSha,
+        },
+      },
+      decisions: [
+        {
+          familyId: "explicit-macos-keychain",
+          invariantId: "explicit-macos-keychain-storage-bridge",
+          disposition: "ported",
+          realizations: [
+            { kind: "aot-preload", feature: "anti-trace", platforms: ["darwin-arm64"] },
+            {
+              kind: "aot-native",
+              edits: ["explicit_macos_keychain.storage_bridge"],
+              platforms: ["darwin-arm64"],
+            },
+          ],
+          evidenceRefs: [testEvidenceRel],
+          admissionRefs: ["d1"],
+        },
+        {
+          familyId: "file-read-path-context",
+          invariantId: "read-result-path-text",
+          disposition: "ported",
+          realizations: [{ kind: "aot-mod", feature: "file-read-path-context", platforms: ["darwin-arm64"] }],
+          evidenceRefs: [testEvidenceRel],
+        },
+        darwinEqDecision,
+      ],
+    }
+
+    const darwinPass = deriveAotAdmission({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      inputHash: stockSha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches: manifestFeatures,
+      sourceCommit,
+      registry: miniRegistry,
+      ledger: miniLedger,
+      manifestFeatures,
+    })
+    expect(darwinPass.releaseEligible).toBe(true)
+    expect(darwinPass.errors).toEqual([])
+
+    const verifyPass = verifyPatchObligations({
+      root: tmp,
+      version,
+      mode: "admission",
+      sourceCommit,
+      registry: miniRegistry,
+      ledger: miniLedger,
+    })
+    expect(verifyPass.status).toBe("passed")
+    expect(verifyPass.errors).toEqual([])
+
+    // Mutating the oracle test file on disk after maintainer sign-off invalidates evidenceDigests!
+    writeFileSync(join(tmp, testEvidenceRel), "// Mutated oracle test after sign-off\n")
+    const mutatedTestReport = deriveAotAdmission({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      inputHash: stockSha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches: manifestFeatures,
+      sourceCommit,
+      registry: miniRegistry,
+      ledger: miniLedger,
+      manifestFeatures,
+    })
+    expect(mutatedTestReport.releaseEligible).toBe(false)
+    expect(mutatedTestReport.errors).toContain(`admissionRecord: evidenceDigest mismatch for ${testEvidenceRel}`)
+    writeFileSync(join(tmp, testEvidenceRel), "// Real-OS Keychain oracle test\n")
+
+    // Skipping a required real-os-runtime oracle in oracleReceipt blocks admission!
+    const skippedOracle: PatchEvidenceReceipt = {
+      ...oracleReceipt,
+      executedOracleIds: ["file-read-path-context/read-result-path-text"],
+      skippedOracleIds: ["explicit-macos-keychain/explicit-macos-keychain-storage-bridge"],
+      oracleResults: [
+        {
+          oracleId: "explicit-macos-keychain/explicit-macos-keychain-storage-bridge",
+          evidenceClass: "real-os-runtime",
+          outcome: "skipped",
+          checks: [],
+        },
+        {
+          oracleId: "file-read-path-context/read-result-path-text",
+          evidenceClass: "runtime",
+          outcome: "passed",
+          checks: ["Read summary basename rendered on Darwin PTY"],
+        },
+      ],
+    }
+    const skippedBytes = Buffer.from(`${JSON.stringify(skippedOracle, null, 2)}\n`)
+    writeFileSync(join(tmp, oracleReceiptRel), skippedBytes)
+    const skippedRecord: AotMaintainerAdmissionRecord = {
+      ...darwinRecord,
+      oracleReceipt: {
+        path: oracleReceiptRel,
+        sha256: createHash("sha256").update(skippedBytes).digest("hex"),
+      },
+    }
+    const skippedRecordBytes = Buffer.from(`${JSON.stringify(skippedRecord, null, 2)}\n`)
+    writeFileSync(join(tmp, darwinRecordRel), skippedRecordBytes)
+    const skippedLedger = structuredClone(miniLedger)
+    skippedLedger.aotAdmissionRecords = {
+      "darwin-arm64": {
+        path: darwinRecordRel,
+        sha256: createHash("sha256").update(skippedRecordBytes).digest("hex"),
+      },
+    }
+
+    const skippedReport = deriveAotAdmission({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      inputHash: stockSha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches: manifestFeatures,
+      sourceCommit,
+      registry: miniRegistry,
+      ledger: skippedLedger,
+      manifestFeatures,
+    })
+    expect(skippedReport.releaseEligible).toBe(false)
+    expect(skippedReport.errors).toContain("admissionRecord: oracleReceipt skipped oracles are not admissible")
+    expect(skippedReport.errors).toContain(
+      "explicit-macos-keychain/explicit-macos-keychain-storage-bridge: missing real-os-runtime oracle execution evidence for darwin-arm64",
+    )
+
+    // Binding a Linux admission record under darwin-arm64 in verifyPatchObligations({ mode: "admission" }) is rejected!
+    const linuxBoundUnderDarwin = structuredClone(miniLedger)
+    const realLinuxBinding = realLedger.aotAdmissionRecords?.["linux-x64"]
+    if (!realLinuxBinding) throw new Error("missing real linux binding")
+    mkdirSync(join(tmp, "docs/records"), { recursive: true })
+    writeFileSync(join(tmp, realLinuxBinding.path), readFileSync(resolve(root, realLinuxBinding.path)))
+    linuxBoundUnderDarwin.aotAdmissionRecords = {
+      "darwin-arm64": realLinuxBinding,
+    }
+    const wrongPlatformVerify = verifyPatchObligations({
+      root: tmp,
+      version,
+      mode: "admission",
+      sourceCommit,
+      registry: miniRegistry,
+      ledger: linuxBoundUnderDarwin,
+    })
+    expect(wrongPlatformVerify.status).toBe("blocked")
+    expect(
+      wrongPlatformVerify.errors.some((e) => e.includes("target platform linux-x64 does not match darwin-arm64")),
+    ).toBe(true)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
 })

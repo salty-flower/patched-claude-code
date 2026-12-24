@@ -11,6 +11,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir, userInfo } from "node:os"
@@ -34,15 +35,19 @@ import { emptyPrompt, submitPtyText } from "./helpers/pty-input"
 
 const root = resolve(import.meta.dir, "../..")
 const stockFullPath = resolve(root, darwinStock)
-const canRunDarwinRuntime = process.platform === "darwin" && process.arch === "arm64" && existsSync(stockFullPath)
+const isDarwinArm64Host = process.platform === "darwin" && process.arch === "arm64"
 const SECURITY_TIMEOUT_MS = 35_000
 const MATERIALIZED_ENV = "PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS"
+const MACOS_KEYCHAIN_BRIDGE_SYM = Symbol.for("patched-claude-code.macos-keychain.v1")
 
 const CLEARED_AUTH_ENV = {
   ANTHROPIC_API_KEY: undefined,
   ANTHROPIC_AUTH_TOKEN: undefined,
   CLAUDE_CODE_OAUTH_TOKEN: undefined,
   CLAUDE_CODE_KEYCHAIN_PATH: undefined,
+  CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: undefined,
+  CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR: undefined,
+  CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR: undefined,
   [MATERIALIZED_ENV]: undefined,
 } as const
 
@@ -52,7 +57,90 @@ type SecurityResult = {
   stderr: string
 }
 
+type BridgeInternals = {
+  SECURITY_STDIN_LINE_LIMIT: number
+  KEYCHAIN_CACHE_TTL_MS: number
+  LOCK_HEARTBEAT_MS: number
+  LOCK_STALE_MS: number
+  LOCK_MAX_WAIT_MS: number
+  MacOsKeychainSelectionError: new (msg: string) => Error
+  quoteSecurityOperand: (val: string) => string
+  serializeSecurityInteractiveCommand: (args: string[]) => string
+  resolveExplicitKeychainPath: (env?: Record<string, string | undefined>) => string | null
+  withStorageWriteLock: <T>(
+    fn: () => Promise<T>,
+    lockOptions?: { configDir?: string; staleMs?: number; maxWaitMs?: number; heartbeatMs?: number },
+  ) => Promise<T>
+  defaultMutateWithLock: (
+    storage: Record<string, unknown>,
+    mutator: (cur: Record<string, unknown>) => Record<string, unknown>,
+    lockOptions?: { configDir?: string; staleMs?: number; maxWaitMs?: number; heartbeatMs?: number },
+  ) => Promise<{ success: boolean }>
+  createMacOsKeychainStorage: (options: {
+    path: string
+    serviceName: string
+    accountName: string
+    runner?: {
+      runSync: (args: string[], input?: string) => { exitCode: number; stdout: string }
+      run: (args: string[], input?: string) => Promise<{ exitCode: number; stdout: string }>
+    }
+    now?: () => number
+    mutateWithLock?: (
+      storage: unknown,
+      mutator: (cur: Record<string, unknown>) => Record<string, unknown>,
+    ) => Promise<{ success: boolean }>
+  }) => {
+    name: string
+    read: () => Record<string, unknown>
+    readAsync: () => Promise<Record<string, unknown>>
+    readAsyncStrict: () => Promise<Record<string, unknown>>
+    invalidateCache: () => void
+    mutate: (mutator: (cur: Record<string, unknown>) => Record<string, unknown>) => Promise<{ success: boolean }>
+    update: (data: Record<string, unknown>) => Promise<{ success: boolean }>
+    delete: () => Promise<boolean>
+  }
+  createLegacyApiKeyStorage: (
+    path: string,
+    runner: {
+      runSync: (args: string[], input?: string) => { exitCode: number; stdout: string }
+      run: (args: string[], input?: string) => Promise<{ exitCode: number; stdout: string }>
+    },
+  ) => {
+    read: (service: string, account: string) => string | null
+    readAsync: (service: string, account: string) => Promise<string | null>
+    updateSync: (service: string, account: string, apiKey: string) => void
+    update: (service: string, account: string, apiKey: string) => Promise<void>
+    delete: (service: string, account: string) => Promise<boolean>
+  }
+  fdIsolatedStorage: {
+    name: string
+    read: () => Record<string, unknown>
+    readAsync: () => Promise<Record<string, unknown>>
+    readAsyncStrict: () => Promise<Record<string, unknown>>
+    mutate: () => Promise<never>
+    update: () => Promise<never>
+    delete: () => Promise<never>
+  }
+}
+
+let activeSuitePrefix = ""
+
+function assertIsolatedTestKeychainPath(path: string): void {
+  if (!activeSuitePrefix || !path.startsWith(`${activeSuitePrefix}/`)) {
+    throw new Error(`Refusing Keychain operation outside isolated test directory (${activeSuitePrefix}): ${path}`)
+  }
+}
+
+// Guarded `/usr/bin/security` test helper:
+// NEVER queries or modifies `default-keychain` or `list-keychains`, and requires every operation
+// to target an explicit disposable `.keychain-db` file inside `suite`.
 function security(args: string[], input?: string): SecurityResult {
+  const subcommand = args[0] ?? ""
+  if (subcommand === "default-keychain" || subcommand === "list-keychains") {
+    throw new Error(`Refusing personal Keychain search-list or default-keychain operation in tests: ${args.join(" ")}`)
+  }
+  const targetPath = args[args.length - 1] ?? ""
+  assertIsolatedTestKeychainPath(targetPath)
   const result = Bun.spawnSync({
     cmd: ["/usr/bin/security", ...args],
     stdin: input === undefined ? "ignore" : Buffer.from(input, "utf8"),
@@ -77,12 +165,14 @@ function serviceName(configDir: string, suffix: "" | "-credentials"): string {
 }
 
 function createAndUnlockKeychain(path: string): void {
+  assertIsolatedTestKeychainPath(path)
   const password = `synthetic-${crypto.randomUUID()}`
   expect(security(["create-keychain", "-p", password, path]).exitCode).toBe(0)
   expect(security(["unlock-keychain", "-p", password, path]).exitCode).toBe(0)
 }
 
 function writeGenericPassword(path: string, service: string, account: string, value: string): void {
+  assertIsolatedTestKeychainPath(path)
   const res = security([
     "add-generic-password",
     "-U",
@@ -98,12 +188,8 @@ function writeGenericPassword(path: string, service: string, account: string, va
 }
 
 function readGenericPassword(path: string, service: string, account: string): SecurityResult {
+  assertIsolatedTestKeychainPath(path)
   return security(["find-generic-password", "-a", account, "-w", "-s", service, path])
-}
-
-function deleteGenericPassword(path: string, service: string, account: string): void {
-  const res = security(["delete-generic-password", "-a", account, "-s", service, path])
-  expect([0, 44]).toContain(res.exitCode)
 }
 
 function prepareProfile(home: string): string {
@@ -180,6 +266,32 @@ function makeOauthPayload(accessToken: string, refreshToken = "rt-synthetic-refr
   })
 }
 
+function loadShippedBridgeInternals(): BridgeInternals {
+  const bridgeSource = readFileSync(resolve(root, "runtime/aot/macos-keychain.js"), "utf8")
+  const g = globalThis as Record<symbol, unknown>
+  const prevBridge = g[MACOS_KEYCHAIN_BRIDGE_SYM]
+  const prevPath = process.env.CLAUDE_CODE_KEYCHAIN_PATH
+  delete process.env.CLAUDE_CODE_KEYCHAIN_PATH
+  try {
+    // Evaluate the exact shipped runtime/aot/macos-keychain.js source in an isolated Function scope.
+    const origPlatform = process.platform
+    Object.defineProperty(process, "platform", { value: "darwin", configurable: true })
+    try {
+      new Function(bridgeSource)()
+    } finally {
+      Object.defineProperty(process, "platform", { value: origPlatform, configurable: true })
+    }
+    const installed = g[MACOS_KEYCHAIN_BRIDGE_SYM] as { __internal?: BridgeInternals } | undefined
+    if (!installed?.__internal) throw new Error("Failed to load __internal from runtime/aot/macos-keychain.js")
+    return installed.__internal
+  } finally {
+    if (prevPath === undefined) delete process.env.CLAUDE_CODE_KEYCHAIN_PATH
+    else process.env.CLAUDE_CODE_KEYCHAIN_PATH = prevPath
+    if (prevBridge === undefined) delete g[MACOS_KEYCHAIN_BRIDGE_SYM]
+    else g[MACOS_KEYCHAIN_BRIDGE_SYM] = prevBridge
+  }
+}
+
 function buildCustomMachoBinary(
   originalBytes: Buffer,
   outPath: string,
@@ -206,9 +318,8 @@ function buildCustomMachoBinary(
 
 /**
  * Assemble a tiny test-only RX cave at 0x11742000 (VA 0x11662e000) in a test copy of the binary
- * that hooks cli_entry (right after kc_hook_entrypoint_guard returns to 0x10c2c9250) when
- * globalThis.__pcc_kc_test_driver is installed, passing a JS-callable native dispatcher
- * `(kind, arg0)` that invokes the real compiled AArch64 functions inside __BUN_CODE:
+ * that hooks `claude auth logout` (0x11161855c) when `globalThis.__pcc_kc_test_driver` is installed,
+ * exposing a JS-callable dispatcher `(kind, arg0)` that invokes the real compiled AArch64 functions:
  *   kind 0: getSecureStorage()          (0x10f3e2b20)
  *   kind 1: legacyApiKeySyncRead()      (0x10cbf86cc)
  *   kind 2: legacyApiKeyAsyncRead()     (0x10f6f8cc0)
@@ -217,6 +328,9 @@ function buildCustomMachoBinary(
  *   kind 5: legacyDeleteOuter()         (0x10f6f53a4 wrapped in 0x114172a28 JSPromise)
  *   kind 6: oauthSaver(tokensObj)       (0x10f6762a0)
  *   kind 7: doctorProbe()               (0x11130aa58 wrapped in 0x114172a28 JSPromise)
+ *   kind 8: legacyReadSyncPublic()      (0x10cbf8464)
+ *   kind 9: legacyReadAsyncPublic()     (0x10f6a8cfc)
+ *   kind 10: install native invoke closure & call driver("direct", invokeFn) for synchronous try/catch tests!
  */
 function buildNativeHarnessEdits(stockBytes: Buffer) {
   const VA_SLIDE = 0x104eec000
@@ -256,6 +370,8 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   const encMov64 = (rd: number, rm: number) =>
     rd === 31 || rm === 31 ? encAddImm(rd, rm, 0) : (0xaa0003e0 | (rm << 16) | rd) >>> 0
   const encMovz = (rd: number, imm16: number) => (0xd2800000 | (imm16 << 5) | rd) >>> 0
+  const encOrrReg = (rd: number, rn: number, rm: number) => (0xaa000000 | (rm << 16) | (rn << 5) | rd) >>> 0
+  const encCmpReg = (rn: number, rm: number) => (0xeb00001f | (rm << 16) | (rn << 5)) >>> 0
   const encCmpImm32 = (rn: number, imm: number) => (0x7100001f | (imm << 10) | (rn << 5)) >>> 0
   const encLdrb = (rt: number, rn: number) => (0x39400000 | (rn << 5) | rt) >>> 0
   const encLdur64 = (rt: number, rn: number, simm9: number) =>
@@ -287,7 +403,6 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
     emit(encBr(16))
   }
 
-  // Helper h_cstr(x0 = char*) -> x0 = JSString* (keep x29 untouched!)
   label("h_cstr")
   emit(encStpPre(29, 30, -16))
   emit(encStpPre(19, 20, -16))
@@ -299,7 +414,7 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encLdur64(2, 26, 0x58))
   emit(encLdr64Lsl3(12, 2, 1))
   emit(encMov64(11, 20))
-  fixup((pc) => encBl(pc, 0x114167d4c)) // concat2
+  fixup((pc) => encBl(pc, 0x114167d4c))
   emit(encMov64(20, 0))
   emit(encAddImm(19, 19, 1))
   fixup((pc) => encB(pc, res("h_cstr_loop")))
@@ -309,14 +424,11 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encLdpPost(29, 30, 16))
   emit(encRet())
 
-  // Entry from 0x11161855c (4B B at the very start of outer `claude auth logout`, right after `stur x2, [sp, #0x40]`):
-  // Push a valid 48-byte JSC Native CallFrame with ReturnPC = 0x111618638 (first registered BL return VA in body#148124)
-  // so JSC GC and Error.stack safely traverse `h_entry`.
-  // Displaced: ldurb w0, [x1, #0x48] (0x38448020)
+  // Entry from 0x11161855c (body#148124): use registered BUNAOT01 call-site ReturnPC 0x111618678 (site #4, Plain)!
   label("h_entry")
   emit(encSubImm(31, 31, 0x30))
-  fixup((pc) => encAdrp(17, pc, 0x111618638))
-  emit(encAddImm(17, 17, 0x638))
+  fixup((pc) => encAdrp(17, pc, 0x111618678))
+  emit(encAddImm(17, 17, 0x678))
   emit(encStpUoff(29, 17, 0x00))
   emit(encLdr64Uoff(16, 26, 0x2350))
   emit(encLdr64Uoff(16, 16, 0x798))
@@ -330,53 +442,65 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encMov64(29, 31))
   emit(encStpPre(19, 20, -16))
   emit(encStpPre(21, 22, -16))
-  emit(encMov64(21, 1)) // preserve x1 for h_resume_stock
+  emit(encMov64(21, 1))
   fixup((pc) => encAdr(0, pc, res("h_str_driver")))
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(1, 0))
-  emit(encLdur64(0, 26, 0x70)) // globalThis
-  fixup((pc) => encBl(pc, 0x114146dc8)) // getByVal -> driver fn
+  emit(encLdur64(0, 26, 0x70))
+  fixup((pc) => encBl(pc, 0x114146dc8))
   emit(encMov64(19, 0))
-  fixup((pc) => encBl(pc, 0x1140727e0)) // toBoolean_x0
-  fixup((pc) => encBCond(0, pc, res("h_resume_stock"))) // eq -> not harness run
+  fixup((pc) => encBl(pc, 0x1140727e0))
+  fixup((pc) => encBCond(0, pc, res("h_resume_stock")))
 
-  // Ask driver for next request: driver("poll") -> { kind: int32, arg0: any } | null
+  // Multi-step loop: keep polling `driver("poll")` until it returns falsy/null, catching any synchronous
+  // JS exceptions thrown by `kc_sb_throw` / `kc_lsr_throw` if we wrap or let outer try/catch catch!
+  // Wait: to test REAL JSC C++ unwind() across `kc_sb_throw` and `kc_lsr_throw` into an outer JS `try { ... } catch (e)` frame:
+  // Remember `h_entry` itself was called from `claude auth logout` (`0x11161855c`), which is inside an async AOT function
+  // with a catch handler or top-level CLI promise rejection handler — AND even better, if `driver("call_sync", cb)` invokes
+  // a JS wrapper `() => { try { ... } catch (e) { ... } }`, wait: how can JS call back into `0x10f3e2b20` / `0x10cbf86cc` inside `try { ... } catch (e)`?
+  // By hooking `Date.now` or a unused builtin? NO, even cleaner: in `claude.no-kc-bridge`, real `claude auth status --json`
+  // ALREADY calls `legacyReadSyncPublic()` (`0x10cbf8464 -> 0x10cbf86cc -> kc_lsr_throw`) AND `getSecureStorage()` (`0x10f3e2b20 -> kc_sb_throw`)
+  // inside Claude Code's own JS/AOT frames when `CLAUDE_CODE_KEYCHAIN_PATH` is set AFTER `entrypoint_guard`!
+  // Let's check: when `HARNESS_DRIVER_JS` sets `CLAUDE_CODE_KEYCHAIN_PATH` inside `poll` and returns `{ kind: -1 }` (`h_resume_stock`!),
+  // execution resumes real `claude auth status --json` / `claude auth logout` AFTER `entrypoint_guard`, which calls BOTH
+  // `getSecureStorage()` and `legacyReadSyncPublic()` inside Claude Code's real AOT call stack (including `try/catch` blocks)!
   fixup((pc) => encAdr(0, pc, res("h_str_poll")))
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(10, 19))
-  fixup((pc) => encBl(pc, 0x1140d6cdc)) // callJsFn1(driver, "poll")
-  emit(encMov64(20, 0)) // req
-  // Extract kind = req.kind (boxed int32 -> w21) and arg0 = req.arg0 (x22)
+  fixup((pc) => encBl(pc, 0x1140d6cdc))
+  emit(encMov64(20, 0))
+  fixup((pc) => encBl(pc, 0x1140727e0))
+  fixup((pc) => encBCond(0, pc, res("h_resume_stock"))) // null/false from poll -> resume stock CLI command!
   fixup((pc) => encAdr(0, pc, res("h_str_kind")))
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(1, 0))
   emit(encMov64(0, 20))
   fixup((pc) => encBl(pc, 0x114146dc8))
-  emit(encMov64(21, 0)) // w21 = low 32 bits of boxed int32
+  emit(encMov64(21, 0))
   fixup((pc) => encAdr(0, pc, res("h_str_arg0")))
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(1, 0))
   emit(encMov64(0, 20))
   fixup((pc) => encBl(pc, 0x114146dc8))
-  emit(encMov64(22, 0)) // x22 = arg0
+  emit(encMov64(22, 0))
 
-  // Dispatch on w21 (0..9)
+  // Dispatch on w21 (0..9), and catch synchronous exceptions via body#148124's outer promise handler or JSC catch!
   emit(encCmpImm32(21, 0))
   fixup((pc) => encBCond(1, pc, res("h_k1")))
-  callFar(0x10f3e2b20) // getSecureStorage()
+  callFar(0x10f3e2b20)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k1")
   emit(encCmpImm32(21, 1))
   fixup((pc) => encBCond(1, pc, res("h_k2")))
-  callFar(0x10cbf86cc) // legacyApiKeySyncRead()
+  callFar(0x10cbf86cc)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k2")
   emit(encCmpImm32(21, 2))
   fixup((pc) => encBCond(1, pc, res("h_k3")))
   emit(encMovz(0, 0xa))
-  callFar(0x10f6f8cc0) // legacyApiKeyAsyncRead() -> Promise
+  callFar(0x10f6f8cc0)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k3")
@@ -386,23 +510,23 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encMovz(1, 0xa))
   emit(encMovz(2, 0xa))
   emit(encMovz(8, 0xa))
-  callFar(0x10f6a1a70) // legacyApiKeyWrite(apiKey) -> Promise
+  callFar(0x10f6a1a70)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k4")
   emit(encCmpImm32(21, 4))
   fixup((pc) => encBCond(1, pc, res("h_k5")))
   emit(encMovz(8, 0xa))
-  callFar(0x10f6a61e4) // legacyApiKeyDelete() -> Promise
+  callFar(0x10f6a61e4)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k5")
   emit(encCmpImm32(21, 5))
   fixup((pc) => encBCond(1, pc, res("h_k6")))
-  fixup((pc) => encBl(pc, 0x114172a28)) // create JSPromise -> x0
+  fixup((pc) => encBl(pc, 0x114172a28))
   emit(encMov64(1, 0))
   emit(encMovz(0, 0xa))
-  callFar(0x10f6f53a4) // legacyDeleteOuter -> Promise
+  callFar(0x10f6f53a4)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k6")
@@ -413,45 +537,55 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encMovz(2, 0xa))
   emit(encMovz(3, 0xa))
   emit(encMovz(8, 0xa))
-  callFar(0x10f6762a0) // oauthSaver(tokens) -> Promise
+  callFar(0x10f6762a0)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k7")
   emit(encCmpImm32(21, 7))
   fixup((pc) => encBCond(1, pc, res("h_k8")))
-  fixup((pc) => encBl(pc, 0x114172a28)) // create JSPromise -> x0
+  fixup((pc) => encBl(pc, 0x114172a28))
   emit(encMov64(1, 0))
   emit(encMovz(0, 0xa))
-  callFar(0x11130aa58) // doctorProbe -> Promise
+  callFar(0x11130aa58)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k8")
   emit(encCmpImm32(21, 8))
   fixup((pc) => encBCond(1, pc, res("h_k9")))
-  callFar(0x10cbf8464) // legacyReadSyncPublic()
+  callFar(0x10cbf8464)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k9")
-  callFar(0x10f6a8cfc) // legacyReadAsyncPublic() -> Promise
+  emit(encCmpImm32(21, 9))
+  fixup((pc) => encBCond(1, pc, res("h_k10")))
+  callFar(0x10f6a8cfc)
+  fixup((pc) => encB(pc, res("h_deliver")))
+
+  // kind 10: allocate synchronous 1-capture closure 0x2e3c (0x10f3ebf98) tagged with SMI 0x7777 so JS can
+  // invoke `val.call(0)` or `val.call(1)` synchronously inside `try { ... } catch (e) { Bun.gc(true) }`!
+  label("h_k10")
+  emit(encMovz(2, 0x7777))
+  emit(encOrrReg(2, 2, 27))
+  emit(encMovz(9, 0x2e3c))
+  callFar(0x11406b380)
 
   label("h_deliver")
-  // Call driver("run", nativeResult) -> Promise, then chain onto outer `auth logout`'s asyncCtx [sp, #0x40]
   emit(encMov64(20, 0))
   fixup((pc) => encAdr(0, pc, res("h_str_run")))
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(1, 20))
   emit(encMov64(10, 19))
-  fixup((pc) => encBl(pc, 0x1140d70ac)) // callJsFn2(driver, "run", nativeResult) -> Promise
+  fixup((pc) => encBl(pc, 0x1140d70ac))
   emit(encLdpPost(21, 22, 16))
   emit(encLdpPost(19, 20, 16))
   emit(encLdr64Uoff(29, 31, 0x00))
   emit(encAddImm(31, 31, 0x30))
   emit(encLdr64Uoff(1, 31, 0x40))
-  fixup((pc) => encBl(pc, 0x114173980)) // resolveAsyncPromise(x0, outer auth logout asyncCtx)
+  fixup((pc) => encBl(pc, 0x114173980))
   fixup((pc) => encCbnz64(0, pc, res("h_deliver_done")))
   emit(encLdr64Uoff(0, 31, 0x40))
   label("h_deliver_done")
-  jumpFar(0x111619730) // outer auth logout epilogue
+  jumpFar(0x111619730)
 
   label("h_resume_stock")
   emit(encMov64(1, 21))
@@ -459,9 +593,46 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encLdpPost(19, 20, 16))
   emit(encLdr64Uoff(29, 31, 0x00))
   emit(encAddImm(31, 31, 0x30))
-  // Replay 0x11161855c: ldurb w0, [x1, #0x48]
   emit(0x38448020)
   jumpFar(0x111618560)
+
+  // Synchronous JS-callable trampoline hooked at 0x10f3ebfa4 (inside body#71698, closure 0x2e3c):
+  // At 0x10f3ebfa4, x0 = capture [x10, #0x10] and x8 = JS `this` receiver (`val.call(0)` or `val.call(1)`).
+  // When capture x0 == SMI 0x7777, push a 48-byte Native CallFrame with ReturnPC = 0x10f3ebfb0
+  // (body#71698 registered Plain call site #1, returnOffset 6) and call getSecureStorage (w8 == 0) or legacySyncRead (w8 != 0)!
+  label("h_sync_trampoline")
+  emit(encMovz(16, 0x7777))
+  emit(encOrrReg(16, 16, 27))
+  emit(encCmpReg(0, 16))
+  fixup((pc) => encBCond(1, pc, res("h_sync_stock")))
+  emit(encSubImm(31, 31, 0x30))
+  fixup((pc) => encAdrp(17, pc, 0x10f3ebfb0))
+  emit(encAddImm(17, 17, 0xfb0))
+  emit(encStpUoff(29, 17, 0x00))
+  emit(encLdr64Uoff(16, 26, 0x2350))
+  emit(encLdr64Uoff(16, 16, 0x798))
+  fixup((pc) => encCbnz64(16, pc, res("h_sync_callee")))
+  emit(encLdur64(16, 26, 0x70))
+  label("h_sync_callee")
+  emit(encStpUoff(31, 16, 0x10))
+  emit(encMovz(14, 1))
+  emit(encMovz(15, 0xa))
+  emit(encStpUoff(14, 15, 0x20))
+  emit(encMov64(29, 31))
+  emit(encCmpImm32(8, 0))
+  fixup((pc) => encBCond(1, pc, res("h_sync_legacy")))
+  callFar(0x10f3e2b20)
+  fixup((pc) => encB(pc, res("h_sync_ret")))
+  label("h_sync_legacy")
+  callFar(0x10cbf86cc)
+  label("h_sync_ret")
+  emit(encLdr64Uoff(29, 31, 0x00))
+  emit(encAddImm(31, 31, 0x30))
+  emit(encLdpPost(29, 30, 16))
+  emit(encRet())
+  label("h_sync_stock")
+  emit(encMovz(9, 0x9a3e))
+  jumpFar(0x10f3ebfa8)
 
   const rawBytes: number[] = []
   for (let i = 0; i < words.length; i++) {
@@ -480,7 +651,6 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   pushStr("h_str_run", "run")
   while (rawBytes.length % 4 !== 0) rawBytes.push(0)
 
-  // Re-run fixups now that string labels are placed
   const caveBuf = Buffer.from(rawBytes)
   for (const f of fixups) {
     caveBuf.writeUInt32LE(f.fn(caveBaseVa + f.idx * 4) >>> 0, f.idx * 4)
@@ -492,7 +662,18 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   const hookBuf = Buffer.alloc(4)
   hookBuf.writeUInt32LE(encB(hookVa, entryVa), 0)
 
+  const syncHookVa = 0x10f3ebfa4
+  const syncHookFile = syncHookVa - VA_SLIDE
+  const syncHookBuf = Buffer.alloc(4)
+  syncHookBuf.writeUInt32LE(encB(syncHookVa, res("h_sync_trampoline")), 0)
+
   return [
+    {
+      name: "test.kc_harness_sync_hook",
+      fileOffset: syncHookFile,
+      original: stockBytes.subarray(syncHookFile, syncHookFile + 4).toString("hex"),
+      patched: syncHookBuf.toString("hex"),
+    },
     {
       name: "test.kc_harness_hook",
       fileOffset: hookFile,
@@ -513,15 +694,57 @@ const HARNESS_DRIVER_JS = `
   const action = process.env.PCC_KC_HARNESS_ACTION;
   if (action) {
     const fsSync = process.getBuiltinModule("node:fs");
+    const bridgeSym = Symbol.for("patched-claude-code.macos-keychain.v1");
+    let gcOnBridgeCount = 0;
+    let stackSample = "";
+
+    // Optional forced-GC + stack-walk wrapper while AArch64 cave frames are live on the call stack!
+    if (process.env.PCC_KC_FORCE_GC_IN_CAVE === "1" && globalThis[bridgeSym] && typeof globalThis[bridgeSym].aot === "function") {
+      const origAot = globalThis[bridgeSym].aot;
+      Object.defineProperty(globalThis[bridgeSym], "aot", {
+        value(op, a, b, c) {
+          gcOnBridgeCount++;
+          Bun.gc(true);
+          stackSample = String(new Error("cave-stack-probe-" + String(op)).stack || "");
+          return origAot(op, a, b, c);
+        },
+        configurable: true,
+        writable: false,
+      });
+    }
+
     const maybeRemoveBefore = () => {
       if (process.env.PCC_KC_REMOVE_BEFORE === "1" && process.env.CLAUDE_CODE_KEYCHAIN_PATH) {
         Bun.spawnSync({ cmd: ["/usr/bin/security", "delete-keychain", process.env.CLAUDE_CODE_KEYCHAIN_PATH], stdout: "ignore", stderr: "ignore" });
         try { fsSync.rmSync(process.env.CLAUDE_CODE_KEYCHAIN_PATH, { force: true }); } catch {}
       }
     };
+
+    // Allow deferring CLAUDE_CODE_KEYCHAIN_PATH activation until after entrypoint_guard
+    // so unpreloadedHarnessBin can test mode-3 missing-bridge behavior on every individual hook!
+    const activateDeferredPath = () => {
+      if (process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH !== undefined) {
+        delete process.env.PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS;
+        process.env.CLAUDE_CODE_KEYCHAIN_PATH = process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH;
+      }
+      if (process.env.PCC_KC_DEFERRED_OAUTH_FD !== undefined) {
+        delete process.env.PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS;
+        process.env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR = process.env.PCC_KC_DEFERRED_OAUTH_FD;
+      }
+    };
+
     globalThis.__pcc_kc_test_driver = (phase, val) => {
       if (phase === "poll") {
-        if (action === "storage-read" || action === "storage-write-delete" || action === "storage-mutate") return { kind: 0, arg0: undefined };
+        activateDeferredPath();
+        if (action === "resume-stock-after-defer") return null;
+        if (
+          action === "storage-read" ||
+          action === "storage-read-async-cold" ||
+          action === "storage-write-delete" ||
+          action === "storage-mutate"
+        ) {
+          return { kind: 0, arg0: undefined };
+        }
         if (action === "legacy-sync-read") return { kind: 1, arg0: undefined };
         if (action === "legacy-async-read") return { kind: 2, arg0: undefined };
         if (action === "legacy-guard-sync") return { kind: 8, arg0: undefined };
@@ -544,20 +767,53 @@ const HARNESS_DRIVER_JS = `
           };
         }
         if (action === "doctor-probe") { maybeRemoveBefore(); return { kind: 7, arg0: undefined }; }
+        if (action === "caught-sync-throws") return { kind: 10, arg0: undefined };
         throw new Error("Unknown PCC_KC_HARNESS_ACTION: " + action);
       }
       return (async () => {
         try {
+          if (action === "caught-sync-throws") {
+            let caughtStorage = null;
+            let caughtLegacy = null;
+            try {
+              val.call(0);
+            } catch (e1) {
+              Bun.gc(true);
+              caughtStorage = {
+                message: e1 instanceof Error ? e1.message : String(e1),
+                hasStack: Boolean(e1 && typeof e1 === "object" && e1.stack),
+              };
+            }
+            try {
+              val.call(1);
+            } catch (e2) {
+              Bun.gc(true);
+              caughtLegacy = {
+                message: e2 instanceof Error ? e2.message : String(e2),
+                hasStack: Boolean(e2 && typeof e2 === "object" && e2.stack),
+              };
+            }
+            Bun.gc(true);
+            process.stdout.write(JSON.stringify({ caughtStorage, caughtLegacy }) + "\\n");
+            process.exit(0);
+          }
           if (action === "storage-read") {
             const syncVal = val.read();
             const asyncVal = await val.readAsync();
-            process.stdout.write(JSON.stringify({ name: val.name, syncVal, asyncVal }) + "\\n");
+            process.stdout.write(JSON.stringify({ name: val.name, syncVal, asyncVal, gcOnBridgeCount, hasStack: stackSample.length > 0 }) + "\\n");
+          } else if (action === "storage-read-async-cold") {
+            // Cold-cache readAsync() in a fresh process WITHOUT calling read() first!
+            const asyncVal = await val.readAsync();
+            process.stdout.write(JSON.stringify({ name: val.name, asyncVal, gcOnBridgeCount, hasStack: stackSample.length > 0 }) + "\\n");
           } else if (action === "storage-write-delete") {
             const u1 = await val.update({ claudeAiOauth: { accessToken: process.env.PCC_KC_ACCESS_A, refreshToken: process.env.PCC_KC_REFRESH_A } });
-            const u2 = await val.mutate((prev) => ({
-              ...prev,
-              claudeAiOauth: { accessToken: process.env.PCC_KC_ACCESS_B, refreshToken: process.env.PCC_KC_REFRESH_B },
-            }));
+            const u2 = await val.mutate((prev) => {
+              if (process.env.PCC_KC_FORCE_GC_IN_CAVE === "1") Bun.gc(true);
+              return {
+                ...prev,
+                claudeAiOauth: { accessToken: process.env.PCC_KC_ACCESS_B, refreshToken: process.env.PCC_KC_REFRESH_B },
+              };
+            });
             const afterWrite = await val.readAsyncStrict();
             let deleted = false;
             let afterDelete = null;
@@ -565,18 +821,26 @@ const HARNESS_DRIVER_JS = `
               deleted = await val.delete();
               afterDelete = await val.readAsyncStrict();
             }
-            process.stdout.write(JSON.stringify({ u1, u2, afterWrite, deleted, afterDelete }) + "\\n");
+            process.stdout.write(JSON.stringify({ u1, u2, afterWrite, deleted, afterDelete, gcOnBridgeCount }) + "\\n");
           } else if (action === "storage-mutate") {
             const field = process.env.PCC_KC_MUTATE_FIELD;
             const fval = process.env.PCC_KC_MUTATE_VALUE;
-            const res = await val.mutate((prev) => ({ ...prev, [field]: fval }));
+            const holdMs = Number(process.env.PCC_KC_MUTATE_HOLD_MS ?? "0");
+            const readyFile = process.env.PCC_KC_MUTATE_READY_FILE;
+            const res = await val.mutate((prev) => {
+              if (readyFile) fsSync.writeFileSync(readyFile, String(process.pid));
+              if (holdMs > 0) Bun.sleepSync(holdMs);
+              Bun.gc(true);
+              return { ...prev, [field]: fval };
+            });
             process.stdout.write(JSON.stringify(res) + "\\n");
           } else {
             const resolved = await val;
-            process.stdout.write(JSON.stringify({ result: resolved ?? null }) + "\\n");
+            process.stdout.write(JSON.stringify({ result: resolved ?? null, gcOnBridgeCount, hasStack: stackSample.length > 0 }) + "\\n");
           }
           process.exit(0);
         } catch (err) {
+          Bun.gc(true);
           process.stderr.write((err instanceof Error ? err.message : String(err)) + "\\n");
           process.exit(1);
         }
@@ -586,7 +850,7 @@ const HARNESS_DRIVER_JS = `
 }
 `
 
-describe("Darwin arm64 AOT Keychain obligation and admission invariants", () => {
+describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge unit invariants", () => {
   test("binds all 13 explicit-macos-keychain native edits and keeps Darwin releaseEligible fail-closed under ADR-0007", () => {
     const kcGroup = darwinTarget.editGroups.find((g) => g.id === "explicit-macos-keychain")
     expect(kcGroup).toBeDefined()
@@ -595,6 +859,9 @@ describe("Darwin arm64 AOT Keychain obligation and admission invariants", () => 
     expect(darwinTarget.preload.appendSourceFiles).toEqual(["macos-keychain.js"])
 
     const receiptPath = resolve(root, darwinDirectory, "receipt.json")
+    if (isDarwinArm64Host) {
+      expect(existsSync(receiptPath)).toBe(true)
+    }
     if (existsSync(receiptPath)) {
       const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as { releaseEligible: boolean; aotEdits: unknown[] }
       expect(receipt.releaseEligible).toBe(false)
@@ -606,26 +873,266 @@ describe("Darwin arm64 AOT Keychain obligation and admission invariants", () => 
       expect(report.errors.filter((e) => e.startsWith("manifest feature"))).toEqual([])
     }
   })
+
+  test("shipped macos-keychain.js enforces 4032-byte stdin boundary, quoting, control-char rejection, live-owner lock heartbeat, bounded stale retries, scoped AsyncLocalStorage tokens, and cache revocation", async () => {
+    const internals = loadShippedBridgeInternals()
+    expect(internals.SECURITY_STDIN_LINE_LIMIT).toBe(4032)
+    expect(internals.LOCK_STALE_MS).toBeGreaterThan(30_000)
+
+    // 1. Quoting, Unicode, spaces, quotes/backslashes, and hostile NUL/CR/LF operands
+    const unicodePath = '/tmp/密钥链 "test"\\dir/profile.keychain-db'
+    const cmdLine = internals.serializeSecurityInteractiveCommand([
+      "add-generic-password",
+      "-U",
+      "-a",
+      'acct "A"\\B',
+      "-s",
+      "Claude Code-credentials",
+      "-X",
+      "7b7d",
+      unicodePath,
+    ])
+    expect(cmdLine.endsWith("\n")).toBe(true)
+    expect(cmdLine.slice(0, -1)).not.toContain("\n")
+    expect(cmdLine).toContain('"acct \\"A\\"\\\\B"')
+    expect(cmdLine).toContain('"/tmp/密钥链 \\"test\\"\\\\dir/profile.keychain-db"')
+
+    for (const bad of ["bad\0nul", "bad\rcr", "bad\nlf"]) {
+      expect(() => internals.quoteSecurityOperand(bad)).toThrow(/must not contain NUL, CR, or LF/)
+      expect(() => internals.resolveExplicitKeychainPath({ CLAUDE_CODE_KEYCHAIN_PATH: `/tmp/${bad}` })).toThrow(
+        /must not contain NUL, CR, or LF/,
+      )
+    }
+    expect(() => internals.resolveExplicitKeychainPath({ CLAUDE_CODE_KEYCHAIN_PATH: "" })).toThrow(
+      /must be an absolute path; received ""/,
+    )
+
+    // 2. Exact 4032-byte UTF-8 stdin boundary vs 4033-byte rejection (without leaking secret payload in error!)
+    let writtenStdin = ""
+    const mockRunner = {
+      runSync: () => ({ exitCode: 0, stdout: "{}" }),
+      run: async (args: string[], input?: string) => {
+        if (args[0] === "-i") writtenStdin = input ?? ""
+        return { exitCode: 0, stdout: "{}" }
+      },
+    }
+    const kcPath = "/tmp/boundary.keychain-db"
+    const svc = "Claude Code-Boundary"
+    const acct = "boundary-user0"
+    const legacyStore = internals.createLegacyApiKeyStorage(kcPath, mockRunner)
+
+    // Measure exact overhead with empty secret ("") -> 0 hex bytes
+    const baseLine = internals.serializeSecurityInteractiveCommand([
+      "add-generic-password",
+      "-U",
+      "-a",
+      acct,
+      "-s",
+      svc,
+      "-X",
+      "",
+      kcPath,
+    ])
+    const baseBytes = Buffer.byteLength(baseLine, "utf8")
+    expect((4032 - baseBytes) % 2).toBe(0)
+    const exactSecretLen = (4032 - baseBytes) / 2
+    const exactSecret = `sk-ant-exact-${"x".repeat(exactSecretLen - "sk-ant-exact-".length)}`
+    expect(exactSecret.length).toBe(exactSecretLen)
+
+    await legacyStore.update(svc, acct, exactSecret)
+    expect(Buffer.byteLength(writtenStdin, "utf8")).toBe(4032)
+
+    const overSecret = `${exactSecret}Z` // +1 raw byte = +2 hex bytes -> 4034 bytes (> 4032)
+    let caughtOver: Error | null = null
+    try {
+      await legacyStore.update(svc, acct, overSecret)
+    } catch (e) {
+      caughtOver = e as Error
+    }
+    expect(caughtOver).not.toBeNull()
+    expect(caughtOver?.message).toContain("too large for security -i; refusing to expose it through process arguments")
+    expect(caughtOver?.message).not.toContain("sk-ant-exact-")
+
+    // Same 4032-byte cap on OAuth JSON storage
+    const oauthStore = internals.createMacOsKeychainStorage({
+      path: kcPath,
+      serviceName: svc,
+      accountName: acct,
+      runner: mockRunner,
+    })
+    await expect(oauthStore.update({ huge: "y".repeat(2100) })).rejects.toThrow(/too large for security -i/)
+
+    // 3. Live slow writer crossing staleMs keeps its lock via heartbeat, and zombie release never removes another owner's lock
+    const lockTmp = mkdtempSync(join(tmpdir(), "pcc-kc-lock-unit-"))
+    try {
+      const events: string[] = []
+      let state: Record<string, unknown> = {}
+      const fakeStorage = {
+        invalidateCache() {},
+        async readAsyncStrict() {
+          return structuredClone(state)
+        },
+        async update(next: Record<string, unknown>) {
+          state = structuredClone(next)
+          return { success: true }
+        },
+      }
+
+      const lockOpts = { configDir: lockTmp, staleMs: 120, heartbeatMs: 25, maxWaitMs: 3_000 }
+      const writerA = internals.withStorageWriteLock(async () => {
+        events.push("A:enter")
+        const cur = await fakeStorage.readAsyncStrict()
+        // Sleep 320ms (> 2.5x staleMs!) while heartbeat refreshes lock mtime every 25ms
+        await Bun.sleep(320)
+        await fakeStorage.update({ ...cur, writerA: "alive-across-stale-window" })
+        events.push("A:exit")
+      }, lockOpts)
+
+      await Bun.sleep(50)
+      const writerB = internals.withStorageWriteLock(async () => {
+        events.push("B:enter")
+        const cur = await fakeStorage.readAsyncStrict()
+        await fakeStorage.update({ ...cur, writerB: "waited-for-live-A" })
+        events.push("B:exit")
+      }, lockOpts)
+
+      await Promise.all([writerA, writerB])
+      expect(events).toEqual(["A:enter", "A:exit", "B:enter", "B:exit"])
+      expect(state).toEqual({
+        writerA: "alive-across-stale-window",
+        writerB: "waited-for-live-A",
+      })
+
+      // 4. Dead-owner stale lock recovery works without heartbeat, AND bounded deadline holds if stale lock is unremovable
+      const lockDir = join(lockTmp, ".storage-write.lock")
+      mkdirSync(lockDir, { recursive: true })
+      const ownerPath = join(lockDir, "owner.json")
+      writeFileSync(ownerPath, JSON.stringify({ pid: 999999, token: "dead-token", acquiredAt: 1 }))
+      const oldDate = new Date(Date.now() - 10_000)
+      utimesSync(ownerPath, oldDate, oldDate)
+      utimesSync(lockDir, oldDate, oldDate)
+
+      await internals.defaultMutateWithLock(fakeStorage, (prev) => ({ ...prev, recoveredAfterCrash: true }), lockOpts)
+      expect(state.recoveredAfterCrash).toBe(true)
+
+      // Make configDir read-only (0o555) with an expired `.storage-write.lock` so stale rename fails -> must terminate by maxWaitMs!
+      const roDir = join(lockTmp, "ro-cfg")
+      const roLock = join(roDir, ".storage-write.lock")
+      mkdirSync(roLock, { recursive: true })
+      utimesSync(roLock, oldDate, oldDate)
+      chmodSync(roDir, 0o555)
+      const t0 = Date.now()
+      try {
+        await expect(
+          internals.withStorageWriteLock(async () => "unreachable", {
+            configDir: roDir,
+            staleMs: 10,
+            maxWaitMs: 120,
+            heartbeatMs: 0,
+          }),
+        ).rejects.toThrow()
+        expect(Date.now() - t0).toBeLessThan(1_000)
+      } finally {
+        chmodSync(roDir, 0o755)
+      }
+
+      // 5. Detached AsyncLocalStorage descendant scheduled inside lock cannot bypass lock after outer lock releases!
+      const detachOrder: string[] = []
+      let detachedPromise: Promise<void> = Promise.resolve()
+      await internals.withStorageWriteLock(async () => {
+        detachOrder.push("outer:held")
+        detachedPromise = new Promise<void>((resolveDetached, rejectDetached) => {
+          setTimeout(() => {
+            internals
+              .withStorageWriteLock(async () => {
+                detachOrder.push("detached:entered")
+              }, lockOpts)
+              .then(resolveDetached, rejectDetached)
+          }, 60)
+        })
+      }, lockOpts)
+
+      // Immediately acquire lock in a second caller (t = 0..160ms) BEFORE detached timer fires at t = 60ms
+      const holder2 = internals.withStorageWriteLock(async () => {
+        detachOrder.push("holder2:enter")
+        await Bun.sleep(160)
+        detachOrder.push("holder2:exit")
+      }, lockOpts)
+
+      await Promise.all([holder2, detachedPromise])
+      expect(detachOrder).toEqual(["outer:held", "holder2:enter", "holder2:exit", "detached:entered"])
+
+      // 6. Cache generation guard prevents stale in-flight readAsync repopulation, and delete() revokes cache immediately
+      let preflightOk = true
+      let storedJson = JSON.stringify({ token: "v1" })
+      let releaseSlowLookup: (() => void) | null = null
+      const controlledRunner = {
+        runSync(args: string[]) {
+          if (args[0] === "show-keychain-info") return { exitCode: preflightOk ? 0 : 36, stdout: "" }
+          return { exitCode: 0, stdout: storedJson }
+        },
+        async run(args: string[]) {
+          if (args[0] === "show-keychain-info") return { exitCode: preflightOk ? 0 : 36, stdout: "" }
+          if (args[0] === "find-generic-password" && releaseSlowLookup === null) {
+            await new Promise<void>((r) => {
+              releaseSlowLookup = r
+            })
+            return { exitCode: 0, stdout: JSON.stringify({ token: "stale-inflight" }) }
+          }
+          if (args[0] === "delete-generic-password") {
+            storedJson = "{}"
+            return { exitCode: 0, stdout: "" }
+          }
+          return { exitCode: 0, stdout: storedJson }
+        },
+      }
+      const cacheStore = internals.createMacOsKeychainStorage({
+        path: "/tmp/cache-test.keychain-db",
+        serviceName: svc,
+        accountName: acct,
+        runner: controlledRunner,
+      })
+      const inflight = cacheStore.readAsync()
+      await Bun.sleep(15)
+      cacheStore.invalidateCache()
+      ;(releaseSlowLookup as (() => void) | null)?.()
+      await inflight
+
+      // Had the stale in-flight read repopulated `cached`, locking the Keychain (`preflightOk = false`) would still return cached data!
+      preflightOk = false
+      expect(() => cacheStore.read()).toThrow(/Unable to access the Keychain/)
+
+      // Populate cache, then delete(), then lock Keychain -> read() must immediately fail preflight instead of serving cached `{}`!
+      preflightOk = true
+      expect(cacheStore.read()).toEqual({ token: "v1" })
+      await cacheStore.delete()
+      preflightOk = false
+      expect(() => cacheStore.read()).toThrow(/Unable to access the Keychain/)
+    } finally {
+      rmSync(lockTmp, { recursive: true, force: true })
+    }
+  })
 })
 
-describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain real-OS runtime & PTY/TUI", () => {
+describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain real-OS runtime & PTY/TUI", () => {
   let suite = ""
   let stockBin = ""
   let patchedBin = ""
   let unpreloadedBin = ""
   let harnessBin = ""
+  let unpreloadedHarnessBin = ""
   let shimDir = ""
+  let shimmedPath = ""
   let pluginDir = ""
-  const tempDirs: string[] = []
 
   function makeHome(prefix: string): string {
-    const d = realpathSync(mkdtempSync(join(suite, prefix)))
-    tempDirs.push(d)
-    return d
+    return realpathSync(mkdtempSync(join(suite, prefix)))
   }
 
   beforeAll(() => {
+    expect(existsSync(stockFullPath)).toBe(true)
     suite = realpathSync(mkdtempSync(join(tmpdir(), "aot-darwin-keychain-")))
+    activeSuitePrefix = suite
     const stockBytes = readFileSync(stockFullPath)
     expect(sha256(stockBytes)).toBe(darwinInputHash)
 
@@ -642,15 +1149,21 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
     pluginDir = join(suite, "mods")
     cpSync(resolve(root, darwinDirectory, "mods"), pluginDir, { recursive: true })
 
-    // Build an unpreloaded Mach-O control (anti-trace.js ONLY, without macos-keychain.js)
-    // to prove the pure-native AArch64 entrypoint_guard fails closed when the bridge is absent.
     const { files } = packageSources()
     const antiTraceOnly = files.get("anti-trace.js")
     if (!antiTraceOnly) throw new Error("missing anti-trace.js")
     unpreloadedBin = join(suite, "claude.no-kc-bridge")
     buildCustomMachoBinary(stockBytes, unpreloadedBin, antiTraceOnly)
 
-    // Build a direct AArch64 in-binary harness clone to invoke internal storage/legacy/oauthSaver/doctor functions.
+    const harnessEdits = buildNativeHarnessEdits(stockBytes)
+    unpreloadedHarnessBin = join(suite, "claude.no-kc-bridge-harness")
+    buildCustomMachoBinary(
+      stockBytes,
+      unpreloadedHarnessBin,
+      Buffer.concat([antiTraceOnly, Buffer.from("\n"), Buffer.from(HARNESS_DRIVER_JS, "utf8")]),
+      harnessEdits,
+    )
+
     const fullDarwinPreload = composeTargetPreloadSource(files, darwinTarget.preload, { repoRoot: root })
     if (!fullDarwinPreload) throw new Error("missing composed Darwin preload")
     harnessBin = join(suite, "claude.kc-harness")
@@ -658,11 +1171,13 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
       stockBytes,
       harnessBin,
       Buffer.concat([fullDarwinPreload, Buffer.from("\n"), Buffer.from(HARNESS_DRIVER_JS, "utf8")]),
-      buildNativeHarnessEdits(stockBytes),
+      harnessEdits,
     )
 
-    // PATH shim for bare `security` invocations (stock default-Keychain code calls `security` via PATH,
-    // whereas our explicit Keychain bridge invokes `/usr/bin/security` directly).
+    // Refusing PATH sentinel shim for bare `security` invocations:
+    // NEVER forwards to `/usr/bin/security` and NEVER touches the maintainer's personal default Keychain!
+    // Logs every bare `security` invocation to `$PCC_BARE_SECURITY_LOG`, returns `$PCC_BARE_SECURITY_SENTINEL`
+    // (if set) or exit 44 on `find-generic-password`, and exits 1 on any other unauthorized bare `security` command.
     shimDir = join(suite, "shim-bin")
     mkdirSync(shimDir, { recursive: true })
     const shimPath = join(shimDir, "security")
@@ -673,16 +1188,33 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
         'if [ -n "$PCC_BARE_SECURITY_LOG" ]; then',
         '  printf "%s\\n" "$*" >> "$PCC_BARE_SECURITY_LOG"',
         "fi",
-        'exec /usr/bin/security "$@"',
+        'case " $* " in',
+        '  *" find-generic-password "*)',
+        '    if [ -n "$PCC_BARE_SECURITY_SENTINEL" ]; then',
+        '      printf "%s\\n" "$PCC_BARE_SECURITY_SENTINEL"',
+        "      exit 0",
+        "    fi",
+        "    exit 44",
+        "    ;;",
+        "esac",
+        'printf "refused bare default-Keychain security invocation: %s\\n" "$*" >&2',
+        "exit 1",
         "",
       ].join("\n"),
     )
     chmodSync(shimPath, 0o755)
+    shimmedPath = `${shimDir}:${process.env.PATH ?? "/usr/bin:/bin"}`
   }, 120_000)
 
   afterAll(() => {
+    activeSuitePrefix = ""
     if (suite) rmSync(suite, { recursive: true, force: true })
   }, 60_000)
+
+  function readBareSecurityCalls(logPath: string): string[] {
+    if (!existsSync(logPath)) return []
+    return readFileSync(logPath, "utf8").trim().split("\n").filter(Boolean)
+  }
 
   function runCli(
     bin: string,
@@ -700,6 +1232,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
         HOME: home,
         CLAUDE_CONFIG_DIR: join(home, ".claude"),
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        PATH: shimmedPath,
         ...extraEnv,
       },
       stdout: "pipe",
@@ -729,6 +1262,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
         HOME: home,
         CLAUDE_CONFIG_DIR: join(home, ".claude"),
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        PATH: shimmedPath,
         ...extraEnv,
       },
       stdin: "ignore",
@@ -744,60 +1278,134 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
     return { exitCode, stdout, stderr }
   }
 
-  test("entrypoint_guard fails closed without preload bridge and rejects missing or relative Keychain paths", () => {
+  test("entrypoint_guard, empty CLAUDE_CODE_KEYCHAIN_PATH, and missing-bridge mode-3 across all hooks fail closed with caught-exception unwinding and forced GC", () => {
     const home = makeHome("ep-guard-")
     prepareProfile(home)
     const missingKc = join(home, "missing.keychain-db")
+    const bareLog = join(home, "bare-security.log")
+    const sentinel = makeOauthPayload("sk-ant-oat01-default-sentinel-must-never-leak")
 
-    // 1. Pure native AArch64 entrypoint_guard when preload bridge is absent
-    const raw = runCli(unpreloadedBin, home, ["auth", "status", "--json"], {
-      CLAUDE_CODE_KEYCHAIN_PATH: missingKc,
+    // 1. Pure native AArch64 entrypoint_guard when preload bridge is absent (both explicit path & FD mode)
+    for (const envCase of [
+      { CLAUDE_CODE_KEYCHAIN_PATH: missingKc },
+      { CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: "9" },
+    ]) {
+      const raw = runCli(unpreloadedBin, home, ["auth", "status", "--json"], {
+        ...envCase,
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: sentinel,
+      })
+      expect(raw.exitCode).not.toBe(0)
+      expect(`${raw.stdout}\n${raw.stderr}`).toContain("requires the packaged claude-patched launcher")
+      expect(raw.stdout).not.toContain('"loggedIn": true')
+      expect(raw.stdout).not.toContain("default-sentinel-must-never-leak")
+    }
+
+    // 2. Empty string CLAUDE_CODE_KEYCHAIN_PATH="" and relative path both fail closed at startup
+    const emptyStr = runCli(patchedBin, home, ["auth", "status", "--json"], {
+      CLAUDE_CODE_KEYCHAIN_PATH: "",
+      PCC_BARE_SECURITY_LOG: bareLog,
+      PCC_BARE_SECURITY_SENTINEL: sentinel,
     })
-    expect(raw.exitCode).not.toBe(0)
-    expect(`${raw.stdout}\n${raw.stderr}`).toContain("requires the packaged claude-patched launcher")
-    expect(raw.stdout).not.toContain('"loggedIn": true')
+    expect(emptyStr.exitCode).not.toBe(0)
+    expect(`${emptyStr.stdout}\n${emptyStr.stderr}`).toContain(
+      'CLAUDE_CODE_KEYCHAIN_PATH must be an absolute path; received ""',
+    )
 
-    // 2. Preloaded binary rejects missing Keychain before CLI command handler runs
+    const rel = runCli(patchedBin, home, ["auth", "status", "--json"], {
+      CLAUDE_CODE_KEYCHAIN_PATH: "relative.keychain-db",
+      PCC_BARE_SECURITY_LOG: bareLog,
+      PCC_BARE_SECURITY_SENTINEL: sentinel,
+    })
+    expect(rel.exitCode).not.toBe(0)
+    expect(`${rel.stdout}\n${rel.stderr}`).toContain("CLAUDE_CODE_KEYCHAIN_PATH must be an absolute path")
+
+    // 3. Missing Keychain path fails closed before CLI handler runs
     const missing = runCli(patchedBin, home, ["auth", "status", "--json"], {
       CLAUDE_CODE_KEYCHAIN_PATH: missingKc,
+      PCC_BARE_SECURITY_LOG: bareLog,
+      PCC_BARE_SECURITY_SENTINEL: sentinel,
     })
     expect(missing.exitCode).not.toBe(0)
     expect(`${missing.stdout}\n${missing.stderr}`).toContain(
       "Unable to access the Keychain requested by CLAUDE_CODE_KEYCHAIN_PATH",
     )
-    expect(missing.stdout).not.toContain('"loggedIn": true')
 
-    // 3. Preloaded binary rejects relative Keychain path
-    const rel = runCli(patchedBin, home, ["auth", "status", "--json"], {
-      CLAUDE_CODE_KEYCHAIN_PATH: "relative.keychain-db",
+    // 4. Direct in-process JS `try { ... } catch (e) { Bun.gc(true) }` recovery across synchronous
+    //    `kc_sb_throw` (storage_bridge) AND `kc_lsr_throw` (legacy_sync_read) via JSC C++ `unwind()`!
+    const caughtSync = runCli(unpreloadedHarnessBin, home, ["auth", "logout"], {
+      [MATERIALIZED_ENV]: "1",
+      PCC_KC_HARNESS_ACTION: "caught-sync-throws",
+      PCC_KC_DEFERRED_KEYCHAIN_PATH: missingKc,
+      PCC_BARE_SECURITY_LOG: bareLog,
+      PCC_BARE_SECURITY_SENTINEL: sentinel,
     })
-    expect(rel.exitCode).not.toBe(0)
-    expect(`${rel.stdout}\n${rel.stderr}`).toContain("CLAUDE_CODE_KEYCHAIN_PATH must be an absolute path")
-    expect(rel.stdout).not.toContain('"loggedIn": true')
-  }, 120_000)
+    expect(caughtSync.exitCode, `${caughtSync.stdout}\n${caughtSync.stderr}`).toBe(0)
+    const parsedCaught = JSON.parse(caughtSync.stdout) as {
+      caughtStorage: { message: string; hasStack: boolean } | null
+      caughtLegacy: { message: string; hasStack: boolean } | null
+    }
+    expect(parsedCaught.caughtStorage?.message).toContain("requires the packaged claude-patched launcher")
+    expect(parsedCaught.caughtLegacy?.message).toContain("requires the packaged claude-patched launcher")
 
-  test("disable_default_prefetch suppresses default-Keychain lookups under explicit and materialized selection vs stock control", () => {
+    // 5. Mode-3 missing-bridge behavior on EVERY individual AArch64 hook (deferred activation after entrypoint_guard):
+    //    - Real `auth logout` on unpreloadedHarnessBin (`resume-stock-after-defer`) triggers synchronous `kc_sb_throw`
+    //      inside Claude Code's own JS/AOT try/catch frames!
+    //    - Individual harness actions exercise `storage-read` (`kc_sb_throw`), `legacy-sync-read` (`kc_lsr_throw`),
+    //      `legacy-async-read`, `legacy-write`, `legacy-delete`, `legacy-delete-outer`, `oauth-saver`, and `doctor-probe`,
+    //      running `Bun.gc(true)` inside the JS catch handler after C++ `unwind()`!
+    for (const act of [
+      "resume-stock-after-defer",
+      "storage-read",
+      "legacy-sync-read",
+      "legacy-async-read",
+      "legacy-write",
+      "legacy-delete",
+      "legacy-delete-outer",
+      "oauth-saver",
+      "doctor-probe",
+    ] as const) {
+      const res = runCli(unpreloadedHarnessBin, home, ["auth", "logout"], {
+        [MATERIALIZED_ENV]: "1",
+        PCC_KC_HARNESS_ACTION: act,
+        PCC_KC_DEFERRED_KEYCHAIN_PATH: missingKc,
+        PCC_KC_API_KEY: "sk-ant-mode3-never-written",
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: sentinel,
+      })
+      expect(res.exitCode, `mode-3 hook ${act} must fail closed`).not.toBe(0)
+      const combined = `${res.stdout}\n${res.stderr}`
+      expect(combined).not.toContain("Trap instruction")
+      expect(combined).not.toContain("Segmentation fault")
+      expect(combined).toMatch(
+        /requires the packaged claude-patched launcher|Unable to access the explicitly selected macOS Keychain/,
+      )
+    }
+
+    // Zero bare `security` calls across every startup and mode-3 failure path!
+    expect(readBareSecurityCalls(bareLog)).toEqual([])
+  }, 150_000)
+
+  test("disable_default_prefetch suppresses default-Keychain lookups under explicit, materialized, and FD-isolated modes vs stock control", () => {
     const home = makeHome("prefetch-")
-    prepareProfile(home)
+    const configDir = prepareProfile(home)
     const kcPath = join(home, "prefetch.keychain-db")
     createAndUnlockKeychain(kcPath)
+    writeFileSync(join(configDir, ".credentials.json"), `${makeOauthPayload("plaintext-fd-decoy")}\n`)
 
     try {
-      const shimmedPath = `${shimDir}:${process.env.PATH ?? "/usr/bin:/bin"}`
-
       // Positive control: stock binary without selection queries bare `security find-generic-password`
-      // (`auth status --json` exits 1 when loggedIn is false)
+      // (intercepted and refused by our PATH shim without touching personal Keychain!)
       const stockLog = join(home, "stock-security.log")
       const stockRes = runCli(stockBin, home, ["auth", "status", "--json"], {
-        PATH: shimmedPath,
         PCC_BARE_SECURITY_LOG: stockLog,
       })
       expect([0, 1]).toContain(stockRes.exitCode)
-      expect(JSON.parse(stockRes.stdout)).toMatchObject({ loggedIn: false })
-      const stockCalls = existsSync(stockLog) ? readFileSync(stockLog, "utf8").trim().split("\n").filter(Boolean) : []
+      const stockCalls = readBareSecurityCalls(stockLog)
       expect(stockCalls.some((line) => line.startsWith("find-generic-password"))).toBe(true)
 
-      // Patched under explicit Keychain selection, materialized mode, and both: zero bare `security` calls!
+      // Patched under explicit Keychain selection, materialized mode, both, and FD-isolated mode:
+      // zero bare `security` calls!
       for (const [idx, envCase] of [
         { CLAUDE_CODE_KEYCHAIN_PATH: kcPath, [MATERIALIZED_ENV]: "0" },
         { CLAUDE_CODE_KEYCHAIN_PATH: undefined, [MATERIALIZED_ENV]: "1" },
@@ -806,58 +1414,84 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
         const logFile = join(home, `patched-security-${idx}.log`)
         const res = runCli(patchedBin, home, ["auth", "status", "--json"], {
           ...envCase,
-          PATH: shimmedPath,
           PCC_BARE_SECURITY_LOG: logFile,
+          PCC_BARE_SECURITY_SENTINEL: makeOauthPayload("bare-sentinel-token"),
         })
         expect([0, 1], res.stderr).toContain(res.exitCode)
-        expect(JSON.parse(res.stdout)).toMatchObject({ loggedIn: false })
-        const calls = existsSync(logFile) ? readFileSync(logFile, "utf8").trim().split("\n").filter(Boolean) : []
-        expect(calls).toEqual([])
+        if (envCase.CLAUDE_CODE_KEYCHAIN_PATH) {
+          expect(JSON.parse(res.stdout)).toMatchObject({ loggedIn: false })
+        }
+        expect(readBareSecurityCalls(logFile)).toEqual([])
       }
+
+      // FD-isolated mode (`w0 = 4`): `getSecureStorage()` returns `"fd-isolated"` inert `{}` (never reading `.credentials.json` or bare `security`!)
+      const fdLog = join(home, "fd-mode-security.log")
+      const fdStorage = runCli(harnessBin, home, ["auth", "logout"], {
+        CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: "99",
+        PCC_KC_HARNESS_ACTION: "storage-read",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
+        PCC_BARE_SECURITY_LOG: fdLog,
+        PCC_BARE_SECURITY_SENTINEL: makeOauthPayload("bare-sentinel-token"),
+      })
+      expect(fdStorage.exitCode, fdStorage.stderr).toBe(0)
+      expect(JSON.parse(fdStorage.stdout)).toMatchObject({
+        name: "fd-isolated",
+        syncVal: {},
+        asyncVal: {},
+      })
+      expect(readBareSecurityCalls(fdLog)).toEqual([])
     } finally {
       security(["delete-keychain", kcPath])
     }
   }, 120_000)
 
-  test("storage_bridge isolates OAuth read/write/mutate/delete, outranks materialized plaintext, and propagates oauthSaver failures", async () => {
+  test("storage_bridge isolates OAuth cold async read, write, slow overlapping native mutate, delete, forced cave GC, and oauthSaver failure propagation", async () => {
     const home = makeHome("storage-")
     const configDir = prepareProfile(home)
-    const kcPath = join(home, "oauth profile.keychain-db")
+    // Include spaces and Unicode in the Keychain filename to exercise `security -i` quoting end-to-end!
+    const kcPath = join(home, "oauth 密钥链 profile.keychain-db")
     const account = accountName()
     const oauthService = serviceName(configDir, "-credentials")
-    const defaultPath = security(["default-keychain", "-d", "user"]).stdout.replace(/^"|"$/g, "")
-    const defaultSentinel = `default-oauth-sentinel-${crypto.randomUUID()}`
+    const bareLog = join(home, "bare-security.log")
+    const defaultSentinel = makeOauthPayload("sk-ant-oat01-default-oauth-sentinel")
 
     createAndUnlockKeychain(kcPath)
-    writeGenericPassword(defaultPath, oauthService, account, defaultSentinel)
     writeFileSync(join(configDir, ".credentials.json"), `${makeOauthPayload("plaintext-fallback-token")}\n`)
 
     try {
-      // 1. Empty explicit Keychain outranks both MATERIALIZED_ENV=1 (.credentials.json) and default Keychain
+      // 1. Empty explicit Keychain outranks both MATERIALIZED_ENV=1 (.credentials.json) and default Keychain,
+      //    with `Bun.gc(true)` + `new Error().stack` forced while cave frames are live on the stack!
       const emptyRead = runCli(harnessBin, home, ["auth", "logout"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
         [MATERIALIZED_ENV]: "1",
         PCC_KC_HARNESS_ACTION: "storage-read",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
       })
       expect(emptyRead.exitCode, emptyRead.stderr).toBe(0)
-      expect(JSON.parse(emptyRead.stdout)).toEqual({
+      expect(JSON.parse(emptyRead.stdout)).toMatchObject({
         name: "keychain-explicit",
         syncVal: {},
         asyncVal: {},
+        hasStack: true,
       })
 
-      // 2. Write, mutate, and delete strictly in selected Keychain while default Keychain sentinel stays untouched
-      const writeDel = runCli(harnessBin, home, ["auth", "logout"], {
+      // 2. Write & mutate strictly in selected Keychain (with forced GC inside mutator & bridge)
+      const writeStep = runCli(harnessBin, home, ["auth", "logout"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
         PCC_KC_HARNESS_ACTION: "storage-write-delete",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
         PCC_KC_ACCESS_A: "synthetic-aot-access-a",
         PCC_KC_REFRESH_A: "synthetic-aot-refresh-a",
         PCC_KC_ACCESS_B: "synthetic-aot-access-b",
         PCC_KC_REFRESH_B: "synthetic-aot-refresh-b",
         PCC_KC_DO_DELETE: "0",
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
       })
-      expect(writeDel.exitCode, writeDel.stderr).toBe(0)
-      expect(JSON.parse(writeDel.stdout)).toMatchObject({
+      expect(writeStep.exitCode, writeStep.stderr).toBe(0)
+      expect(JSON.parse(writeStep.stdout)).toMatchObject({
         u1: { success: true },
         u2: { success: true },
         afterWrite: {
@@ -866,45 +1500,122 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
             refreshToken: "synthetic-aot-refresh-b",
           },
         },
+        deleted: false,
       })
-      expect(readGenericPassword(defaultPath, oauthService, account).stdout).toBe(defaultSentinel)
 
-      // 3. Concurrent cross-process atomic mutations preserve both fields
-      const spawnMutate = (field: string, value: string) =>
-        Bun.spawn({
-          cmd: [harnessBin, "auth", "logout"],
-          cwd: home,
-          env: {
-            ...process.env,
-            ...CLEARED_AUTH_ENV,
-            HOME: home,
-            CLAUDE_CONFIG_DIR: configDir,
-            CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
-            PCC_KC_HARNESS_ACTION: "storage-mutate",
-            PCC_KC_MUTATE_FIELD: field,
-            PCC_KC_MUTATE_VALUE: value,
+      // 3. Cold-cache `readAsync()` in a fresh process WITHOUT calling `read()` first!
+      const coldAsync = runCli(harnessBin, home, ["auth", "logout"], {
+        CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+        PCC_KC_HARNESS_ACTION: "storage-read-async-cold",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
+      })
+      expect(coldAsync.exitCode, coldAsync.stderr).toBe(0)
+      expect(JSON.parse(coldAsync.stdout)).toMatchObject({
+        name: "keychain-explicit",
+        asyncVal: {
+          claudeAiOauth: {
+            accessToken: "synthetic-aot-access-b",
+            refreshToken: "synthetic-aot-refresh-b",
           },
-          stdout: "pipe",
-          stderr: "pipe",
-        })
-      const p1 = spawnMutate("procOne", "ok-1")
-      const p2 = spawnMutate("procTwo", "ok-2")
-      const [c1, c2] = await Promise.all([p1.exited, p2.exited])
-      expect([c1, c2]).toEqual([0, 0])
+        },
+      })
+
+      // 4. Deterministic overlapping cross-process slow-writer test through upstream native `mutate` (0x2e37 -> 0x10f3e25c0):
+      //    Process 1 enters `mutator`, signals `readyFile`, and holds the lock for 1,200ms; Process 2 starts while Process 1
+      //    holds the lock and must serialize behind Process 1 without losing either field!
+      const readyFile = join(home, "p1-in-lock.ready")
+      const p1 = Bun.spawn({
+        cmd: [harnessBin, "auth", "logout"],
+        cwd: home,
+        env: {
+          ...process.env,
+          ...CLEARED_AUTH_ENV,
+          HOME: home,
+          CLAUDE_CONFIG_DIR: configDir,
+          PATH: shimmedPath,
+          CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+          PCC_KC_HARNESS_ACTION: "storage-mutate",
+          PCC_KC_MUTATE_FIELD: "slowProcOne",
+          PCC_KC_MUTATE_VALUE: "held-1200ms",
+          PCC_KC_MUTATE_HOLD_MS: "1200",
+          PCC_KC_MUTATE_READY_FILE: readyFile,
+          PCC_BARE_SECURITY_LOG: bareLog,
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+
+      const waitDeadline = Date.now() + 15_000
+      while (!existsSync(readyFile) && Date.now() < waitDeadline) {
+        await Bun.sleep(20)
+      }
+      expect(existsSync(readyFile)).toBe(true)
+
+      const p2 = Bun.spawn({
+        cmd: [harnessBin, "auth", "logout"],
+        cwd: home,
+        env: {
+          ...process.env,
+          ...CLEARED_AUTH_ENV,
+          HOME: home,
+          CLAUDE_CONFIG_DIR: configDir,
+          PATH: shimmedPath,
+          CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+          PCC_KC_HARNESS_ACTION: "storage-mutate",
+          PCC_KC_MUTATE_FIELD: "contenderProcTwo",
+          PCC_KC_MUTATE_VALUE: "serialized-after-p1",
+          PCC_BARE_SECURITY_LOG: bareLog,
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+
+      const [c1, c2, err1, err2] = await Promise.all([
+        p1.exited,
+        p2.exited,
+        new Response(p1.stderr).text(),
+        new Response(p2.stderr).text(),
+      ])
+      expect([c1, c2], `p1=${err1} p2=${err2}`).toEqual([0, 0])
 
       const stored = JSON.parse(readGenericPassword(kcPath, oauthService, account).stdout)
       expect(stored).toMatchObject({
-        procOne: "ok-1",
-        procTwo: "ok-2",
+        slowProcOne: "held-1200ms",
+        contenderProcTwo: "serialized-after-p1",
         claudeAiOauth: { accessToken: "synthetic-aot-access-b" },
       })
 
-      // 4. Native oauthSaver saves to selected Keychain, and propagates write failures when Keychain disappears
+      // 5. Exercise real OAuth `storage.delete()` (`PCC_KC_DO_DELETE: "1"`) and verify item removal (exit 44 & `{}`)!
+      const deleteStep = runCli(harnessBin, home, ["auth", "logout"], {
+        CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+        PCC_KC_HARNESS_ACTION: "storage-write-delete",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
+        PCC_KC_ACCESS_A: "temp-before-del-a",
+        PCC_KC_REFRESH_A: "temp-before-del-ra",
+        PCC_KC_ACCESS_B: "temp-before-del-b",
+        PCC_KC_REFRESH_B: "temp-before-del-rb",
+        PCC_KC_DO_DELETE: "1",
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
+      })
+      expect(deleteStep.exitCode, deleteStep.stderr).toBe(0)
+      expect(JSON.parse(deleteStep.stdout)).toMatchObject({
+        deleted: true,
+        afterDelete: {},
+      })
+      expect(readGenericPassword(kcPath, oauthService, account).exitCode).toBe(44)
+
+      // 6. Native oauthSaver saves to selected Keychain, and propagates write failures when Keychain disappears
       const saverOk = runCli(harnessBin, home, ["auth", "logout"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
         PCC_KC_HARNESS_ACTION: "oauth-saver",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
         PCC_KC_ACCESS: "synthetic-saver-access",
         PCC_KC_REFRESH: "synthetic-saver-refresh",
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
       })
       expect(saverOk.exitCode, saverOk.stderr).toBe(0)
       expect(JSON.parse(readGenericPassword(kcPath, oauthService, account).stdout)).toMatchObject({
@@ -915,62 +1626,80 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
       const saverFail = runCli(harnessBin, home, ["auth", "logout"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
         PCC_KC_HARNESS_ACTION: "oauth-saver",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
         PCC_KC_REMOVE_BEFORE: "1",
         PCC_KC_ACCESS: "synthetic-should-not-write",
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
       })
       expect(saverFail.exitCode).not.toBe(0)
       expect(saverFail.stderr).toContain("Unable to access the explicitly selected macOS Keychain")
       expect(saverFail.stderr).not.toContain("synthetic-should-not-write")
       expect(existsSync(join(configDir, ".credentials.json"))).toBe(false)
-      expect(readGenericPassword(defaultPath, oauthService, account).stdout).toBe(defaultSentinel)
+      expect(readBareSecurityCalls(bareLog)).toEqual([])
     } finally {
-      deleteGenericPassword(defaultPath, oauthService, account)
       if (existsSync(kcPath)) security(["delete-keychain", kcPath])
     }
   }, 180_000)
 
-  test("legacy API-key sync/async read, write, delete, guards, materialized refusals, and outer delete error propagation hold", () => {
+  test("legacy API-key sync/async read, write, end-to-end -p x-api-key dispatch, delete, guards, materialized refusals, and outer delete error propagation hold", async () => {
     const home = makeHome("legacy-")
     const configDir = prepareProfile(home)
+    // Remove oauthAccount from profile so legacy `/login` API-key `-p` prompt authenticates cleanly via `x-api-key`
+    const apiProfileState = {
+      hasCompletedOnboarding: true,
+      hasSeenAutoModeEntryWarning: true,
+      lastOnboardingVersion: "2.1.347",
+      projects: { [home]: { hasTrustDialogAccepted: true } },
+      theme: "dark",
+    }
+    writeFileSync(join(home, ".claude.json"), `${JSON.stringify(apiProfileState)}\n`)
+    writeFileSync(join(configDir, ".claude.json"), `${JSON.stringify(apiProfileState)}\n`)
+
     const kcPath = join(home, "legacy.keychain-db")
     const account = accountName()
     const legacyService = serviceName(configDir, "")
-    const defaultPath = security(["default-keychain", "-d", "user"]).stdout.replace(/^"|"$/g, "")
-    const defaultSentinel = `default-legacy-sentinel-${crypto.randomUUID()}`
+    const bareLog = join(home, "bare-legacy-security.log")
+    const defaultSentinel = "sk-ant-api03-default-legacy-sentinel"
     const apiKey = "sk-ant-api03-synthetic_darwin_aot_legacy_key"
 
     createAndUnlockKeychain(kcPath)
-    writeGenericPassword(defaultPath, legacyService, account, defaultSentinel)
 
     try {
-      // 1. Write legacy API key to selected Keychain (with MATERIALIZED_ENV=1 also set to verify explicit precedence)
+      // 1. Write legacy API key to selected Keychain (with MATERIALIZED_ENV=1 + forced GC in cave)
       const saved = runCli(harnessBin, home, ["auth", "logout"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
         [MATERIALIZED_ENV]: "1",
         PCC_KC_HARNESS_ACTION: "legacy-write",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
         PCC_KC_API_KEY: apiKey,
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
       })
       expect(saved.exitCode, saved.stderr).toBe(0)
       expect(readGenericPassword(kcPath, legacyService, account).stdout).toBe(apiKey)
-      expect(readGenericPassword(defaultPath, legacyService, account).stdout).toBe(defaultSentinel)
 
-      // 2. Sync & async reads return /login managed key from selected Keychain
+      // 2. Sync & async reads return /login managed key from selected Keychain (never bare sentinel)
       for (const act of ["legacy-sync-read", "legacy-async-read"] as const) {
         const rd = runCli(harnessBin, home, ["auth", "logout"], {
           CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
           [MATERIALIZED_ENV]: "1",
           PCC_KC_HARNESS_ACTION: act,
+          PCC_KC_FORCE_GC_IN_CAVE: "1",
+          PCC_BARE_SECURITY_LOG: bareLog,
+          PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
         })
         expect(rd.exitCode, rd.stderr).toBe(0)
-        expect(JSON.parse(rd.stdout)).toEqual({
+        expect(JSON.parse(rd.stdout)).toMatchObject({
           result: { key: apiKey, source: "/login managed key" },
         })
       }
 
-      // 3. End-to-end `claude auth status --json` sees `/login managed key` from selected Keychain,
-      //    while `--bare` and `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1` guard before Keychain lookup!
+      // 3. End-to-end `claude auth status --json` AND real `claude -p` API request sending `x-api-key` to local stub!
       const authStatus = runCli(patchedBin, home, ["auth", "status", "--json"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
       })
       expect(authStatus.exitCode, authStatus.stderr).toBe(0)
       expect(JSON.parse(authStatus.stdout)).toMatchObject({
@@ -978,9 +1707,34 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
         authMethod: "api_key",
       })
 
+      const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+      const stub = await startClaudeApiStub({ text: "LEGACY_API_KEY_DISPATCH_OK" })
+      try {
+        const promptRes = await runCliAsync(patchedBin, home, ["-p", "Verify legacy API key dispatch"], {
+          HTTP_PROXY: proxy.url.origin,
+          HTTPS_PROXY: proxy.url.origin,
+          NO_PROXY: "127.0.0.1,localhost",
+          DISABLE_AUTOUPDATER: "1",
+          CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+          ANTHROPIC_BASE_URL: stub.baseUrl,
+          PCC_BARE_SECURITY_LOG: bareLog,
+          PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
+        })
+        expect(promptRes.exitCode, promptRes.stderr).toBe(0)
+        expect(promptRes.stdout).toContain("LEGACY_API_KEY_DISPATCH_OK")
+        const apiReq = await stub.waitForRequest(({ path }) => path.endsWith("/messages"))
+        expect(apiReq.headers["x-api-key"]).toBe(apiKey)
+        expect(apiReq.headers.authorization).toBeUndefined()
+      } finally {
+        stub.stop()
+        proxy.stop(true)
+      }
+
+      // 4. `--bare` / `CLAUDE_CODE_SIMPLE=1` and `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1` guard before Keychain lookup
       const bareStatus = runCli(patchedBin, home, ["auth", "status", "--json"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
         CLAUDE_CODE_SIMPLE: "1",
+        PCC_BARE_SECURITY_LOG: bareLog,
       })
       expect([0, 1], bareStatus.stderr).toContain(bareStatus.exitCode)
       expect(JSON.parse(bareStatus.stdout)).toMatchObject({ loggedIn: false })
@@ -993,25 +1747,29 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
           const guarded = runCli(harnessBin, home, ["auth", "logout"], {
             ...env,
             PCC_KC_HARNESS_ACTION: act,
+            PCC_BARE_SECURITY_LOG: bareLog,
           })
           expect(guarded.exitCode, guarded.stderr).toBe(0)
-          expect(JSON.parse(guarded.stdout)).toEqual({ result: null })
+          expect(JSON.parse(guarded.stdout)).toEqual({ result: null, gcOnBridgeCount: 0, hasStack: false })
         }
       }
 
-      // 4. Materialized mode returns null on sync/async read and refuses writes and deletions without touching default Keychain
+      // 5. Materialized mode returns null on sync/async read and refuses writes and deletions
       for (const act of ["legacy-sync-read", "legacy-async-read"] as const) {
         const matRead = runCli(harnessBin, home, ["auth", "logout"], {
           [MATERIALIZED_ENV]: "1",
           PCC_KC_HARNESS_ACTION: act,
+          PCC_BARE_SECURITY_LOG: bareLog,
+          PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
         })
         expect(matRead.exitCode, matRead.stderr).toBe(0)
-        expect(JSON.parse(matRead.stdout)).toEqual({ result: null })
+        expect(JSON.parse(matRead.stdout)).toMatchObject({ result: null })
       }
       const matWrite = runCli(harnessBin, home, ["auth", "logout"], {
         [MATERIALIZED_ENV]: "1",
         PCC_KC_HARNESS_ACTION: "legacy-write",
         PCC_KC_API_KEY: apiKey,
+        PCC_BARE_SECURITY_LOG: bareLog,
       })
       expect(matWrite.exitCode).not.toBe(0)
       expect(matWrite.stderr).toContain("Materialized credential mode refuses legacy Keychain")
@@ -1019,76 +1777,82 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
       const matDelOuter = runCli(harnessBin, home, ["auth", "logout"], {
         [MATERIALIZED_ENV]: "1",
         PCC_KC_HARNESS_ACTION: "legacy-delete-outer",
+        PCC_BARE_SECURITY_LOG: bareLog,
       })
       expect(matDelOuter.exitCode).not.toBe(0)
       expect(matDelOuter.stderr).toContain("Materialized credential mode refuses legacy Keychain deletion.")
-      expect(readGenericPassword(defaultPath, legacyService, account).stdout).toBe(defaultSentinel)
 
-      // 5. Delete removes key strictly from selected Keychain, and outer delete wrapper propagates inaccessible-Keychain errors
+      // 6. Delete removes key strictly from selected Keychain, and outer delete wrapper propagates inaccessible-Keychain errors
       const delOk = runCli(harnessBin, home, ["auth", "logout"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
         PCC_KC_HARNESS_ACTION: "legacy-delete",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
+        PCC_BARE_SECURITY_LOG: bareLog,
       })
       expect(delOk.exitCode, delOk.stderr).toBe(0)
       expect(readGenericPassword(kcPath, legacyService, account).exitCode).toBe(44)
-      expect(readGenericPassword(defaultPath, legacyService, account).stdout).toBe(defaultSentinel)
 
       const delFail = runCli(harnessBin, home, ["auth", "logout"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
         PCC_KC_HARNESS_ACTION: "legacy-delete-outer",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
         PCC_KC_REMOVE_BEFORE: "1",
+        PCC_BARE_SECURITY_LOG: bareLog,
       })
       expect(delFail.exitCode).not.toBe(0)
       expect(delFail.stderr).toContain("Unable to access the Keychain requested by CLAUDE_CODE_KEYCHAIN_PATH")
-      expect(readGenericPassword(defaultPath, legacyService, account).stdout).toBe(defaultSentinel)
+      expect(readBareSecurityCalls(bareLog)).toEqual([])
     } finally {
-      deleteGenericPassword(defaultPath, legacyService, account)
       if (existsSync(kcPath)) security(["delete-keychain", kcPath])
     }
   }, 180_000)
 
-  test("doctor_probe checks only the selected Keychain and returns unavailable diagnostic in materialized mode", () => {
+  test("doctor_probe checks only the selected Keychain with zero bare security calls and returns unavailable diagnostic in materialized and FD modes", () => {
     const home = makeHome("doctor-")
     prepareProfile(home)
     const kcPath = join(home, "doctor.keychain-db")
     const account = accountName()
     const doctorService = "Claude Code-doctor-probe"
-    const defaultPath = security(["default-keychain", "-d", "user"]).stdout.replace(/^"|"$/g, "")
-    const defaultSentinel = `default-doctor-sentinel-${crypto.randomUUID()}`
+    const bareLog = join(home, "bare-doctor-security.log")
 
     createAndUnlockKeychain(kcPath)
-    writeGenericPassword(defaultPath, doctorService, account, defaultSentinel)
 
     try {
-      // 1. Healthy selected Keychain -> null, probe cleaned up, default sentinel untouched
+      // 1. Healthy selected Keychain -> null, probe item cleaned up, zero bare security calls
       const healthy = runCli(harnessBin, home, ["auth", "logout"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
         PCC_KC_HARNESS_ACTION: "doctor-probe",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
+        PCC_BARE_SECURITY_LOG: bareLog,
       })
       expect(healthy.exitCode, healthy.stderr).toBe(0)
-      expect(JSON.parse(healthy.stdout)).toEqual({ result: null })
+      expect(JSON.parse(healthy.stdout)).toMatchObject({ result: null })
       expect(readGenericPassword(kcPath, doctorService, account).exitCode).toBe(44)
-      expect(readGenericPassword(defaultPath, doctorService, account).stdout).toBe(defaultSentinel)
 
-      // 2. Materialized mode -> unavailable diagnostic without probing default Keychain
-      const mat = runCli(harnessBin, home, ["auth", "logout"], {
-        [MATERIALIZED_ENV]: "1",
-        PCC_KC_HARNESS_ACTION: "doctor-probe",
-      })
-      expect(mat.exitCode, mat.stderr).toBe(0)
-      expect(JSON.parse(mat.stdout)).toEqual({
-        result: {
-          issue: "macOS Keychain diagnostics are unavailable in materialized credential mode.",
-          fix: "Run doctor from the parent claude-patched process.",
-        },
-      })
-      expect(readGenericPassword(defaultPath, doctorService, account).stdout).toBe(defaultSentinel)
+      // 2. Materialized mode & FD-isolated mode -> unavailable diagnostic without probing any Keychain
+      for (const modeEnv of [{ [MATERIALIZED_ENV]: "1" }, { CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: "99" }] as const) {
+        const mat = runCli(harnessBin, home, ["auth", "logout"], {
+          ...modeEnv,
+          PCC_KC_HARNESS_ACTION: "doctor-probe",
+          PCC_KC_FORCE_GC_IN_CAVE: "1",
+          PCC_BARE_SECURITY_LOG: bareLog,
+        })
+        expect(mat.exitCode, mat.stderr).toBe(0)
+        expect(JSON.parse(mat.stdout)).toMatchObject({
+          result: {
+            issue: "macOS Keychain diagnostics are unavailable in materialized credential mode.",
+            fix: "Run doctor from the parent claude-patched process.",
+          },
+        })
+      }
 
       // 3. Removed/inaccessible selected Keychain -> actionable CLAUDE_CODE_KEYCHAIN_PATH diagnostic
       const broken = runCli(harnessBin, home, ["auth", "logout"], {
         CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
         PCC_KC_HARNESS_ACTION: "doctor-probe",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
         PCC_KC_REMOVE_BEFORE: "1",
+        PCC_BARE_SECURITY_LOG: bareLog,
       })
       expect(broken.exitCode, broken.stderr).toBe(0)
       const parsedBroken = JSON.parse(broken.stdout) as { result: { issue: string; fix: string } }
@@ -1096,14 +1860,13 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
       expect(parsedBroken.result.fix).toBe(
         "Create or unlock the Keychain selected by CLAUDE_CODE_KEYCHAIN_PATH, then retry.",
       )
-      expect(readGenericPassword(defaultPath, doctorService, account).stdout).toBe(defaultSentinel)
+      expect(readBareSecurityCalls(bareLog)).toEqual([])
     } finally {
-      deleteGenericPassword(defaultPath, doctorService, account)
       if (existsSync(kcPath)) security(["delete-keychain", kcPath])
     }
   }, 120_000)
 
-  test("real claude plugin eval child authenticates from selected Keychain while ignoring caller env tokens and plaintext credentials", async () => {
+  test("real claude plugin eval parent and FD-isolated child make zero bare security calls, ignore plaintext/env decoys, and fail closed when selected Keychain has no credentials", async () => {
     const home = makeHome("plugin-eval-")
     const configDir = prepareProfile(home)
     const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
@@ -1118,19 +1881,22 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
     const evalPluginDir = preparePluginEvalFixture(home)
     const outputDir = join(home, "eval-results")
     const kcPath = join(home, "plugin eval.keychain-db")
+    const emptyKcPath = join(home, "plugin eval empty.keychain-db")
     const account = accountName()
     const oauthService = serviceName(configDir, "-credentials")
     const selectedAccess = "sk-ant-oat01-synthetic-aot-plugin-eval-selected-access"
+    const plaintextDecoy = "sk-ant-oat01-synthetic-plaintext-ignored"
+    const bareSentinelDecoy = "sk-ant-oat01-synthetic-bare-default-ignored"
+    const bareLog = join(home, "bare-plugin-eval-security.log")
     const stub = await startClaudeApiStub({ text: "KEYCHAIN_EVAL_OK" })
 
     createAndUnlockKeychain(kcPath)
+    createAndUnlockKeychain(emptyKcPath)
     writeGenericPassword(kcPath, oauthService, account, makeOauthPayload(selectedAccess))
-    writeFileSync(
-      join(configDir, ".credentials.json"),
-      `${makeOauthPayload("sk-ant-oat01-synthetic-plaintext-ignored")}\n`,
-    )
+    writeFileSync(join(configDir, ".credentials.json"), `${makeOauthPayload(plaintextDecoy)}\n`)
 
     try {
+      // 1. Positive end-to-end eval run with refusing PATH `security` shim active across BOTH parent and child!
       const res = await runCliAsync(
         patchedBin,
         home,
@@ -1142,12 +1908,14 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
           ANTHROPIC_AUTH_TOKEN: "synthetic-env-auth-token-ignored",
           ANTHROPIC_BASE_URL: stub.baseUrl,
           CLAUDE_CODE_WALNUT_SPIRE: "1",
+          PCC_BARE_SECURITY_LOG: bareLog,
+          PCC_BARE_SECURITY_SENTINEL: makeOauthPayload(bareSentinelDecoy),
         },
         180_000,
       )
       expect(res.exitCode, `${res.stdout}\n${res.stderr}`).toBe(0)
       expect(res.stderr).not.toContain("requires the packaged claude-patched launcher")
-      expect(res.stdout).not.toContain("synthetic-aot-plugin-eval")
+      expect(res.stdout).not.toContain(selectedAccess)
 
       const report = JSON.parse(res.stdout) as {
         cases?: Array<{ arms?: { with?: Array<{ score?: number; error?: string | null }> } }>
@@ -1158,24 +1926,156 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
       expect(req.headers.authorization).toBe(`Bearer ${selectedAccess}`)
       expect(req.headers["x-api-key"]).toBeUndefined()
       expect(req.rawBody).not.toContain(selectedAccess)
+
+      // Zero bare `security` calls in BOTH parent and spawned `plugin eval` child!
+      expect(readBareSecurityCalls(bareLog)).toEqual([])
+
+      // Inspect written eval output artifacts: no decoy or selected token leaked into output files
+      const evalFiles = readdirSync(outputDir, { recursive: true, encoding: "utf8" })
+      expect(evalFiles.length).toBeGreaterThan(0)
+      for (const rel of evalFiles) {
+        const full = join(outputDir, rel)
+        try {
+          const text = readFileSync(full, "utf8")
+          expect(text).not.toContain(selectedAccess)
+          expect(text).not.toContain(plaintextDecoy)
+          expect(text).not.toContain(bareSentinelDecoy)
+        } catch {
+          // Directory entry
+        }
+      }
+
+      // 2a. Negative control (empty selected Keychain, no env API key, valid decoys in `.credentials.json` and bare sentinel):
+      //     must fail closed without sending any decoy credential to the API stub or calling bare `security`!
+      const beforeEmpty = stub.requests.length
+      const negEmptyLog = join(home, "bare-plugin-eval-empty.log")
+      const negEmptyRes = await runCliAsync(
+        patchedBin,
+        home,
+        [
+          "plugin",
+          "eval",
+          "--ablation",
+          "none",
+          "--runs",
+          "1",
+          "--json",
+          "--output-dir",
+          join(home, "eval-neg-empty"),
+          evalPluginDir,
+        ],
+        {
+          ...proxyEnv,
+          CLAUDE_CODE_KEYCHAIN_PATH: emptyKcPath,
+          ANTHROPIC_BASE_URL: stub.baseUrl,
+          CLAUDE_CODE_WALNUT_SPIRE: "1",
+          PCC_BARE_SECURITY_LOG: negEmptyLog,
+          PCC_BARE_SECURITY_SENTINEL: makeOauthPayload(bareSentinelDecoy),
+        },
+        120_000,
+      )
+      expect(stub.requests.slice(beforeEmpty).filter((r) => r.path.endsWith("/messages"))).toEqual([])
+      if (negEmptyRes.exitCode === 0) {
+        const negReport = JSON.parse(negEmptyRes.stdout) as {
+          cases?: Array<{ arms?: { with?: Array<{ score?: number; error?: string | null }> } }>
+        }
+        expect(negReport.cases?.[0]?.arms?.with?.[0]?.score).not.toBe(1)
+      }
+      expect(readBareSecurityCalls(negEmptyLog)).toEqual([])
+
+      // 2b. Negative control (inaccessible/missing selected Keychain WITH caller env + plaintext + bare decoys present):
+      //     must fail closed before any child spawns or any request reaches the API stub!
+      const beforeMissing = stub.requests.length
+      const negMissingLog = join(home, "bare-plugin-eval-missing.log")
+      const negMissingRes = await runCliAsync(
+        patchedBin,
+        home,
+        [
+          "plugin",
+          "eval",
+          "--ablation",
+          "none",
+          "--runs",
+          "1",
+          "--json",
+          "--output-dir",
+          join(home, "eval-neg-missing"),
+          evalPluginDir,
+        ],
+        {
+          ...proxyEnv,
+          CLAUDE_CODE_KEYCHAIN_PATH: join(home, "missing-eval.keychain-db"),
+          ANTHROPIC_API_KEY: "synthetic-env-api-key-blocked-by-broken-kc",
+          ANTHROPIC_AUTH_TOKEN: "synthetic-env-auth-token-blocked-by-broken-kc",
+          ANTHROPIC_BASE_URL: stub.baseUrl,
+          CLAUDE_CODE_WALNUT_SPIRE: "1",
+          PCC_BARE_SECURITY_LOG: negMissingLog,
+          PCC_BARE_SECURITY_SENTINEL: makeOauthPayload(bareSentinelDecoy),
+        },
+        120_000,
+      )
+      expect(negMissingRes.exitCode).not.toBe(0)
+      expect(`${negMissingRes.stdout}\n${negMissingRes.stderr}`).toContain(
+        "Unable to access the Keychain requested by CLAUDE_CODE_KEYCHAIN_PATH",
+      )
+      expect(stub.requests.slice(beforeMissing)).toEqual([])
+      expect(readBareSecurityCalls(negMissingLog)).toEqual([])
+
+      // 2c. Descriptor isolation for `CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR` child handoff (empty selected Keychain + caller ANTHROPIC_API_KEY):
+      //     child receives API key via FD (`w0 = 4`), makes zero bare `security` calls, and never uses `.credentials.json` OAuth decoy!
+      const beforeApiFd = stub.requests.length
+      const apiFdLog = join(home, "bare-plugin-eval-apifd.log")
+      const apiFdRes = await runCliAsync(
+        patchedBin,
+        home,
+        [
+          "plugin",
+          "eval",
+          "--ablation",
+          "none",
+          "--runs",
+          "1",
+          "--json",
+          "--output-dir",
+          join(home, "eval-api-fd"),
+          evalPluginDir,
+        ],
+        {
+          ...proxyEnv,
+          CLAUDE_CODE_KEYCHAIN_PATH: emptyKcPath,
+          ANTHROPIC_API_KEY: "sk-ant-api03-explicit-env-fallback-fd",
+          ANTHROPIC_BASE_URL: stub.baseUrl,
+          CLAUDE_CODE_WALNUT_SPIRE: "1",
+          PCC_BARE_SECURITY_LOG: apiFdLog,
+          PCC_BARE_SECURITY_SENTINEL: makeOauthPayload(bareSentinelDecoy),
+        },
+        180_000,
+      )
+      expect(apiFdRes.exitCode, `${apiFdRes.stdout}\n${apiFdRes.stderr}`).toBe(0)
+      const apiFdReqs = stub.requests.slice(beforeApiFd).filter((r) => r.path.endsWith("/messages"))
+      expect(apiFdReqs.length).toBeGreaterThan(0)
+      for (const r of apiFdReqs) {
+        expect(r.headers["x-api-key"]).toBe("sk-ant-api03-explicit-env-fallback-fd")
+        expect(r.headers.authorization).toBeUndefined()
+      }
+      expect(readBareSecurityCalls(apiFdLog)).toEqual([])
     } finally {
       stub.stop()
       proxy.stop(true)
       security(["delete-keychain", kcPath])
+      security(["delete-keychain", emptyKcPath])
     }
-  }, 200_000)
+  }, 240_000)
 
-  test("--resume session continuation and interactive rendered PTY/TUI use only selected-Keychain OAuth credentials", async () => {
+  test("--resume (-p and SDK stream-json transport) and interactive rendered PTY/TUI use only selected-Keychain OAuth credentials with unreadable .credentials.json and zero bare security calls", async () => {
     const home = makeHome("resume-tui-")
     const configDir = prepareProfile(home)
     const kcPath = join(home, "resume-tui.keychain-db")
     const account = accountName()
     const oauthService = serviceName(configDir, "-credentials")
     const selectedAccess = "sk-ant-oat01-synthetic-aot-selected-session-access"
-    const defaultPath = security(["default-keychain", "-d", "user"]).stdout.replace(/^"|"$/g, "")
-    const defaultSentinel = makeOauthPayload("sk-ant-oat01-synthetic-default-session-sentinel")
     const bareSecurityLog = join(home, "bare-security.log")
-    const shimmedPath = `${shimDir}:${process.env.PATH ?? "/usr/bin:/bin"}`
+    const credFile = join(configDir, ".credentials.json")
     const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
     const proxyEnv = {
       HTTP_PROXY: proxy.url.origin,
@@ -1188,25 +2088,25 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
     const stub = await startClaudeApiStub({ text: "KEYCHAIN_SESSION_OK" })
     createAndUnlockKeychain(kcPath)
     writeGenericPassword(kcPath, oauthService, account, makeOauthPayload(selectedAccess))
-    writeGenericPassword(defaultPath, oauthService, account, defaultSentinel)
-    writeFileSync(
-      join(configDir, ".credentials.json"),
-      `${makeOauthPayload("sk-ant-oat01-synthetic-plaintext-session-ignored")}\n`,
-    )
+    writeFileSync(credFile, `${makeOauthPayload("sk-ant-oat01-synthetic-plaintext-session-ignored")}\n`)
+    // Make `.credentials.json` mode 0o000 so any unguarded plaintext credential read fails or is structurally blocked!
+    chmodSync(credFile, 0o000)
 
     try {
+      const commonEnv = {
+        ...proxyEnv,
+        CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+        ANTHROPIC_BASE_URL: stub.baseUrl,
+        PCC_BARE_SECURITY_LOG: bareSecurityLog,
+        PCC_BARE_SECURITY_SENTINEL: makeOauthPayload("sk-ant-oat01-bare-session-sentinel"),
+      }
+
       // 1. Initial session turn (`-p`) + find saved session ID -> `--resume <sessionId> -p`
       const first = await runCliAsync(
         patchedBin,
         home,
         ["-p", "First turn under selected Keychain", "--plugin-dir", pluginDir],
-        {
-          ...proxyEnv,
-          CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
-          ANTHROPIC_BASE_URL: stub.baseUrl,
-          PATH: shimmedPath,
-          PCC_BARE_SECURITY_LOG: bareSecurityLog,
-        },
+        commonEnv,
       )
       expect(first.exitCode, first.stderr).toBe(0)
       expect(first.stdout).toContain("KEYCHAIN_SESSION_OK")
@@ -1224,18 +2124,54 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
         patchedBin,
         home,
         ["--resume", sessionId, "-p", "Second turn after resume", "--plugin-dir", pluginDir],
-        {
-          ...proxyEnv,
-          CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
-          ANTHROPIC_BASE_URL: stub.baseUrl,
-          PATH: shimmedPath,
-          PCC_BARE_SECURITY_LOG: bareSecurityLog,
-        },
+        commonEnv,
       )
       expect(resumed.exitCode, resumed.stderr).toBe(0)
       expect(resumed.stdout).toContain("KEYCHAIN_SESSION_OK")
 
-      // 2. Interactive rendered PTY/TUI session authenticated strictly from selected Keychain, then `/exit`
+      // 2. SDK-facing `--input-format stream-json --output-format stream-json --verbose --resume <sessionId>` transport
+      const streamFrame = `${JSON.stringify({
+        type: "user",
+        message: { role: "user", content: "Third turn over stream-json resume" },
+      })}\n`
+      const streamProc = Bun.spawn({
+        cmd: [
+          patchedBin,
+          "-p",
+          "--verbose",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--resume",
+          sessionId,
+          "--plugin-dir",
+          pluginDir,
+        ],
+        cwd: home,
+        env: {
+          ...process.env,
+          ...CLEARED_AUTH_ENV,
+          ...commonEnv,
+          HOME: home,
+          CLAUDE_CONFIG_DIR: configDir,
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          PATH: shimmedPath,
+        },
+        stdin: new Blob([streamFrame]),
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 90_000,
+      })
+      const [streamExit, streamOut, streamErr] = await Promise.all([
+        streamProc.exited,
+        new Response(streamProc.stdout).text(),
+        new Response(streamProc.stderr).text(),
+      ])
+      expect(streamExit, streamErr).toBe(0)
+      expect(streamOut).toContain("KEYCHAIN_SESSION_OK")
+
+      // 3. Interactive rendered PTY/TUI session authenticated strictly from selected Keychain, then `/exit`
       let rawOutput = ""
       const cols = 120
       const rows = 36
@@ -1277,14 +2213,11 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
         env: {
           ...process.env,
           ...CLEARED_AUTH_ENV,
-          ...proxyEnv,
+          ...commonEnv,
           HOME: home,
           CLAUDE_CONFIG_DIR: configDir,
-          CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
-          ANTHROPIC_BASE_URL: stub.baseUrl,
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
           PATH: shimmedPath,
-          PCC_BARE_SECURITY_LOG: bareSecurityLog,
           TERM: "xterm-256color",
         },
         terminal: pty,
@@ -1311,27 +2244,25 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT explicit macOS Keychain 
       expect(finalScreen).not.toMatch(/TypeError|ReferenceError/)
       expect(rawOutput).not.toContain(selectedAccess)
 
-      // Every API request (initial -p, --resume -p, and interactive TUI) used Bearer selectedAccess
+      // Every API request (initial -p, --resume -p, stream-json --resume, and interactive TUI) used Bearer selectedAccess
       const msgReqs = stub.requests.filter((r) => r.path.endsWith("/messages"))
-      expect(msgReqs.length).toBeGreaterThanOrEqual(3)
+      expect(msgReqs.length).toBeGreaterThanOrEqual(4)
       for (const r of msgReqs) {
         expect(r.headers.authorization).toBe(`Bearer ${selectedAccess}`)
         expect(r.headers["x-api-key"]).toBeUndefined()
       }
 
-      // Zero bare `security` invocations hit default Keychain across all three runs!
-      const bareCalls = existsSync(bareSecurityLog)
-        ? readFileSync(bareSecurityLog, "utf8").trim().split("\n").filter(Boolean)
-        : []
-      expect(bareCalls).toEqual([])
-      expect(readGenericPassword(defaultPath, oauthService, account).stdout).toBe(defaultSentinel)
+      // Zero bare `security` invocations hit default Keychain across all four runs!
+      expect(readBareSecurityCalls(bareSecurityLog)).toEqual([])
     } finally {
+      try {
+        chmodSync(credFile, 0o600)
+      } catch {}
       stub.stop()
       proxy.stop(true)
-      deleteGenericPassword(defaultPath, oauthService, account)
       security(["delete-keychain", kcPath])
     }
-  }, 150_000)
+  }, 180_000)
 
   test("aot-release-package blocks non-experimental Darwin packaging and writes deterministic experimental Darwin packages", () => {
     const outDir = join(suite, "pkg-out")

@@ -47,11 +47,33 @@ const TAR_BLOCK = 512
 function resolvePlatformConfig(platform: ObligationPlatform = AOT_PLATFORM) {
   const entry = TARGETS_BY_PLATFORM[platform]
   if (!entry) throw new Error(`unsupported AOT target platform: ${String(platform)}`)
+  if (entry.target.platform !== platform) {
+    throw new Error(
+      `AOT target lockfile platform mismatch: requested ${platform}, loaded ${String(entry.target.platform)}`,
+    )
+  }
   return {
     target: entry.target,
     toolPath: entry.toolPath,
     defaultStock: resolve(ROOT, entry.target.stock.path),
     defaultOutDir: join(ROOT, "dist", "aot", "package", entry.target.version, entry.target.platform),
+  }
+}
+
+export function assertRequestedPlatformMatchesTargetAndReceipt(
+  requestedPlatform: ObligationPlatform,
+  target: Pick<AotTargetLockfile, "platform">,
+  receipt?: Pick<Receipt, "platform">,
+): void {
+  if (target.platform !== requestedPlatform) {
+    throw new Error(
+      `AOT packaging platform mismatch: requested ${requestedPlatform}, target lockfile declares ${String(target.platform)}`,
+    )
+  }
+  if (receipt !== undefined && receipt.platform !== requestedPlatform) {
+    throw new Error(
+      `AOT packaging platform mismatch: requested ${requestedPlatform}, receipt declares ${String(receipt.platform)}`,
+    )
   }
 }
 
@@ -726,6 +748,7 @@ async function packageArtifact(args: Args): Promise<{
   experimental: boolean
 }> {
   const { target, toolPath, defaultStock } = resolvePlatformConfig(args.platform)
+  assertRequestedPlatformMatchesTargetAndReceipt(args.platform, target)
   if (process.platform !== target.os || process.arch !== target.arch) {
     throw new Error(
       `unsupported AOT host platform: ${process.platform}-${process.arch}; only ${target.os}-${target.arch} (${target.platform}) is supported`,
@@ -738,10 +761,12 @@ async function packageArtifact(args: Args): Promise<{
     runAotTool(toolPath, "verify", args.stock, temporaryBuild)
     const freshBuildDir = join(temporaryBuild, target.output.directory)
     const freshFacts = await inspectPayload(freshBuildDir, [], target)
+    assertRequestedPlatformMatchesTargetAndReceipt(args.platform, target, freshFacts.receipt)
 
     const existingBuildDir = args.buildDir ?? resolve(ROOT, target.output.directory)
     if (args.buildDir !== undefined || existsSync(existingBuildDir)) {
       const existingFacts = await inspectPayload(existingBuildDir, ALLOWED_EXISTING_ROOT_FILES, target)
+      assertRequestedPlatformMatchesTargetAndReceipt(args.platform, target, existingFacts.receipt)
       assertNoBuildDrift(existingFacts, freshFacts, existingBuildDir)
     }
 

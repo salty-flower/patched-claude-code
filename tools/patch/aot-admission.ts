@@ -9,6 +9,7 @@ import { join, resolve } from "node:path"
 import { createCommand, runCli } from "../lib/cli"
 import {
   catalogSha256,
+  hasAnyPlatformAcknowledgement,
   isHostAuthorityFamily,
   loadPatchObligationLedger,
   loadPatchObligationRegistry,
@@ -19,6 +20,7 @@ import {
   type PatchObligationDecision,
   type PatchObligationLedger,
   type PatchObligationRegistry,
+  resolveDecisionAcknowledgement,
   validateAcknowledgement,
   validateRetirementBatch,
 } from "../lib/patch-obligations"
@@ -433,22 +435,26 @@ export function deriveAotAdmission(input: DeriveAotAdmissionInput): AotAdmission
 
   validateRetirementBatch(ledger, errors)
 
+  const ledgerAdmissionBinding =
+    ledger.aotAdmissionRecords?.[input.platform] ??
+    (ledger.aotAdmissionRecords === undefined ? ledger.aotAdmissionRecord : undefined)
+
   let loadedAdmission: LoadedAotMaintainerAdmission | null = null
   if (input.admissionRecord !== undefined) {
     loadedAdmission = input.admissionRecord
     if (!loadedAdmission) {
       errors.push("admissionRecord: missing AOT maintainer admission record")
-    } else if (ledger.aotAdmissionRecord && loadedAdmission.sha256 !== ledger.aotAdmissionRecord.sha256) {
+    } else if (ledgerAdmissionBinding && loadedAdmission.sha256 !== ledgerAdmissionBinding.sha256) {
       errors.push("admissionRecord: digest does not match ledger.aotAdmissionRecord.sha256")
     }
-  } else if (!ledger.aotAdmissionRecord) {
-    errors.push("ledger: missing aotAdmissionRecord binding")
+  } else if (!ledgerAdmissionBinding) {
+    errors.push(`ledger: missing aotAdmissionRecord binding for ${input.platform}`)
   } else {
     try {
       loadedAdmission = loadAotMaintainerAdmissionRecord(
         root,
-        ledger.aotAdmissionRecord.path,
-        ledger.aotAdmissionRecord.sha256,
+        ledgerAdmissionBinding.path,
+        ledgerAdmissionBinding.sha256,
       )
     } catch (error) {
       errors.push(`admissionRecord: ${(error as Error).message}`)
@@ -530,19 +536,23 @@ export function deriveAotAdmission(input: DeriveAotAdmissionInput): AotAdmission
     if (decision.disposition === "retired") {
       retiredCount++
       if (decision.realizations?.length) errors.push(`${key}: retired decision must not name realizations`)
-      if (decision.maintainerAcknowledgement) {
-        validateAcknowledgement(key, decision, errors)
-      } else if (!ledger.retirementAcknowledgement) {
+      const platformAck = resolveDecisionAcknowledgement(decision, input.platform)
+      if (platformAck) {
+        const prevLen = errors.length
+        validateAcknowledgement(key, decision, errors, input.platform)
+        if (errors.length > prevLen) missingEvidenceOrAdmission.add(key)
+      } else if (hasAnyPlatformAcknowledgement(decision) || !ledger.retirementAcknowledgement) {
         missingEvidenceOrAdmission.add(key)
-        errors.push(`${key}: retired decision lacks maintainer acknowledgement`)
+        errors.push(`${key}: retired decision lacks maintainer acknowledgement for ${input.platform}`)
       }
     } else if (decision.disposition === "upstream_equivalent") {
       equivalentCount++
       if (decision.realizations?.length) errors.push(`${key}: upstream_equivalent decision must not name realizations`)
+      const platformAck = resolveDecisionAcknowledgement(decision, input.platform)
       const prevLen = errors.length
-      validateAcknowledgement(key, decision, errors)
+      validateAcknowledgement(key, decision, errors, input.platform)
       if (errors.length > prevLen) missingEvidenceOrAdmission.add(key)
-      for (const ref of decision.maintainerAcknowledgement?.evidenceRefs ?? []) {
+      for (const ref of platformAck?.evidenceRefs ?? []) {
         const refFile = ref.split("#")[0] ?? ref
         const fullPath = resolve(root, refFile)
         if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
@@ -552,6 +562,7 @@ export function deriveAotAdmission(input: DeriveAotAdmissionInput): AotAdmission
       }
     } else {
       portedCount++
+      const platformAck = resolveDecisionAcknowledgement(decision, input.platform)
       const platformRealizations = (decision.realizations ?? []).filter((realization) =>
         realization.platforms.includes(input.platform),
       )
@@ -594,7 +605,7 @@ export function deriveAotAdmission(input: DeriveAotAdmissionInput): AotAdmission
         }
       }
 
-      if (isHostAuthorityFamily(obligation.familyId) && !hasNativeRealization && !decision.maintainerAcknowledgement) {
+      if (isHostAuthorityFamily(obligation.familyId) && !hasNativeRealization && !platformAck) {
         hostAuthorityViolation.add(key)
         errors.push(
           `${key}: ADR-0014 host-authority obligation cannot be satisfied by functional Mod realizations alone on ${input.platform}`,
@@ -602,17 +613,17 @@ export function deriveAotAdmission(input: DeriveAotAdmissionInput): AotAdmission
       }
 
       if (decision.knownLoss) {
-        if (!decision.maintainerAcknowledgement) {
+        if (!platformAck) {
           unacknowledgedLoss.add(key)
           errors.push(`${key}: partial realization has unacknowledged loss (${decision.knownLoss})`)
         } else {
           const prevLen = errors.length
-          validateAcknowledgement(key, decision, errors)
+          validateAcknowledgement(key, decision, errors, input.platform)
           if (errors.length > prevLen) unacknowledgedLoss.add(key)
         }
-      } else if (decision.maintainerAcknowledgement) {
+      } else if (platformAck) {
         const prevLen = errors.length
-        validateAcknowledgement(key, decision, errors)
+        validateAcknowledgement(key, decision, errors, input.platform)
         if (errors.length > prevLen) missingEvidenceOrAdmission.add(key)
       }
 

@@ -35,7 +35,7 @@ const canRunDarwinRuntime = process.platform === "darwin" && process.arch === "a
 const STRING_TABLE_EDIT_RE = /^ask_user_question_unlimited\..*_(length|text)$/
 
 describe("Darwin arm64 AOT privacy lockfile invariants", () => {
-  test("encodes all 14 privacy and functional edit groups with 4-byte aligned AArch64 code patches", () => {
+  test("encodes all 15 privacy, functional, and Keychain edit groups with 4-byte aligned AArch64 code patches", () => {
     expect(darwinTarget.editGroups.map((g) => g.id)).toEqual([
       "header",
       "tier2-chokepoints",
@@ -51,9 +51,10 @@ describe("Darwin arm64 AOT privacy lockfile invariants", () => {
       "tier1-profilers",
       "tier1-trace-propagation",
       "tier1-exporters-spool-error",
+      "explicit-macos-keychain",
     ])
     const fullEdits = selectTargetEdits(darwinTarget, false)
-    expect(fullEdits).toHaveLength(237)
+    expect(fullEdits).toHaveLength(250)
 
     for (const group of darwinTarget.editGroups) {
       if (group.id === "header") {
@@ -222,7 +223,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       aotEdits: Array<{ name: string; fileOffset: number; original: string }>
     }
     expect(receiptJson.releaseEligible).toBe(false)
-    expect(receiptJson.aotEdits).toHaveLength(237)
+    expect(receiptJson.aotEdits).toHaveLength(250)
 
     const rebuiltBin = resolve(rebuildCwd, darwinDirectory, "claude")
     const goodBytes = readFileSync(rebuiltBin)

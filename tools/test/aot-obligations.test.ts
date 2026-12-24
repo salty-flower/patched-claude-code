@@ -21,7 +21,12 @@ import {
   isAotReleaseEligible,
   loadAotMaintainerAdmissionRecord,
 } from "../patch/aot-admission"
-import { type AotManifestFeature, packageSources, verifyRegistrations } from "../patch/aot-package"
+import {
+  type AotManifestFeature,
+  composeTargetPreloadSource,
+  packageSources,
+  verifyRegistrations,
+} from "../patch/aot-package"
 
 const root = resolve(import.meta.dir, "../..")
 const survey = await Bun.file(resolve(root, "docs/research/2026-12-16-aot-obligations.tsv")).text()
@@ -94,13 +99,18 @@ function extractLinuxAotEdits(): AotEditRecord[] {
   return selectTargetEdits(target, false)
 }
 
-test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits and 14 features, and reports release eligible", () => {
+function extractDarwinAotEdits(): AotEditRecord[] {
+  const target = loadTargetLockfile(resolve(root, "aot/targets/2.1.347/darwin-arm64.json"))
+  return selectTargetEdits(target, false)
+}
+
+test("2.1.347 AOT ledger accounts for all 169 obligations across Linux and Darwin, keeps Linux release eligible, and fails closed on Darwin ADR-0007 gates", () => {
   const registry = loadPatchObligationRegistry(root)
   const ledger = loadPatchObligationLedger(root, "2.1.347")
   expect(ledger.targetKind).toBe("aot")
-  expect(ledger.targetPlatforms).toEqual(["linux-x64"])
-  expect(ledger.decisions).toHaveLength(156)
-  expect(ledger.knownBlockers).toHaveLength(13)
+  expect(ledger.targetPlatforms).toEqual(["darwin-arm64", "linux-x64"])
+  expect(ledger.decisions).toHaveLength(168)
+  expect(ledger.knownBlockers).toHaveLength(1)
   expect(ledger.decisions.length + (ledger.knownBlockers?.length ?? 0)).toBe(registry.obligations.length)
 
   const coveredKeys = new Set([
@@ -110,8 +120,8 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits a
   expect(coveredKeys.size).toBe(169)
   expect(retirementProposalSha256(ledger)).toBe(ledger.retirementAcknowledgement?.proposalSha256 ?? "")
 
-  const admissionBinding = ledger.aotAdmissionRecord
-  if (!admissionBinding) throw new Error("missing aotAdmissionRecord in 2.1.347 ledger")
+  const admissionBinding = ledger.aotAdmissionRecords?.["linux-x64"] ?? ledger.aotAdmissionRecord
+  if (!admissionBinding) throw new Error("missing Linux aotAdmissionRecord in 2.1.347 ledger")
   const loadedAdmission = loadAotMaintainerAdmissionRecord(root, admissionBinding.path, admissionBinding.sha256)
   expect(loadedAdmission.record.aotEdits).toBe(223)
   expect(loadedAdmission.record.patches).toBe(14)
@@ -154,6 +164,46 @@ test("2.1.347 AOT ledger accounts for all 169 obligations, binds all 223 edits a
   expect(report.blockerCategories.hostAuthorityViolation).toEqual([])
   expect(report.blockerCategories.missingRealizationOrEdit).toEqual([])
   expect(report.blockerCategories.missingEvidenceOrAdmission).toEqual([])
+
+  // Darwin arm64 binds all 250 binary edits and 14 manifest features with zero missing realizations,
+  // while failing closed strictly on sole-maintainer ADR-0007 acknowledgements.
+  const darwinTarget = loadTargetLockfile(resolve(root, "aot/targets/2.1.347/darwin-arm64.json"))
+  const darwinEdits = extractDarwinAotEdits()
+  expect(darwinEdits).toHaveLength(250)
+  const darwinPreload = composeTargetPreloadSource(files, darwinTarget.preload, { repoRoot: root })
+  if (!darwinPreload) throw new Error("missing composed Darwin preload source")
+  const darwinHashes: Record<string, string> = {
+    ...hashes,
+    claude: "360286640e1bbddea45022d86e589e512c4d3dbcd6adb32c03f15e6cc56a6da9",
+    "anti-trace.js": createHash("sha256").update(darwinPreload).digest("hex"),
+  }
+
+  const darwinReport = deriveAotAdmission({
+    root,
+    version: "2.1.347",
+    platform: "darwin-arm64",
+    inputHash: darwinTarget.stock.sha256,
+    executableSha256: darwinHashes.claude,
+    aotEdits: darwinEdits,
+    hashes: darwinHashes,
+    patches,
+    registry,
+    ledger,
+    manifestFeatures: patches,
+  })
+
+  expect(darwinReport.releaseEligible).toBe(false)
+  expect(darwinReport.status).toBe("blocked")
+  expect(darwinReport.totalRegistryObligations).toBe(169)
+  expect(darwinReport.platformRequiredObligations).toBe(169)
+  expect(darwinReport.outOfScopePlatformObligations).toBe(0)
+  expect(darwinReport.blockerCategories.missingRealizationOrEdit).toEqual([])
+  expect(darwinReport.blockerCategories.missingDisposition).toEqual([
+    "explicit-macos-keychain/explicit-macos-keychain-session-store-resume",
+  ])
+  expect(darwinReport.errors.filter((e) => e.startsWith("aotEdits:"))).toEqual([])
+  expect(darwinReport.errors.filter((e) => e.startsWith("manifest feature"))).toEqual([])
+  expect(darwinReport.errors).toContain("ledger: missing aotAdmissionRecord binding for darwin-arm64")
 })
 
 function syntheticPassingFixture() {

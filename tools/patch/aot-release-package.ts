@@ -24,23 +24,36 @@ import { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { createGzip } from "node:zlib"
 import { createCommand, runCli } from "../lib/cli"
+import { OBLIGATION_PLATFORMS, type ObligationPlatform } from "../lib/patch-obligations"
 import { directNativeBinaryUrl } from "../lib/upstream-channels"
+import type { AotTargetLockfile } from "./aot/target"
+import { target as darwinTarget } from "./aot-darwin"
 import { target as defaultTarget } from "./aot-linux"
 import { type AotManifestFeature, validateAotReceiptFeatures } from "./aot-package"
 
 const ROOT = process.env.PATCHED_CC_ROOT ?? join(import.meta.dir, "..", "..")
-const AOT_TOOL = join(import.meta.dir, "aot-linux.ts")
+const TARGETS_BY_PLATFORM: Record<ObligationPlatform, { target: AotTargetLockfile; toolPath: string }> = {
+  "linux-x64": { target: defaultTarget, toolPath: join(import.meta.dir, "aot-linux.ts") },
+  "darwin-arm64": { target: darwinTarget, toolPath: join(import.meta.dir, "aot-darwin.ts") },
+}
 const TARGET = defaultTarget
 export const AOT_VERSION = TARGET.version
-export const AOT_PLATFORM = TARGET.platform
+export const AOT_PLATFORM: ObligationPlatform = "linux-x64"
 export const RELEASE_NAME = "patched-claude-code"
-const STOCK_SHA256 = TARGET.stock.sha256
-const REPO_ARTIFACT_DIRECTORY = TARGET.output.directory
-const DEFAULT_STOCK = resolve(ROOT, TARGET.stock.path)
-const DEFAULT_OUT_DIR = join(ROOT, "dist", "aot", "package", TARGET.version, TARGET.platform)
 const ALLOWED_EXISTING_ROOT_FILES = ["claude.probe"]
 const CHUNK_SIZE = 1024 * 1024
 const TAR_BLOCK = 512
+
+function resolvePlatformConfig(platform: ObligationPlatform = AOT_PLATFORM) {
+  const entry = TARGETS_BY_PLATFORM[platform]
+  if (!entry) throw new Error(`unsupported AOT target platform: ${String(platform)}`)
+  return {
+    target: entry.target,
+    toolPath: entry.toolPath,
+    defaultStock: resolve(ROOT, entry.target.stock.path),
+    defaultOutDir: join(ROOT, "dist", "aot", "package", entry.target.version, entry.target.platform),
+  }
+}
 
 type AotEdit = {
   name: string
@@ -79,6 +92,7 @@ type PayloadFacts = {
 
 type Args = {
   version: string
+  platform: ObligationPlatform
   releaseId: string
   stock: string
   buildDir?: string
@@ -90,6 +104,7 @@ type Args = {
 
 type Options = {
   version?: string
+  platform?: string
   releaseId?: string
   stock?: string
   buildDir?: string
@@ -118,8 +133,9 @@ export function parseArgs(argv: string[]): Args {
     .argument("[version]", "target version (only 2.1.347 is supported)")
     .argument("[release-id]", "patch release id")
     .option("--version <ver>", "target version")
+    .option("--platform <platform>", "target platform (linux-x64 or darwin-arm64)", AOT_PLATFORM)
     .option("--release-id <id>", "patch release id")
-    .option("--stock <path>", "pinned stock Linux x64 ELF path")
+    .option("--stock <path>", "pinned stock native binary path")
     .option("--build-dir <dir>", "existing AOT build directory to verify against a fresh pinned rebuild")
     .option("--out-dir <dir>", "packaged artifact output directory")
     .option("--experimental", "allow releaseEligible=false and mark the output experimental", false)
@@ -136,17 +152,31 @@ export function parseArgs(argv: string[]): Args {
   if (options.releaseId && positionalReleaseId && options.releaseId !== positionalReleaseId) {
     throw new Error(`conflicting release id arguments: ${options.releaseId} and ${positionalReleaseId}`)
   }
+  const platformCandidate = options.platform ?? AOT_PLATFORM
+  if (!OBLIGATION_PLATFORMS.includes(platformCandidate as ObligationPlatform)) {
+    throw new Error(`unsupported AOT target platform: ${platformCandidate}`)
+  }
+  const platform = platformCandidate as ObligationPlatform
   const version = options.version ?? positionalVersion ?? AOT_VERSION
   const releaseId = options.releaseId ?? positionalReleaseId ?? "patch.local"
-  validateCoordinates(version, releaseId)
+  validateCoordinates(version, releaseId, platform)
   const releaseTag = options.releaseTag ?? null
   const sourceCommit = options.sourceCommit ?? null
-  validateReleaseMetadata({ version, releaseId, releaseTag, sourceCommit, experimental: options.experimental === true })
-  const stock = resolve(options.stock ?? DEFAULT_STOCK)
-  const outDir = resolve(options.outDir ?? DEFAULT_OUT_DIR)
+  validateReleaseMetadata({
+    version,
+    platform,
+    releaseId,
+    releaseTag,
+    sourceCommit,
+    experimental: options.experimental === true,
+  })
+  const platformCfg = resolvePlatformConfig(platform)
+  const stock = resolve(options.stock ?? platformCfg.defaultStock)
+  const outDir = resolve(options.outDir ?? platformCfg.defaultOutDir)
   const buildDir = options.buildDir === undefined ? undefined : resolve(options.buildDir)
   return {
     version,
+    platform,
     releaseId,
     stock,
     ...(buildDir === undefined ? {} : { buildDir }),
@@ -157,9 +187,16 @@ export function parseArgs(argv: string[]): Args {
   }
 }
 
-export function validateCoordinates(version: string, releaseId: string): void {
-  if (version !== AOT_VERSION) {
-    throw new Error(`unsupported AOT target version: ${version}; only ${AOT_VERSION} ${AOT_PLATFORM} is supported`)
+export function validateCoordinates(
+  version: string,
+  releaseId: string,
+  platform: ObligationPlatform = AOT_PLATFORM,
+): void {
+  const { target } = resolvePlatformConfig(platform)
+  if (version !== target.version) {
+    throw new Error(
+      `unsupported AOT target version: ${version}; only ${target.version} ${target.platform} is supported`,
+    )
   }
   if (
     releaseId.length === 0 ||
@@ -173,12 +210,14 @@ export function validateCoordinates(version: string, releaseId: string): void {
 
 export function validateReleaseMetadata(input: {
   version: string
+  platform?: ObligationPlatform
   releaseId: string
   releaseTag: string | null
   sourceCommit: string | null
   experimental: boolean
 }): void {
   const { version, releaseId, releaseTag, sourceCommit, experimental } = input
+  const platform = input.platform ?? AOT_PLATFORM
   if ((releaseTag === null) !== (sourceCommit === null)) {
     throw new Error("--release-tag and --source-commit must be provided together")
   }
@@ -186,7 +225,7 @@ export function validateReleaseMetadata(input: {
   if (experimental) {
     throw new Error("--release-tag and --source-commit are not allowed with --experimental")
   }
-  const expectedTag = `aot-claude-code-${version}-${AOT_PLATFORM}-${releaseId}`
+  const expectedTag = `aot-claude-code-${version}-${platform}-${releaseId}`
   if (releaseTag !== expectedTag) {
     throw new Error(`release tag must match ${expectedTag}: ${releaseTag}`)
   }
@@ -195,8 +234,13 @@ export function validateReleaseMetadata(input: {
   }
 }
 
-export function artifactBaseName(version: string, releaseId: string, experimental: boolean): string {
-  const base = `${RELEASE_NAME}-${version}-${AOT_PLATFORM}-${releaseId}`
+export function artifactBaseName(
+  version: string,
+  releaseId: string,
+  experimental: boolean,
+  platform: ObligationPlatform = AOT_PLATFORM,
+): string {
+  const base = `${RELEASE_NAME}-${version}-${platform}-${releaseId}`
   return experimental ? `${base}-experimental` : base
 }
 
@@ -254,18 +298,22 @@ async function hashFile(path: string): Promise<{ bytes: number; hex: string; sri
   return { bytes, hex: digest.toString("hex"), sri: `sha256-${digest.toString("base64")}` }
 }
 
-async function ensurePinnedStock(stockPath: string): Promise<{ bytes: number; sha256Hex: string }> {
+async function ensurePinnedStock(
+  stockPath: string,
+  target: AotTargetLockfile,
+  defaultStock: string,
+): Promise<{ bytes: number; sha256Hex: string }> {
   if (!existsSync(stockPath)) {
-    if (resolve(stockPath) !== DEFAULT_STOCK) {
+    if (resolve(stockPath) !== defaultStock) {
       throw new Error(`pinned stock missing: ${stockPath}`)
     }
-    const url = directNativeBinaryUrl(TARGET.version, TARGET.platform, TARGET.stock.binaryName)
+    const url = directNativeBinaryUrl(target.version, target.platform, target.stock.binaryName)
     const response = await fetch(url)
     if (!response.ok) throw new Error(`stock download failed: ${response.status} ${url}`)
     const bytes = Buffer.from(await response.arrayBuffer())
     const digest = sha256Buffer(bytes)
-    if (digest.hex !== STOCK_SHA256) {
-      throw new Error(`stock SHA-256 mismatch: expected ${STOCK_SHA256}, got ${digest.hex}`)
+    if (digest.hex !== target.stock.sha256) {
+      throw new Error(`stock SHA-256 mismatch: expected ${target.stock.sha256}, got ${digest.hex}`)
     }
     mkdirSync(dirname(stockPath), { recursive: true })
     try {
@@ -275,14 +323,14 @@ async function ensurePinnedStock(stockPath: string): Promise<{ bytes: number; sh
     }
   }
   const hash = await hashFile(stockPath)
-  if (hash.hex !== STOCK_SHA256) {
-    throw new Error(`stock SHA-256 mismatch: ${stockPath} has ${hash.hex}, expected ${STOCK_SHA256}`)
+  if (hash.hex !== target.stock.sha256) {
+    throw new Error(`stock SHA-256 mismatch: ${stockPath} has ${hash.hex}, expected ${target.stock.sha256}`)
   }
   return { bytes: hash.bytes, sha256Hex: hash.hex }
 }
 
-function runAotTool(mode: "build" | "verify", stockPath: string, cwd: string): void {
-  const result = Bun.spawnSync([process.execPath, AOT_TOOL, mode, stockPath], {
+function runAotTool(toolPath: string, mode: "build" | "verify", stockPath: string, cwd: string): void {
+  const result = Bun.spawnSync([process.execPath, toolPath, mode, stockPath], {
     cwd,
     stdout: "pipe",
     stderr: "pipe",
@@ -315,14 +363,14 @@ function inspectDirectory(rootDir: string): { directories: string[]; files: stri
   return { directories: directories.sort(), files: files.sort() }
 }
 
-function validateReceipt(value: unknown): Receipt {
+function validateReceipt(value: unknown, target: AotTargetLockfile): Receipt {
   if (!isRecord(value)) throw new Error("invalid AOT receipt: expected an object")
-  if (value.version !== AOT_VERSION) throw new Error(`invalid AOT receipt version: ${String(value.version)}`)
-  if (value.platform !== AOT_PLATFORM) throw new Error(`invalid AOT receipt platform: ${String(value.platform)}`)
+  if (value.version !== target.version) throw new Error(`invalid AOT receipt version: ${String(value.version)}`)
+  if (value.platform !== target.platform) throw new Error(`invalid AOT receipt platform: ${String(value.platform)}`)
   if (typeof value.releaseEligible !== "boolean") {
     throw new Error("invalid AOT receipt releaseEligible: expected boolean")
   }
-  if (value.inputHash !== STOCK_SHA256) throw new Error("invalid AOT receipt inputHash")
+  if (value.inputHash !== target.stock.sha256) throw new Error("invalid AOT receipt inputHash")
   if (!isRecord(value.hashes)) throw new Error("invalid AOT receipt hashes")
   for (const [path, hash] of Object.entries(value.hashes)) {
     if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash)) {
@@ -362,7 +410,11 @@ function validateReceipt(value: unknown): Receipt {
   return { ...(value as unknown as Receipt), patches: validatedPatches }
 }
 
-async function inspectPayload(buildDir: string, allowRootExtras: string[]): Promise<PayloadFacts> {
+async function inspectPayload(
+  buildDir: string,
+  allowRootExtras: string[],
+  target: AotTargetLockfile,
+): Promise<PayloadFacts> {
   if (!existsSync(buildDir) || !lstatSync(buildDir).isDirectory()) {
     throw new Error(`AOT build directory missing: ${buildDir}`)
   }
@@ -377,7 +429,7 @@ async function inspectPayload(buildDir: string, allowRootExtras: string[]): Prom
   } catch (error) {
     throw new Error(`invalid AOT receipt JSON: ${receiptPath}`, { cause: error })
   }
-  const receipt = validateReceipt(parsed)
+  const receipt = validateReceipt(parsed, target)
   for (const key of Object.keys(receipt.hashes).sort()) {
     if (key !== "claude" && key !== "anti-trace.js" && !key.startsWith("mods/")) {
       throw new Error(`AOT build drift: unexpected receipt hash entry ${key}`)
@@ -483,7 +535,12 @@ function assertNoBuildDrift(existing: PayloadFacts, fresh: PayloadFacts, buildDi
   }
 }
 
-function createPayloadManifest(facts: PayloadFacts, args: Args, stockBytes: number): Record<string, unknown> {
+function createPayloadManifest(
+  facts: PayloadFacts,
+  args: Args,
+  target: AotTargetLockfile,
+  stockBytes: number,
+): Record<string, unknown> {
   const hashes: Record<string, string> = {
     claude: facts.executable.sha256Hex,
     "receipt.json": facts.receiptFile.sha256Hex,
@@ -499,21 +556,21 @@ function createPayloadManifest(facts: PayloadFacts, args: Args, stockBytes: numb
     name: RELEASE_NAME,
     kind: "aot-private-artifact",
     version: args.version,
-    platform: AOT_PLATFORM,
+    platform: args.platform,
     releaseId: args.releaseId,
-    artifactBase: artifactBaseName(args.version, args.releaseId, args.experimental),
+    artifactBase: artifactBaseName(args.version, args.releaseId, args.experimental, args.platform),
     experimental: args.experimental,
     releaseEligible: facts.receipt.releaseEligible,
     releaseTag: args.releaseTag,
     sourceCommit: args.sourceCommit,
     admission: args.experimental ? "experimental-local-only" : "release-eligible",
-    stockInputHash: STOCK_SHA256,
+    stockInputHash: target.stock.sha256,
     stock: {
       version: args.version,
-      platform: AOT_PLATFORM,
+      platform: args.platform,
       bytes: stockBytes,
-      sha256: sriForHex(STOCK_SHA256),
-      sha256Hex: STOCK_SHA256,
+      sha256: sriForHex(target.stock.sha256),
+      sha256Hex: target.stock.sha256,
     },
     receipt: {
       file: "receipt.json",
@@ -668,29 +725,30 @@ async function packageArtifact(args: Args): Promise<{
   archive: ArtifactHash
   experimental: boolean
 }> {
-  if (process.platform !== TARGET.os || process.arch !== TARGET.arch) {
+  const { target, toolPath, defaultStock } = resolvePlatformConfig(args.platform)
+  if (process.platform !== target.os || process.arch !== target.arch) {
     throw new Error(
-      `unsupported AOT host platform: ${process.platform}-${process.arch}; only ${TARGET.os}-${TARGET.arch} (${AOT_PLATFORM}) is supported`,
+      `unsupported AOT host platform: ${process.platform}-${process.arch}; only ${target.os}-${target.arch} (${target.platform}) is supported`,
     )
   }
-  const stock = await ensurePinnedStock(args.stock)
+  const stock = await ensurePinnedStock(args.stock, target, defaultStock)
   const temporaryBuild = mkdtempSync(join(tmpdir(), "patched-claude-code-aot-package-"))
   try {
-    runAotTool("build", args.stock, temporaryBuild)
-    runAotTool("verify", args.stock, temporaryBuild)
-    const freshBuildDir = join(temporaryBuild, REPO_ARTIFACT_DIRECTORY)
-    const freshFacts = await inspectPayload(freshBuildDir, [])
+    runAotTool(toolPath, "build", args.stock, temporaryBuild)
+    runAotTool(toolPath, "verify", args.stock, temporaryBuild)
+    const freshBuildDir = join(temporaryBuild, target.output.directory)
+    const freshFacts = await inspectPayload(freshBuildDir, [], target)
 
-    const existingBuildDir = args.buildDir ?? resolve(ROOT, REPO_ARTIFACT_DIRECTORY)
+    const existingBuildDir = args.buildDir ?? resolve(ROOT, target.output.directory)
     if (args.buildDir !== undefined || existsSync(existingBuildDir)) {
-      const existingFacts = await inspectPayload(existingBuildDir, ALLOWED_EXISTING_ROOT_FILES)
+      const existingFacts = await inspectPayload(existingBuildDir, ALLOWED_EXISTING_ROOT_FILES, target)
       assertNoBuildDrift(existingFacts, freshFacts, existingBuildDir)
     }
 
     assertAotPackagingAdmission(freshFacts.receipt, args.experimental)
 
-    const baseName = artifactBaseName(args.version, args.releaseId, args.experimental)
-    const insideManifest = createPayloadManifest(freshFacts, args, stock.bytes)
+    const baseName = artifactBaseName(args.version, args.releaseId, args.experimental, args.platform)
+    const insideManifest = createPayloadManifest(freshFacts, args, target, stock.bytes)
     const insideManifestBytes = Buffer.from(`${JSON.stringify(insideManifest, null, 2)}\n`)
 
     const sizeByFile = new Map<string, number>([

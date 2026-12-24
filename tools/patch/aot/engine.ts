@@ -12,7 +12,7 @@ import { dirname, resolve } from "node:path"
 import { OBLIGATION_PLATFORMS } from "../../lib/patch-obligations"
 import { directNativeBinaryUrl } from "../../lib/upstream-channels"
 import { isAotReleaseEligible } from "../aot-admission"
-import { packageSources, verifyRegistrations } from "../aot-package"
+import { composeTargetPreloadSource, packageSources, verifyRegistrations } from "../aot-package"
 import { buildPatchedBlob } from "./blob"
 import { check, fail, sha256 } from "./bytes"
 import { type ContainerBackend, elf64X64Backend } from "./elf"
@@ -93,7 +93,7 @@ export async function runAotTarget(options: {
 
   const preloadName = probe ? target.probe.moduleName : target.preload.moduleName
   const pkg = probe ? undefined : packageSources()
-  const source = pkg ? pkg.files.get(target.preload.sourceFile) : Buffer.from(target.probe.source)
+  const source = pkg ? composeTargetPreloadSource(pkg.files, target.preload) : Buffer.from(target.probe.source)
   check(source, "missing host source")
   check(source.length > 0 && !source.includes(0), "invalid preload text")
 
@@ -132,7 +132,7 @@ export async function runAotTarget(options: {
     }
     const hashes: Record<string, string> = { [target.output.binaryName]: hash }
     for (const [path, bytes] of pkg.files) {
-      hashes[path] = sha256(bytes)
+      hashes[path] = sha256(path === target.preload.sourceFile ? source : bytes)
       if (path.startsWith("mods/")) publishArtifact(resolve(target.output.directory, path), bytes, mode === "verify")
     }
     const platform = OBLIGATION_PLATFORMS.find((candidate) => candidate === target.platform)

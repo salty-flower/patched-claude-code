@@ -210,7 +210,7 @@ function extractModHookEvents(file: string, source: string): string[] {
   return events
 }
 
-function assertPreloadHasNoHookRegistrations(file: string, source: string): void {
+export function assertPreloadHasNoHookRegistrations(file: string, source: string): void {
   const parsed = parseSync(file, source, { lang: "js", sourceType: "module" })
   assert.equal(parsed.errors.length, 0, `${file}: JS parse error: ${parsed.errors[0]?.message ?? "unknown"}`)
   for (const statement of parsed.program.body as unknown as AstNode[]) {
@@ -385,6 +385,30 @@ export function packageSources(toml?: string, options: PackageSourcesOptions = {
   verifyRegisterDispatchModule(registerSource, expectedHookFiles)
 
   return { files, patches }
+}
+
+export function composeTargetPreloadSource(
+  baseFiles: ReadonlyMap<string, Buffer>,
+  preload: { sourceFile: string; appendSourceFiles?: string[] },
+  options: { repoRoot?: string; aotRoot?: string } = {},
+): Buffer | undefined {
+  const base = baseFiles.get(preload.sourceFile)
+  if (!base) return undefined
+  if (!preload.appendSourceFiles?.length) return base
+
+  const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT
+  const aotRoot = options.aotRoot ?? resolve(repoRoot, "runtime/aot")
+  const chunks: Buffer[] = [base]
+  for (const extraFile of preload.appendSourceFiles) {
+    const safePath = assertSafeRelativePath(extraFile, "preload.appendSourceFiles")
+    const fullPath = resolve(aotRoot, safePath)
+    assert(existsSync(fullPath) && lstatSync(fullPath).isFile(), `missing AOT preload append file: ${safePath}`)
+    const bytes = readFileSync(fullPath)
+    assert(bytes.length > 0 && !bytes.includes(0), `invalid source bytes in ${safePath}`)
+    assertPreloadHasNoHookRegistrations(safePath, bytes.toString("utf8"))
+    chunks.push(Buffer.from("\n"), bytes)
+  }
+  return Buffer.concat(chunks)
 }
 
 const WITNESS_OPTIONS = { sectionId: "test", expectedSha256: "test", replacement: "test" }

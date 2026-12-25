@@ -38,6 +38,7 @@ export type AotTargetLockfile = {
   preload: {
     moduleName: string
     sourceFile: string
+    appendSourceFiles?: string[]
   }
   probe: {
     moduleName: string
@@ -111,9 +112,33 @@ export function parseTargetLockfile(raw: unknown, sourceLabel = "AOT target lock
   )
 
   check(isRecord(raw.preload), `${sourceLabel}.preload: expected object`)
+  const preloadSourceFile = requireNonEmptyString(raw.preload.sourceFile, `${sourceLabel}.preload.sourceFile`)
+  let appendSourceFiles: string[] | undefined
+  if (raw.preload.appendSourceFiles !== undefined) {
+    check(
+      Array.isArray(raw.preload.appendSourceFiles) && raw.preload.appendSourceFiles.length > 0,
+      `${sourceLabel}.preload.appendSourceFiles: expected non-empty array`,
+    )
+    const seenAppend = new Set<string>()
+    appendSourceFiles = raw.preload.appendSourceFiles.map((item, idx) => {
+      const path = requireNonEmptyString(item, `${sourceLabel}.preload.appendSourceFiles[${idx}]`)
+      check(
+        !path.startsWith("/") &&
+          !path.includes("\\") &&
+          path.endsWith(".js") &&
+          path !== preloadSourceFile &&
+          path.split("/").every((seg) => seg.length > 0 && seg !== "." && seg !== ".."),
+        `${sourceLabel}.preload.appendSourceFiles[${idx}]: invalid relative JS path ${path}`,
+      )
+      check(!seenAppend.has(path), `${sourceLabel}.preload.appendSourceFiles: duplicate ${path}`)
+      seenAppend.add(path)
+      return path
+    })
+  }
   const preload = {
     moduleName: requireNonEmptyString(raw.preload.moduleName, `${sourceLabel}.preload.moduleName`),
-    sourceFile: requireNonEmptyString(raw.preload.sourceFile, `${sourceLabel}.preload.sourceFile`),
+    sourceFile: preloadSourceFile,
+    ...(appendSourceFiles ? { appendSourceFiles } : {}),
   }
 
   check(isRecord(raw.probe), `${sourceLabel}.probe: expected object`)

@@ -95,7 +95,10 @@ type TranscriptRow = {
 
 describe("Darwin arm64 AOT functional lockfile invariants", () => {
   test("matches Linux x64 functional edit groups 1-for-1 and keeps releaseEligible fail-closed", () => {
-    expect(darwinTarget.editGroups.map((g) => g.id)).toEqual(linuxTarget.editGroups.map((g) => g.id))
+    expect(darwinTarget.editGroups.map((g) => g.id)).toEqual([
+      ...linuxTarget.editGroups.map((g) => g.id),
+      "explicit-macos-keychain",
+    ])
 
     let functionalEditCount = 0
     for (const groupId of FUNCTIONAL_GROUP_IDS) {
@@ -125,7 +128,7 @@ describe("Darwin arm64 AOT functional lockfile invariants", () => {
     }
 
     expect(functionalEditCount).toBe(56)
-    expect(selectTargetEdits(darwinTarget, false)).toHaveLength(237)
+    expect(selectTargetEdits(darwinTarget, false)).toHaveLength(250)
   })
 })
 
@@ -171,7 +174,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
       patches: Array<{ name: string }>
     }
     expect(receipt.releaseEligible).toBe(false)
-    expect(receipt.aotEdits).toHaveLength(237)
+    expect(receipt.aotEdits).toHaveLength(250)
     for (const modName of [
       "model-effort-capabilities",
       "ask-user-question-unlimited",

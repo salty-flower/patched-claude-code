@@ -9,15 +9,17 @@ import {
   writeFileSync,
 } from "node:fs"
 import { dirname, resolve } from "node:path"
-import { OBLIGATION_PLATFORMS } from "../../lib/patch-obligations"
+import { OBLIGATION_PLATFORMS, resolveGitHeadCommit } from "../../lib/patch-obligations"
 import { directNativeBinaryUrl } from "../../lib/upstream-channels"
 import { isAotReleaseEligible } from "../aot-admission"
-import { packageSources, verifyRegistrations } from "../aot-package"
+import { composeTargetPreloadSource, packageSources, verifyRegistrations } from "../aot-package"
 import { buildPatchedBlob } from "./blob"
 import { check, fail, sha256 } from "./bytes"
 import { type ContainerBackend, elf64X64Backend } from "./elf"
 import { macho64Arm64Backend } from "./macho"
 import { type AotMode, type AotTargetLockfile, type ContainerFormat, selectTargetEdits } from "./target"
+
+const REPO_ROOT = process.env.PATCHED_CC_ROOT ?? resolve(import.meta.dir, "../../..")
 
 // biome-ignore lint/suspicious/noExplicitAny: heterogeneous container backend registry
 const BACKENDS: Record<ContainerFormat, ContainerBackend<any, any, any>> = {
@@ -93,7 +95,7 @@ export async function runAotTarget(options: {
 
   const preloadName = probe ? target.probe.moduleName : target.preload.moduleName
   const pkg = probe ? undefined : packageSources()
-  const source = pkg ? pkg.files.get(target.preload.sourceFile) : Buffer.from(target.probe.source)
+  const source = pkg ? composeTargetPreloadSource(pkg.files, target.preload) : Buffer.from(target.probe.source)
   check(source, "missing host source")
   check(source.length > 0 && !source.includes(0), "invalid preload text")
 
@@ -132,12 +134,14 @@ export async function runAotTarget(options: {
     }
     const hashes: Record<string, string> = { [target.output.binaryName]: hash }
     for (const [path, bytes] of pkg.files) {
-      hashes[path] = sha256(bytes)
+      hashes[path] = sha256(path === target.preload.sourceFile ? source : bytes)
       if (path.startsWith("mods/")) publishArtifact(resolve(target.output.directory, path), bytes, mode === "verify")
     }
     const platform = OBLIGATION_PLATFORMS.find((candidate) => candidate === target.platform)
     check(platform !== undefined, `unsupported AOT obligation platform: ${target.platform}`)
+    const sourceCommit = resolveGitHeadCommit(REPO_ROOT) ?? undefined
     const releaseEligible = isAotReleaseEligible({
+      root: REPO_ROOT,
       version: target.version,
       platform,
       inputHash: target.stock.sha256,
@@ -145,6 +149,7 @@ export async function runAotTarget(options: {
       aotEdits: expected.edits,
       hashes,
       patches: pkg.patches,
+      ...(sourceCommit ? { sourceCommit } : {}),
     })
     const receipt = {
       version: target.version,

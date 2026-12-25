@@ -7,8 +7,9 @@ The legacy JS bundle release path is retired; historical JS patch sources and te
 Require SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9` on Linux x64 and `5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57` on Darwin arm64 from the [official manifest](https://downloads.claude.ai/claude-code-releases/2.1.347/manifest.json) before parsing or executing stock.
 Preserve its embedded runtime because the [public runtime comparison](../records/2026-12-16-bun-external-aot.md) does not establish compatibility.
 Keep [JS extraction](Native-Bundle-Extraction.md) separate.
-Darwin arm64 currently carries the Mach-O container backend, deterministic ad-hoc code signing, header preload edits, the AArch64 Tier-2 and Tier-1 privacy edit groups, and the seven AArch64 functional native edit groups, so its receipt continues to derive `releaseEligible: false` until `explicit-macos-keychain` obligations and maintainer admission are recorded.
-No Darwin artifact or cross-platform claim is admitted.
+Darwin arm64 carries the Mach-O container backend, deterministic ad-hoc code signing, header preload edits, the AArch64 Tier-2 and Tier-1 privacy edit groups, the seven AArch64 functional native edit groups, and the `explicit-macos-keychain` preload bridge plus 13-edit AArch64 native edit group documented in [the Darwin Keychain audit record](../records/2026-12-24-aot-darwin-keychain.md).
+Its receipt continues to derive `releaseEligible: false` fail-closed under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md) until sole-maintainer equivalence, partial-loss, and Darwin release-admission acknowledgements are recorded.
+No Darwin release artifact is admitted without that sign-off; local verification packages require `--platform darwin-arm64 --experimental`.
 
 ## One feature per record
 
@@ -69,7 +70,8 @@ Enforce the [ADR-0014 Two-Tier AOT amendment](../decisions/0014-enforce-privacy-
 Require paired controls with telemetry enabled and disabled and verify both `smoke.test.ts` Tier-1 and Tier-2 reverted-edit drift checks.
 Treat unobserved workers, unpatched Tier-1 surfaces, and unwitnessed Tier-1 static branches without explicit maintainer acknowledgement as open evidence.
 Keep `releaseEligible` false while any amended [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) or target-platform [patch obligation](Patch-Obligations.md) is unresolved.
-Bind AOT realizations (`aot-preload`, `aot-mod`, `aot-native`), binary `aotEdits`, manifest `obligation_ids`, and the hash-bound [maintainer admission record](../records/2026-12-22-aot-release-admission.json) in [2.1.347.json](../../patch-obligations/versions/2.1.347.json), and derive `releaseEligible` fail-closed through [aot-admission.ts](../../tools/patch/aot-admission.ts).
+Bind AOT realizations (`aot-preload`, `aot-mod`, `aot-native`), binary `aotEdits`, manifest `obligation_ids`, per-platform `platformAcknowledgements`, and hash-bound `aotAdmissionRecords` (including [the Linux admission record](../records/2026-12-22-aot-release-admission.json)) in [2.1.347.json](../../patch-obligations/versions/2.1.347.json), and derive `releaseEligible` fail-closed through [aot-admission.ts](../../tools/patch/aot-admission.ts).
+Bind new per-platform AOT decision acknowledgements (`schema: 2`) to the target version, platform, disposition, realizations, known loss, and evidence references so Linux acknowledgements cannot be replayed on Darwin, and verify `preAdmissionArtifact.receiptSha256` against the reconstructed `releaseEligible: false` receipt together with `sourceCommit`, live `evidenceDigests`, and a passing schema-2 `oracleReceipt` on every post-`2026-12-22` or non-Linux admission record.
 The [inventory](../research/2026-12-16-aot-obligations.tsv) records proposals only.
 A portable candidate still requires runtime evidence, a partial route must specify its loss and remains blocked until acknowledged by the maintainer,
 and native-required means host authority or a native implementation is required.
@@ -88,8 +90,8 @@ By default packaging MUST fail closed unless `receipt.releaseEligible === true`;
 `--experimental` MAY allow a false `releaseEligible` only to write a local experimental artifact whose base name ends in `-experimental` and whose manifest sets `experimental: true`, `releaseTag: null`, `sourceCommit: null`, and `admission: "experimental-local-only"`.
 Experimental output MUST NOT be treated as a release tag, published as a release asset, or used to claim [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) admission.
 Packaging MUST NOT change `receipt.releaseEligible`, the AOT build, or any in-image edits.
-On a cache miss for the default stock path, the official 2.1.347 Linux x64 ELF MAY be downloaded and MUST be cached under gitignored `staging/` only after matching the pinned SHA-256; a supplied stock path MUST work offline.
-Only `2.1.347` on Linux x64 is supported; the legacy JS release path is retired.
+On a cache miss for the default stock path, the official 2.1.347 native binary for the selected `--platform` (`linux-x64` default, or `darwin-arm64`) MAY be downloaded and MUST be cached under gitignored `staging/` only after matching the pinned SHA-256; a supplied stock path MUST work offline.
+Only `2.1.347` on `linux-x64` is release-admitted; `darwin-arm64` packaging requires `--platform darwin-arm64 --experimental` until its maintainer admission record is bound, and the legacy JS release path is retired.
 The standalone [`.github/workflows/aot-release.yml`](../../.github/workflows/aot-release.yml) workflow is the only release publisher.
 It MUST publish only `aot-claude-code-<version>-linux-x64-patch.<n>` tags (never the legacy `claude-code-*-patch.*` namespace), run `just typecheck`, `just aot-test`, `just aot-admission`, and non-experimental `just aot-package` with `--release-tag` and `--source-commit`, verify package metadata and hashes, and create or update GitHub prereleases with `--prerelease --latest=false`.
 Linux x64-only artifacts MUST be published as prereleases; promoting to a formal release requires dual-platform coverage and fresh maintainer admission.

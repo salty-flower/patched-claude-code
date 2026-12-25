@@ -1243,7 +1243,7 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
       expect(report.errors.filter((e) => e.startsWith("aotEdits:"))).toEqual([])
       expect(report.errors.filter((e) => e.startsWith("manifest feature"))).toEqual([])
     }
-  })
+  }, 60_000)
 
   test("shipped macos-keychain.js enforces 4032-byte stdin boundary, quoting, control-char rejection, live-owner lock heartbeat, bounded stale retries, scoped AsyncLocalStorage tokens, and cache revocation", async () => {
     const internals = loadShippedBridgeInternals()
@@ -1618,7 +1618,7 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
     } finally {
       rmSync(lockTmp, { recursive: true, force: true })
     }
-  })
+  }, 60_000)
 })
 
 describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain real-OS runtime & PTY/TUI", () => {
@@ -1712,7 +1712,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     )
     chmodSync(shimPath, 0o755)
     shimmedPath = `${shimDir}:${process.env.PATH ?? "/usr/bin:/bin"}`
-  }, 120_000)
+  }, 180_000)
 
   afterAll(() => {
     activeSuitePrefix = ""

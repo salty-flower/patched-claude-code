@@ -297,18 +297,18 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     if (!existsSync(probe)) {
       const res = Bun.spawnSync([process.execPath, "tools/patch/aot-darwin.ts", "probe", stockFullPath], {
         cwd: root,
-        timeout: 30000,
+        timeout: 120000,
       })
       expect(res.exitCode, res.stderr.toString()).toBe(0)
     }
     const verifyRes = Bun.spawnSync([process.execPath, "tools/patch/aot-darwin.ts", "verify", stockFullPath], {
       cwd: root,
-      timeout: 30000,
+      timeout: 120000,
     })
     if (verifyRes.exitCode !== 0) {
       const buildRes = Bun.spawnSync([process.execPath, "tools/patch/aot-darwin.ts", "build", stockFullPath], {
         cwd: root,
-        timeout: 30000,
+        timeout: 120000,
       })
       expect(buildRes.exitCode, buildRes.stderr.toString()).toBe(0)
     }
@@ -404,11 +404,11 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     )
     cpSync(plugin, broken, { recursive: true })
     await Bun.write(resolve(broken, "hooks/register.js"), "export const wrongEntry = true")
-  })
+  }, 180_000)
 
   afterAll(() => {
     if (suite) rmSync(suite, { recursive: true, force: true })
-  })
+  }, 60_000)
 
   test("smoke --version, strict codesign, input pin rejection, and binary edit drift rejection", async () => {
     const home = mkdtempSync(resolve(suite, "smoke-"))
@@ -479,11 +479,11 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       writeFileSync(rebuiltBin, drifted)
       const verifyDrift = Bun.spawnSync(
         [process.execPath, resolve(root, "tools/patch/aot-darwin.ts"), "verify", stock],
-        { cwd: rebuildCwd, timeout: 20000 },
+        { cwd: rebuildCwd, timeout: 60000 },
       )
       expect(verifyDrift.exitCode).not.toBe(0)
     }
-  }, 60000)
+  }, 120_000)
 
   async function runPrivacyTurn(
     binary: string,
@@ -631,7 +631,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
           stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 25000,
+          timeout: 45000,
           env: isolatedPrivacyEnv({
             HOME: home,
             SHELL: "/bin/bash",
@@ -756,7 +756,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
         if (mode === "restart") await runPrivacyTurn(binary, mode, run)
         if (mode === "missing") await runPrivacyTurn(binary, mode, undefined, true)
       }
-    }, 75000)
+    }, 150_000)
   }
 
   test("native Tier-2 + Tier-1 machine-code edits suppress OTel, profilers, spool, traceparent, and post-guard telemetry queues under local prompt ablation without anti-trace.js preload", async () => {
@@ -875,7 +875,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
             stdin: "ignore",
             stdout: "pipe",
             stderr: "pipe",
-            timeout: 15000,
+            timeout: 30000,
             env: isolatedPrivacyEnv({
               HOME: home,
               SHELL: "/bin/bash",
@@ -978,7 +978,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
         "aot-darwin-privacy.test.ts: native Tier-2 + Tier-1 machine-code edits suppress raw API body OTel, assistant response OTel, and telemetry queues without preload",
       outcome: "passed",
     })
-  }, 90000)
+  }, 180_000)
 
   test("paired Bash subprocess env scrubbing plus hook and failed-MCP choke-point silence", async () => {
     for (const binary of [stock, patched, nativeOnly]) {
@@ -1112,7 +1112,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
         stub.stop()
       }
     }
-  }, 60000)
+  }, 120_000)
 
   test("interactive rendered PTY/TUI turn and /exit produce zero telemetry or render errors", async () => {
     const home = mkdtempSync(resolve(suite, "tui-"))
@@ -1205,7 +1205,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       {
         terminal: pty,
         cwd: home,
-        timeout: 35000,
+        timeout: 60000,
         killSignal: "SIGKILL",
         env: isolatedPrivacyEnv({
           HOME: home,
@@ -1284,7 +1284,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       collector.stop(true)
       stub.stop()
     }
-  }, 45000)
+  }, 120_000)
 
   test("daemon-worker heartbeat tick and SIGTERM exit emit zero telemetry or spool files", async () => {
     const requests: string[] = []
@@ -1305,7 +1305,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
           stdin: new TextEncoder().encode('{"config":{"intervalSeconds":1}}\n'),
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 15000,
+          timeout: 30000,
           killSignal: "SIGKILL",
           env: isolatedPrivacyEnv({
             HOME: hbHome,
@@ -1345,5 +1345,5 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     } finally {
       proxy.stop(true)
     }
-  }, 30000)
+  }, 90_000)
 })

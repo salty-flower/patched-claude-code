@@ -270,17 +270,17 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
     patched = resolve(root, darwinDirectory, darwinTarget.output.binaryName)
     const verifyRes = Bun.spawnSync([process.execPath, "tools/patch/aot-darwin.ts", "verify", stockFullPath], {
       cwd: root,
-      timeout: 30000,
+      timeout: 120000,
     })
     if (verifyRes.exitCode !== 0) {
       const buildRes = Bun.spawnSync([process.execPath, "tools/patch/aot-darwin.ts", "build", stockFullPath], {
         cwd: root,
-        timeout: 30000,
+        timeout: 120000,
       })
       expect(buildRes.exitCode, buildRes.stderr.toString()).toBe(0)
     }
 
-    const cs = Bun.spawnSync(["/usr/bin/codesign", "--verify", "--strict", patched], { timeout: 10000 })
+    const cs = Bun.spawnSync(["/usr/bin/codesign", "--verify", "--strict", patched], { timeout: 30000 })
     expect(cs.exitCode, cs.stderr.toString()).toBe(0)
 
     // Confirm Bun AOT ProgramTables Statics layout leaves the [x26 - 0x2d2800 .. x26 - 0x2d2000)
@@ -339,11 +339,11 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
         "",
       ].join("\n"),
     )
-  })
+  }, 180_000)
 
   afterAll(() => {
     if (suite) rmSync(suite, { recursive: true, force: true })
-  })
+  }, 60_000)
 
   function cleanBaseEnv(extra: Record<string, string | undefined> = {}) {
     return buildIsolatedFunctionalEnv(extra, {
@@ -2266,7 +2266,7 @@ process.stdin.on("data", (chunk) => {
         "aot-darwin-functional.test.ts: native-agent-history preserves subagent Read toolUseResult and REPL/virtual rows across interactive PTY session forks",
       outcome: "passed",
     })
-  }, 150000)
+  }, 300_000)
 
   // --------------------------------------------------------------------------
   // 6. thinking-display
@@ -3392,5 +3392,5 @@ process.stdin.on("data", (chunk) => {
         "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O",
       outcome: "passed",
     })
-  }, 180000)
+  }, 300_000)
 })

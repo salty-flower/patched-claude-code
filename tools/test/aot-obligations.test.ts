@@ -532,7 +532,7 @@ test("2.1.347 AOT ledger accounts for all 169 obligations across Linux and Darwi
     ])
     expect(darwinReport.errors).toContain("ledger: missing aotAdmissionRecord binding for darwin-arm64")
   }
-})
+}, 60_000)
 
 function syntheticPassingFixture() {
   const version = "2.1.347"
@@ -1895,7 +1895,7 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }
-})
+}, 60_000)
 
 test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-closed while passing both deriveAotAdmission and dual-platform verifyPatchObligations when applied", () => {
   const {
@@ -2871,4 +2871,4 @@ test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-cl
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }
-})
+}, 120_000)

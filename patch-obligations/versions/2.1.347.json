@@ -10,6 +10,10 @@
     "linux-x64": {
       "path": "docs/records/2026-12-22-aot-release-admission.json",
       "sha256": "07eef6857070529a66f06ba5521a162229ffb6d32dd3497f577bd752e9402c2c"
+    },
+    "darwin-arm64": {
+      "path": "docs/records/2026-12-25-aot-darwin-release-admission.json",
+      "sha256": "6ba9cab9a17f98f694ab663bbd31b808b1cb07ab908be02ffa367d0819fc4ad9"
     }
   },
   "decisions": [
@@ -49,6 +53,17 @@
             "docs/records/2026-12-17-aot-routing-context-family-map.md"
           ],
           "decisionSha256": "2127d649134b5a5cffb7b09f6d6f682f7bceb2dcded0b9e5433b1b59b51c20f9"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the account-email-context host-authority partial loss on Darwin arm64 AOT: Mod hooks omit userEmail while loaded, while native enforcement with Mods absent or disabled remains open.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "cf707e762215a4334562747859ec20f03e6452d5db221ea8b03a9491157c8eeb"
         }
       }
     },
@@ -66,6 +81,18 @@
             "docs/records/2026-09-24-2.1.281-agents-md-hook-obligation.md"
           ],
           "decisionSha256": "fb3d3586706bf8195e2ecd4f8e4c5a28af7d9ad46c595a9bbc5fd9ee7f42e5ad"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted upstream-equivalence for 2.1.347 Darwin arm64 AOT: stock and patched Mach-O binaries both execute the built-in agents-md discovery path and load ancestor, project, and nested AGENTS.md in order without CLAUDE.md.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "docs/records/2026-09-24-2.1.281-agents-md-hook-obligation.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "50ec6c9d74fe383e896a5e4b502e9cc53cc5988eb45fcebf0d489bf99833fcc9"
         }
       }
     },
@@ -629,6 +656,18 @@
             "docs/records/2026-10-24-2.1.310-target-bump.md"
           ],
           "decisionSha256": "e37427e34544f5a554556682a7eb0ad8635b1c8052634fb58b2526f93f9a90d0"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted upstream-equivalence for 2.1.347 Darwin arm64 AOT: upstream removed served Agent-list configuration in 2.1.310+, leaving compiled local prompt guidance while served Agent description gating remains natively ported.",
+          "evidenceRefs": [
+            "docs/records/2026-10-24-2.1.310-maintainer-review.md",
+            "docs/records/2026-10-24-2.1.310-target-bump.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "8073bd320d11f14dfb10e202fc1e50ac88eb29503c78bbeee007f14ff3986a2e"
         }
       }
     },
@@ -919,6 +958,18 @@
             "docs/records/2026-12-21-aot-linux-prompt-effort.md"
           ],
           "decisionSha256": "ac256523ce280b8e0c71b671b6fc810a24f19909a13f8e3447e00339537a0583"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of auto-mode local classifier fallback on Darwin arm64 AOT; missing or unsupported server verdicts retain stock fail-closed manual approval.",
+          "evidenceRefs": [
+            "docs/research/2026-12-16-aot-obligations.tsv",
+            "docs/records/2026-12-17-aot-native-tools-policy.md",
+            "docs/records/2026-12-21-aot-linux-prompt-effort.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "76b084d37f3a360f80fe6bfcd207fc0588424109e5be727b9c74dd2788ab615f"
         }
       }
     },
@@ -1093,6 +1144,17 @@
             "docs/records/2026-12-21-aot-linux-prompt-effort.md"
           ],
           "decisionSha256": "fc47481259687dcfa0992d4ed6ba1a0136a14e74dc5577dc9933c8676a8872b9"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the narrowed custom-model-slot applied-effort partial loss on Darwin arm64 AOT after reviewing the layered Paseo workaround and astra verification.",
+          "evidenceRefs": [
+            "docs/records/2026-12-21-aot-linux-prompt-effort.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "c25bce7c338bc7548d6e07199bdf5a653c193df93c2beed29edaeb75e1525692"
         }
       }
     },
@@ -1132,6 +1194,17 @@
             "docs/records/2026-12-19-aot-native-picker-effort.md"
           ],
           "decisionSha256": "2c08da01cc1fb503e59bf2f03b3f42cbb137b3f64bd40af03a0882a89d6f610b"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the remaining custom-model-slot capability partial loss on Darwin arm64 AOT under the Paseo/Agent SDK usage scope after reviewing the detailed blocker breakdown.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "ec50781877b92c619a8afe120c3f3801031d59b3b34a67f0477e8f08645473a6"
         }
       }
     },
@@ -1556,6 +1629,24 @@
     },
     {
       "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-session-store-resume",
+      "disposition": "upstream_equivalent",
+      "platformAcknowledgements": {
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted upstream-equivalence for explicit-macos-keychain-session-store-resume on standalone 2.1.347 Darwin arm64 AOT under the Paseo/Agent SDK scope: 309,100-body disassembly against 2.1.337 chunk-fn7rfrzm.js and empty-directory runtime DCE probe confirm Bun AOT dead-code-eliminated the 2.1.337 SessionStore.load() temp-dir .credentials.json copier and bare security fallback from compiled query() (body#228040, whose sole internal caller is scheduledTasks body#228595), while compiled TranscriptMirrorBatcher SessionStore.append(), zero-hydration native body#228129 --resume and --continue turns, and split-config CLAUDE_SECURESTORAGE_CONFIG_DIR ephemeral --resume and --continue subprocesses authenticate strictly from the selected Keychain with unreadable .credentials.json decoys and zero bare security calls (external unbundled @anthropic-ai/claude-agent-sdk JS host hydration lies outside the standalone binary artifact).",
+          "evidenceRefs": [
+            "docs/records/2026-12-24-aot-darwin-keychain.md",
+            "tools/test/aot-darwin-keychain.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "3beb1180e052c9cfda1330145aaaf4828ed5398d8261a475230acfe6e5ce115c"
+        }
+      }
+    },
+    {
+      "familyId": "explicit-macos-keychain",
       "invariantId": "explicit-macos-keychain-storage-bridge",
       "disposition": "ported",
       "realizations": [
@@ -1593,6 +1684,18 @@
             "docs/records/2026-09-24-2.1.281-obligation-decisions.md"
           ],
           "decisionSha256": "d9775e569956de70e153564d4672c4710305e1133afa4087dc438e28de45f5d2"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted upstream-equivalence for 2.1.347 Darwin arm64 AOT: the compiled OAuth primary picker includes the local Fable row natively alongside ported custom model slots.",
+          "evidenceRefs": [
+            "docs/records/2026-09-24-2.1.281-obligation-decisions.md",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "a79c1ba5f6a21ba68ace74bfe97adec6c4d382ae3d7d03bafcdaae8d5ce727b4"
         }
       }
     },
@@ -1609,6 +1712,18 @@
             "docs/records/2026-09-24-2.1.281-obligation-decisions.md"
           ],
           "decisionSha256": "4cd55f361bd5c75c82e63bb819a39b4015323a69a91a2d2dea6d6c155c83ceaa"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted upstream-equivalence for 2.1.347 Darwin arm64 AOT: the compiled OAuth standard picker includes the local Fable row natively alongside ported custom model slots.",
+          "evidenceRefs": [
+            "docs/records/2026-09-24-2.1.281-obligation-decisions.md",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "7ebc9ceddebec1b74b9fea033d0ecf3dd6ff8d1e842cbf79e357b459a038272f"
         }
       }
     },
@@ -1778,6 +1893,17 @@
             "docs/rules/AOT-Patches.md"
           ],
           "decisionSha256": "d7f162d755e7cccc56c74c53c4228ad4c5b59523089e239827556e39e1401e72"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the remaining TUI-only partial loss on Darwin arm64 AOT: primary usage is Claude Agent SDK through Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/rules/AOT-Patches.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "95605c48f7bdcd0fc7ccffeefe0b4d50f1f6f5d5a7ceb98d64e0ffc3bc0ad6fc"
         }
       }
     },
@@ -1795,6 +1921,18 @@
             "docs/records/2026-11-04-2.1.318-target-bump.md"
           ],
           "decisionSha256": "34eb7d5212f7241be74833ccade5f0220e36d485404ad366a0916743b3c22701"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted upstream-equivalence for 2.1.347 Darwin arm64 AOT: upstream removed the file_unchanged Read result schema, producer, and renderer in 2.1.318+, while active Read path-context variants remain ported.",
+          "evidenceRefs": [
+            "docs/records/2026-11-04-2.1.318-maintainer-review.md",
+            "docs/records/2026-11-04-2.1.318-target-bump.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "25d73837eccbdb312575959b60bb2cfb27d8cccfaec83ff73a0c8a111d1b3216"
         }
       }
     },
@@ -1846,6 +1984,16 @@
             "docs/research/2026-12-16-aot-obligations.tsv"
           ],
           "decisionSha256": "a393666c71cb4df236d2cce98f8ec45fdcee56bc786c917109b0d1fe825a4c57"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement for 2.1.347 Darwin arm64 AOT because primary usage is Paseo and this command/workflow-history behavior is not required there.",
+          "evidenceRefs": [
+            "docs/research/2026-12-16-aot-obligations.tsv",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "54d69e3de9a9982b7ae9b2cb7dd5ee8c7ddbc32d7080ebe63b244269ab00dff6"
         }
       }
     },
@@ -1911,6 +2059,17 @@
             "docs/records/2026-12-17-aot-routing-context-family-map.md"
           ],
           "decisionSha256": "68dd81ceeb0fe008d81647def1759803ca6f0069ae5fee225790a4482e08d7cd"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the local-prompt-ablation host-authority partial loss on Darwin arm64 AOT: Mod enforces local admission while native config and served-remote fixture remain host-owned; runtime warning detection is diagnostic only and does not replace mandatory host enforcement.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "6a95c9c70cde45701431d142df8afa8ac633a9c96f4f0d1b49fc591f560d2ed6"
         }
       }
     },
@@ -2078,6 +2237,17 @@
             "docs/records/2026-12-19-aot-native-picker-effort.md"
           ],
           "decisionSha256": "150693a906660d72905934d7b1017e1172e0e9e5b80ed7ba8583a3249f6a57e8"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the remaining TUI-only partial loss on Darwin arm64 AOT: primary usage is Claude Agent SDK through Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "4b9b17a382068cd677bd65d227fbb663e5ecbdca8040976590621920d8fe19ac"
         }
       }
     },
@@ -2305,6 +2475,17 @@
             "docs/records/2026-12-19-aot-native-picker-effort.md"
           ],
           "decisionSha256": "dcf44d5501149ac25ad7bbf7cdea52f3b13cf3f4dc6576a1024614c7a9939690"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the remaining TUI-only partial loss on Darwin arm64 AOT: primary usage is Claude Agent SDK through Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "9f0fab870eded8d579a02f86a08a30913e2a6c23b9d26e3ee87ca3104b25e2b5"
         }
       }
     },
@@ -2349,6 +2530,17 @@
             "docs/records/2026-12-17-aot-routing-context-family-map.md"
           ],
           "decisionSha256": "66bfa6f7ece888dbf1c9c8aa5cd393cb9850e8b58d1ff2ffefa6a16ab5baa0c3"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the remaining per-model context-window fallback partial loss on Darwin arm64 AOT after reviewing the detailed blocker breakdown.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "01dcb4656e0d5dbe5dbd859c2b52ae912fa9652b366172b3b01cf42656e4170c"
         }
       }
     },
@@ -2388,6 +2580,17 @@
             "docs/records/2026-12-17-aot-routing-context-family-map.md"
           ],
           "decisionSha256": "63e5b879431fb3d6cfb16bd53e6f9a17c9d634f23a2873a2b92b1a6413104dd0"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the remaining per-model endpoint guard and SDK client construction partial loss on Darwin arm64 AOT after reviewing the detailed blocker breakdown.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "d4f09d574441f8989d94bed2f1643bc28d99ba7d5277fbc56126b9ba8993f126"
         }
       }
     },
@@ -2479,6 +2682,17 @@
             "docs/records/2026-12-17-aot-routing-context-family-map.md"
           ],
           "decisionSha256": "4c1f16a05419bfef0bfcec6060e446c9bd26a91dcd48bd27e9c3cba00f7ce755"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the nonbeta count_tokens evidence-only partial loss on Darwin arm64 AOT; the shared /v1/messages/count_tokens hook path covers the branch but lacks a separate CLI trigger.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "2ab3bcced213e2cd300b23cff636122fd3d63b26d5e158599a4101528a658620"
         }
       }
     },
@@ -2518,6 +2732,17 @@
             "docs/records/2026-12-17-aot-routing-context-family-map.md"
           ],
           "decisionSha256": "acaa3cab8409bc527dddabad5b489fd7d1b32c8809b5be202da8286622649b67"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the nonbeta create evidence-only partial loss on Darwin arm64 AOT; the shared /v1/messages hook path covers the branch but lacks a separate CLI trigger.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "c54135356ee3d03198523b12388d42da4b01923b7047a8728c59a06fb00d0825"
         }
       }
     },
@@ -2572,6 +2797,17 @@
             "docs/records/2026-12-17-aot-routing-context-family-map.md"
           ],
           "decisionSha256": "d99d1eb02d389d063307cf8cbaa6247823f028a478d221fbb4947cea04b81353"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the resume 1m restore-state partial loss on Darwin arm64 AOT; outbound beta is enforced by the hook and users may explicitly declare /model ... [1m] when internal restore state needs to match.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "d8fd0de2e1d0f48aaa0c2d3fae33dae1e0e3a33f881186355c2272f5d88bc1f1"
         }
       }
     },
@@ -2616,6 +2852,17 @@
             "docs/records/2026-12-17-aot-routing-context-family-map.md"
           ],
           "decisionSha256": "a7bd9e36e9cbac550f650cb679a3eada5d7398ec03e8664d672d4c52ba6ce70f"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the signature-block custom-endpoint partial loss on Darwin arm64 AOT: Mod strips signed thinking at http.fetch, after native history conversion/signing.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "bf8b966c970f945a0dc16df10074c0e0f77e45947be240a534cd3c864b8fdf81"
         }
       }
     },
@@ -2637,6 +2884,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "acb5d2f339da6a9412903e3a7fcb6f21806d04eeebbf4a322b7978aeeb0ce184"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "21895c6f78b141e3f4b170b69fa7174b914e2fa617d37431ab8ee8731a7331e9"
         }
       }
     },
@@ -2658,6 +2915,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "ba59b8d4ab68600b43dee4f95d88a783f35a6475c19794046645b91587edb92f"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "09deb5c349d92e10d2535c68ba2a2f858d5278d2ab24e00b363cab9038fb502e"
         }
       }
     },
@@ -2674,6 +2941,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "363f7cfeee2205520586ab12ff5c7ae0c6d6a5f72d47e51c13bd5f71c8e75207"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "3eb1f16548b22f18e0bed2d8bc2ddb9feaf41cf429b24f14dc57b6b66a4fd4c1"
         }
       }
     },
@@ -2754,6 +3031,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "1a6e0a58473bae8495a213b1c63b77da388c891ebf298b7427964365267c7d19"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "ba1f84a03ac5121dc72b9103bfd1606c06995dc36aeaeb9023aa5e9b9d3ca7a6"
         }
       }
     },
@@ -2770,6 +3057,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "e471c0755b6500755a3811dc274d263bbf46d4495db8236293b1513c6354a963"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "f1eda751becab54d78963460a3f98c5ec24b4d97227bd507e2c210d07dd2e998"
         }
       }
     },
@@ -2786,6 +3083,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "ee9e46c9da8cd58afcbc00a975c3290dc3b336b96b4d6e3736bbc06bbd1db1b2"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "c51ef68cfcb3333191232b0477dc427d503dbbb46337426f6e4970796b296891"
         }
       }
     },
@@ -2802,6 +3109,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "e1536d24a91e803ab11d1fc6bb788f8e23a813ee7e4bc9347b53744ea9ffcf3b"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "e14841e6efbba94811c990398def94be3c43ff746567ecacbd9271670acef5c4"
         }
       }
     },
@@ -2823,6 +3140,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "bfc34baca757607c59aa030cd215ca004e7775b46f7dcc74027afefb06feb2b9"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "b2247d8aa769d81ab1bcdce09cc21273ff6f99472e019fb99764148114270dd2"
         }
       }
     },
@@ -2839,6 +3166,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "0a6b79c6c595f20f395040f5156344c13f6604999b5fa316530e69b2984cd779"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "0fd4e46cda71dc3683dc9555e1553a7e489b132a8424ad91edf4592b0caf0f84"
         }
       }
     },
@@ -2855,6 +3192,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "a5b081757b636d5b134ee3e5d70cf91ffb8800507d687f1f0788990b3024815e"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "13fe18fedf7ab3656a7f36dfd6aba5aabedbdd2adb2ae0b4ced18926311eb9b4"
         }
       }
     },
@@ -2876,6 +3223,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "2ae97fdbff176301028be5bcb42963a3eac852a5425dcf0a2ade6bc30f3d1e05"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "3d1be799b7ef0adaa1f8c7ea1b9dfe6532ed1884d0360c4ea8b13fb486029c20"
         }
       }
     },
@@ -2892,6 +3249,16 @@
             "docs/records/2026-12-19-aot-native-statusline.md"
           ],
           "decisionSha256": "11a405359310befdda9c3f8603006cf6a0bb578e445585e6b0d6b19297ba0790"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only statusline footer-control obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-statusline.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "bffbac4dce822ea136e8d50f7d81e97239ca6c16f31eeb21b6b4ea4be8e01cf0"
         }
       }
     },
@@ -3066,6 +3433,17 @@
             "docs/rules/AOT-Patches.md"
           ],
           "decisionSha256": "6a9d170cc3bada72fbed3695c1a3417af032a6ec62c4ad9f9c5954c04c21cad7"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the system-prompt-section-overrides partial loss on Darwin arm64 AOT: Mod performs digest-gated single-section replacement, while compose failures may fall through without a startup guard.",
+          "evidenceRefs": [
+            "docs/rules/AOT-Patches.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "a730e105bb2e8258cc32d5733c47b87162340ee70cb8803bba38fcf8970496d5"
         }
       }
     },
@@ -3082,6 +3460,16 @@
             "docs/records/2026-12-19-aot-native-thinking.md"
           ],
           "decisionSha256": "e6c75d6518f6c811bebaa940c4fd733af8488e6598c053210e5e850018208cf5"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only live thinking-render obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-thinking.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "af9a6035c039814db68aeecdbbee1f30b859bba9e1eb3f4faaac7bab8e718823"
         }
       }
     },
@@ -3262,6 +3650,16 @@
             "docs/records/2026-12-19-aot-native-thinking.md"
           ],
           "decisionSha256": "1819824088e3d71b4f44c6de2a579fbe5dbfd730f62da12412abac450cdc6d61"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only live thinking-render obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-thinking.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "b2dcfb85fdc46c8f81adf40474839c60ed1ff80461c276a9c53838191d61e136"
         }
       }
     },
@@ -3283,6 +3681,16 @@
             "docs/records/2026-12-19-aot-native-thinking.md"
           ],
           "decisionSha256": "19baf9913766105f7070c1ec81de1328b6e7f6cbb6cdc10efe8ccaea9b16c6b4"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only live thinking-render obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-thinking.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "b350a924372cca16cc2a3aac89abeafaaf0f616326a1b5a08f865330407bf6d4"
         }
       }
     },
@@ -3299,6 +3707,16 @@
             "docs/records/2026-12-19-aot-native-thinking.md"
           ],
           "decisionSha256": "3ec379a723629c07f835491bccbfe02491b85a7001e81cce1839eb16cab79708"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement of TUI-only live thinking-render obligations on Darwin arm64 AOT: primary usage is Paseo rather than direct TUI operation.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-thinking.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "1683fd9d69dddba9dad24c678ee1d72797fd4db4558e663941429791abcca601"
         }
       }
     },
@@ -3402,6 +3820,18 @@
             "docs/records/2026-09-30-2.1.285-ultracode-decisions.md"
           ],
           "decisionSha256": "35e6f1ec0d86d97a8eda7bcdf1fe150996472acfa3f0c65816552438ec07e7fd"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted upstream-equivalence for 2.1.347 Darwin arm64 AOT: upstream 2.1.285+ displays active effort with a separate Ultracode marker while capability max fallback is natively ported.",
+          "evidenceRefs": [
+            "docs/records/2026-09-30-2.1.285-ultracode-decisions.md",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "ad02123bd24fe97d8f1cca8e1e42c48fce33ac33f0dd57a050f3cfcef466efab"
         }
       }
     },
@@ -3498,6 +3928,17 @@
             "docs/records/2026-12-19-aot-native-picker-effort.md"
           ],
           "decisionSha256": "a1fec6df7147b248565df2f3ca6cd5fb841ddf9c61d84080da96f5400c17b8dc"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the remaining Ultracode Opus 4.6 max partial loss on Darwin arm64 AOT.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "70692c4c7321731ed6be85f297c7ac34c1ca95868ab606cdb0e3c54334196958"
         }
       }
     },
@@ -3547,6 +3988,17 @@
             "docs/records/2026-12-19-aot-native-picker-effort.md"
           ],
           "decisionSha256": "e32a29c1b9db06ffda82a6a50b96776080a3b7f9c7691514153dd127f278a6cd"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the remaining Ultracode Opus 4.6 max partial loss on Darwin arm64 AOT.",
+          "evidenceRefs": [
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "6dedb4563be0fd386be9ec69dba07e9c6fb57589cd272327b669cbed7a3adf91"
         }
       }
     },
@@ -3563,6 +4015,18 @@
             "docs/records/2026-09-30-2.1.285-ultracode-decisions.md"
           ],
           "decisionSha256": "f878cf06cd5c0654395ce2463d7c953ab17a414046dfda72f71aa5a1723cc55e"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted upstream-equivalence for 2.1.347 Darwin arm64 AOT: upstream 2.1.285+ reports active Ultracode independently of effort through the natively ported capability fallback gate.",
+          "evidenceRefs": [
+            "docs/records/2026-09-30-2.1.285-ultracode-decisions.md",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "f66c336f4eaef91f83bd244d753e3a1b36d48beeb8d5273c05c91ab56adf579b"
         }
       }
     },
@@ -3743,6 +4207,17 @@
             "docs/records/2026-12-17-aot-routing-context-family-map.md"
           ],
           "decisionSha256": "4f19d1f81f4b02f6f0c339b20999bb1a40c505b049c916dd81b1ad4bb5c30baf"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted the web-search-model partial loss on Darwin arm64 AOT: hook-local alias resolution covers common cases while native parser/user-type remap and dispatch-time selection remain host-owned.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "0f9d3cd63b8b51101e2ee5d961c32f50fb0affb9d43c8d6bb9a9f7872f62d14b"
         }
       }
     },
@@ -3759,6 +4234,16 @@
             "docs/records/2026-12-17-aot-native-agent-history.md"
           ],
           "decisionSha256": "17a9f30b3d85aae479896c7d8011e2c770efe4328eb48a7821e0b7bac8bd709d"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement for 2.1.347 Darwin arm64 AOT because primary usage is Paseo and this command/workflow-history behavior is not required there.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-native-agent-history.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "2597b27f92bbfc404fb0d8f172e7c7f2c53306ac0993895decfa2b3c64cc05ad"
         }
       }
     },
@@ -3775,6 +4260,16 @@
             "docs/records/2026-12-17-aot-native-agent-history.md"
           ],
           "decisionSha256": "90beef8aab566763de8a41d051ab92dda42755b59b568282c33d3d5925ff8b92"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement for 2.1.347 Darwin arm64 AOT because primary usage is Paseo and this command/workflow-history behavior is not required there.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-native-agent-history.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "11a0bc6cf27eb617c44b51f0a9fef833533ea5482000b0197086a121245fd83b"
         }
       }
     },
@@ -3791,6 +4286,16 @@
             "docs/records/2026-12-17-aot-native-agent-history.md"
           ],
           "decisionSha256": "df566b3d598ba03784fbd5f39dd94bf7bdb12fa7241ba9d9b61a90573fdce994"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement for 2.1.347 Darwin arm64 AOT because primary usage is Paseo and this command/workflow-history behavior is not required there.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-native-agent-history.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "8830f09490d677bb97b439919583348b27fd1116e6a1c0ee0d4fd9f4359a7667"
         }
       }
     },
@@ -3807,21 +4312,18 @@
             "docs/records/2026-12-17-aot-native-agent-history.md"
           ],
           "decisionSha256": "05c358f846d696da4c8fb78f7e02cc7379d72017f00d11f151381ee97c9f4af2"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-25",
+          "reason": "Maintainer accepted retirement for 2.1.347 Darwin arm64 AOT because primary usage is Paseo and this command/workflow-history behavior is not required there.",
+          "evidenceRefs": [
+            "docs/records/2026-12-17-aot-native-agent-history.md",
+            "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+          ],
+          "decisionSha256": "776fdaef36fd7b9f5eba775a38b3cc821eddd69acdf0038dc4d2d7a69591cbad"
         }
       }
-    }
-  ],
-  "knownBlockers": [
-    {
-      "familyId": "explicit-macos-keychain",
-      "invariantId": "explicit-macos-keychain-session-store-resume",
-      "category": "awaiting_equivalence_acknowledgement",
-      "surveyProposal": "native-required",
-      "reason": "Static inspection confirms 2.1.347 removed the 2.1.337 SessionStore.load()/listSubkeys temp-dir credential copier in favor of parent-side stdout transcript_mirror batching, and CLI --resume / stream-json paths route through patched Keychain hooks without default-Keychain access, but end-to-end SDK query() resume/continue equivalence with a configured SessionStore adapter remains unproven and blocked pending dedicated SDK adapter witness and sole-maintainer review under ADR-0007.",
-      "evidenceRefs": [
-        "docs/records/2026-12-24-aot-darwin-keychain.md",
-        "tools/test/aot-darwin-keychain.test.ts"
-      ]
     }
   ],
   "retirementProposal": {

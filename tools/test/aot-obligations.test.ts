@@ -984,6 +984,7 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
     }
 
     mkdirSync(join(tmp, "patch-obligations/versions"), { recursive: true })
+    mkdirSync(join(tmp, "docs/backlog"), { recursive: true })
     mkdirSync(join(tmp, "runtime/aot/mods/.claude-plugin"), { recursive: true })
     mkdirSync(join(tmp, "runtime/aot/mods/hooks"), { recursive: true })
     writeFileSync(join(tmp, ".gitignore"), "dist/\n")
@@ -1029,6 +1030,9 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
       `${JSON.stringify(preAdmissionLedger, null, 2)}\n`,
     )
     // Remove pre-created admission & oracle files before Commit A so Commit A is the pure tested candidate commit!
+    // Also place a tracked non-admission file under docs/backlog/ to test git-rename concealment resistance later!
+    const stagedBacklogRel = "docs/backlog/staged-darwin-admission.json"
+    writeFileSync(join(tmp, stagedBacklogRel), `${JSON.stringify({ placeholder: "backlog-draft" }, null, 2)}\n`)
     rmSync(join(tmp, darwinRecordRel), { force: true })
     rmSync(join(tmp, oracleReceiptRel), { force: true })
 
@@ -1150,6 +1154,91 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
     expect(spoofedCommitBOnC.errors).toContain(
       `admissionRecord: supplied sourceCommit ${commitB} does not match git HEAD ${commitC}`,
     )
+
+    // Real-Git rename-concealment regression test (`--no-renames --name-only -z`):
+    // Reset to Commit A, overwrite `docs/backlog/staged-darwin-admission.json` and `git mv` it into `darwinRecordRel`
+    // (where default `git diff --name-only` rename detection could conceal deletion of `docs/backlog/...`!).
+    runGit(["checkout", "-q", "-B", "rename-attempt", commitA])
+    runGit(["mv", stagedBacklogRel, darwinRecordRel])
+    writeFileSync(join(tmp, darwinRecordRel), gitDarwinRecordBytes)
+    writeFileSync(join(tmp, oracleReceiptRel), gitOracleBytes)
+    writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), `${JSON.stringify(gitLedger, null, 2)}\n`)
+    runGit(["add", "-A"])
+    runGit(["commit", "-q", "-m", "rename-from-backlog-into-allowed-admission-path"])
+    const renameCommit = runGit(["rev-parse", "HEAD"])
+
+    const renameDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", { root: tmp })
+    const renameVerify = verifyPatchObligations({
+      root: tmp,
+      version,
+      mode: "admission",
+      registry: miniRegistry,
+      ledger: gitLedger,
+    })
+    expect(renameDerive.releaseEligible).toBe(false)
+    expect(renameVerify.status).toBe("blocked")
+    for (const errs of [renameDerive.errors, renameVerify.errors]) {
+      expect(errs).toContain(
+        `admissionRecord: non-admission paths changed between sourceCommit ${commitA} and candidate commit ${renameCommit}: ${stagedBacklogRel}`,
+      )
+    }
+
+    // Real-Git non-ancestor regression test ([T1]):
+    // Create a divergent commit `divergentTestedCommit` on its own branch from Commit A, then check out `commitB`
+    // and bind an admission record referencing `divergentTestedCommit` (a real Git commit in this repo that is NOT
+    // an ancestor of `commitB`!).
+    runGit(["checkout", "-q", "-B", "divergent-candidate", commitA])
+    runGit(["commit", "-q", "--allow-empty", "-m", "divergent-non-ancestor-candidate"])
+    const divergentTestedCommit = runGit(["rev-parse", "HEAD"])
+    runGit(["checkout", "-q", "-B", "non-ancestor-check", commitB])
+    const nonAncOracleBytes = Buffer.from(
+      `${JSON.stringify({ ...oracleReceipt, sourceCommit: divergentTestedCommit }, null, 2)}\n`,
+    )
+    writeFileSync(join(tmp, oracleReceiptRel), nonAncOracleBytes)
+    const nonAncRecordBytes = Buffer.from(
+      `${JSON.stringify(
+        {
+          ...gitDarwinRecord,
+          sourceCommit: divergentTestedCommit,
+          oracleReceipt: {
+            path: oracleReceiptRel,
+            sha256: createHash("sha256").update(nonAncOracleBytes).digest("hex"),
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeFileSync(join(tmp, darwinRecordRel), nonAncRecordBytes)
+    const nonAncLedger: PatchObligationLedger = {
+      ...miniLedger,
+      aotAdmissionRecords: {
+        "darwin-arm64": {
+          path: darwinRecordRel,
+          sha256: createHash("sha256").update(nonAncRecordBytes).digest("hex"),
+        },
+      },
+    }
+    writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), `${JSON.stringify(nonAncLedger, null, 2)}\n`)
+    runGit(["add", darwinRecordRel, oracleReceiptRel, "patch-obligations/versions/2.1.347.json"])
+    runGit(["commit", "-q", "-m", "admission-referencing-divergent-commit"])
+    const nonAncHead = runGit(["rev-parse", "HEAD"])
+
+    const nonAncDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", { root: tmp })
+    const nonAncVerify = verifyPatchObligations({
+      root: tmp,
+      version,
+      mode: "admission",
+      registry: miniRegistry,
+      ledger: nonAncLedger,
+    })
+    expect(nonAncDerive.releaseEligible).toBe(false)
+    expect(nonAncVerify.status).toBe("blocked")
+    for (const errs of [nonAncDerive.errors, nonAncVerify.errors]) {
+      expect(errs).toContain(
+        `admissionRecord: sourceCommit ${divergentTestedCommit} is not an ancestor of candidate commit ${nonAncHead}`,
+      )
+    }
 
     // Restore initial fixture files & remove temporary .git so subsequent non-git synthetic sub-tests run cleanly
     rmSync(join(tmp, ".git"), { recursive: true, force: true })

@@ -799,6 +799,7 @@ const HARNESS_DRIVER_JS = `
     const bridgeSym = Symbol.for("patched-claude-code.macos-keychain.v1");
     let gcOnBridgeCount = 0;
     let gcInStockFallthroughCount = 0;
+    let inHarnessPollDispatch = false;
     let stackSample = "";
 
     const assertContainedHarnessPath = (rawPath, requireKeychainSuffix) => {
@@ -879,9 +880,11 @@ const HARNESS_DRIVER_JS = `
       if (typeof osMod.userInfo === "function") {
         const origUserInfo = osMod.userInfo.bind(osMod);
         osMod.userInfo = (...uArgs) => {
-          gcInStockFallthroughCount++;
-          Bun.gc(true);
-          stackSample = String(new Error("cave-stock-fallthrough-gc-probe").stack || "");
+          if (inHarnessPollDispatch) {
+            gcInStockFallthroughCount++;
+            Bun.gc(true);
+            stackSample = String(new Error("cave-stock-fallthrough-gc-probe").stack || "");
+          }
           return origUserInfo(...uArgs);
         };
       }
@@ -918,6 +921,7 @@ const HARNESS_DRIVER_JS = `
           process.stderr.write((containErr instanceof Error ? containErr.message : String(containErr)) + "\\n");
           process.exit(2);
         }
+        inHarnessPollDispatch = true;
         if (action === "resume-stock-after-defer") return null;
         if (
           action === "storage-read" ||

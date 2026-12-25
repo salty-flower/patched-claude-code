@@ -1617,6 +1617,14 @@ function normalizeRepoRelativePath(path: string): string {
   return path.replaceAll("\\", "/").replace(/^\.\//, "")
 }
 
+function parseGitZPaths(stdout: Uint8Array | Buffer): string[] {
+  const text = Buffer.from(stdout).toString("utf8")
+  if (text.length === 0) return []
+  const entries = text.split("\0")
+  if (entries[entries.length - 1] === "") entries.pop()
+  return entries.filter((entry) => entry.length > 0)
+}
+
 function verifyGitAdmissionCommitLineage(input: {
   root: string
   version: string
@@ -1646,21 +1654,20 @@ function verifyGitAdmissionCommitLineage(input: {
       )
       return
     }
-    const diffRange = Bun.spawnSync(["git", "diff", "--name-only", `${testedCommit}..${candidateCommit}`], {
-      cwd: root,
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 5_000,
-    })
+    const diffRange = Bun.spawnSync(
+      ["git", "diff", "--no-renames", "--name-only", "-z", `${testedCommit}..${candidateCommit}`],
+      {
+        cwd: root,
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 5_000,
+      },
+    )
     if (diffRange.exitCode !== 0) {
       errors.push(`admissionRecord: failed to inspect git diff ${testedCommit}..${candidateCommit}`)
       return
     }
-    const disallowedCommitted = diffRange.stdout
-      .toString("utf8")
-      .split("\n")
-      .map((line) => normalizeRepoRelativePath(line.trim()))
-      .filter((line) => line.length > 0 && !allowedAdmissionPaths.has(line))
+    const disallowedCommitted = parseGitZPaths(diffRange.stdout).filter((entry) => !allowedAdmissionPaths.has(entry))
     if (disallowedCommitted.length > 0) {
       errors.push(
         `admissionRecord: non-admission paths changed between sourceCommit ${testedCommit} and candidate commit ${candidateCommit}: ${[...new Set(disallowedCommitted)].sort().join(", ")}`,
@@ -1668,7 +1675,7 @@ function verifyGitAdmissionCommitLineage(input: {
     }
   }
 
-  const dirtyHead = Bun.spawnSync(["git", "diff", "--name-only", "HEAD"], {
+  const dirtyHead = Bun.spawnSync(["git", "diff", "--no-renames", "--name-only", "-z", "HEAD"], {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
@@ -1678,11 +1685,7 @@ function verifyGitAdmissionCommitLineage(input: {
     errors.push(`admissionRecord: failed to inspect git working-tree status on ${candidateCommit}`)
     return
   }
-  const disallowedDirty = dirtyHead.stdout
-    .toString("utf8")
-    .split("\n")
-    .map((line) => normalizeRepoRelativePath(line.trim()))
-    .filter((line) => line.length > 0 && !allowedAdmissionPaths.has(line))
+  const disallowedDirty = parseGitZPaths(dirtyHead.stdout).filter((entry) => !allowedAdmissionPaths.has(entry))
   if (disallowedDirty.length > 0) {
     errors.push(
       `admissionRecord: dirty tracked non-admission paths on candidate commit ${candidateCommit}: ${[...new Set(disallowedDirty)].sort().join(", ")}`,

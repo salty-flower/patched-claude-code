@@ -221,7 +221,10 @@ function assertCommittedDarwinAdmissionLifecycle(options: {
   expect(dirtyRes.exitCode, dirtyRes.stderr.toString()).toBe(0)
   const dirtyPaths = parseGitNulPaths(dirtyRes.stdout)
 
-  const touchesDarwinAdmissionFiles = [...headIntroPaths, ...dirtyPaths].some((p) => allowedAdmissionPaths.has(p))
+  const dirtyTouchesDarwinAdmissionFiles = dirtyPaths.some((p) => allowedAdmissionPaths.has(p))
+  const headTouchesDarwinAdmissionFiles = headIntroPaths.some((p) => allowedAdmissionPaths.has(p))
+  const touchesDarwinAdmissionFiles =
+    dirtyPaths.length > 0 ? dirtyTouchesDarwinAdmissionFiles : headTouchesDarwinAdmissionFiles
   const liveTreeSha256 = computeNonAdmissionTrackedTreeSha256({
     root: testRoot,
     version: "2.1.347",
@@ -2726,8 +2729,8 @@ test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-cl
         patches,
       })
 
-      // Subsequent Commit C on top of squashClone (where cleanHead is absent from .git!) drops releaseEligible to false
-      // while passing historical Commit-S overlay validation!
+      // Pre-commit (`prek`) state on top of squashed admission commit S (HEAD === S, non-admission edit staged)
+      // and committed Commit C both drop releaseEligible to false while passing historical Commit-S overlay validation!
       const cloneKcDoc = join(squashClone, "docs/records/2026-12-24-aot-darwin-keychain.md")
       writeFileSync(cloneKcDoc, `${readFileSync(cloneKcDoc, "utf8")}\n<!-- post-squash commit c -->\n`)
       expect(
@@ -2736,6 +2739,22 @@ test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-cl
           env: gitEnv,
         }).exitCode,
       ).toBe(0)
+      const clonePreCommitCDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+        root: squashClone,
+      })
+      expect(clonePreCommitCDerive.releaseEligible).toBe(false)
+      assertCommittedDarwinAdmissionLifecycle({
+        testRoot: squashClone,
+        registry,
+        ledger: loadPatchObligationLedger(squashClone, "2.1.347"),
+        darwinReport: clonePreCommitCDerive,
+        darwinInputHash: darwinTarget.stock.sha256,
+        darwinHashes,
+        darwinEdits: extractDarwinAotEdits(),
+        linuxHashes,
+        linuxEdits: extractLinuxAotEdits(),
+        patches,
+      })
       expect(
         Bun.spawnSync(["git", "commit", "-q", "-m", "post-squash-commit-c"], { cwd: squashClone, env: gitEnv })
           .exitCode,

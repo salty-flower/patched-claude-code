@@ -2997,6 +2997,43 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       })
       expect(nonExpSecond.exitCode, nonExpSecond.stderr.toString()).toBe(0)
       expect(sha256(readFileSync(relArchive))).toBe(relSha1)
+
+      // Also verify formal dual-platform release-tag stamping (`aot-claude-code-2.1.347-patch.999`) when HEAD is Git-clean and dual-platform eligible.
+      const gitHead = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: root }).stdout.toString("utf8").trim()
+      if (/^[0-9a-f]{40}$/.test(gitHead)) {
+        const dualOutDir = join(suite, "pkg-formal-dual")
+        const dualTag = "aot-claude-code-2.1.347-patch.999"
+        const dualBase = "patched-claude-code-2.1.347-darwin-arm64-patch.999"
+        const dualPkg = Bun.spawnSync({
+          cmd: [
+            process.execPath,
+            packager,
+            "2.1.347",
+            "patch.999",
+            "--platform",
+            "darwin-arm64",
+            "--release-tag",
+            dualTag,
+            "--source-commit",
+            gitHead,
+            "--stock",
+            stockFullPath,
+            "--out-dir",
+            dualOutDir,
+          ],
+          cwd: root,
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 120_000,
+        })
+        expect(dualPkg.exitCode, dualPkg.stderr.toString()).toBe(0)
+        const dualManifest = JSON.parse(readFileSync(join(dualOutDir, `${dualBase}.manifest.json`), "utf8")) as {
+          releaseTag: string | null
+          sourceCommit: string | null
+        }
+        expect(dualManifest.releaseTag).toBe(dualTag)
+        expect(dualManifest.sourceCommit).toBe(gitHead)
+      }
     }
 
     const expArgs = [

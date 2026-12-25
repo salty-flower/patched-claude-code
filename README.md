@@ -7,8 +7,8 @@ v2.1.88 TypeScript source via sourcemap correspondence.
 Entry point: **`flake.nix`** (Nix devShell with the toolchain) and
 **`AGENTS.md`** (operating instructions for AI agents and humans).
 
-The current release path is the Linux x64 Claude Code 2.1.347 AOT prerelease package; see [Build and test AOT patches](docs/guides/AOT-Linux.md) and [Release the Linux x64 AOT artifact](docs/guides/Releasing.md).
-Formal releases require dual-platform coverage; only Linux x64 is admitted today.
+The active release path is the dual-platform (`linux-x64` and `darwin-arm64`) Claude Code 2.1.347 AOT package; see [Build and test AOT patches](docs/guides/AOT-Linux.md) and [Release Claude Code 2.1.347 AOT artifacts](docs/guides/Releasing.md).
+Formal releases (`aot-claude-code-2.1.347-patch.<n>`) publish both admitted platforms together, while single-platform builds publish as GitHub prereleases.
 The legacy JavaScript bundle release path is retired; upstream releases after 2.1.337 ship native `BUNAOT01` binaries without extractable JavaScript modules.
 
 ## Project direction

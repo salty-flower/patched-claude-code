@@ -86,7 +86,7 @@ See [`docs/guides/Adding-Patches.md`](docs/guides/Adding-Patches.md).
 
 ### Build and release AOT packages
 
-Use [the Linux guide](docs/guides/AOT-Linux.md), [the artifact guide](docs/guides/AOT-Linux-Artifact.md), and [the AOT contract](docs/rules/AOT-Patches.md) for the pinned 2.1.347 Linux x64 package.
+Use [the Linux guide](docs/guides/AOT-Linux.md), [the artifact guide](docs/guides/AOT-Linux-Artifact.md), and [the AOT contract](docs/rules/AOT-Patches.md) for the pinned 2.1.347 `linux-x64` and `darwin-arm64` AOT packages.
 The legacy JS bundle release path is retired; historical JS patch sources and tests remain in the repository for audit.
 
 ### Bump the target Claude Code version (the version we patch)
@@ -99,8 +99,7 @@ Native bundle extraction support is governed by
 
 See [`docs/rules/Releases.md`](docs/rules/Releases.md) and
 [`docs/guides/Releasing.md`](docs/guides/Releasing.md).
-Publishing uses the standalone [`aot-release.yml`](.github/workflows/aot-release.yml) workflow and the isolated `aot-claude-code-<version>-linux-x64-patch.<n>` tag namespace.
-Linux x64-only artifacts are GitHub prereleases (`--prerelease --latest=false`); a formal release requires dual-platform coverage.
+Publishing uses the standalone [`aot-release.yml`](.github/workflows/aot-release.yml) workflow: dual-platform formal releases use `aot-claude-code-<version>-patch.<n>` after both `linux-x64` and `darwin-arm64` pass admission, while single-platform artifacts use `aot-claude-code-<version>-(linux-x64|darwin-arm64)-patch.<n>` as GitHub prereleases (`--prerelease --latest=false`).
 
 ### Add a new reference version (rare, audit-grade decision)
 

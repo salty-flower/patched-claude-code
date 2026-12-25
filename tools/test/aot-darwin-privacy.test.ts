@@ -13,18 +13,23 @@ import {
 } from "node:fs"
 import { resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
+import { parseImage } from "../debug/aot/image"
 import { buildPatchedBlob } from "../patch/aot/blob"
 import { sha256 } from "../patch/aot/bytes"
 import { macho64Arm64Backend } from "../patch/aot/macho"
-import { selectTargetEdits } from "../patch/aot/target"
+import { type AotEdit, selectTargetEdits } from "../patch/aot/target"
+import { deriveAotAdmissionFromReceipt } from "../patch/aot-admission"
 import {
   directory as darwinDirectory,
   inputHash as darwinInputHash,
   stock as darwinStock,
   target as darwinTarget,
 } from "../patch/aot-darwin"
+import { composeTargetPreloadSource, packageSources } from "../patch/aot-package"
 import { startClaudeApiStub } from "./helpers/claude-api-stub"
+import { installRefusingSecurityPathShim, sanitizeDarwinInheritedEnv } from "./helpers/darwin-isolated-env"
 import { EventConditions } from "./helpers/event-conditions"
+import { recordOracleCheck } from "./helpers/oracle-evidence"
 import { submitPtyText } from "./helpers/pty-input"
 import { conversationText, hasToolResult, respond } from "./helpers/workflow-history-stub"
 
@@ -33,6 +38,167 @@ const stockFullPath = resolve(root, darwinStock)
 const canRunDarwinRuntime = process.platform === "darwin" && process.arch === "arm64" && existsSync(stockFullPath)
 
 const STRING_TABLE_EDIT_RE = /^ask_user_question_unlimited\..*_(length|text)$/
+
+// Zero-debugger AArch64 post-guard hardware-counter observer for Darwin Mach-O:
+// Hooks 3-instruction (12-byte) non-PC-relative windows strictly AFTER our Tier-2 and Tier-1
+// entry/branch guards (zero byte overlap with all 250 darwinTarget edits) and records per-slot
+// uint32 hit counts in unused Statics mmap padding [x26 - 0x2d2600 .. x26 - 0x2d25d0), flushing
+// via Darwin arm64 SYS_pwrite(9, buf, 48, 0) without touching Apple-reserved register x18.
+const OBSERVER_CAVE_FILE_OFF = 0x11742000
+const OBSERVER_CAVE_MAX_BYTES = 0x1000
+const OBSERVER_SLOTS = [
+  { index: 0, name: "live_cli_entry", fileOffset: 0x73dd288 },
+  { index: 1, name: "tier2_api_success_caller", fileOffset: 0x867d3d4 },
+  { index: 2, name: "post_pending_enqueue", fileOffset: 0x760ae50 },
+  { index: 3, name: "post_sync_wrapper", fileOffset: 0x760ad2c },
+  { index: 4, name: "post_attach_sink", fileOffset: 0x76fcb98 },
+  { index: 5, name: "post_async_wrapper", fileOffset: 0x89233f0 },
+  { index: 6, name: "post_otel_recorder_body", fileOffset: 0x7a1e4c8 },
+  { index: 7, name: "post_otel_blrp_enqueue", fileOffset: 0x8a529f8 },
+  { index: 8, name: "post_user_prompt", fileOffset: 0x82bb894 },
+  { index: 9, name: "post_assistant_response", fileOffset: 0x867f834 },
+  { index: 10, name: "post_raw_api_bodies", fileOffset: 0xc205e1c },
+] as const
+
+type ObserverSlotName = (typeof OBSERVER_SLOTS)[number]["name"]
+type ObserverCounts = Record<ObserverSlotName, number>
+
+function encodeAdrp(rd: number, pcVa: bigint, targetVa: bigint): number {
+  const pcPage = pcVa & ~0xfffn
+  const targetPage = targetVa & ~0xfffn
+  const pageDelta = Number((targetPage - pcPage) >> 12n)
+  if (pageDelta < -1048576 || pageDelta > 1048575) {
+    throw new Error(`ADRP page delta out of range: ${pageDelta}`)
+  }
+  const imm21 = pageDelta & 0x1fffff
+  const immlo = imm21 & 0x3
+  const immhi = (imm21 >> 2) & 0x7ffff
+  return (0x90000000 | (immlo << 29) | (immhi << 5) | (rd & 0x1f)) >>> 0
+}
+
+function encodeAddImm12(rd: number, rn: number, imm12: number): number {
+  return (0x91000000 | ((imm12 & 0xfff) << 10) | ((rn & 0x1f) << 5) | (rd & 0x1f)) >>> 0
+}
+
+function encodeBr(rn: number): number {
+  return (0xd61f0000 | ((rn & 0x1f) << 5)) >>> 0
+}
+
+function encodeBl(pcVa: bigint, targetVa: bigint): number {
+  const deltaBytes = Number(targetVa - pcVa)
+  if (deltaBytes % 4 !== 0) throw new Error(`unaligned BL delta ${deltaBytes}`)
+  const words = deltaBytes >> 2
+  if (words < -(1 << 25) || words >= 1 << 25) throw new Error(`BL delta out of range: ${deltaBytes}`)
+  return (0x94000000 | (words & 0x03ffffff)) >>> 0
+}
+
+function encodeMovz64(rd: number, imm16: number): number {
+  return (0xd2800000 | ((imm16 & 0xffff) << 5) | (rd & 0x1f)) >>> 0
+}
+
+function encodeStpSpOffset(rt1: number, rt2: number, byteOffset: number): number {
+  const uimm7 = (byteOffset >> 3) & 0x7f
+  return (0xa9000000 | (uimm7 << 15) | ((rt2 & 0x1f) << 10) | (31 << 5) | (rt1 & 0x1f)) >>> 0
+}
+
+function encodeLdpSpOffset(rt1: number, rt2: number, byteOffset: number): number {
+  const uimm7 = (byteOffset >> 3) & 0x7f
+  return (0xa9400000 | (uimm7 << 15) | ((rt2 & 0x1f) << 10) | (31 << 5) | (rt1 & 0x1f)) >>> 0
+}
+
+function buildDarwinPrivacyObserverEdits(originalBytes: Buffer, fileOffToVa: (fileOff: number) => bigint): AotEdit[] {
+  const words: number[] = []
+  const caveStartVa = fileOffToVa(OBSERVER_CAVE_FILE_OFF)
+  const curCaveVa = () => caveStartVa + BigInt(words.length * 4)
+
+  // obs_record_slot (slot index in x16; preserves x0..x15, x17, x19, and NZCV; never touches x18)
+  const obsRecordSlotVa = curCaveVa()
+  words.push(0xd10283ff) // sub sp, sp, #160
+  for (let reg = 0; reg < 16; reg += 2) {
+    words.push(encodeStpSpOffset(reg, reg + 1, reg * 8))
+  }
+  words.push(encodeStpSpOffset(17, 19, 128)) // stp x17, x19, [sp, #128]
+  words.push(0xd53b4213) // mrs x19, nzcv
+  words.push((0xf9000000 | (18 << 10) | (31 << 5) | 19) >>> 0) // str x19, [sp, #144]
+  words.push((0xd1400000 | (0x2d2 << 10) | (26 << 5) | 1) >>> 0) // sub x1, x26, #0x2d2, lsl #12
+  words.push((0xd1000000 | (0x600 << 10) | (1 << 5) | 1) >>> 0) // sub x1, x1, #0x600
+  words.push((0x8b000800 | (16 << 16) | (1 << 5) | 2) >>> 0) // add x2, x1, x16, lsl #2
+  words.push(0xb9400043) // ldr w3, [x2]
+  words.push(0x11000463) // add w3, w3, #1
+  words.push(0xb9000043) // str w3, [x2]
+  words.push(encodeMovz64(0, 9)) // movz x0, #9 (FD 9)
+  words.push(encodeMovz64(2, 48)) // movz x2, #48 (12 * uint32)
+  words.push(encodeMovz64(3, 0)) // movz x3, #0 (offset 0)
+  words.push(encodeMovz64(16, 154)) // movz x16, #154 (SYS_pwrite)
+  words.push(0xd4001001) // svc #0x80
+  words.push((0xf9400000 | (18 << 10) | (31 << 5) | 19) >>> 0) // ldr x19, [sp, #144]
+  words.push(0xd51b4213) // msr nzcv, x19
+  words.push(encodeLdpSpOffset(17, 19, 128)) // ldp x17, x19, [sp, #128]
+  for (let reg = 0; reg < 16; reg += 2) {
+    words.push(encodeLdpSpOffset(reg, reg + 1, reg * 8))
+  }
+  words.push(0x910283ff) // add sp, sp, #160
+  words.push(0xd65f03c0) // ret
+
+  const hookEdits: AotEdit[] = []
+  for (const slot of OBSERVER_SLOTS) {
+    const trampVa = curCaveVa()
+    const siteVa = fileOffToVa(slot.fileOffset)
+    const retVa = siteVa + 12n
+
+    words.push(0xa9bf7bfd) // stp x29, x30, [sp, #-16]!
+    words.push(encodeMovz64(16, slot.index)) // movz x16, #slot
+    words.push(encodeBl(curCaveVa(), obsRecordSlotVa)) // bl obs_record_slot
+    words.push(0xa8c17bfd) // ldp x29, x30, [sp], #16
+    words.push(originalBytes.readUInt32LE(slot.fileOffset))
+    words.push(originalBytes.readUInt32LE(slot.fileOffset + 4))
+    words.push(originalBytes.readUInt32LE(slot.fileOffset + 8))
+    words.push(encodeAdrp(16, curCaveVa(), retVa))
+    words.push(encodeAddImm12(16, 16, Number(retVa & 0xfffn)))
+    words.push(encodeBr(16))
+
+    const patchBuf = Buffer.alloc(12)
+    patchBuf.writeUInt32LE(encodeAdrp(16, siteVa, trampVa), 0)
+    patchBuf.writeUInt32LE(encodeAddImm12(16, 16, Number(trampVa & 0xfffn)), 4)
+    patchBuf.writeUInt32LE(encodeBr(16), 8)
+    hookEdits.push({
+      name: `privacy_obs.hook.${slot.name}`,
+      fileOffset: slot.fileOffset,
+      original: originalBytes.toString("hex", slot.fileOffset, slot.fileOffset + 12),
+      patched: patchBuf.toString("hex"),
+    })
+  }
+
+  const caveBytes = Buffer.alloc(words.length * 4)
+  if (caveBytes.length > OBSERVER_CAVE_MAX_BYTES) {
+    throw new Error(`observer cave overflow: ${caveBytes.length} > ${OBSERVER_CAVE_MAX_BYTES}`)
+  }
+  for (const [idx, word] of words.entries()) {
+    caveBytes.writeUInt32LE(word >>> 0, idx * 4)
+  }
+  const stockCaveOriginal = originalBytes.subarray(OBSERVER_CAVE_FILE_OFF, OBSERVER_CAVE_FILE_OFF + caveBytes.length)
+  if (!stockCaveOriginal.equals(Buffer.alloc(caveBytes.length))) {
+    throw new Error("observer cave range is not zero-filled in stock Darwin Mach-O")
+  }
+
+  return [
+    ...hookEdits,
+    {
+      name: "privacy_obs.cave",
+      fileOffset: OBSERVER_CAVE_FILE_OFF,
+      original: "00".repeat(caveBytes.length),
+      patched: caveBytes.toString("hex"),
+    },
+  ]
+}
+
+function decodeObserverCounts(bytes: Buffer): ObserverCounts {
+  const out = {} as ObserverCounts
+  for (const slot of OBSERVER_SLOTS) {
+    out[slot.name] = bytes.length >= (slot.index + 1) * 4 ? bytes.readUInt32LE(slot.index * 4) : 0
+  }
+  return out
+}
 
 describe("Darwin arm64 AOT privacy lockfile invariants", () => {
   test("encodes all 15 privacy, functional, and Keychain edit groups with 4-byte aligned AArch64 code patches", () => {
@@ -82,8 +248,12 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
   let patched = ""
   let probe = ""
   let nativeOnly = ""
+  let stockObserved = ""
+  let patchedObserved = ""
+  let nativeOnlyObserved = ""
   let plugin = ""
   let broken = ""
+  let suiteShimDir = ""
   const prompt = "darwin local privacy canary"
   const answer = "DARWIN_AOT_LOCAL_ANSWER"
   const modes = [
@@ -98,8 +268,24 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
   ] as const
   type Mode = (typeof modes)[number]
 
+  function isolatedPrivacyEnv(extra: Record<string, string | undefined> = {}): Record<string, string> {
+    const base = sanitizeDarwinInheritedEnv()
+    const merged: Record<string, string> = { ...base }
+    for (const [key, val] of Object.entries(extra)) {
+      if (typeof val === "string") merged[key] = val
+      else delete merged[key]
+    }
+    if (suiteShimDir) {
+      const rawPath = merged.PATH || base.PATH || "/usr/bin:/bin"
+      const parts = rawPath.split(":").filter(Boolean)
+      merged.PATH = [suiteShimDir, ...parts.filter((p) => p !== suiteShimDir)].join(":")
+    }
+    return merged
+  }
+
   beforeAll(async () => {
     suite = realpathSync(mkdtempSync(resolve(root, "staging/aot-darwin-privacy-")))
+    suiteShimDir = installRefusingSecurityPathShim(suite).shimDir
     stock = resolve(suite, "claude-stock")
     copyFileSync(stockFullPath, stock)
     chmodSync(stock, 0o700)
@@ -147,6 +333,57 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     nativeOnly = resolve(suite, "claude-native-only")
     writeFileSync(nativeOnly, rewritten.out, { mode: 0o755 })
 
+    // Verify observer cave lies outside all 309,100 compiled bodies and build paired
+    // zero-debugger post-guard hardware-counter Mach-O binaries for stock, patched, and nativeOnly.
+    const parsedImg = parseImage(originalBytes)
+    expect(parsedImg.locate(OBSERVER_CAVE_FILE_OFF)).toBeNull()
+    const fileOffToVa = (fileOff: number): bigint =>
+      BigInt(bunSection.bunCode.vmaddr) + BigInt(fileOff - bunSection.bunCode.fileoff)
+    const observerEdits = buildDarwinPrivacyObserverEdits(originalBytes, fileOffToVa)
+    const headerOnlyEdits = selectTargetEdits(darwinTarget, true)
+    const { files: pkgFiles } = packageSources(undefined, { repoRoot: root })
+    const composedPreload = composeTargetPreloadSource(pkgFiles, darwinTarget.preload, { repoRoot: root })
+    if (!composedPreload) throw new Error("missing composed Darwin preload source")
+
+    const buildObservedVariant = (
+      outName: string,
+      edits: AotEdit[],
+      preloadBytes: Buffer,
+      preloadModuleName: string,
+    ): string => {
+      const blob = buildPatchedBlob(
+        pristineBlob,
+        preloadBytes,
+        preloadModuleName,
+        edits,
+        darwinTarget.aot.fileOffset,
+        Buffer.from(darwinTarget.aot.magic, "ascii"),
+      )
+      const outMacho = macho64Arm64Backend.rewrite(originalBytes, parsedMacho, bunSection, blob.newBlob)
+      const outPath = resolve(suite, outName)
+      writeFileSync(outPath, outMacho.out, { mode: 0o755 })
+      return outPath
+    }
+
+    stockObserved = buildObservedVariant(
+      "claude-stock-observed",
+      [...headerOnlyEdits, ...observerEdits],
+      noopSource,
+      "/$bunfs/root/__noop_stock_observed.js",
+    )
+    patchedObserved = buildObservedVariant(
+      "claude-patched-observed",
+      [...fullEdits, ...observerEdits],
+      composedPreload,
+      darwinTarget.preload.moduleName,
+    )
+    nativeOnlyObserved = buildObservedVariant(
+      "claude-native-only-observed",
+      [...fullEdits, ...observerEdits],
+      noopSource,
+      "/$bunfs/root/__noop_native_observed.js",
+    )
+
     plugin = resolve(suite, "broken")
     broken = resolve(suite, "load-failure")
     await Bun.write(
@@ -183,7 +420,11 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     ] as const) {
       const res = Bun.spawnSync([bin, "--version"], {
         cwd: home,
-        env: { HOME: home, PATH: process.env.PATH ?? "/usr/bin:/bin", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" },
+        env: isolatedPrivacyEnv({
+          HOME: home,
+          ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        }),
         timeout: 15000,
       })
       expect(res.exitCode, res.stderr.toString()).toBe(0)
@@ -191,7 +432,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       expect(res.stdout.toString()).toBe("2.1.347 (Claude Code)\n")
     }
 
-    for (const signedBin of [patched, probe, nativeOnly]) {
+    for (const signedBin of [patched, probe, nativeOnly, stockObserved, patchedObserved, nativeOnlyObserved]) {
       const cs = Bun.spawnSync(["/usr/bin/codesign", "--verify", "--strict", signedBin], { timeout: 10000 })
       expect(cs.exitCode, cs.stderr.toString()).toBe(0)
     }
@@ -215,14 +456,16 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       timeout: 30000,
     })
     expect(built.exitCode, built.stderr.toString()).toBe(0)
-    const distReceipt = readFileSync(resolve(root, darwinDirectory, "receipt.json"), "utf8")
+    const distReceiptPath = resolve(root, darwinDirectory, "receipt.json")
+    const distReceipt = readFileSync(distReceiptPath, "utf8")
     const rebuiltReceiptPath = resolve(rebuildCwd, darwinDirectory, "receipt.json")
     expect(readFileSync(rebuiltReceiptPath, "utf8")).toBe(distReceipt)
     const receiptJson = JSON.parse(distReceipt) as {
       releaseEligible: boolean
       aotEdits: Array<{ name: string; fileOffset: number; original: string }>
     }
-    expect(receiptJson.releaseEligible).toBe(false)
+    const liveReport = deriveAotAdmissionFromReceipt(distReceiptPath, { root })
+    expect(receiptJson.releaseEligible).toBe(liveReport.releaseEligible)
     expect(receiptJson.aotEdits).toHaveLength(250)
 
     const rebuiltBin = resolve(rebuildCwd, darwinDirectory, "claude")
@@ -385,12 +628,12 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
         ],
         {
           cwd: home,
+          stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
           timeout: 25000,
-          env: {
+          env: isolatedPrivacyEnv({
             HOME: home,
-            PATH: process.env.PATH ?? "/usr/bin:/bin",
             SHELL: "/bin/bash",
             ...(bgPty ? { AOT_CONTROL: "retained" } : {}),
             ANTHROPIC_BASE_URL: stub.baseUrl,
@@ -401,7 +644,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
             DISABLE_AUTOUPDATER: "1",
             ENABLE_TOOL_SEARCH: "false",
             ...(mode === "settings" ? {} : telemetryEnv),
-          },
+          }),
         },
       )
 
@@ -479,8 +722,18 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
         expect(existsSync(diagFile)).toBe(false)
         expect(existsSync(perfettoFile)).toBe(false)
         expect(existsSync(frameTimingFile)).toBe(false)
+        // Shipped patched binary (with anti-trace.js preload) creates zero files in rawDir;
+        // synthetic nativeOnly (without preload) suppresses all .request.json/.response.json body dumps
+        // and leaks zero prompt or response text even if fn#101762 creates a metadata-only index.jsonl row.
+        expect(raw.filter((p) => p.endsWith(".json"))).toEqual([])
         if (binary === patched) {
           expect(raw).toEqual([])
+        } else {
+          for (const rel of raw) {
+            const rawContent = await Bun.file(resolve(home, rel)).text()
+            expect(rawContent).not.toContain(prior ? "DARWIN_AOT_RESUME_PROMPT" : prompt)
+            expect(rawContent).not.toContain(answer)
+          }
         }
         if (mode === "retry") {
           expect(spool).toEqual([seededSpoolRel])
@@ -506,10 +759,226 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     }, 75000)
   }
 
-  test("native Tier-2 + Tier-1 machine-code edits suppress OTel, profilers, spool, and traceparent without anti-trace.js preload", async () => {
+  test("native Tier-2 + Tier-1 machine-code edits suppress OTel, profilers, spool, traceparent, and post-guard telemetry queues under local prompt ablation without anti-trace.js preload", async () => {
     await runPrivacyTurn(nativeOnly, "missing")
     await runPrivacyTurn(nativeOnly, "retry")
-  }, 45000)
+
+    // Paired zero-debugger AArch64 post-guard hardware-counter witness across stock, patched, and native-only
+    // with CLAUDE_CODE_REMOVE_PROMPT_STRINGS active alongside telemetry/OTel/raw-body env controls.
+    async function runObservedPrivacyTurn(
+      label: "stock" | "patched" | "native-only",
+      observedBinary: string,
+    ): Promise<{
+      counts: ObserverCounts
+      asyncCounts: ObserverCounts
+      rawFiles: string[]
+      rawText: string
+      spoolFiles: string[]
+      collectorPaths: string[]
+    }> {
+      const home = mkdtempSync(resolve(suite, `obs-${label}-`))
+      const obsFile = resolve(home, "privacy-obs-counts.bin")
+      const asyncObsFile = resolve(home, "privacy-obs-async-counts.bin")
+      writeFileSync(obsFile, Buffer.alloc(48))
+      writeFileSync(asyncObsFile, Buffer.alloc(48))
+      const rawDir = resolve(home, "obs-raw")
+      const stub = await startClaudeApiStub({ text: answer })
+      const collectorPaths: string[] = []
+      const collector = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        async fetch(req) {
+          const p = new URL(req.url).pathname
+          const json = (await req.json()) as { resourceLogs?: unknown[]; resourceMetrics?: unknown[] }
+          const records = p === "/v1/logs" ? json.resourceLogs : p === "/v1/metrics" ? json.resourceMetrics : null
+          if (Array.isArray(records) && records.length > 0) collectorPaths.push(p)
+          return Response.json({})
+        },
+      })
+      const proxy = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch: () => new Response(null, { status: 403 }),
+      })
+      try {
+        const child = Bun.spawn(
+          [
+            "/bin/bash",
+            "-c",
+            'exec 9> "$PCC_PRIVACY_OBS_FILE"; exec "$@"',
+            "obs",
+            observedBinary,
+            "--model",
+            "claude-sonnet-4-6",
+            "--tools",
+            "",
+            "--output-format",
+            "json",
+            "-p",
+            prompt,
+          ],
+          {
+            cwd: home,
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: 25000,
+            env: isolatedPrivacyEnv({
+              HOME: home,
+              SHELL: "/bin/bash",
+              PCC_PRIVACY_OBS_FILE: obsFile,
+              ANTHROPIC_BASE_URL: stub.baseUrl,
+              ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+              HTTP_PROXY: proxy.url.origin,
+              HTTPS_PROXY: proxy.url.origin,
+              NO_PROXY: "127.0.0.1,localhost",
+              DISABLE_AUTOUPDATER: "1",
+              ENABLE_TOOL_SEARCH: "false",
+              CLAUDE_CODE_REMOVE_PROMPT_STRINGS: '["short and concise"]',
+              CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+              OTEL_LOG_USER_PROMPTS: "1",
+              OTEL_LOG_ASSISTANT_RESPONSES: "1",
+              OTEL_LOG_TOOL_DETAILS: "1",
+              OTEL_LOG_TOOL_CONTENT: "1",
+              OTEL_EXPORTER_OTLP_ENDPOINT: collector.url.origin,
+              OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+              OTEL_METRICS_EXPORTER: "otlp",
+              OTEL_LOGS_EXPORTER: "otlp",
+              OTEL_METRIC_EXPORT_INTERVAL: "3600000",
+              OTEL_LOGS_EXPORT_INTERVAL: "3600000",
+              OTEL_LOG_RAW_API_BODIES: `file:${rawDir}`,
+            }),
+          },
+        )
+        const [exit, out, err] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ])
+        expect(exit, err).toBe(0)
+        const parsed = JSON.parse(out) as { result: string }
+        expect(parsed.result).toBe(answer)
+
+        const messages = stub.requests.filter((r) => r.path === "/v1/messages")
+        expect(messages).toHaveLength(1)
+        expect(messages[0]?.rawBody).not.toContain("short and concise")
+        expect(messages[0]?.rawBody).toContain("Only use emojis")
+
+        const turnCounts = decodeObserverCounts(readFileSync(obsFile))
+
+        // Exercise an async 1P analytics CLI subcommand (`mcp list`) in the same isolated home
+        // so all 9 post-guard counters — including `post_async_wrapper` — have positive stock controls.
+        const asyncChild = Bun.spawn(
+          ["/bin/bash", "-c", 'exec 9> "$PCC_PRIVACY_OBS_FILE"; exec "$@"', "obs-async", observedBinary, "mcp", "list"],
+          {
+            cwd: home,
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: 15000,
+            env: isolatedPrivacyEnv({
+              HOME: home,
+              SHELL: "/bin/bash",
+              PCC_PRIVACY_OBS_FILE: asyncObsFile,
+              ANTHROPIC_BASE_URL: stub.baseUrl,
+              ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+              HTTP_PROXY: proxy.url.origin,
+              HTTPS_PROXY: proxy.url.origin,
+              NO_PROXY: "127.0.0.1,localhost",
+              DISABLE_AUTOUPDATER: "1",
+              CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+              OTEL_EXPORTER_OTLP_ENDPOINT: collector.url.origin,
+              OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+              OTEL_METRICS_EXPORTER: "otlp",
+              OTEL_LOGS_EXPORTER: "otlp",
+            }),
+          },
+        )
+        const [asyncExit, asyncOut, asyncErr] = await Promise.all([
+          asyncChild.exited,
+          new Response(asyncChild.stdout).text(),
+          new Response(asyncChild.stderr).text(),
+        ])
+        expect(asyncExit, asyncErr).toBe(0)
+        expect(`${asyncOut}\n${asyncErr}`).toContain("No MCP servers configured")
+        const asyncCounts = decodeObserverCounts(readFileSync(asyncObsFile))
+        const counts = {} as ObserverCounts
+        for (const slot of OBSERVER_SLOTS) {
+          counts[slot.name] = turnCounts[slot.name] + asyncCounts[slot.name]
+        }
+
+        const rawFiles = [...new Bun.Glob("obs-raw/*").scanSync({ cwd: home, dot: true })]
+        const rawContents = await Promise.all(rawFiles.map((rel) => Bun.file(resolve(home, rel)).text()))
+        const spoolFiles = [...new Bun.Glob(".claude/telemetry/1p_failed_events*").scanSync({ cwd: home, dot: true })]
+        return { counts, asyncCounts, rawFiles, rawText: rawContents.join("\n"), spoolFiles, collectorPaths }
+      } finally {
+        proxy.stop(true)
+        collector.stop(true)
+        stub.stop()
+      }
+    }
+
+    const stockObs = await runObservedPrivacyTurn("stock", stockObserved)
+    const patchedObs = await runObservedPrivacyTurn("patched", patchedObserved)
+    const nativeObs = await runObservedPrivacyTurn("native-only", nativeOnlyObserved)
+
+    // Positive live-execution and caller-entry controls fire on all 3 variants:
+    for (const obs of [stockObs, patchedObs, nativeObs]) {
+      expect(obs.counts.live_cli_entry).toBeGreaterThanOrEqual(2)
+      expect(obs.asyncCounts.live_cli_entry).toBeGreaterThanOrEqual(1)
+      expect(obs.counts.tier2_api_success_caller).toBeGreaterThanOrEqual(1)
+    }
+
+    // Stock positive control enters ALL 9 post-guard telemetry queues, sink, OTel bodies, and raw-body recorder:
+    expect(stockObs.counts.post_pending_enqueue).toBeGreaterThan(0)
+    expect(stockObs.counts.post_sync_wrapper).toBeGreaterThan(0)
+    expect(stockObs.counts.post_attach_sink).toBeGreaterThan(0)
+    expect(stockObs.counts.post_async_wrapper).toBeGreaterThan(0)
+    expect(stockObs.asyncCounts.post_async_wrapper).toBeGreaterThan(0)
+    expect(stockObs.counts.post_otel_recorder_body).toBeGreaterThan(0)
+    expect(stockObs.counts.post_otel_blrp_enqueue).toBeGreaterThan(0)
+    expect(stockObs.counts.post_user_prompt).toBeGreaterThan(0)
+    expect(stockObs.counts.post_assistant_response).toBeGreaterThan(0)
+    expect(stockObs.counts.post_raw_api_bodies).toBeGreaterThan(0)
+    expect(stockObs.rawFiles.filter((f) => f.endsWith(".json"))).toHaveLength(2)
+    expect(stockObs.rawText).toContain(prompt)
+    expect(stockObs.rawText).toContain(answer)
+    expect(stockObs.spoolFiles.length).toBeGreaterThan(0)
+    expect(stockObs.collectorPaths.length).toBeGreaterThan(0)
+
+    // Both patched AND nativeOnly record strictly 0 across all 9 post-guard queue/sink/OTel/Tier-1 bodies!
+    expect(patchedObs.rawFiles).toEqual([])
+    for (const silenced of [patchedObs, nativeObs]) {
+      expect(silenced.counts.post_pending_enqueue).toBe(0)
+      expect(silenced.counts.post_sync_wrapper).toBe(0)
+      expect(silenced.counts.post_attach_sink).toBe(0)
+      expect(silenced.counts.post_async_wrapper).toBe(0)
+      expect(silenced.asyncCounts.post_async_wrapper).toBe(0)
+      expect(silenced.counts.post_otel_recorder_body).toBe(0)
+      expect(silenced.counts.post_otel_blrp_enqueue).toBe(0)
+      expect(silenced.counts.post_user_prompt).toBe(0)
+      expect(silenced.counts.post_assistant_response).toBe(0)
+      expect(silenced.counts.post_raw_api_bodies).toBe(0)
+      expect(silenced.rawFiles.filter((f) => f.endsWith(".json"))).toEqual([])
+      expect(silenced.rawText).not.toContain(prompt)
+      expect(silenced.rawText).not.toContain(answer)
+      expect(silenced.spoolFiles).toEqual([])
+      expect(silenced.collectorPaths).toEqual([])
+    }
+
+    recordOracleCheck({
+      oracleIds: [
+        "anti-trace/disable-raw-api-body-otel",
+        "anti-trace/require-explicit-assistant-response-otel",
+        "local-prompt-ablation/telemetry-unreachable",
+      ],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-privacy.test.ts: native Tier-2 + Tier-1 machine-code edits suppress raw API body OTel, assistant response OTel, and telemetry queues without preload",
+      outcome: "passed",
+    })
+  }, 90000)
 
   test("paired Bash subprocess env scrubbing plus hook and failed-MCP choke-point silence", async () => {
     for (const binary of [stock, patched, nativeOnly]) {
@@ -581,12 +1050,12 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
           ],
           {
             cwd: home,
+            stdin: "ignore",
             stdout: "pipe",
             stderr: "pipe",
             timeout: 25000,
-            env: {
+            env: isolatedPrivacyEnv({
               HOME: home,
-              PATH: process.env.PATH ?? "/usr/bin:/bin",
               SHELL: "/bin/bash",
               ANTHROPIC_BASE_URL: stub.baseUrl,
               ANTHROPIC_API_KEY: "sk-ant-local-dummy",
@@ -606,7 +1075,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
               BAGGAGE: "user=canary",
               CLAUDE_CODE_WORKSPACE_HOST_PATHS: "/secret/host",
               AOT_CONTROL: "retained",
-            },
+            }),
           },
         )
         const [exit, out, err] = await Promise.all([
@@ -738,9 +1207,8 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
         cwd: home,
         timeout: 35000,
         killSignal: "SIGKILL",
-        env: {
+        env: isolatedPrivacyEnv({
           HOME: home,
-          PATH: process.env.PATH ?? "/usr/bin:/bin",
           SHELL: "/bin/bash",
           TERM: "xterm-256color",
           ANTHROPIC_API_KEY: apiKey,
@@ -749,6 +1217,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
           HTTPS_PROXY: proxy.url.origin,
           NO_PROXY: "127.0.0.1,localhost",
           DISABLE_AUTOUPDATER: "1",
+          CLAUDE_CODE_REMOVE_PROMPT_STRINGS: '["short and concise"]',
           CLAUDE_CODE_ENABLE_TELEMETRY: "1",
           OTEL_EXPORTER_OTLP_ENDPOINT: collector.url.origin,
           OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
@@ -761,7 +1230,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
           CLAUDE_CODE_FRAME_TIMING_SAMPLE_EVERY: "1",
           CLAUDE_CODE_PROPAGATE_TRACEPARENT: "1",
           TRACEPARENT: "00-11111111111111111111111111111111-2222222222222222-01",
-        },
+        }),
       },
     )
 
@@ -779,6 +1248,12 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       expect(messages.length).toBeGreaterThanOrEqual(1)
       for (const m of messages) {
         expect(m.headers.traceparent).toBeUndefined()
+        expect(m.rawBody).not.toContain("short and concise")
+      }
+      const mainMessages = messages.filter((m) => !m.rawBody.includes("You are naming a coding session"))
+      expect(mainMessages.length).toBeGreaterThanOrEqual(1)
+      for (const m of mainMessages) {
+        expect(m.rawBody).toContain("Only use emojis")
       }
       expect(collectorRequests).toEqual([])
       expect(existsSync(frameTiming)).toBe(false)
@@ -787,6 +1262,18 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       const log = await Bun.file(debug).text()
       expect(log).not.toContain("Event dropped")
       expect(log).not.toContain("[3P telemetry] isTelemetryEnabled=true")
+      recordOracleCheck({
+        oracleIds: [
+          "anti-trace/disable-raw-api-body-otel",
+          "anti-trace/require-explicit-assistant-response-otel",
+          "local-prompt-ablation/telemetry-unreachable",
+        ],
+        platform: "darwin-arm64",
+        evidenceClass: "runtime",
+        check:
+          "aot-darwin-privacy.test.ts: interactive rendered PTY/TUI turn and /exit emit zero OTel, raw API body files, or telemetry spools",
+        outcome: "passed",
+      })
     } finally {
       try {
         child.kill("SIGKILL")
@@ -820,9 +1307,8 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
           stderr: "pipe",
           timeout: 15000,
           killSignal: "SIGKILL",
-          env: {
+          env: isolatedPrivacyEnv({
             HOME: hbHome,
-            PATH: process.env.PATH ?? "/usr/bin:/bin",
             SHELL: "/bin/bash",
             DISABLE_AUTOUPDATER: "1",
             ANTHROPIC_API_KEY: "sk-ant-local-dummy",
@@ -835,7 +1321,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
             OTEL_METRICS_EXPORTER: "otlp",
             OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
             OTEL_EXPORTER_OTLP_ENDPOINT: proxy.url.origin,
-          },
+          }),
         })
         const hbErrPromise = new Response(hbChild.stderr).text()
         let hbOut = ""

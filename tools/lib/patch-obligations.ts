@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert"
 import { createHash } from "node:crypto"
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { satisfies, valid } from "semver"
 import { patchApplies } from "./apply-patches"
@@ -230,6 +230,7 @@ export type AotMaintainerAdmissionRecord = {
   kind: "aot-maintainer-admission-acknowledgement"
   date: string
   sourceCommit?: string
+  sourceTreeSha256?: string
   target: {
     version: string
     platform: ObligationPlatform
@@ -345,6 +346,7 @@ export type PatchEvidenceReceipt = {
   schema: 2
   targetVersion: string
   sourceCommit: string
+  sourceTreeSha256?: string
   platform: ObligationPlatform
   upstreamEntrypointSha256: string
   patchedEntrypointSha256: string
@@ -1169,6 +1171,462 @@ export function allowsLegacyLinux21347AdmissionRecord(record: AotMaintainerAdmis
   )
 }
 
+export const REQUIRED_AOT_ADMISSION_ACKNOWLEDGEMENTS: ReadonlyArray<{
+  id: string
+  disposition: string
+}> = [
+  { id: "a1a", disposition: "accepted_static_pre_construction" },
+  { id: "a1b", disposition: "accepted_static_pre_construction" },
+  { id: "a1c", disposition: "accepted_offline_boundary" },
+  { id: "a2", disposition: "accepted_blocked_scope" },
+  { id: "a3", disposition: "accepted_blocked_pre_telemetry" },
+  { id: "a4", disposition: "accepted_final_obligation_dispositions" },
+]
+
+export const DARWIN_21347_STOCK_SHA256 = "5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57"
+export const DARWIN_21347_PROPOSAL_DOC_PATH = "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+export const PROTECTED_LINUX_21347_ADMISSION_RECORD_PATH = "docs/records/2026-12-22-aot-release-admission.json"
+
+export function expectedDedicatedAotAdmissionRecordPattern(platform: ObligationPlatform): string {
+  return platform === "darwin-arm64"
+    ? "docs/records/YYYY-MM-DD-aot-darwin-release-admission.json"
+    : "docs/records/YYYY-MM-DD-aot-linux-x64-release-admission.json"
+}
+
+export function expectedDedicatedAotOracleReceiptPattern(platform: ObligationPlatform): string {
+  return platform === "darwin-arm64"
+    ? "docs/records/YYYY-MM-DD-aot-darwin-oracle-receipt.json"
+    : "docs/records/YYYY-MM-DD-aot-linux-x64-oracle-receipt.json"
+}
+
+export function hasSafeCanonicalRepoRelPath(relPath: string): boolean {
+  return (
+    relPath.length > 0 &&
+    !relPath.includes("\0") &&
+    !relPath.includes("\\") &&
+    !relPath.startsWith("/") &&
+    !relPath.startsWith("./") &&
+    !relPath.includes("..")
+  )
+}
+
+export function isDedicatedAotAdmissionRecordRelPath(platform: ObligationPlatform, relPath: string): boolean {
+  if (!hasSafeCanonicalRepoRelPath(relPath)) return false
+  if (relPath === PROTECTED_LINUX_21347_ADMISSION_RECORD_PATH) return false
+  const pattern =
+    platform === "darwin-arm64"
+      ? /^docs\/records\/\d{4}-\d{2}-\d{2}-aot-darwin-release-admission\.json$/
+      : /^docs\/records\/\d{4}-\d{2}-\d{2}-aot-linux-x64-release-admission\.json$/
+  return pattern.test(relPath)
+}
+
+export function isDedicatedAotOracleReceiptRelPath(platform: ObligationPlatform, relPath: string): boolean {
+  if (!hasSafeCanonicalRepoRelPath(relPath)) return false
+  const pattern =
+    platform === "darwin-arm64"
+      ? /^docs\/records\/\d{4}-\d{2}-\d{2}-aot-darwin-oracle-receipt\.json$/
+      : /^docs\/records\/\d{4}-\d{2}-\d{2}-aot-linux-x64-oracle-receipt\.json$/
+  return pattern.test(relPath)
+}
+
+const DARWIN_STATIC_LOCKFILE_CHECK =
+  "aot-target-lockfile.test.ts: verified 250-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
+const DARWIN_KC_ENTRYPOINT_CHECK =
+  "aot-darwin-keychain.test.ts: entrypoint_guard, empty CLAUDE_CODE_KEYCHAIN_PATH, and missing-bridge mode-3 fail closed"
+const DARWIN_KC_PREFETCH_CHECK =
+  "aot-darwin-keychain.test.ts: disable_default_prefetch suppresses default-Keychain lookups across explicit, materialized, and FD modes"
+const DARWIN_KC_STORAGE_CHECK =
+  "aot-darwin-keychain.test.ts: storage_bridge OAuth isolation, slow overlapping native mutate, and propagate_write_failures"
+const DARWIN_KC_LEGACY_CHECK =
+  "aot-darwin-keychain.test.ts: legacy API-key sync/async read, write, -p x-api-key dispatch, delete, and outer delete error propagation"
+const DARWIN_KC_DOCTOR_CHECK =
+  "aot-darwin-keychain.test.ts: doctor_probe checks only selected Keychain and reports unavailable in materialized/FD modes"
+const DARWIN_KC_EVAL_CHECK =
+  "aot-darwin-keychain.test.ts: real claude plugin eval parent and FD-isolated child authenticate strictly from selected Keychain"
+const DARWIN_PRIVACY_NATIVE_CHECK =
+  "aot-darwin-privacy.test.ts: native Tier-2 + Tier-1 machine-code edits suppress raw API body OTel, assistant response OTel, and telemetry queues without preload"
+const DARWIN_PRIVACY_TUI_CHECK =
+  "aot-darwin-privacy.test.ts: interactive rendered PTY/TUI turn and /exit emit zero OTel, raw API body files, or telemetry spools"
+const DARWIN_FUNC_INTERRUPT_CHECK =
+  "aot-darwin-functional.test.ts: native-interrupt preserves Escape handoff and prevents double Ctrl+C background kills"
+const DARWIN_FUNC_TOOLS_CHECK =
+  "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
+const DARWIN_FUNC_PROMPT_PRIVACY_CHECK =
+  "aot-darwin-functional.test.ts: native-prompt-privacy gates GrowthBook served WebSearch text strictly on CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT=1 and verifies project_thread_author Mach-O literal"
+const DARWIN_FUNC_PICKER_EFFORT_CHECK =
+  "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
+const DARWIN_FUNC_MODEL_EFFORT_UI_CHECK =
+  "aot-darwin-functional.test.ts: model-effort-ui isolates per-model session effort, guards CLI --effort, scopes slider non-persistently, and reports effort echoes"
+const DARWIN_FUNC_STATUSLINE_CHECK =
+  "aot-darwin-functional.test.ts: statusline-footer-control emits permission_mode and flat effort_level across mode cycling and null on non-effort models"
+const DARWIN_FUNC_AGENT_HISTORY_CHECK =
+  "aot-darwin-functional.test.ts: native-agent-history preserves subagent Read toolUseResult and REPL/virtual rows across interactive PTY session forks"
+const DARWIN_FUNC_THINKING_CHECK =
+  "aot-darwin-functional.test.ts: thinking-display defaults interactive sessions to summarized, renders expanded multiline blocks without blank glyphs, and flushes Read summary boundaries"
+const DARWIN_FUNC_WEBSEARCH_CHECK =
+  "aot-darwin-functional.test.ts: CLAUDE_CODE_WEB_SEARCH_MODEL routes WebSearch side query to explicit and alias models while preserving main turn model"
+const DARWIN_FUNC_ACCOUNT_EMAIL_CHECK =
+  "aot-darwin-functional.test.ts: account-email-context omits core userEmail across fresh, child, explicit, and resumed turns while preserving login state"
+const DARWIN_FUNC_ABLATION_CHECK =
+  "aot-darwin-functional.test.ts: local-prompt-ablation preserves CLAUDE_CODE_REMOVE_PROMPT_STRINGS deletion and establishes [] local admission when unset"
+const DARWIN_FUNC_ROUTING_MODS_CHECK =
+  "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O"
+
+export const DARWIN_21347_REQUIRED_ORACLE_CHECKS: Readonly<Record<string, readonly string[]>> = {
+  "account-email-context/no-model-context-email": [DARWIN_FUNC_ACCOUNT_EMAIL_CHECK],
+  "anti-trace/disable-raw-api-body-otel": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_PRIVACY_NATIVE_CHECK,
+    DARWIN_PRIVACY_TUI_CHECK,
+  ],
+  "anti-trace/neutralize-project-thread-author-marker": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PROMPT_PRIVACY_CHECK,
+  ],
+  "anti-trace/require-explicit-assistant-response-otel": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_PRIVACY_NATIVE_CHECK,
+    DARWIN_PRIVACY_TUI_CHECK,
+  ],
+  "anti-trace/require-local-opt-in-for-served-tool-text": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PROMPT_PRIVACY_CHECK,
+  ],
+  "ask-user-question-unlimited/ask-user-question-extended-description": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_TOOLS_CHECK,
+  ],
+  "ask-user-question-unlimited/ask-user-question-remove-extended-question-cap": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_TOOLS_CHECK,
+  ],
+  "ask-user-question-unlimited/ask-user-question-remove-standard-question-cap": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_TOOLS_CHECK,
+  ],
+  "ask-user-question-unlimited/ask-user-question-standard-host-description": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_TOOLS_CHECK,
+  ],
+  "ask-user-question-unlimited/ask-user-question-standard-sdk-description": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_TOOLS_CHECK,
+  ],
+  "ask-user-question-unlimited/ask-user-question-tool-description": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_TOOLS_CHECK,
+  ],
+  "ask-user-question-unlimited/ask-user-question-tool-prompt": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_TOOLS_CHECK],
+  "ask-user-question-unlimited/unbounded-coherent-question-batch": [DARWIN_FUNC_TOOLS_CHECK],
+  "channel-access/ask-user-question-channels-gate-askuser": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_TOOLS_CHECK],
+  "channel-access/channels-feature-gate": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_TOOLS_CHECK],
+  "channel-access/channels-provider-gate": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_TOOLS_CHECK],
+  "custom-model-slots/append-second-custom-model-option": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "custom-model-slots/custom-model-slot-applied-effort": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "custom-model-slots/custom-model-slot-capabilities": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_PICKER_EFFORT_CHECK],
+  "custom-model-slots/custom-model-slot-default-effort": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "custom-model-slots/recognize-second-custom-model-option": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "custom-model-slots/validate-second-custom-model-option-without-probe": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "disable-background-agent-kill-on-global-interrupt/foreground-agent-handoff-before-cancel": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_INTERRUPT_CHECK,
+  ],
+  "disable-background-agent-kill-on-global-interrupt/global-interrupt-cancel-only": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_INTERRUPT_CHECK,
+  ],
+  "explicit-macos-keychain/explicit-macos-keychain-disable-default-prefetch": [DARWIN_KC_PREFETCH_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-doctor-probe": [DARWIN_KC_DOCTOR_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-entrypoint-guard": [DARWIN_KC_ENTRYPOINT_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-legacy-api-key-async-read": [DARWIN_KC_LEGACY_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-legacy-api-key-delete": [DARWIN_KC_LEGACY_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-legacy-api-key-sync-read": [DARWIN_KC_LEGACY_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-legacy-api-key-write": [DARWIN_KC_LEGACY_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-plugin-eval": [DARWIN_KC_EVAL_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-plugin-eval-child": [DARWIN_KC_EVAL_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-propagate-legacy-delete-failures": [DARWIN_KC_LEGACY_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-propagate-write-failures": [DARWIN_KC_STORAGE_CHECK],
+  "explicit-macos-keychain/explicit-macos-keychain-storage-bridge": [DARWIN_KC_STORAGE_CHECK],
+  "file-read-path-context/read-result-path-context": [DARWIN_STATIC_LOCKFILE_CHECK],
+  "file-read-path-context/read-result-path-image": [DARWIN_STATIC_LOCKFILE_CHECK],
+  "file-read-path-context/read-result-path-notebook": [DARWIN_STATIC_LOCKFILE_CHECK],
+  "file-read-path-context/read-result-path-parts": [DARWIN_STATIC_LOCKFILE_CHECK],
+  "file-read-path-context/read-result-path-pdf": [DARWIN_STATIC_LOCKFILE_CHECK],
+  "file-read-path-context/read-result-path-text": [DARWIN_STATIC_LOCKFILE_CHECK],
+  "later-command/later-command-suggestion-metadata": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_TOOLS_CHECK],
+  "local-prompt-ablation/local-source-admission": [DARWIN_FUNC_ABLATION_CHECK],
+  "local-prompt-ablation/telemetry-unreachable": [DARWIN_PRIVACY_NATIVE_CHECK, DARWIN_PRIVACY_TUI_CHECK],
+  "model-effort-ui/inline-echo": [DARWIN_FUNC_MODEL_EFFORT_UI_CHECK],
+  "model-effort-ui/model-echo": [DARWIN_FUNC_MODEL_EFFORT_UI_CHECK],
+  "model-effort-ui/model-effort-current": [DARWIN_FUNC_MODEL_EFFORT_UI_CHECK],
+  "model-effort-ui/model-import": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_MODEL_EFFORT_UI_CHECK],
+  "model-effort-ui/slider-guard": [DARWIN_FUNC_MODEL_EFFORT_UI_CHECK],
+  "model-effort-ui/slider-import": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_MODEL_EFFORT_UI_CHECK],
+  "model-effort-ui/slider-initial": [DARWIN_FUNC_MODEL_EFFORT_UI_CHECK],
+  "model-effort-ui/slider-scope": [DARWIN_FUNC_MODEL_EFFORT_UI_CHECK],
+  "per-model-context-window/resolve-model-specific-context-window": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_ROUTING_MODS_CHECK,
+  ],
+  "per-model-endpoint/disable-default-base-url-guard": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_ROUTING_MODS_CHECK],
+  "per-model-endpoint/inject-per-model-into-beta-count-tokens": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_ROUTING_MODS_CHECK,
+  ],
+  "per-model-endpoint/inject-per-model-into-beta-create": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_ROUTING_MODS_CHECK,
+  ],
+  "per-model-endpoint/inject-per-model-into-nonbeta-count-tokens": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_ROUTING_MODS_CHECK,
+  ],
+  "per-model-endpoint/inject-per-model-into-nonbeta-create": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_ROUTING_MODS_CHECK,
+  ],
+  "resume-1m-model-defaults/resume-detects-default-1m-after-alias-resolution": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_ROUTING_MODS_CHECK,
+  ],
+  "signature-block-custom-endpoint/strip-signatures-for-custom-base-url": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_ROUTING_MODS_CHECK,
+  ],
+  "statusline-footer-control/statusline-footer-control-command-length-mount": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_STATUSLINE_CHECK,
+  ],
+  "statusline-footer-control/statusline-footer-control-command-length-update": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_STATUSLINE_CHECK,
+  ],
+  "statusline-footer-control/statusline-json-effort-level": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_STATUSLINE_CHECK,
+  ],
+  "statusline-footer-control/statusline-json-permission-mode": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_STATUSLINE_CHECK,
+  ],
+  "subagent-preserve-tool-results/subagent-preserve-tool-results": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_AGENT_HISTORY_CHECK,
+  ],
+  "system-prompt-section-overrides/system-prompt-section-override-bridge": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_ROUTING_MODS_CHECK,
+  ],
+  "thinking-display/thinking-display-interactive-default": [DARWIN_FUNC_THINKING_CHECK],
+  "thinking-display/thinking-preserve-summary-boundaries": [DARWIN_FUNC_THINKING_CHECK],
+  "thinking-display/thinking-render-blocks": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_THINKING_CHECK],
+  "thinking-display/thinking-render-expanded": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_THINKING_CHECK],
+  "thinking-display/thinking-render-live-complete": [DARWIN_STATIC_LOCKFILE_CHECK, DARWIN_FUNC_THINKING_CHECK],
+  "transcript-preserve-repl-history/transcript-preserve-repl-history": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_AGENT_HISTORY_CHECK,
+  ],
+  "ultracode-opus46-max/ultracode-capability-max-fallback": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "ultracode-opus46-max/ultracode-help-menu-max-fallback": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "ultracode-opus46-max/ultracode-model-picker-max-fallback": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "ultracode-opus46-max/ultracode-model-picker-persist-max-fallback": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "ultracode-opus46-max/ultracode-thin-client-usage-max-fallback": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "ultracode-opus46-max/ultracode-usage-hint-max-fallback": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "ultracode-opus46-max/ultracode-valid-options-max-fallback": [
+    DARWIN_STATIC_LOCKFILE_CHECK,
+    DARWIN_FUNC_PICKER_EFFORT_CHECK,
+  ],
+  "web-search-model/independent-search-model": [DARWIN_FUNC_WEBSEARCH_CHECK],
+}
+
+export type ApprovedDarwinProposalDecision = {
+  key: string
+  disposition: Disposition
+  knownLoss?: string
+  evidenceRefs: string[]
+  decisionSha256: string
+}
+
+export type ParsedApprovedDarwin21347Proposal = {
+  acknowledgements: Map<string, AotMaintainerAdmissionAcknowledgement>
+  decisions: Map<string, ApprovedDarwinProposalDecision>
+}
+
+function splitMarkdownTableRow(line: string): string[] {
+  const trimmed = line.trim()
+  if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) {
+    throw new Error(`invalid markdown table row: ${line}`)
+  }
+  const inner = trimmed.slice(1, -1)
+  return inner.split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll("\\|", "|"))
+}
+
+function unwrapBackticks(value: string, label: string): string {
+  const match = /^`([^`]+)`$/.exec(value.trim())
+  if (!match?.[1]) {
+    throw new Error(`expected backticked ${label}, got "${value}"`)
+  }
+  return match[1]
+}
+
+export function parseApprovedDarwin21347ProposalMarkdown(markdown: string): ParsedApprovedDarwin21347Proposal {
+  const acknowledgements = new Map<string, AotMaintainerAdmissionAcknowledgement>()
+  const decisions = new Map<string, ApprovedDarwinProposalDecision>()
+  let section: "none" | "artifact-acks" | "decisions" = "none"
+  let tableMode: "none" | "artifact-acks" | "disposition" | "known-loss" = "none"
+
+  for (const rawLine of markdown.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (line.startsWith("## ")) {
+      tableMode = "none"
+      if (line.startsWith("## Proposed artifact admission acknowledgements")) {
+        section = "artifact-acks"
+      } else if (line.startsWith("## Proposed `darwin-arm64` decision acknowledgements")) {
+        section = "decisions"
+      } else {
+        section = "none"
+      }
+      continue
+    }
+    if (line.startsWith("### ")) {
+      tableMode = "none"
+      continue
+    }
+    if (!line.startsWith("|")) continue
+
+    const cells = splitMarkdownTableRow(line)
+    if (cells.every((cell) => /^:?-+:?$/.test(cell))) {
+      continue
+    }
+    if (section === "artifact-acks") {
+      if (cells.length !== 3) {
+        throw new Error(`expected 3 columns in artifact acknowledgement table, got ${cells.length}`)
+      }
+      if (cells[0] === "ID" && cells[1] === "Disposition" && cells[2] === "Scope") {
+        tableMode = "artifact-acks"
+        continue
+      }
+      if (tableMode !== "artifact-acks") continue
+      const id = unwrapBackticks(cells[0] ?? "", "acknowledgement id")
+      const disposition = unwrapBackticks(cells[1] ?? "", "acknowledgement disposition")
+      const scope = (cells[2] ?? "").trim()
+      if (scope.length === 0) {
+        throw new Error(`empty artifact acknowledgement scope for ${id}`)
+      }
+      if (acknowledgements.has(id)) {
+        throw new Error(`duplicate artifact acknowledgement ${id} in proposal markdown`)
+      }
+      acknowledgements.set(id, { id, disposition, scope })
+      continue
+    }
+
+    if (section === "decisions") {
+      if (cells.length !== 4) {
+        throw new Error(`expected 4 columns in Darwin decision proposal table, got ${cells.length}`)
+      }
+      if (cells[0] === "Obligation" && cells[1] === "Proposed disposition") {
+        tableMode = "disposition"
+        continue
+      }
+      if (cells[0] === "Obligation" && cells[1] === "Known loss") {
+        tableMode = "known-loss"
+        continue
+      }
+      if (tableMode !== "disposition" && tableMode !== "known-loss") continue
+
+      const key = unwrapBackticks(cells[0] ?? "", "obligation key")
+      if (!AOT_OBLIGATION_ID_RE.test(key)) {
+        throw new Error(`invalid obligation key "${key}" in proposal markdown`)
+      }
+      let disposition: Disposition
+      let knownLoss: string | undefined
+      if (tableMode === "known-loss") {
+        disposition = "ported"
+        knownLoss = (cells[1] ?? "").trim()
+        if (!knownLoss) {
+          throw new Error(`empty knownLoss for ${key} in proposal markdown`)
+        }
+      } else {
+        const rawDisp = unwrapBackticks(cells[1] ?? "", "proposed disposition")
+        if (rawDisp !== "ported" && rawDisp !== "upstream_equivalent" && rawDisp !== "retired") {
+          throw new Error(`invalid proposed disposition "${rawDisp}" for ${key}`)
+        }
+        disposition = rawDisp
+      }
+      const evidenceCell = cells[2] ?? ""
+      const evidenceRefs = [...evidenceCell.matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? "").filter(Boolean)
+      if (evidenceRefs.length === 0) {
+        throw new Error(`missing evidenceRefs for ${key} in proposal markdown`)
+      }
+      const decisionSha = unwrapBackticks(cells[3] ?? "", "decisionSha256")
+      if (!/^[0-9a-f]{64}$/.test(decisionSha)) {
+        throw new Error(`invalid decisionSha256 "${decisionSha}" for ${key}`)
+      }
+      if (decisions.has(key)) {
+        throw new Error(`duplicate Darwin decision "${key}" in proposal markdown`)
+      }
+      decisions.set(key, {
+        key,
+        disposition,
+        ...(knownLoss !== undefined ? { knownLoss } : {}),
+        evidenceRefs,
+        decisionSha256: decisionSha,
+      })
+    }
+  }
+
+  if (acknowledgements.size !== REQUIRED_AOT_ADMISSION_ACKNOWLEDGEMENTS.length) {
+    throw new Error(
+      `expected ${REQUIRED_AOT_ADMISSION_ACKNOWLEDGEMENTS.length} artifact acknowledgements in proposal markdown, got ${acknowledgements.size}`,
+    )
+  }
+  if (decisions.size !== 47) {
+    throw new Error(`expected 47 Darwin decision acknowledgements in proposal markdown, got ${decisions.size}`)
+  }
+  return { acknowledgements, decisions }
+}
+
+export function isPlaceholderMaintainerIdentity(value: string): boolean {
+  const trimmed = value.trim()
+  if (trimmed.length === 0) return true
+  return /(?:^|[-_\s])(?:pending|placeholder|todo|tbd|unsigned|draft|unapproved|agent|claude|codex|antigravity)(?:$|[-_\s])/i.test(
+    trimmed,
+  )
+}
+
 export function validateAcknowledgement(
   key: string,
   decision: PatchObligationDecision,
@@ -1187,6 +1645,10 @@ export function validateAcknowledgement(
   }
   if (!acknowledgement.decidedBy || !acknowledgement.decidedAt || !acknowledgement.reason) {
     errors.push(`${key}: maintainer acknowledgement is incomplete`)
+  } else if (isPlaceholderMaintainerIdentity(acknowledgement.decidedBy)) {
+    errors.push(
+      `${key}: maintainer acknowledgement decidedBy "${acknowledgement.decidedBy}" is a placeholder or non-maintainer identity`,
+    )
   }
   if (acknowledgement.evidenceRefs.length === 0) errors.push(`${key}: maintainer acknowledgement needs evidenceRefs`)
   if (context?.targetKind === "aot" && platform !== undefined) {
@@ -1326,6 +1788,10 @@ export function parseAotMaintainerAdmissionRecord(value: unknown, path: string):
       throw new Error(`${path}.sourceCommit: expected 40-char lowercase hex commit SHA`)
     }
   }
+  const sourceTreeSha256 =
+    record.sourceTreeSha256 === undefined
+      ? undefined
+      : sha256String(record.sourceTreeSha256, `${path}.sourceTreeSha256`)
   const target = requiredRecord(record.target, `${path}.target`)
   const targetVersion = requiredString(target.version, `${path}.target.version`)
   const targetPlatform = platform(target.platform, `${path}.target.platform`)
@@ -1385,6 +1851,7 @@ export function parseAotMaintainerAdmissionRecord(value: unknown, path: string):
     kind: "aot-maintainer-admission-acknowledgement",
     date,
     ...(sourceCommit !== undefined ? { sourceCommit } : {}),
+    ...(sourceTreeSha256 !== undefined ? { sourceTreeSha256 } : {}),
     target: {
       version: targetVersion,
       platform: targetPlatform,
@@ -1585,6 +2052,7 @@ export function collectRequiredAotPlatformEvidenceFiles(input: {
 }): Set<string> {
   const requiredEvidenceFiles = new Set<string>(input.record.evidenceRecords)
   let usesBatchRetirement = false
+
   for (const obligation of input.platformObligations) {
     const decision = input.decisionByKey.get(obligationKey(obligation))
     if (!decision) continue
@@ -1613,10 +2081,6 @@ export function collectRequiredAotPlatformEvidenceFiles(input: {
   return requiredEvidenceFiles
 }
 
-function normalizeRepoRelativePath(path: string): string {
-  return path.replaceAll("\\", "/").replace(/^\.\//, "")
-}
-
 function parseGitZPaths(stdout: Uint8Array | Buffer): string[] {
   const text = Buffer.from(stdout).toString("utf8")
   if (text.length === 0) return []
@@ -1625,54 +2089,88 @@ function parseGitZPaths(stdout: Uint8Array | Buffer): string[] {
   return entries.filter((entry) => entry.length > 0)
 }
 
-function verifyGitAdmissionCommitLineage(input: {
+export function computeNonAdmissionTrackedTreeSha256(input: {
   root: string
   version: string
-  testedCommit: string
+  platform: ObligationPlatform
+  recordRelPath?: string
+  oracleReceiptRelPath?: string
+  treeRef?: string
+}): string {
+  const allowedAdmissionPaths = new Set<string>([
+    `patch-obligations/versions/${input.version}.json`,
+    ...(input.recordRelPath && isDedicatedAotAdmissionRecordRelPath(input.platform, input.recordRelPath)
+      ? [input.recordRelPath]
+      : []),
+    ...(input.oracleReceiptRelPath && isDedicatedAotOracleReceiptRelPath(input.platform, input.oracleReceiptRelPath)
+      ? [input.oracleReceiptRelPath]
+      : []),
+  ])
+  const treeRef = input.treeRef ?? "HEAD"
+  const lsTree = Bun.spawnSync(["git", "ls-tree", "-r", "--full-tree", "-z", treeRef], {
+    cwd: input.root,
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 5_000,
+  })
+  if (lsTree.exitCode !== 0) {
+    throw new Error(
+      `failed to inspect git tree ${treeRef}: ${Buffer.from(lsTree.stderr).toString("utf8").trim() || `exit ${lsTree.exitCode}`}`,
+    )
+  }
+  const entries = parseGitZPaths(lsTree.stdout)
+  const canonicalRows: string[] = []
+  for (const entry of entries) {
+    const tabIdx = entry.indexOf("\t")
+    if (tabIdx <= 0) {
+      throw new Error(`malformed git ls-tree entry: ${entry}`)
+    }
+    const header = entry.slice(0, tabIdx)
+    const relPath = entry.slice(tabIdx + 1)
+    if (allowedAdmissionPaths.has(relPath)) continue
+    canonicalRows.push(`${header}\t${relPath}\n`)
+  }
+  canonicalRows.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
+  return sha256Hex(Buffer.from(canonicalRows.join(""), "utf8"))
+}
+
+function verifyGitNonAdmissionTrackedTree(input: {
+  root: string
+  version: string
+  platform: ObligationPlatform
+  expectedTreeSha256: string
   candidateCommit: string
   recordRelPath?: string
   oracleReceiptRelPath?: string
   errors: string[]
 }): void {
-  const { root, version, testedCommit, candidateCommit, errors } = input
+  const { root, version, platform, expectedTreeSha256, candidateCommit, errors } = input
   const allowedAdmissionPaths = new Set<string>([
     `patch-obligations/versions/${version}.json`,
-    ...(input.recordRelPath ? [normalizeRepoRelativePath(input.recordRelPath)] : []),
-    ...(input.oracleReceiptRelPath ? [normalizeRepoRelativePath(input.oracleReceiptRelPath)] : []),
+    ...(input.recordRelPath && isDedicatedAotAdmissionRecordRelPath(platform, input.recordRelPath)
+      ? [input.recordRelPath]
+      : []),
+    ...(input.oracleReceiptRelPath && isDedicatedAotOracleReceiptRelPath(platform, input.oracleReceiptRelPath)
+      ? [input.oracleReceiptRelPath]
+      : []),
   ])
 
-  if (testedCommit !== candidateCommit) {
-    const anc = Bun.spawnSync(["git", "merge-base", "--is-ancestor", testedCommit, candidateCommit], {
-      cwd: root,
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 5_000,
+  try {
+    const actualTreeSha256 = computeNonAdmissionTrackedTreeSha256({
+      root,
+      version,
+      platform,
+      ...(input.recordRelPath ? { recordRelPath: input.recordRelPath } : {}),
+      ...(input.oracleReceiptRelPath ? { oracleReceiptRelPath: input.oracleReceiptRelPath } : {}),
+      treeRef: "HEAD",
     })
-    if (anc.exitCode !== 0) {
+    if (actualTreeSha256 !== expectedTreeSha256) {
       errors.push(
-        `admissionRecord: sourceCommit ${testedCommit} is not an ancestor of candidate commit ${candidateCommit}`,
-      )
-      return
-    }
-    const diffRange = Bun.spawnSync(
-      ["git", "diff", "--no-renames", "--name-only", "-z", `${testedCommit}..${candidateCommit}`],
-      {
-        cwd: root,
-        stdout: "pipe",
-        stderr: "pipe",
-        timeout: 5_000,
-      },
-    )
-    if (diffRange.exitCode !== 0) {
-      errors.push(`admissionRecord: failed to inspect git diff ${testedCommit}..${candidateCommit}`)
-      return
-    }
-    const disallowedCommitted = parseGitZPaths(diffRange.stdout).filter((entry) => !allowedAdmissionPaths.has(entry))
-    if (disallowedCommitted.length > 0) {
-      errors.push(
-        `admissionRecord: non-admission paths changed between sourceCommit ${testedCommit} and candidate commit ${candidateCommit}: ${[...new Set(disallowedCommitted)].sort().join(", ")}`,
+        `admissionRecord: non-admission tracked tree SHA-256 ${actualTreeSha256} on candidate commit ${candidateCommit} does not match admitted sourceTreeSha256 ${expectedTreeSha256}`,
       )
     }
+  } catch (error) {
+    errors.push(`admissionRecord: ${(error as Error).message}`)
   }
 
   const dirtyHead = Bun.spawnSync(["git", "diff", "--no-renames", "--name-only", "-z", "HEAD"], {
@@ -1713,7 +2211,49 @@ export function verifyAotAdmissionProvenance(input: {
     return
   }
 
+  const ackDispositionById = new Map(record.acknowledgements.map((ack) => [ack.id, ack.disposition]))
+  for (const requiredAck of REQUIRED_AOT_ADMISSION_ACKNOWLEDGEMENTS) {
+    const actualDisposition = ackDispositionById.get(requiredAck.id)
+    if (!actualDisposition) {
+      errors.push(`admissionRecord: missing required artifact acknowledgement ${requiredAck.id}`)
+    } else if (actualDisposition !== requiredAck.disposition) {
+      errors.push(
+        `admissionRecord: artifact acknowledgement ${requiredAck.id} disposition "${actualDisposition}" does not match expected "${requiredAck.disposition}"`,
+      )
+    }
+  }
+
   const isGitRepo = existsSync(join(input.root, ".git"))
+  const validRecordRelPath =
+    input.recordRelPath && isDedicatedAotAdmissionRecordRelPath(input.platform, input.recordRelPath)
+      ? input.recordRelPath
+      : undefined
+  if (!validRecordRelPath) {
+    errors.push(
+      `admissionRecord: admission record path "${input.recordRelPath ?? "<missing>"}" must use dedicated ${input.platform} filename pattern ${expectedDedicatedAotAdmissionRecordPattern(input.platform)}`,
+    )
+  }
+  const oracleReceiptPath = record.oracleReceipt?.path
+  const validOracleReceiptRelPath =
+    oracleReceiptPath && isDedicatedAotOracleReceiptRelPath(input.platform, oracleReceiptPath)
+      ? oracleReceiptPath
+      : undefined
+  if (oracleReceiptPath !== undefined && !validOracleReceiptRelPath) {
+    errors.push(
+      `admissionRecord: oracleReceipt path "${oracleReceiptPath}" must use dedicated ${input.platform} filename pattern ${expectedDedicatedAotOracleReceiptPattern(input.platform)}`,
+    )
+  }
+  if (isGitRepo) {
+    const canonicalRoot = realpathSync(input.root)
+    for (const dedicatedRel of [validRecordRelPath, validOracleReceiptRelPath]) {
+      if (!dedicatedRel) continue
+      const fullDedicated = join(input.root, dedicatedRel)
+      if (existsSync(fullDedicated) && realpathSync(fullDedicated) !== join(canonicalRoot, dedicatedRel)) {
+        errors.push(`admissionRecord: dedicated path ${dedicatedRel} must not traverse symlinks inside git root`)
+      }
+    }
+  }
+
   const gitHead = isGitRepo ? resolveGitHeadCommit(input.root) : null
   if (isGitRepo && !gitHead) {
     errors.push(`admissionRecord: unable to resolve git HEAD for ${input.platform} ${input.version}`)
@@ -1731,19 +2271,24 @@ export function verifyAotAdmissionProvenance(input: {
   const validCandidate = candidateCommit && /^[0-9a-f]{40}$/.test(candidateCommit) ? candidateCommit : null
   if (!record.sourceCommit) {
     errors.push(`admissionRecord: sourceCommit is required for ${input.platform} ${input.version}`)
-  } else if (validCandidate) {
+  }
+  if (!record.sourceTreeSha256) {
+    errors.push(`admissionRecord: sourceTreeSha256 is required for ${input.platform} ${input.version}`)
+  }
+  if (validCandidate) {
     if (!isGitRepo) {
-      if (record.sourceCommit !== validCandidate) {
+      if (record.sourceCommit && record.sourceCommit !== validCandidate) {
         errors.push(`admissionRecord: sourceCommit ${record.sourceCommit} does not match ${validCandidate}`)
       }
-    } else if (!input.sourceCommit || !gitHead || input.sourceCommit === gitHead) {
-      verifyGitAdmissionCommitLineage({
+    } else if (record.sourceTreeSha256 && (!input.sourceCommit || !gitHead || input.sourceCommit === gitHead)) {
+      verifyGitNonAdmissionTrackedTree({
         root: input.root,
         version: input.version,
-        testedCommit: record.sourceCommit,
+        platform: input.platform,
+        expectedTreeSha256: record.sourceTreeSha256,
         candidateCommit: validCandidate,
-        ...(input.recordRelPath ? { recordRelPath: input.recordRelPath } : {}),
-        ...(record.oracleReceipt ? { oracleReceiptRelPath: record.oracleReceipt.path } : {}),
+        ...(validRecordRelPath ? { recordRelPath: validRecordRelPath } : {}),
+        ...(validOracleReceiptRelPath ? { oracleReceiptRelPath: validOracleReceiptRelPath } : {}),
         errors,
       })
     }
@@ -1775,6 +2320,80 @@ export function verifyAotAdmissionProvenance(input: {
       const actualDigest = sha256Hex(readFileSync(fullPath))
       if (actualDigest !== expectedDigest) {
         errors.push(`admissionRecord: evidenceDigest mismatch for ${refFile}`)
+      }
+    }
+  }
+
+  const isPinnedDarwin21347 =
+    input.version === "2.1.347" && input.platform === "darwin-arm64" && input.inputHash === DARWIN_21347_STOCK_SHA256
+
+  if (isPinnedDarwin21347) {
+    const proposalDocFull = join(input.root, DARWIN_21347_PROPOSAL_DOC_PATH)
+    if (!existsSync(proposalDocFull) || !lstatSync(proposalDocFull).isFile()) {
+      errors.push(`admissionRecord: missing approved Darwin proposal ${DARWIN_21347_PROPOSAL_DOC_PATH}`)
+    } else {
+      try {
+        const approvedProposal = parseApprovedDarwin21347ProposalMarkdown(readFileSync(proposalDocFull, "utf8"))
+        if (record.acknowledgements.length !== approvedProposal.acknowledgements.size) {
+          errors.push(
+            `admissionRecord: artifact acknowledgement count ${record.acknowledgements.length} does not match approved proposal ${DARWIN_21347_PROPOSAL_DOC_PATH} (${approvedProposal.acknowledgements.size})`,
+          )
+        }
+        const actualAckById = new Map(record.acknowledgements.map((ack) => [ack.id, ack]))
+        for (const [id, approvedAck] of approvedProposal.acknowledgements) {
+          const actualAck = actualAckById.get(id)
+          if (
+            actualAck &&
+            (actualAck.disposition !== approvedAck.disposition || actualAck.scope !== approvedAck.scope)
+          ) {
+            errors.push(
+              `admissionRecord: artifact acknowledgement ${id} does not match approved proposal ${DARWIN_21347_PROPOSAL_DOC_PATH}`,
+            )
+          }
+        }
+        for (const actualAck of record.acknowledgements) {
+          if (!approvedProposal.acknowledgements.has(actualAck.id)) {
+            errors.push(
+              `admissionRecord: unapproved artifact acknowledgement ${actualAck.id} absent from ${DARWIN_21347_PROPOSAL_DOC_PATH}`,
+            )
+          }
+        }
+
+        for (const [key, approvedDec] of approvedProposal.decisions) {
+          const decision = input.decisionByKey.get(key)
+          const actualDecAck = decision
+            ? resolveDecisionAcknowledgement(decision, "darwin-arm64", input.ackContext)
+            : undefined
+          const refsMatch =
+            actualDecAck !== undefined &&
+            actualDecAck.evidenceRefs.length === approvedDec.evidenceRefs.length &&
+            actualDecAck.evidenceRefs.every((ref, idx) => ref === approvedDec.evidenceRefs[idx])
+          if (
+            !decision ||
+            decision.disposition !== approvedDec.disposition ||
+            (decision.knownLoss ?? undefined) !== approvedDec.knownLoss ||
+            !actualDecAck ||
+            actualDecAck.decisionSha256 !== approvedDec.decisionSha256 ||
+            !refsMatch
+          ) {
+            errors.push(
+              `admissionRecord: darwin-arm64 decision acknowledgement for ${key} does not match approved proposal ${DARWIN_21347_PROPOSAL_DOC_PATH}`,
+            )
+          }
+        }
+        for (const [key, decision] of input.decisionByKey) {
+          if (decision.platformAcknowledgements?.["darwin-arm64"] !== undefined) {
+            if (!approvedProposal.decisions.has(key)) {
+              errors.push(
+                `admissionRecord: unapproved darwin-arm64 decision acknowledgement for ${key} absent from ${DARWIN_21347_PROPOSAL_DOC_PATH}`,
+              )
+            }
+          }
+        }
+      } catch (error) {
+        errors.push(
+          `admissionRecord: invalid approved Darwin proposal ${DARWIN_21347_PROPOSAL_DOC_PATH}: ${(error as Error).message}`,
+        )
       }
     }
   }
@@ -1814,6 +2433,13 @@ export function verifyAotAdmissionProvenance(input: {
   if (record.sourceCommit && parsedReceipt.sourceCommit !== record.sourceCommit) {
     errors.push(
       `admissionRecord: oracleReceipt sourceCommit ${parsedReceipt.sourceCommit} does not match ${record.sourceCommit}`,
+    )
+  }
+  if (!parsedReceipt.sourceTreeSha256) {
+    errors.push(`admissionRecord: oracleReceipt sourceTreeSha256 is required for ${input.platform} ${input.version}`)
+  } else if (record.sourceTreeSha256 && parsedReceipt.sourceTreeSha256 !== record.sourceTreeSha256) {
+    errors.push(
+      `admissionRecord: oracleReceipt sourceTreeSha256 ${parsedReceipt.sourceTreeSha256} does not match ${record.sourceTreeSha256}`,
     )
   }
   if (parsedReceipt.upstreamEntrypointSha256 !== input.inputHash) {
@@ -1865,6 +2491,34 @@ export function verifyAotAdmissionProvenance(input: {
   }
   if (!sameStringSet(parsedReceipt.skippedOracleIds, expectedSkipped)) {
     errors.push("admissionRecord: oracleReceipt skippedOracleIds do not match oracleResults")
+  }
+
+  if (isPinnedDarwin21347) {
+    for (const [oracleId, requiredChecks] of Object.entries(DARWIN_21347_REQUIRED_ORACLE_CHECKS)) {
+      const res = resultByOracle.get(oracleId)
+      if (!res) {
+        errors.push(`admissionRecord: oracleReceipt missing required Darwin oracle ${oracleId}`)
+        continue
+      }
+      if (new Set(res.checks).size !== res.checks.length) {
+        errors.push(`admissionRecord: oracleReceipt oracle ${oracleId} contains duplicate checks`)
+      }
+      for (const reqCheck of requiredChecks) {
+        if (!res.checks.includes(reqCheck)) {
+          errors.push(`admissionRecord: oracleReceipt oracle ${oracleId} missing required check "${reqCheck}"`)
+        }
+      }
+      for (const actualCheck of res.checks) {
+        if (!requiredChecks.includes(actualCheck)) {
+          errors.push(`admissionRecord: oracleReceipt oracle ${oracleId} contains unregistered check "${actualCheck}"`)
+        }
+      }
+    }
+    for (const actualOracleId of resultByOracle.keys()) {
+      if (!Object.hasOwn(DARWIN_21347_REQUIRED_ORACLE_CHECKS, actualOracleId)) {
+        errors.push(`admissionRecord: oracleReceipt contains unexpected Darwin oracle ${actualOracleId}`)
+      }
+    }
   }
 
   for (const obligation of input.platformObligations) {
@@ -1932,7 +2586,7 @@ function patchPlatforms(patch: PatchEntry | undefined): ObligationPlatform[] {
   )
 }
 
-function evidenceRank(value: EvidenceClass): number {
+export function evidenceRank(value: EvidenceClass): number {
   return { static: 0, runtime: 1, "real-os-runtime": 2 }[value]
 }
 
@@ -2225,15 +2879,24 @@ function parseAcknowledgement(value: unknown, path: string): MaintainerAcknowled
   }
 }
 
+export function parsePatchEvidenceReceipt(value: unknown, path: string): PatchEvidenceReceipt {
+  return parseReceipt(value, path)
+}
+
 function parseReceipt(value: unknown, path: string): PatchEvidenceReceipt {
   const record = requiredRecord(value, path)
   if (record.schema !== 2) throw new Error(`${path}: schema must be 2; regenerate receipt with current runner`)
   const outcome = requiredString(record.outcome, `${path}.outcome`)
   if (outcome !== "passed" && outcome !== "failed") throw new Error(`${path}.outcome: expected passed or failed`)
+  const sourceTreeSha256 =
+    record.sourceTreeSha256 === undefined
+      ? undefined
+      : sha256String(record.sourceTreeSha256, `${path}.sourceTreeSha256`)
   return {
     schema: 2,
     targetVersion: semverString(record.targetVersion, `${path}.targetVersion`),
     sourceCommit: requiredString(record.sourceCommit, `${path}.sourceCommit`),
+    ...(sourceTreeSha256 !== undefined ? { sourceTreeSha256 } : {}),
     platform: platform(record.platform, `${path}.platform`),
     upstreamEntrypointSha256: sha256String(record.upstreamEntrypointSha256, `${path}.upstreamEntrypointSha256`),
     patchedEntrypointSha256: sha256String(record.patchedEntrypointSha256, `${path}.patchedEntrypointSha256`),

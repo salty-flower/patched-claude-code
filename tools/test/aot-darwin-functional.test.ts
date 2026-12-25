@@ -12,6 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
+import { tmpdir } from "node:os"
 import { resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
 import { parseImage } from "../debug/aot/image"
@@ -19,6 +20,7 @@ import { buildPatchedBlob } from "../patch/aot/blob"
 import { sha256 } from "../patch/aot/bytes"
 import { macho64Arm64Backend } from "../patch/aot/macho"
 import { selectTargetEdits } from "../patch/aot/target"
+import { deriveAotAdmissionFromReceipt } from "../patch/aot-admission"
 import {
   directory as darwinDirectory,
   inputHash as darwinInputHash,
@@ -27,7 +29,14 @@ import {
 } from "../patch/aot-darwin"
 import { target as linuxTarget } from "../patch/aot-linux"
 import { type ClaudeApiRequest, startClaudeApiStub } from "./helpers/claude-api-stub"
+import {
+  ALLOWLISTED_DARWIN_INHERITED_ENV_KEYS,
+  installRefusingSecurityPathShim,
+  readRefusedBareSecurityCalls,
+  sanitizeDarwinInheritedEnv,
+} from "./helpers/darwin-isolated-env"
 import { EventConditions } from "./helpers/event-conditions"
+import { recordOracleCheck } from "./helpers/oracle-evidence"
 import { shellQuote } from "./helpers/pty"
 import { emptyPrompt, submitPtyText } from "./helpers/pty-input"
 import { conversationText, hasToolResult, isWorkerRequest, requestBody, respond } from "./helpers/workflow-history-stub"
@@ -130,7 +139,114 @@ describe("Darwin arm64 AOT functional lockfile invariants", () => {
     expect(functionalEditCount).toBe(56)
     expect(selectTargetEdits(darwinTarget, false)).toHaveLength(250)
   })
+
+  test("sanitizes inherited host credentials, secure-storage overrides, and proxies while prepending refusing security PATH shim", () => {
+    const tmpShimParent = realpathSync(mkdtempSync(resolve(tmpdir(), "pcc-func-env-test-")))
+    try {
+      const shim = installRefusingSecurityPathShim(tmpShimParent, "/usr/bin:/bin")
+      const logFile = resolve(tmpShimParent, "bare-security.log")
+      const polluted: NodeJS.ProcessEnv = {
+        PATH: "/opt/custom/bin:/usr/bin:/bin",
+        TMPDIR: "/tmp/custom",
+        USER: "tester",
+        SHELL: "/bin/zsh",
+        TERM: "xterm-256color",
+        HOME: "/Users/leaked-developer-home",
+        CLAUDE_SECURESTORAGE_CONFIG_DIR: "/Users/leaked-developer-home/.claude-profile",
+        PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS: "1",
+        CLAUDE_CODE_KEYCHAIN_PATH: "/Users/leaked-developer-home/Library/Keychains/login.keychain-db",
+        CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-leaked-host-token",
+        _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
+        ANTHROPIC_API_KEY: "sk-ant-leaked-host-key",
+        ANTHROPIC_MODEL_BASE_URL_claude_sonnet_4_6: "https://evil.example.invalid",
+        AWS_SECRET_ACCESS_KEY: "leaked-aws-secret",
+        HTTPS_PROXY: "http://127.0.0.1:9999",
+        BUN_OPTIONS: "--preload=/tmp/evil.js",
+      }
+      const baseOnly = sanitizeDarwinInheritedEnv(polluted)
+      expect(
+        Object.keys(baseOnly).every((k) => (ALLOWLISTED_DARWIN_INHERITED_ENV_KEYS as readonly string[]).includes(k)),
+      ).toBe(true)
+      for (const forbidden of [
+        "HOME",
+        "CLAUDE_SECURESTORAGE_CONFIG_DIR",
+        "PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS",
+        "CLAUDE_CODE_KEYCHAIN_PATH",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL",
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_MODEL_BASE_URL_claude_sonnet_4_6",
+        "AWS_SECRET_ACCESS_KEY",
+        "HTTPS_PROXY",
+        "BUN_OPTIONS",
+      ]) {
+        expect(baseOnly[forbidden]).toBeUndefined()
+      }
+
+      // Even if a caller passes PATH in extra, the refusing shim directory stays first on PATH!
+      const childEnv = buildIsolatedFunctionalEnv(
+        {
+          HOME: tmpShimParent,
+          PATH: "/usr/bin:/bin",
+        },
+        {
+          sourceEnv: polluted,
+          shimDir: shim.shimDir,
+          bareSecurityLog: logFile,
+        },
+      )
+      expect(childEnv.PATH?.split(":")[0]).toBe(shim.shimDir)
+      expect(childEnv.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBeUndefined()
+      expect(childEnv.PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS).toBeUndefined()
+
+      const findRes = Bun.spawnSync(["security", "find-generic-password", "-s", "Claude Code-credentials"], {
+        cwd: tmpShimParent,
+        env: childEnv,
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      expect(findRes.exitCode).toBe(44)
+      const listRes = Bun.spawnSync(["security", "default-keychain"], {
+        cwd: tmpShimParent,
+        env: childEnv,
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      expect(listRes.exitCode).toBe(1)
+      expect(listRes.stderr.toString("utf8")).toContain("refused bare default-Keychain security invocation")
+      expect(readRefusedBareSecurityCalls(logFile)).toEqual([
+        "find-generic-password -s Claude Code-credentials",
+        "default-keychain",
+      ])
+    } finally {
+      rmSync(tmpShimParent, { recursive: true, force: true })
+    }
+  })
 })
+
+function buildIsolatedFunctionalEnv(
+  extra: Record<string, string | undefined> = {},
+  options?: { sourceEnv?: NodeJS.ProcessEnv; shimDir?: string; bareSecurityLog?: string },
+): Record<string, string> {
+  const base = sanitizeDarwinInheritedEnv(options?.sourceEnv ?? process.env)
+  const merged: Record<string, string> = { ...base }
+  for (const [key, val] of Object.entries(extra)) {
+    if (typeof val === "string") {
+      merged[key] = val
+    } else {
+      delete merged[key]
+    }
+  }
+  if (options?.shimDir) {
+    const rawPath = merged.PATH || base.PATH || "/usr/bin:/bin"
+    const segments = rawPath.split(":").filter(Boolean)
+    merged.PATH = [options.shimDir, ...segments.filter((seg) => seg !== options.shimDir)].join(":")
+  }
+  if (options?.bareSecurityLog && !merged.PCC_BARE_SECURITY_LOG) {
+    merged.PCC_BARE_SECURITY_LOG = options.bareSecurityLog
+  }
+  return merged
+}
 
 describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patches & interactive TUI", () => {
   let suite = ""
@@ -138,9 +254,14 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
   let patched = ""
   let plugin = ""
   let observerScript = ""
+  let suiteShimDir = ""
+  let suiteBareSecurityLog = ""
 
   beforeAll(() => {
     suite = realpathSync(mkdtempSync(resolve(root, "staging/aot-darwin-functional-")))
+    const shim = installRefusingSecurityPathShim(suite)
+    suiteShimDir = shim.shimDir
+    suiteBareSecurityLog = resolve(suite, "bare-security.log")
     control = resolve(suite, "claude-stock-functional")
     copyFileSync(stockFullPath, control)
     chmodSync(control, 0o700)
@@ -168,12 +289,14 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
     expect(parsedImage.program.sizeOfStatics).toBe(0x1c5140)
 
     // Confirm receipt invariants and packaged Mods.
-    const receipt = JSON.parse(readFileSync(resolve(root, darwinDirectory, "receipt.json"), "utf8")) as {
+    const receiptPath = resolve(root, darwinDirectory, "receipt.json")
+    const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as {
       releaseEligible: boolean
       aotEdits: Array<{ name: string; fileOffset: number; original: string; patched: string }>
       patches: Array<{ name: string }>
     }
-    expect(receipt.releaseEligible).toBe(false)
+    const liveReport = deriveAotAdmissionFromReceipt(receiptPath, { root })
+    expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
     expect(receipt.aotEdits).toHaveLength(250)
     for (const modName of [
       "model-effort-capabilities",
@@ -223,19 +346,10 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
   })
 
   function cleanBaseEnv(extra: Record<string, string | undefined> = {}) {
-    return {
-      ...Object.fromEntries(
-        Object.entries(process.env).filter(
-          ([key]) =>
-            !key.startsWith("ANTHROPIC_") &&
-            !key.startsWith("CLAUDE_CODE_") &&
-            key !== "CLAUDE_CONFIG_DIR" &&
-            key !== "BUN_OPTIONS" &&
-            key !== "_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL",
-        ),
-      ),
-      ...extra,
-    }
+    return buildIsolatedFunctionalEnv(extra, {
+      shimDir: suiteShimDir,
+      bareSecurityLog: suiteBareSecurityLog,
+    })
   }
 
   function setupHome(
@@ -324,6 +438,8 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
       CLAUDE_CODE_SKIP_ONBOARDING: "1",
       DISABLE_AUTOUPDATER: "1",
+      DISABLE_TELEMETRY: "1",
+      DISABLE_ERROR_REPORTING: "1",
       DISABLE_PROMPT_CACHING: "1",
       ...extraEnv,
     })
@@ -331,6 +447,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
       const child = Bun.spawn([binary, ...(withPlugin ? ["--plugin-dir", plugin] : []), ...args], {
         cwd: home,
         env,
+        stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
         timeout: 30000,
@@ -695,6 +812,17 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
     expect(patchedCtrlC.returnedToComposer).toBe(true)
     expect(patchedCtrlC.prematureDisconnects).toBe(0)
     expect(patchedCtrlC.killedInTranscript).toBe(false)
+    recordOracleCheck({
+      oracleIds: [
+        "disable-background-agent-kill-on-global-interrupt/foreground-agent-handoff-before-cancel",
+        "disable-background-agent-kill-on-global-interrupt/global-interrupt-cancel-only",
+      ],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: native-interrupt preserves Escape handoff and prevents double Ctrl+C background kills",
+      outcome: "passed",
+    })
   }, 120000)
 
   // --------------------------------------------------------------------------
@@ -977,6 +1105,27 @@ process.stdin.on("data", (chunk) => {
     }
     expect(await channelGateLine(control, bedrockEnv)).toContain("channels are not available on third-party providers")
     expect(await channelGateLine(patched, bedrockEnv)).toContain("not on the approved channels allowlist")
+    recordOracleCheck({
+      oracleIds: [
+        "ask-user-question-unlimited/ask-user-question-extended-description",
+        "ask-user-question-unlimited/ask-user-question-remove-extended-question-cap",
+        "ask-user-question-unlimited/ask-user-question-remove-standard-question-cap",
+        "ask-user-question-unlimited/ask-user-question-standard-host-description",
+        "ask-user-question-unlimited/ask-user-question-standard-sdk-description",
+        "ask-user-question-unlimited/ask-user-question-tool-description",
+        "ask-user-question-unlimited/ask-user-question-tool-prompt",
+        "ask-user-question-unlimited/unbounded-coherent-question-batch",
+        "channel-access/ask-user-question-channels-gate-askuser",
+        "channel-access/channels-feature-gate",
+        "channel-access/channels-provider-gate",
+        "later-command/later-command-suggestion-metadata",
+      ],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later",
+      outcome: "passed",
+    })
   }, 150000)
 
   test("native-prompt-privacy gates cached GrowthBook served WebSearch text strictly on CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT=1", async () => {
@@ -1055,6 +1204,7 @@ process.stdin.on("data", (chunk) => {
             HTTPS_PROXY: proxy.url.origin,
             NO_PROXY: "127.0.0.1",
             DISABLE_AUTOUPDATER: "1",
+            ...(binary === patched ? { PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS: "1" } : {}),
             _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
             CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT: allow,
             CLAUDE_CODE_WEB_SEARCH_FAST_ARG: fast,
@@ -1089,6 +1239,17 @@ process.stdin.on("data", (chunk) => {
       expect(await captureServed(nativeSelector, "1")).toEqual(enabled)
       expect(await captureServed(nativeSelector, "1", "1")).toEqual({ markers: [], mode: true })
       expect(await captureServed(patched)).toEqual({ markers: [], mode: false })
+      recordOracleCheck({
+        oracleIds: [
+          "anti-trace/neutralize-project-thread-author-marker",
+          "anti-trace/require-local-opt-in-for-served-tool-text",
+        ],
+        platform: "darwin-arm64",
+        evidenceClass: "runtime",
+        check:
+          "aot-darwin-functional.test.ts: native-prompt-privacy gates GrowthBook served WebSearch text strictly on CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT=1 and verifies project_thread_author Mach-O literal",
+        outcome: "passed",
+      })
     } finally {
       proxy.stop(true)
     }
@@ -1099,8 +1260,10 @@ process.stdin.on("data", (chunk) => {
   // --------------------------------------------------------------------------
   test("native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod", async () => {
     // 1. Ultracode Opus 4.6 fallback + Haiku negative control
-    const stockUsage = await runPrint(control, false, ["--model", "claude-opus-4-6", "-p", "/effort"])
-    const patchedUsage = await runPrint(patched, false, ["--model", "claude-opus-4-6", "-p", "/effort"])
+    const [stockUsage, patchedUsage] = await Promise.all([
+      runPrint(control, false, ["--model", "claude-opus-4-6", "-p", "/effort"]),
+      runPrint(patched, false, ["--model", "claude-opus-4-6", "-p", "/effort"]),
+    ])
     expect(stockUsage.code).toBe(0)
     expect(patchedUsage.code).toBe(0)
     expect(stockUsage.out).toBe("Usage: /effort <low|medium|high|xhigh|max|auto>")
@@ -1148,31 +1311,32 @@ process.stdin.on("data", (chunk) => {
       ANTHROPIC_CUSTOM_MODEL_OPTION_2: "claude-opus-4-6",
       ANTHROPIC_CUSTOM_MODEL_OPTION_2_SUPPORTED_CAPABILITIES: "effort,max_effort,xhigh_effort",
     }
-    const stockXhigh = await runPrint(
-      control,
-      false,
-      ["--model", "claude-opus-4-6", "--effort", "xhigh", "--tools", "", "-p", "hello"],
-      xhighEnv,
-    )
-    const patchedXhigh = await runPrint(
-      patched,
-      true,
-      ["--model", "claude-opus-4-6", "--effort", "xhigh", "--tools", "", "-p", "hello"],
-      xhighEnv,
-    )
-    expect(stockXhigh.messages).toEqual([{ model: "claude-opus-4-6", effort: "high" }])
-    expect(patchedXhigh.messages).toEqual([{ model: "claude-opus-4-6", effort: "xhigh" }])
-
     const restrictEnv = {
       ANTHROPIC_CUSTOM_MODEL_OPTION_2: "provider/slot-two-limited",
       ANTHROPIC_CUSTOM_MODEL_OPTION_2_SUPPORTED_CAPABILITIES: "effort",
     }
-    const patchedRestrict = await runPrint(
-      patched,
-      true,
-      ["--model", "provider/slot-two-limited", "--effort", "xhigh", "--tools", "", "-p", "hello"],
-      restrictEnv,
-    )
+    const [stockXhigh, patchedXhigh, patchedRestrict] = await Promise.all([
+      runPrint(
+        control,
+        false,
+        ["--model", "claude-opus-4-6", "--effort", "xhigh", "--tools", "", "-p", "hello"],
+        xhighEnv,
+      ),
+      runPrint(
+        patched,
+        true,
+        ["--model", "claude-opus-4-6", "--effort", "xhigh", "--tools", "", "-p", "hello"],
+        xhighEnv,
+      ),
+      runPrint(
+        patched,
+        true,
+        ["--model", "provider/slot-two-limited", "--effort", "xhigh", "--tools", "", "-p", "hello"],
+        restrictEnv,
+      ),
+    ])
+    expect(stockXhigh.messages).toEqual([{ model: "claude-opus-4-6", effort: "high" }])
+    expect(patchedXhigh.messages).toEqual([{ model: "claude-opus-4-6", effort: "xhigh" }])
     expect(patchedRestrict.messages).toEqual([{ model: "provider/slot-two-limited", effort: "high" }])
 
     // 3. Custom model slots 2..10 picker + alias dedup + probe-free validation + per-slot default effort
@@ -1260,35 +1424,44 @@ process.stdin.on("data", (chunk) => {
       ANTHROPIC_CUSTOM_MODEL_OPTION_2: "provider/custom-effort-2",
       ANTHROPIC_CUSTOM_MODEL_OPTION_2_EFFORT_LEVEL: "low",
     }
-    const stockSlotEff = await runPrint(
-      control,
-      false,
-      ["--model", "provider/custom-effort-2", "--tools", "", "-p", "hello"],
-      effortSlotEnv,
-    )
-    const patchedSlotEff = await runPrint(
-      patched,
-      false,
-      ["--model", "provider/custom-effort-2", "--tools", "", "-p", "hello"],
-      effortSlotEnv,
-    )
-    const patchedOpusNoLeak = await runPrint(
-      patched,
-      false,
-      ["--model", "claude-opus-4-6", "--tools", "", "-p", "hello"],
-      effortSlotEnv,
-    )
-    const patchedCliBeatsSlot = await runPrint(
-      patched,
-      false,
-      ["--model", "provider/custom-effort-2", "--effort", "high", "--tools", "", "-p", "hello"],
-      effortSlotEnv,
-    )
+    const [stockSlotEff, patchedSlotEff, patchedOpusNoLeak, patchedCliBeatsSlot] = await Promise.all([
+      runPrint(control, false, ["--model", "provider/custom-effort-2", "--tools", "", "-p", "hello"], effortSlotEnv),
+      runPrint(patched, false, ["--model", "provider/custom-effort-2", "--tools", "", "-p", "hello"], effortSlotEnv),
+      runPrint(patched, false, ["--model", "claude-opus-4-6", "--tools", "", "-p", "hello"], effortSlotEnv),
+      runPrint(
+        patched,
+        false,
+        ["--model", "provider/custom-effort-2", "--effort", "high", "--tools", "", "-p", "hello"],
+        effortSlotEnv,
+      ),
+    ])
     expect(stockSlotEff.messages).toEqual([{ model: "provider/custom-effort-2", effort: "high" }])
     expect(patchedSlotEff.messages).toEqual([{ model: "provider/custom-effort-2", effort: "low" }])
     expect(patchedOpusNoLeak.messages).toEqual([{ model: "claude-opus-4-6", effort: "high" }])
     expect(patchedCliBeatsSlot.messages).toEqual([{ model: "provider/custom-effort-2", effort: "high" }])
-  }, 150000)
+    recordOracleCheck({
+      oracleIds: [
+        "custom-model-slots/append-second-custom-model-option",
+        "custom-model-slots/custom-model-slot-applied-effort",
+        "custom-model-slots/custom-model-slot-capabilities",
+        "custom-model-slots/custom-model-slot-default-effort",
+        "custom-model-slots/recognize-second-custom-model-option",
+        "custom-model-slots/validate-second-custom-model-option-without-probe",
+        "ultracode-opus46-max/ultracode-capability-max-fallback",
+        "ultracode-opus46-max/ultracode-help-menu-max-fallback",
+        "ultracode-opus46-max/ultracode-model-picker-max-fallback",
+        "ultracode-opus46-max/ultracode-model-picker-persist-max-fallback",
+        "ultracode-opus46-max/ultracode-thin-client-usage-max-fallback",
+        "ultracode-opus46-max/ultracode-usage-hint-max-fallback",
+        "ultracode-opus46-max/ultracode-valid-options-max-fallback",
+      ],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod",
+      outcome: "passed",
+    })
+  }, 240000)
 
   test("model-effort-ui isolates per-model session effort, guards CLI --effort, scopes slider non-persistently, and reports effort echoes", async () => {
     await runPty({
@@ -1425,6 +1598,23 @@ process.stdin.on("data", (chunk) => {
         )
       },
     })
+    recordOracleCheck({
+      oracleIds: [
+        "model-effort-ui/inline-echo",
+        "model-effort-ui/model-echo",
+        "model-effort-ui/model-effort-current",
+        "model-effort-ui/model-import",
+        "model-effort-ui/slider-guard",
+        "model-effort-ui/slider-import",
+        "model-effort-ui/slider-initial",
+        "model-effort-ui/slider-scope",
+      ],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: model-effort-ui isolates per-model session effort, guards CLI --effort, scopes slider non-persistently, and reports effort echoes",
+      outcome: "passed",
+    })
   }, 140000)
 
   // --------------------------------------------------------------------------
@@ -1558,12 +1748,26 @@ process.stdin.on("data", (chunk) => {
     // Blocked --hide-builtin-footer CLI option remains rejected
     const cliResult = Bun.spawnSync([patched, "--hide-builtin-footer"], {
       cwd: suite,
+      env: cleanBaseEnv({ HOME: suite, ANTHROPIC_API_KEY: apiKey }),
       stdout: "pipe",
       stderr: "pipe",
       timeout: 15000,
     })
     expect(cliResult.exitCode).not.toBe(0)
     expect(cliResult.stderr.toString("utf8")).toContain("unknown option '--hide-builtin-footer'")
+    recordOracleCheck({
+      oracleIds: [
+        "statusline-footer-control/statusline-footer-control-command-length-mount",
+        "statusline-footer-control/statusline-footer-control-command-length-update",
+        "statusline-footer-control/statusline-json-effort-level",
+        "statusline-footer-control/statusline-json-permission-mode",
+      ],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: statusline-footer-control emits permission_mode and flat effort_level across mode cycling and null on non-effort models",
+      outcome: "passed",
+    })
   }, 150000)
 
   // --------------------------------------------------------------------------
@@ -2051,6 +2255,17 @@ process.stdin.on("data", (chunk) => {
       virtualFlags: [true, true],
       hasProgressRow: false,
     })
+    recordOracleCheck({
+      oracleIds: [
+        "subagent-preserve-tool-results/subagent-preserve-tool-results",
+        "transcript-preserve-repl-history/transcript-preserve-repl-history",
+      ],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: native-agent-history preserves subagent Read toolUseResult and REPL/virtual rows across interactive PTY session forks",
+      outcome: "passed",
+    })
   }, 150000)
 
   // --------------------------------------------------------------------------
@@ -2375,5 +2590,807 @@ process.stdin.on("data", (chunk) => {
     ).toBe(summarySig)
     expect(patchedRun.transcriptScreen).toContain("R1-THINK-LINE-A")
     expect(patchedRun.transcriptScreen).toContain("R2-BETWEEN-READS-MARKER")
+    recordOracleCheck({
+      oracleIds: [
+        "thinking-display/thinking-display-interactive-default",
+        "thinking-display/thinking-preserve-summary-boundaries",
+        "thinking-display/thinking-render-blocks",
+        "thinking-display/thinking-render-expanded",
+        "thinking-display/thinking-render-live-complete",
+      ],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: thinking-display defaults interactive sessions to summarized, renders expanded multiline blocks without blank glyphs, and flushes Read summary boundaries",
+      outcome: "passed",
+    })
+  }, 180000)
+
+  // --------------------------------------------------------------------------
+  // 7. Darwin runtime Mod & native equivalence controls (WebSearch model,
+  //    account-email omission, local prompt ablation, routing Mods, and AGENTS.md)
+  // --------------------------------------------------------------------------
+  async function runDirectCli(
+    binary: string,
+    withPlugin: boolean,
+    args: string[],
+    env: Record<string, string | undefined>,
+    cwd: string,
+    timeout = 35000,
+  ) {
+    const child = Bun.spawn([binary, ...(withPlugin ? ["--plugin-dir", plugin] : []), ...args], {
+      cwd,
+      env,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout,
+    })
+    const [out, err, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ])
+    return { out, err, code }
+  }
+
+  test("WebSearch independent model routing, account-email context omission, and local prompt-ablation admission hold on Darwin Mach-O", async () => {
+    function toolResultText(body: ReturnType<typeof requestBody>, id: string): string | null {
+      for (const message of body.messages ?? []) {
+        if (!Array.isArray(message.content)) continue
+        for (const block of message.content as Record<string, unknown>[]) {
+          if (block?.type === "tool_result" && block.tool_use_id === id) {
+            const content = block.content
+            if (typeof content === "string") return content
+            if (Array.isArray(content)) {
+              return content
+                .map((part) =>
+                  part && typeof part === "object" && "text" in part && typeof part.text === "string" ? part.text : "",
+                )
+                .join("")
+            }
+          }
+        }
+      }
+      return null
+    }
+
+    // 1. web-search-model/independent-search-model
+    const mainModel = "opencode-go/deepseek-v4.1-flash"
+    const searchDone = "DARWIN_WEB_SEARCH_DONE"
+    const searchToolId = "toolu_darwin_search_fixture"
+    function searchReply(request: ClaudeApiRequest, content: Record<string, unknown>[]) {
+      const body = requestBody(request)
+      const message = {
+        id: "msg_darwin_search_fixture",
+        type: "message",
+        role: "assistant",
+        model: body.model,
+        content,
+        stop_reason: "end_turn",
+        stop_sequence: null,
+        usage: { input_tokens: 1, output_tokens: 1 },
+      }
+      if (!body.stream) return Response.json(message)
+      const frames: [string, unknown][] = [
+        ["message_start", { type: "message_start", message: { ...message, content: [], stop_reason: null } }],
+      ]
+      content.forEach((block, index) => {
+        const serverTool = block.type === "server_tool_use"
+        const toolResult = block.type === "web_search_tool_result"
+        frames.push([
+          "content_block_start",
+          {
+            type: "content_block_start",
+            index,
+            content_block: serverTool ? { ...block, input: {} } : toolResult ? block : { type: "text", text: "" },
+          },
+        ])
+        if (!toolResult) {
+          frames.push([
+            "content_block_delta",
+            {
+              type: "content_block_delta",
+              index,
+              delta: serverTool
+                ? { type: "input_json_delta", partial_json: JSON.stringify(block.input) }
+                : { type: "text_delta", text: String(block.text ?? "") },
+            },
+          ])
+        }
+        frames.push(["content_block_stop", { type: "content_block_stop", index }])
+      })
+      frames.push(
+        ["message_delta", { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 1 } }],
+        ["message_stop", { type: "message_stop" }],
+      )
+      return new Response(frames.map(([ev, data]) => `event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`).join(""), {
+        headers: { "content-type": "text/event-stream" },
+      })
+    }
+
+    async function runWebSearchOverride(
+      binary: string,
+      withPlugin: boolean,
+      override: string | undefined,
+      label: string,
+    ) {
+      const { home, configDir } = setupHome(`websearch-${label}-`, {
+        claudeJson: { cachedGrowthBookFeatures: { tengu_plum_vx3: false } },
+      })
+      const searches: ReturnType<typeof requestBody>[] = []
+      const mains: ReturnType<typeof requestBody>[] = []
+      const stub = await startClaudeApiStub({
+        responder(request) {
+          if (request.path.endsWith("/messages/count_tokens")) return Response.json({ input_tokens: 1 })
+          if (!request.path.endsWith("/messages")) return Response.json({})
+          const body = requestBody(request)
+          if (
+            Array.isArray(body.tools) &&
+            (body.tools as Record<string, unknown>[]).some((tool) => tool.type === "web_search_20250305")
+          ) {
+            searches.push(body)
+            return searchReply(request, [
+              {
+                type: "server_tool_use",
+                id: "srvtoolu_darwin_search",
+                name: "web_search",
+                input: { query: "darwin-search-model-fixture" },
+              },
+              {
+                type: "web_search_tool_result",
+                tool_use_id: "srvtoolu_darwin_search",
+                content: [
+                  {
+                    type: "web_search_result",
+                    url: "https://example.test/darwin-web-search",
+                    title: "Darwin search fixture",
+                    encrypted_content: "darwin-fixture",
+                    page_age: "today",
+                  },
+                ],
+              },
+              { type: "text", text: "Darwin search fixture found a result." },
+            ])
+          }
+          const isMain =
+            Array.isArray(body.tools) &&
+            (body.tools as Record<string, unknown>[]).some((tool) => tool.name === "WebSearch")
+          if (isMain && request.rawBody.includes(searchToolId)) {
+            mains.push(body)
+            return respond(request, [{ type: "text", text: searchDone }])
+          }
+          if (isMain && request.rawBody.includes("darwin-search-model-fixture")) {
+            mains.push(body)
+            return respond(
+              request,
+              [
+                {
+                  type: "tool_use",
+                  id: searchToolId,
+                  name: "WebSearch",
+                  input: { query: "darwin-search-model-fixture" },
+                },
+              ],
+              "tool_use",
+            )
+          }
+          return respond(request, [{ type: "text", text: "Local fixture" }])
+        },
+      })
+      const env = cleanBaseEnv({
+        HOME: home,
+        CLAUDE_CONFIG_DIR: configDir,
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        SHELL: "/bin/bash",
+        ANTHROPIC_API_KEY: apiKey,
+        ANTHROPIC_BASE_URL: stub.baseUrl,
+        HTTP_PROXY: stub.baseUrl,
+        HTTPS_PROXY: stub.baseUrl,
+        NO_PROXY: "127.0.0.1,localhost",
+        ANTHROPIC_SMALL_FAST_MODEL: "gpt-6-luna",
+        ANTHROPIC_DEFAULT_SONNET_MODEL: "gpt-6.1-sol",
+        CLAUDE_CODE_MAX_CONTEXT_TOKENS: "200000",
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        CLAUDE_CODE_SKIP_ONBOARDING: "1",
+        DISABLE_AUTOUPDATER: "1",
+        DISABLE_TELEMETRY: "1",
+        ENABLE_TOOL_SEARCH: "false",
+        ...(override === undefined ? {} : { CLAUDE_CODE_WEB_SEARCH_MODEL: override }),
+      })
+      try {
+        const res = await runDirectCli(
+          binary,
+          withPlugin,
+          [
+            "--model",
+            mainModel,
+            "--tools",
+            "WebSearch",
+            "--allowedTools",
+            "WebSearch",
+            "--print",
+            "darwin-search-model-fixture",
+          ],
+          env,
+          home,
+        )
+        expect(res.code, res.err).toBe(0)
+        expect(res.out).toContain(searchDone)
+        expect(searches).toHaveLength(1)
+        expect(mains).toHaveLength(2)
+        for (const body of mains) expect(body.model).toBe(mainModel)
+        return searches[0]?.model
+      } finally {
+        stub.stop()
+        rmSync(home, { recursive: true, force: true })
+      }
+    }
+
+    expect(await runWebSearchOverride(control, false, "gpt-6-luna", "stock-explicit")).toBe(mainModel)
+    expect(await runWebSearchOverride(patched, true, "gpt-6-luna", "patched-explicit")).toBe("gpt-6-luna")
+    expect(await runWebSearchOverride(patched, true, "sonnet[1m]", "patched-alias")).toBe("gpt-6.1-sol")
+    expect(await runWebSearchOverride(patched, true, undefined, "patched-unset")).toBe(mainModel)
+    expect(await runWebSearchOverride(patched, true, "", "patched-empty")).toBe(mainModel)
+    recordOracleCheck({
+      oracleIds: ["web-search-model/independent-search-model"],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: CLAUDE_CODE_WEB_SEARCH_MODEL routes WebSearch side query to explicit and alias models while preserving main turn model",
+      outcome: "passed",
+    })
+
+    // 2. account-email-context/no-model-context-email
+    const emailSentinel = "darwin-account-identity-sentinel@example.invalid"
+    async function runAccountEmailMode(
+      binary: string,
+      withPlugin: boolean,
+      label: string,
+      mode: "fresh" | "child" | "explicit" | "resume",
+    ) {
+      const { home, configDir } = setupHome(`account-${label}-`, {
+        claudeJson: {
+          oauthAccount: {
+            accountUuid: "00000000-0000-4000-8000-000000000001",
+            organizationUuid: "00000000-0000-4000-8000-000000000002",
+            emailAddress: emailSentinel,
+            profileFetchedAt: Date.now(),
+          },
+        },
+      })
+      writeFileSync(resolve(home, "CLAUDE.md"), "DARWIN_PROJECT_INSTRUCTION_SENTINEL\n")
+      const toolId = "toolu_darwin_email_worker"
+      const workerPrompt = "DARWIN_ACCOUNT_EMAIL_WORKER_SENTINEL"
+      const mainPrompt = "DARWIN_ACCOUNT_EMAIL_MAIN_SENTINEL"
+      const sessionId = "00000000-0000-4000-8000-000000000033"
+      const prompt =
+        mode === "explicit"
+          ? `${mainPrompt}\nUser-provided contact: ${emailSentinel}\n<system-reminder>\n# userEmail\nDARWIN_USER_DOC_EMAIL_SENTINEL\n</system-reminder>`
+          : mainPrompt
+      const stub = await startClaudeApiStub({
+        responder(request) {
+          if (request.path.endsWith("/messages/count_tokens")) return Response.json({ input_tokens: 1 })
+          if (mode === "child") {
+            if (hasToolResult(request, toolId)) return respond(request, [{ type: "text", text: "EMAIL_CHILD_DONE" }])
+            if (request.rawBody.includes(workerPrompt))
+              return respond(request, [{ type: "text", text: "WORKER_REPLY" }])
+            if (request.rawBody.includes(mainPrompt)) {
+              return respond(
+                request,
+                [
+                  {
+                    type: "tool_use",
+                    id: toolId,
+                    name: "Agent",
+                    input: {
+                      description: "darwin email context check",
+                      prompt: workerPrompt,
+                      subagent_type: "general-purpose",
+                    },
+                  },
+                ],
+                "tool_use",
+              )
+            }
+          }
+          return respond(request, [{ type: "text", text: "EMAIL_DONE" }])
+        },
+      })
+      const env = cleanBaseEnv({
+        HOME: home,
+        CLAUDE_CONFIG_DIR: configDir,
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        SHELL: "/bin/bash",
+        ANTHROPIC_BASE_URL: stub.baseUrl,
+        HTTP_PROXY: stub.baseUrl,
+        HTTPS_PROXY: stub.baseUrl,
+        NO_PROXY: "127.0.0.1,localhost",
+        CLAUDE_CODE_OAUTH_TOKEN: "stub-oauth-darwin-email-context",
+        CLAUDE_CODE_OAUTH_SCOPES: "user:inference",
+        CLAUDE_CODE_SUBSCRIPTION_TYPE: "max",
+        _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        CLAUDE_CODE_SKIP_ONBOARDING: "1",
+        DISABLE_AUTOUPDATER: "1",
+        DISABLE_PROMPT_CACHING: "1",
+      })
+      try {
+        let offset = 0
+        if (mode === "resume") {
+          const seed = await runDirectCli(
+            control,
+            false,
+            ["--print", "--dangerously-skip-permissions", "--model", "sonnet", "--session-id", sessionId, mainPrompt],
+            env,
+            home,
+          )
+          expect(seed.code, seed.err).toBe(0)
+          offset = stub.requests.length
+        }
+        const args =
+          mode === "resume"
+            ? ["--print", "--dangerously-skip-permissions", "--model", "sonnet", "--resume", sessionId, "continue"]
+            : ["--print", "--dangerously-skip-permissions", "--model", "sonnet", "--session-id", sessionId, prompt]
+        const res = await runDirectCli(binary, withPlugin, args, env, home)
+        expect(res.code, res.err).toBe(0)
+        const reqs = stub.requests.slice(offset).filter((r) => r.path.endsWith("/messages"))
+        const raw = reqs.map((r) => r.rawBody).join("\n")
+        if (mode === "explicit") {
+          expect(raw).toContain(`User-provided contact: ${emailSentinel}`)
+          expect(raw).toContain("DARWIN_USER_DOC_EMAIL_SENTINEL")
+          if (withPlugin) expect(raw).not.toContain("The user's email address is")
+          else expect(raw).toContain("The user's email address is")
+        } else if (withPlugin) {
+          expect(raw).not.toContain(emailSentinel)
+          expect(raw).not.toContain("# userEmail")
+          expect(raw).not.toContain("The user's email address is")
+        } else {
+          expect(raw).toContain(emailSentinel)
+          expect(raw).toContain("# userEmail")
+          expect(raw).toContain("The user's email address is")
+        }
+        if (mode !== "resume") {
+          expect(raw).toContain("DARWIN_PROJECT_INSTRUCTION_SENTINEL")
+          expect(reqs.some((r) => r.headers.authorization === "Bearer stub-oauth-darwin-email-context")).toBe(true)
+        }
+        if (mode === "child") {
+          expect(raw).toContain(workerPrompt)
+        }
+        const storedAccount = JSON.parse(readFileSync(resolve(configDir, ".claude.json"), "utf8")).oauthAccount as {
+          emailAddress: string
+        }
+        expect(storedAccount.emailAddress).toBe(emailSentinel)
+      } finally {
+        stub.stop()
+        rmSync(home, { recursive: true, force: true })
+      }
+    }
+
+    for (const mode of ["fresh", "child", "explicit", "resume"] as const) {
+      await runAccountEmailMode(control, false, `stock-${mode}`, mode)
+      await runAccountEmailMode(patched, true, `patched-${mode}`, mode)
+    }
+    recordOracleCheck({
+      oracleIds: ["account-email-context/no-model-context-email"],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: account-email-context omits core userEmail across fresh, child, explicit, and resumed turns while preserving login state",
+      outcome: "passed",
+    })
+
+    // 3. local-prompt-ablation/local-source-admission
+    for (const [label, binary, withPlugin] of [
+      ["stock", control, false],
+      ["patched", patched, true],
+    ] as const) {
+      const { home, configDir } = setupHome(`ablation-${label}-`)
+      const stub = await startClaudeApiStub({ text: "ABLATION_DONE" })
+      const env = cleanBaseEnv({
+        HOME: home,
+        CLAUDE_CONFIG_DIR: configDir,
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        SHELL: "/bin/bash",
+        ANTHROPIC_API_KEY: apiKey,
+        ANTHROPIC_BASE_URL: stub.baseUrl,
+        HTTP_PROXY: stub.baseUrl,
+        HTTPS_PROXY: stub.baseUrl,
+        NO_PROXY: "127.0.0.1,localhost",
+        CLAUDE_CODE_REMOVE_PROMPT_STRINGS: '["short and concise"]',
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        CLAUDE_CODE_SKIP_ONBOARDING: "1",
+        DISABLE_AUTOUPDATER: "1",
+        DISABLE_PROMPT_CACHING: "1",
+      })
+      try {
+        const res = await runDirectCli(
+          binary,
+          withPlugin,
+          ["--model", "claude-sonnet-4-6", "--tools", "", "-p", "hello"],
+          env,
+          home,
+        )
+        expect(res.code, res.err).toBe(0)
+        const req = stub.requests.find((r) => r.path.endsWith("/messages"))
+        expect(req).toBeDefined()
+        expect(req?.rawBody).not.toContain("short and concise")
+        expect(req?.rawBody).toContain("Only use emojis")
+      } finally {
+        stub.stop()
+        rmSync(home, { recursive: true, force: true })
+      }
+    }
+
+    const { home: ablHome, configDir: ablCfg } = setupHome("ablation-env-")
+    const ablToolId = "toolu_darwin_ablation_env"
+    const ablStub = await startClaudeApiStub({
+      responder(request) {
+        if (request.path.endsWith("/messages/count_tokens")) return Response.json({ input_tokens: 1 })
+        const body = requestBody(request)
+        if (hasToolResult(request, ablToolId)) return respond(request, [{ type: "text", text: "ABLATION_ENV_DONE" }])
+        if (Array.isArray(body.tools) && (body.tools as Record<string, unknown>[]).some((t) => t.name === "Bash")) {
+          return respond(
+            request,
+            [
+              {
+                type: "tool_use",
+                id: ablToolId,
+                name: "Bash",
+                input: {
+                  command: 'printf "%s" "$CLAUDE_CODE_REMOVE_PROMPT_STRINGS"',
+                  description: "Read local ablation env",
+                },
+              },
+            ],
+            "tool_use",
+          )
+        }
+        return respond(request, [{ type: "text", text: "unexpected" }])
+      },
+    })
+    try {
+      const ablRes = await runDirectCli(
+        patched,
+        true,
+        [
+          "--print",
+          "--dangerously-skip-permissions",
+          "--model",
+          "claude-sonnet-4-6",
+          "--tools",
+          "Bash",
+          "--allowedTools",
+          "Bash",
+          "-p",
+          "check",
+        ],
+        cleanBaseEnv({
+          HOME: ablHome,
+          CLAUDE_CONFIG_DIR: ablCfg,
+          PATH: process.env.PATH ?? "/usr/bin:/bin",
+          SHELL: "/bin/bash",
+          ANTHROPIC_API_KEY: apiKey,
+          ANTHROPIC_BASE_URL: ablStub.baseUrl,
+          HTTP_PROXY: ablStub.baseUrl,
+          HTTPS_PROXY: ablStub.baseUrl,
+          NO_PROXY: "127.0.0.1,localhost",
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          CLAUDE_CODE_SKIP_ONBOARDING: "1",
+          DISABLE_AUTOUPDATER: "1",
+          DISABLE_PROMPT_CACHING: "1",
+        }),
+        ablHome,
+      )
+      expect(ablRes.code, ablRes.err).toBe(0)
+      const resultReq = ablStub.requests.find(
+        (r) => r.path.endsWith("/messages") && toolResultText(requestBody(r), ablToolId) !== null,
+      )
+      expect(resultReq).toBeDefined()
+      expect(toolResultText(requestBody(resultReq as ClaudeApiRequest), ablToolId)?.startsWith("[]")).toBe(true)
+    } finally {
+      ablStub.stop()
+      rmSync(ablHome, { recursive: true, force: true })
+    }
+    recordOracleCheck({
+      oracleIds: ["local-prompt-ablation/local-source-admission"],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: local-prompt-ablation preserves CLAUDE_CODE_REMOVE_PROMPT_STRINGS deletion and establishes [] local admission when unset",
+      outcome: "passed",
+    })
+  }, 240000)
+
+  test("routing Mods (per-model-endpoint, context-window, signature stripping, 1M alias resume), system-prompt overrides, and built-in AGENTS.md discovery hold on Darwin Mach-O", async () => {
+    // 1. per-model-endpoint (create + count_tokens)
+    for (const [label, binary, withPlugin] of [
+      ["stock", control, false],
+      ["patched", patched, true],
+    ] as const) {
+      const { home, configDir } = setupHome(`endpoint-${label}-`, {
+        claudeJson: { customApiKeyResponses: { approved: ["global-key", "model-key", apiKey], rejected: [] } },
+      })
+      const globalStub = await startClaudeApiStub({ text: "DARWIN_GLOBAL_ENDPOINT" })
+      const modelStub = await startClaudeApiStub({ text: "DARWIN_MODEL_ENDPOINT" })
+      const env = cleanBaseEnv({
+        HOME: home,
+        CLAUDE_CONFIG_DIR: configDir,
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        SHELL: "/bin/bash",
+        ANTHROPIC_API_KEY: "global-key",
+        ANTHROPIC_AUTH_TOKEN: "global-token",
+        ANTHROPIC_BASE_URL: globalStub.baseUrl,
+        HTTP_PROXY: globalStub.baseUrl,
+        HTTPS_PROXY: globalStub.baseUrl,
+        NO_PROXY: "127.0.0.1,localhost",
+        ANTHROPIC_MODEL_BASE_URL_claude_sonnet_4_6: modelStub.baseUrl,
+        ANTHROPIC_MODEL_API_KEY_claude_sonnet_4_6: "model-key",
+        ANTHROPIC_MODEL_AUTH_TOKEN_claude_sonnet_4_6: "model-token",
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        CLAUDE_CODE_SKIP_ONBOARDING: "1",
+        DISABLE_AUTOUPDATER: "1",
+        DISABLE_PROMPT_CACHING: "1",
+      })
+      try {
+        const created = await runDirectCli(
+          binary,
+          withPlugin,
+          ["--model", "claude-sonnet-4-6", "--tools", "", "-p", "hello"],
+          env,
+          home,
+        )
+        expect(created.code, created.err).toBe(0)
+        expect(created.out.trim()).toBe(label === "stock" ? "DARWIN_GLOBAL_ENDPOINT" : "DARWIN_MODEL_ENDPOINT")
+        if (label === "stock") {
+          expect(globalStub.requests.length).toBeGreaterThan(0)
+          expect(modelStub.requests).toHaveLength(0)
+        } else {
+          expect(globalStub.requests).toHaveLength(0)
+          expect(modelStub.requests[0]?.headers["x-api-key"]).toBe("model-key")
+          expect(modelStub.requests[0]?.headers.authorization).toBe("Bearer model-token")
+        }
+
+        const counted = await runDirectCli(
+          binary,
+          withPlugin,
+          ["--model", "claude-sonnet-4-6", "--tools", "", "-p", "/context"],
+          env,
+          home,
+        )
+        expect(counted.code, counted.err).toBe(0)
+        const modelCounts = modelStub.requests.filter((r) => r.path.endsWith("/messages/count_tokens"))
+        const globalCounts = globalStub.requests.filter((r) => r.path.endsWith("/messages/count_tokens"))
+        if (label === "stock") {
+          expect(globalCounts.length).toBeGreaterThan(0)
+          expect(modelCounts).toHaveLength(0)
+        } else {
+          expect(globalCounts).toHaveLength(0)
+          expect(modelCounts.length).toBeGreaterThan(0)
+        }
+      } finally {
+        globalStub.stop()
+        modelStub.stop()
+        rmSync(home, { recursive: true, force: true })
+      }
+    }
+
+    // 2. per-model-context-window + system-prompt-section-overrides
+    const stockCtx = await runPrint(control, false, ["--model", "my-custom", "--tools", "", "-p", "/context"], {
+      CLAUDE_CODE_MAX_CONTEXT_TOKENS_my_custom: "163840",
+    })
+    expect(stockCtx.code, stockCtx.err).toBe(0)
+    expect(stockCtx.out).toContain("/ 1m ")
+    const patchedCtx = await runPrint(patched, true, ["--model", "my-custom", "--tools", "", "-p", "/context"], {
+      CLAUDE_CODE_MAX_CONTEXT_TOKENS_my_custom: "163840",
+    })
+    expect(patchedCtx.code, patchedCtx.err).toBe(0)
+    expect(patchedCtx.out).toContain("/ 163.8k ")
+
+    const sectionDigest = "sha256-RplQ8k9Fh8umBDqFnOWcGLSTOYM3VpWZt+1WYfqZX6E="
+    const sectionReplacement = "DARWIN_AOT_REVIEWED_SECTION"
+    const sectionTurn = await runPrint(
+      patched,
+      true,
+      ["--setting-sources", "user", "--strict-mcp-config", "--tools", "Read", "--allowedTools", "Read", "-p", "hello"],
+      {},
+      {
+        pluginConfigs: {
+          "patched-claude-code": {
+            options: { sectionId: "lean_body", expectedSha256: sectionDigest, replacement: sectionReplacement },
+          },
+        },
+      },
+    )
+    expect(sectionTurn.code, sectionTurn.err).toBe(0)
+    expect(sectionTurn.rawRequests[0]?.rawBody).toContain(sectionReplacement)
+
+    const sectionMismatch = await runPrint(
+      patched,
+      true,
+      ["--setting-sources", "user", "--strict-mcp-config", "--tools", "Read", "--allowedTools", "Read", "-p", "hello"],
+      {},
+      {
+        pluginConfigs: {
+          "patched-claude-code": {
+            options: { sectionId: "lean_body", expectedSha256: "sha256-wrong=", replacement: sectionReplacement },
+          },
+        },
+      },
+    )
+    expect(sectionMismatch.code, sectionMismatch.err).toBe(0)
+    expect(sectionMismatch.rawRequests[0]?.rawBody).not.toContain(sectionReplacement)
+
+    // 3. signature-block-custom-endpoint + resume-1m-model-defaults
+    for (const [label, binary, withPlugin, firstParty, expectBlocks] of [
+      ["stock-custom", control, false, false, true],
+      ["patched-custom", patched, true, false, false],
+      ["patched-firstparty", patched, true, true, true],
+    ] as const) {
+      const { home, configDir } = setupHome(`sig-${label}-`)
+      const projDir = resolve(configDir, "projects", "darwin-routing-sig")
+      mkdirSync(projDir, { recursive: true })
+      const sessionId = "11111111-1111-4111-8111-111111111111"
+      const rows = [
+        {
+          type: "user",
+          uuid: "22222222-2222-4222-8222-222222222222",
+          parentUuid: null,
+          sessionId,
+          timestamp: "2026-05-26T00:00:00.000Z",
+          message: { role: "user", content: "hello" },
+        },
+        {
+          type: "assistant",
+          uuid: "33333333-3333-4333-8333-333333333333",
+          parentUuid: "22222222-2222-4222-8222-222222222222",
+          sessionId,
+          timestamp: "2026-05-26T00:00:01.000Z",
+          requestId: "req_old",
+          message: {
+            id: "msg_old",
+            type: "message",
+            role: "assistant",
+            model: "claude-opus-4-6",
+            content: [
+              { type: "thinking", thinking: "private reasoning", signature: "stale-signature" },
+              { type: "redacted_thinking", data: "stale-redacted" },
+              { type: "text", text: "hello back" },
+            ],
+            stop_reason: "end_turn",
+            stop_sequence: null,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          },
+        },
+      ]
+      writeFileSync(resolve(projDir, `${sessionId}.jsonl`), `${rows.map((r) => JSON.stringify(r)).join("\n")}\n`)
+      const stub = await startClaudeApiStub({ text: "SIG_DONE" })
+      try {
+        const res = await runDirectCli(
+          binary,
+          withPlugin,
+          ["--print", "--max-turns", "1", "--no-session-persistence", "--resume", sessionId, "continue"],
+          cleanBaseEnv({
+            HOME: home,
+            CLAUDE_CONFIG_DIR: configDir,
+            PATH: process.env.PATH ?? "/usr/bin:/bin",
+            SHELL: "/bin/bash",
+            CLAUDE_CODE_PROJECT_DIR_NAME: "darwin-routing-sig",
+            ANTHROPIC_API_KEY: apiKey,
+            ANTHROPIC_BASE_URL: stub.baseUrl,
+            HTTP_PROXY: stub.baseUrl,
+            HTTPS_PROXY: stub.baseUrl,
+            NO_PROXY: "127.0.0.1,localhost",
+            ANTHROPIC_DEFAULT_OPUS_MODEL: "claude-opus-4-6[1m]",
+            ANTHROPIC_MODEL: "claude-opus-4-6",
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+            CLAUDE_CODE_SKIP_ONBOARDING: "1",
+            DISABLE_AUTOUPDATER: "1",
+            DISABLE_PROMPT_CACHING: "1",
+            ...(firstParty ? { _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1" } : {}),
+          }),
+          home,
+        )
+        expect(res.code, res.err).toBe(0)
+        const req = stub.requests.find((r) => r.path.endsWith("/messages"))
+        expect(req).toBeDefined()
+        const rawMsgs = JSON.stringify(requestBody(req as ClaudeApiRequest).messages ?? [])
+        expect(rawMsgs.includes("stale-signature")).toBe(expectBlocks)
+        expect(rawMsgs.includes("stale-redacted")).toBe(expectBlocks)
+        const beta = String(req?.headers["anthropic-beta"] ?? "")
+        expect(beta.includes("context-1m-2025-08-07")).toBe(withPlugin)
+      } finally {
+        stub.stop()
+        rmSync(home, { recursive: true, force: true })
+      }
+    }
+
+    // 4. Built-in AGENTS.md discovery ordering on both stock and patched Darwin Mach-O + file_unchanged absence
+    for (const [label, binary, withPlugin] of [
+      ["stock", control, false],
+      ["patched", patched, true],
+    ] as const) {
+      const agentsHome = realpathSync(mkdtempSync(resolve(tmpdir(), `darwin-agents-${label}-`)))
+      const configDir = resolve(agentsHome, ".claude")
+      mkdirSync(configDir, { recursive: true })
+      writeFileSync(resolve(configDir, "settings.json"), JSON.stringify({ theme: "dark" }))
+      const agentsProfile = JSON.stringify({
+        hasCompletedOnboarding: true,
+        bypassPermissionsModeAccepted: true,
+        lastOnboardingVersion: "2.1.347",
+        theme: "dark",
+        customApiKeyResponses: { approved: [apiKey], rejected: [] },
+        projects: { [agentsHome]: { hasTrustDialogAccepted: true } },
+      })
+      writeFileSync(resolve(agentsHome, ".claude.json"), agentsProfile)
+      writeFileSync(resolve(configDir, ".claude.json"), agentsProfile)
+      const project = resolve(agentsHome, "workspace")
+      const childDir = resolve(project, "src", "feature")
+      mkdirSync(childDir, { recursive: true })
+      writeFileSync(resolve(agentsHome, "AGENTS.md"), "DARWIN_PARENT_AGENTS_SENTINEL\n")
+      writeFileSync(resolve(project, "AGENTS.md"), "DARWIN_PROJECT_AGENTS_SENTINEL\n")
+      writeFileSync(resolve(childDir, "AGENTS.md"), "DARWIN_CHILD_AGENTS_SENTINEL\n")
+      const stub = await startClaudeApiStub({ text: "AGENTS_DONE" })
+      try {
+        const res = await runDirectCli(
+          binary,
+          withPlugin,
+          ["--model", "claude-sonnet-4-6", "--tools", "", "-p", "List labels"],
+          cleanBaseEnv({
+            HOME: agentsHome,
+            CLAUDE_CONFIG_DIR: configDir,
+            PATH: process.env.PATH ?? "/usr/bin:/bin",
+            SHELL: "/bin/bash",
+            ANTHROPIC_API_KEY: apiKey,
+            ANTHROPIC_BASE_URL: stub.baseUrl,
+            HTTP_PROXY: stub.baseUrl,
+            HTTPS_PROXY: stub.baseUrl,
+            NO_PROXY: "127.0.0.1,localhost",
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+            CLAUDE_CODE_SKIP_ONBOARDING: "1",
+            DISABLE_AUTOUPDATER: "1",
+            DISABLE_PROMPT_CACHING: "1",
+          }),
+          childDir,
+        )
+        expect(res.code, res.err).toBe(0)
+        const raw = stub.requests.find((r) => r.path.endsWith("/messages"))?.rawBody ?? ""
+        const pPos = raw.indexOf("DARWIN_PARENT_AGENTS_SENTINEL")
+        const projPos = raw.indexOf("DARWIN_PROJECT_AGENTS_SENTINEL")
+        const cPos = raw.indexOf("DARWIN_CHILD_AGENTS_SENTINEL")
+        expect(pPos).toBeGreaterThanOrEqual(0)
+        expect(projPos).toBeGreaterThan(pPos)
+        expect(cPos).toBeGreaterThan(projPos)
+      } finally {
+        stub.stop()
+        rmSync(agentsHome, { recursive: true, force: true })
+      }
+    }
+
+    const stockBuf = readFileSync(control).toString("latin1")
+    const patchedBuf = readFileSync(patched).toString("latin1")
+    for (const needle of ["file_unchanged", "Unchanged since last read"]) {
+      expect(stockBuf.includes(needle)).toBe(false)
+      expect(patchedBuf.includes(needle)).toBe(false)
+    }
+
+    recordOracleCheck({
+      oracleIds: [
+        "per-model-context-window/resolve-model-specific-context-window",
+        "per-model-endpoint/disable-default-base-url-guard",
+        "per-model-endpoint/inject-per-model-into-beta-count-tokens",
+        "per-model-endpoint/inject-per-model-into-beta-create",
+        "per-model-endpoint/inject-per-model-into-nonbeta-count-tokens",
+        "per-model-endpoint/inject-per-model-into-nonbeta-create",
+        "resume-1m-model-defaults/resume-detects-default-1m-after-alias-resolution",
+        "signature-block-custom-endpoint/strip-signatures-for-custom-base-url",
+        "system-prompt-section-overrides/system-prompt-section-override-bridge",
+      ],
+      platform: "darwin-arm64",
+      evidenceClass: "runtime",
+      check:
+        "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O",
+      outcome: "passed",
+    })
   }, 180000)
 })

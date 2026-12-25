@@ -198,10 +198,41 @@
             ])
             const newestMtimeMs = ownerInfo ? Math.max(dirInfo.mtimeMs, ownerInfo.mtimeMs) : dirInfo.mtimeMs
             if (Date.now() - newestMtimeMs > staleMs) {
-              const staleStaging = `${lockDir}.stale.${process.pid}.${Math.random().toString(36).slice(2)}`
-              await fsPromises.rename(lockDir, staleStaging)
-              evictedStale = true
-              await fsPromises.rm(staleStaging, { recursive: true, force: true }).catch(() => {})
+              const observedToken = await readLockOwnerToken(ownerPath)
+              const evictGuardDir = `${lockDir}.evict`
+              let acquiredEvictGuard = false
+              try {
+                await fsPromises.mkdir(evictGuardDir)
+                acquiredEvictGuard = true
+              } catch {
+                // If an eviction guard itself crashed and aged past 5s, clean it up once; otherwise let the active evictor finish.
+                try {
+                  const guardInfo = await fsPromises.stat(evictGuardDir)
+                  if (Date.now() - guardInfo.mtimeMs > 5_000) {
+                    await fsPromises.rm(evictGuardDir, { recursive: true, force: true }).catch(() => {})
+                  }
+                } catch {}
+              }
+              if (acquiredEvictGuard) {
+                try {
+                  const [reDirInfo, reOwnerInfo, reToken] = await Promise.all([
+                    fsPromises.stat(lockDir),
+                    fsPromises.stat(ownerPath).catch(() => null),
+                    readLockOwnerToken(ownerPath),
+                  ])
+                  const reNewestMtimeMs = reOwnerInfo
+                    ? Math.max(reDirInfo.mtimeMs, reOwnerInfo.mtimeMs)
+                    : reDirInfo.mtimeMs
+                  if (reToken === observedToken && Date.now() - reNewestMtimeMs > staleMs) {
+                    const staleStaging = `${lockDir}.stale.${process.pid}.${Math.random().toString(36).slice(2)}`
+                    await fsPromises.rename(lockDir, staleStaging)
+                    evictedStale = true
+                    await fsPromises.rm(staleStaging, { recursive: true, force: true }).catch(() => {})
+                  }
+                } finally {
+                  await fsPromises.rm(evictGuardDir, { recursive: true, force: true }).catch(() => {})
+                }
+              }
             }
           } catch {
             // Stale inspection or atomic rename failed (e.g., race or permission error); fall through to bounded retry.
@@ -372,7 +403,9 @@
         return promise
       },
       async readAsyncStrict() {
-        cached = null
+        // Advance generation and clear readInFlight so an older in-flight readAsync()
+        // cannot overwrite this fresher strict read result.
+        invalidateCache()
         const readGeneration = generation
         const data = await readFresh()
         if (readGeneration === generation) cached = { data, at: now() }

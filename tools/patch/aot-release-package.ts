@@ -24,9 +24,10 @@ import { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { createGzip } from "node:zlib"
 import { createCommand, runCli } from "../lib/cli"
-import { OBLIGATION_PLATFORMS, type ObligationPlatform } from "../lib/patch-obligations"
+import { OBLIGATION_PLATFORMS, type ObligationPlatform, resolveGitHeadCommit } from "../lib/patch-obligations"
 import { directNativeBinaryUrl } from "../lib/upstream-channels"
 import type { AotTargetLockfile } from "./aot/target"
+import { deriveAotAdmissionFromReceipt } from "./aot-admission"
 import { target as darwinTarget } from "./aot-darwin"
 import { target as defaultTarget } from "./aot-linux"
 import { type AotManifestFeature, validateAotReceiptFeatures } from "./aot-package"
@@ -771,6 +772,18 @@ async function packageArtifact(args: Args): Promise<{
     }
 
     assertAotPackagingAdmission(freshFacts.receipt, args.experimental)
+    if (!args.experimental) {
+      const candidateCommit = args.sourceCommit ?? resolveGitHeadCommit(ROOT) ?? undefined
+      const admissionReport = deriveAotAdmissionFromReceipt(join(freshBuildDir, "receipt.json"), {
+        root: ROOT,
+        ...(candidateCommit ? { sourceCommit: candidateCommit } : {}),
+      })
+      if (!admissionReport.releaseEligible) {
+        throw new Error(
+          `AOT packaging blocked: admission verification failed for ${args.platform} ${args.version}:\n${admissionReport.errors.map((error) => `- ${error}`).join("\n")}`,
+        )
+      }
+    }
 
     const baseName = artifactBaseName(args.version, args.releaseId, args.experimental, args.platform)
     const insideManifest = createPayloadManifest(freshFacts, args, target, stock.bytes)

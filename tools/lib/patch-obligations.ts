@@ -59,6 +59,30 @@ export type AotEditRecord = {
   patched: string
 }
 
+export type AotReceiptFeatureRecord = {
+  name: string
+  kind: "preload" | "mod-hook"
+  file: string
+  obligation_ids: string[]
+}
+
+export function resolveGitHeadCommit(root: string): string | null {
+  if (!existsSync(join(root, ".git"))) return null
+  try {
+    const res = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
+      cwd: root,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 5_000,
+    })
+    if (res.exitCode !== 0) return null
+    const head = res.stdout.toString("utf8").trim()
+    return /^[0-9a-f]{40}$/.test(head) ? head : null
+  } catch {
+    return null
+  }
+}
+
 export type AotMaintainerAdmissionAcknowledgement = {
   id: string
   scope: string
@@ -273,7 +297,9 @@ export function verifyPatchObligations(options: VerifyPatchObligationsOptions): 
   const ledger = options.ledger ?? loadPatchObligationLedger(options.root, options.version)
   const receipts = options.receipts ?? loadPatchEvidenceReceipts(options.evidenceDir ?? "")
   const errors: string[] = []
-  const sourceCommit = options.sourceCommit ?? null
+  const effectiveSourceCommit =
+    options.sourceCommit ?? (ledger.targetKind === "aot" ? resolveGitHeadCommit(options.root) : null)
+  const sourceCommit = effectiveSourceCommit ?? null
 
   if (ledger.targetVersion !== options.version) {
     errors.push(`ledger targetVersion ${ledger.targetVersion} does not match ${options.version}`)
@@ -453,13 +479,23 @@ function verifyAotLedgerObligations(
       }
       if (options.mode === "admission") {
         if (!decision.evidenceRefs?.length) {
-          errors.push(`${key}: ported AOT admission requires evidenceRefs`)
+          errors.push(`${key}: ported AOT decision requires evidenceRefs`)
         } else {
           for (const ref of decision.evidenceRefs) {
             const refFile = ref.split("#")[0] ?? ref
             const fullPath = join(options.root, refFile)
             if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
               errors.push(`${key}: missing evidenceRef ${ref}`)
+            }
+          }
+        }
+        for (const platform of coveredPlatforms) {
+          const platformAck = resolveDecisionAcknowledgement(decision, platform, ackContext)
+          for (const ref of platformAck?.evidenceRefs ?? []) {
+            const refFile = ref.split("#")[0] ?? ref
+            const fullPath = join(options.root, refFile)
+            if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
+              errors.push(`${key}: missing acknowledgement evidenceRef ${ref}`)
             }
           }
         }
@@ -498,14 +534,50 @@ function verifyAotLedgerObligations(
               errors.push(`${key}: retired decision lacks maintainer acknowledgement for ${platform}`)
             } else {
               validateAcknowledgement(key, decision, errors, platform, ackContext)
+              if (options.mode === "admission") {
+                for (const ref of platformAck.evidenceRefs) {
+                  const refFile = ref.split("#")[0] ?? ref
+                  const fullPath = join(options.root, refFile)
+                  if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
+                    errors.push(`${key}: missing retirement evidenceRef ${ref}`)
+                  }
+                }
+              }
             }
           }
         } else if (decision.maintainerAcknowledgement) {
           validateAcknowledgement(key, decision, errors, targetPlatformsList[0], ackContext)
+          if (options.mode === "admission") {
+            for (const ref of decision.maintainerAcknowledgement.evidenceRefs) {
+              const refFile = ref.split("#")[0] ?? ref
+              const fullPath = join(options.root, refFile)
+              if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
+                errors.push(`${key}: missing retirement evidenceRef ${ref}`)
+              }
+            }
+          }
+        } else if (options.mode === "admission") {
+          for (const ref of ledger.retirementProposal?.evidenceRefs ?? []) {
+            const refFile = ref.split("#")[0] ?? ref
+            const fullPath = join(options.root, refFile)
+            if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
+              errors.push(`retirements: missing retirementProposal evidenceRef ${ref}`)
+            }
+          }
         }
         for (const platform of OBLIGATION_PLATFORMS) {
-          if (decision.platformAcknowledgements?.[platform] && !requiredForTarget.includes(platform)) {
+          const extraAck = decision.platformAcknowledgements?.[platform]
+          if (extraAck && !requiredForTarget.includes(platform)) {
             validateAcknowledgement(key, decision, errors, platform, ackContext)
+            if (options.mode === "admission") {
+              for (const ref of extraAck.evidenceRefs) {
+                const refFile = ref.split("#")[0] ?? ref
+                const fullPath = join(options.root, refFile)
+                if (!existsSync(fullPath) || !lstatSync(fullPath).isFile()) {
+                  errors.push(`${key}: missing retirement evidenceRef ${ref}`)
+                }
+              }
+            }
           }
         }
       }
@@ -517,41 +589,46 @@ function verifyAotLedgerObligations(
   }
 
   if (options.mode === "admission") {
-    if (!options.sourceCommit) errors.push("admission requires a source commit")
+    const candidateCommit = options.sourceCommit ?? resolveGitHeadCommit(options.root) ?? undefined
+    if (!candidateCommit) errors.push("admission requires a source commit")
+    const knownObligationIds = new Set<string>(obligationByKey.keys())
     for (const platform of targetPlatforms) {
       const binding = resolveLedgerAotAdmissionBinding(ledger, platform)
+      let loadedAdmission: LoadedAotMaintainerAdmission | null = null
       if (!binding) {
         errors.push(`aot admission: missing aotAdmissionRecord binding for ${platform}`)
-        continue
+      } else {
+        try {
+          loadedAdmission = loadAotMaintainerAdmissionRecord(options.root, binding.path, binding.sha256)
+        } catch (error) {
+          errors.push(`aot admission: ${(error as Error).message}`)
+        }
       }
-      let loadedAdmission: LoadedAotMaintainerAdmission
-      try {
-        loadedAdmission = loadAotMaintainerAdmissionRecord(options.root, binding.path, binding.sha256)
-      } catch (error) {
-        errors.push(`aot admission: ${(error as Error).message}`)
-        continue
-      }
-      const { record } = loadedAdmission
-      if (record.target.version !== ledger.targetVersion) {
-        errors.push(
-          `aot admission: ${binding.path} target version ${record.target.version} does not match ${ledger.targetVersion}`,
-        )
-      }
-      if (record.target.platform !== platform) {
-        errors.push(
-          `aot admission: ${binding.path} target platform ${record.target.platform} does not match ${platform}`,
-        )
-      }
-      if (options.sourceCommit && record.sourceCommit && record.sourceCommit !== options.sourceCommit) {
-        errors.push(
-          `aot admission: ${binding.path} sourceCommit ${record.sourceCommit} does not match ${options.sourceCommit}`,
-        )
+
+      const record = loadedAdmission?.record ?? null
+      const knownAdmissionIds = new Set<string>(record?.acknowledgements.map((ack) => ack.id) ?? [])
+      if (record && binding) {
+        if (record.target.version !== ledger.targetVersion) {
+          errors.push(
+            `aot admission: ${binding.path} target version ${record.target.version} does not match ${ledger.targetVersion}`,
+          )
+        }
+        if (record.target.platform !== platform) {
+          errors.push(
+            `aot admission: ${binding.path} target platform ${record.target.platform} does not match ${platform}`,
+          )
+        }
+        if (candidateCommit && record.sourceCommit && record.sourceCommit !== candidateCommit) {
+          errors.push(
+            `aot admission: ${binding.path} sourceCommit ${record.sourceCommit} does not match ${candidateCommit}`,
+          )
+        }
       }
 
       const lockfilePath = join(options.root, "aot", "targets", ledger.targetVersion, `${platform}.json`)
       if (!existsSync(lockfilePath) || !lstatSync(lockfilePath).isFile()) {
         errors.push(`aot admission: missing target lockfile aot/targets/${ledger.targetVersion}/${platform}.json`)
-      } else {
+      } else if (record && binding) {
         const lockParsed = readJson(lockfilePath)
         const lockObj = requiredRecord(lockParsed, lockfilePath)
         const stockObj = requiredRecord(lockObj.stock, `${lockfilePath}.stock`)
@@ -560,6 +637,7 @@ function verifyAotLedgerObligations(
         }
       }
 
+      const platformObligations = [...obligationByKey.values()].filter((o) => o.requiredPlatforms.includes(platform))
       const builtReceiptRel = join("dist", "aot", ledger.targetVersion, platform, "receipt.json")
       const builtReceiptPath = join(options.root, builtReceiptRel)
       if (!existsSync(builtReceiptPath) || !lstatSync(builtReceiptPath).isFile()) {
@@ -581,49 +659,65 @@ function verifyAotLedgerObligations(
             `aot admission: ${builtReceiptRel} platform ${String(receiptParsed.platform)} does not match ${platform}`,
           )
         }
-        if (inputHash !== record.target.stockSha256) {
-          errors.push(`aot admission: ${builtReceiptRel} inputHash does not match ${binding.path}`)
-        }
-        if (executableSha256 !== record.preAdmissionArtifact.executableSha256) {
-          errors.push(`aot admission: ${builtReceiptRel} executableSha256 does not match ${binding.path}`)
-        }
-        if (aotEdits.length !== record.aotEdits) {
-          errors.push(
-            `aot admission: ${builtReceiptRel} aotEdits count ${aotEdits.length} does not match ${record.aotEdits}`,
-          )
-        }
-        if (patches.length !== record.patches) {
-          errors.push(
-            `aot admission: ${builtReceiptRel} patches count ${patches.length} does not match ${record.patches}`,
-          )
-        }
-        const canonicalReceiptSha = computeCanonicalPreAdmissionReceiptSha256({
-          version: ledger.targetVersion,
+
+        const editsByName = validateAotEditsInventory(aotEdits, errors)
+        const receiptFeatures = parseAotReceiptFeaturesInventory(patches, hashes, knownObligationIds, errors)
+        validateAotPlatformReceiptRealizations({
           platform,
-          inputHash,
-          aotEdits,
-          hashes,
-          patches,
-        })
-        if (record.preAdmissionArtifact.receiptSha256 !== canonicalReceiptSha) {
-          errors.push(
-            `aot admission: ${binding.path} preAdmissionArtifact.receiptSha256 does not match canonical pre-admission receipt ${canonicalReceiptSha}`,
-          )
-        }
-        const platformObligations = [...obligationByKey.values()].filter((o) => o.requiredPlatforms.includes(platform))
-        verifyAotAdmissionProvenance({
-          root: options.root,
-          version: ledger.targetVersion,
-          platform,
-          inputHash,
-          executableSha256,
-          sourceCommit: options.sourceCommit ?? undefined,
-          record,
           platformObligations,
           decisionByKey,
-          ackContext,
+          editsByName,
+          receiptFeatures,
+          knownAdmissionIds,
+          verifyAdmissionRefs: record !== null,
           errors,
         })
+
+        if (record && binding) {
+          if (inputHash !== record.target.stockSha256) {
+            errors.push(`aot admission: ${builtReceiptRel} inputHash does not match ${binding.path}`)
+          }
+          if (executableSha256 !== record.preAdmissionArtifact.executableSha256) {
+            errors.push(`aot admission: ${builtReceiptRel} executableSha256 does not match ${binding.path}`)
+          }
+          if (aotEdits.length !== record.aotEdits) {
+            errors.push(
+              `aot admission: ${builtReceiptRel} aotEdits count ${aotEdits.length} does not match ${record.aotEdits}`,
+            )
+          }
+          if (patches.length !== record.patches) {
+            errors.push(
+              `aot admission: ${builtReceiptRel} patches count ${patches.length} does not match ${record.patches}`,
+            )
+          }
+          const canonicalReceiptSha = computeCanonicalPreAdmissionReceiptSha256({
+            version: ledger.targetVersion,
+            platform,
+            inputHash,
+            aotEdits,
+            hashes,
+            patches,
+          })
+          if (record.preAdmissionArtifact.receiptSha256 !== canonicalReceiptSha) {
+            errors.push(
+              `aot admission: ${binding.path} preAdmissionArtifact.receiptSha256 does not match canonical pre-admission receipt ${canonicalReceiptSha}`,
+            )
+          }
+          verifyAotAdmissionProvenance({
+            root: options.root,
+            version: ledger.targetVersion,
+            platform,
+            inputHash,
+            executableSha256,
+            ...(candidateCommit ? { sourceCommit: candidateCommit } : {}),
+            record,
+            ledger,
+            platformObligations,
+            decisionByKey,
+            ackContext,
+            errors,
+          })
+        }
       }
     }
   }
@@ -1200,6 +1294,240 @@ export function loadAotMaintainerAdmissionRecord(
   }
 }
 
+export function validateAotEditsInventory(edits: AotEditRecord[], errors: string[]): Map<string, AotEditRecord> {
+  const byName = new Map<string, AotEditRecord>()
+  if (!Array.isArray(edits) || edits.length === 0) {
+    errors.push("aotEdits: expected non-empty edit inventory")
+    return byName
+  }
+  const intervals: Array<{ name: string; start: number; end: number }> = []
+  for (const [index, edit] of edits.entries()) {
+    if (
+      !isPlainRecord(edit) ||
+      typeof edit.name !== "string" ||
+      edit.name.length === 0 ||
+      typeof edit.fileOffset !== "number" ||
+      !Number.isSafeInteger(edit.fileOffset) ||
+      edit.fileOffset < 0 ||
+      typeof edit.original !== "string" ||
+      typeof edit.patched !== "string" ||
+      edit.original.length === 0 ||
+      edit.original.length % 2 !== 0 ||
+      edit.original.length !== edit.patched.length ||
+      !/^[0-9a-f]+$/.test(edit.original) ||
+      !/^[0-9a-f]+$/.test(edit.patched)
+    ) {
+      errors.push(`aotEdits[${index}]: invalid edit entry`)
+      continue
+    }
+    if (byName.has(edit.name)) {
+      errors.push(`aotEdits: duplicate edit name ${edit.name}`)
+      continue
+    }
+    byName.set(edit.name, edit)
+    intervals.push({ name: edit.name, start: edit.fileOffset, end: edit.fileOffset + edit.patched.length / 2 })
+  }
+  intervals.sort((left, right) => left.start - right.start || left.end - right.end)
+  for (let index = 1; index < intervals.length; index++) {
+    const previous = intervals[index - 1]
+    const current = intervals[index]
+    if (previous && current && current.start < previous.end) {
+      errors.push(`aotEdits: overlapping byte interval between ${previous.name} and ${current.name}`)
+    }
+  }
+  return byName
+}
+
+export function parseAotReceiptFeaturesInventory(
+  patches: unknown,
+  hashes: Record<string, string>,
+  knownObligationIds: ReadonlySet<string>,
+  errors: string[],
+): AotReceiptFeatureRecord[] {
+  if (!Array.isArray(patches) || patches.length === 0) {
+    errors.push("receipt.patches: expected non-empty feature list")
+    return []
+  }
+  const seenNames = new Set<string>()
+  const out: AotReceiptFeatureRecord[] = []
+  for (const [index, entry] of patches.entries()) {
+    if (
+      !isPlainRecord(entry) ||
+      typeof entry.name !== "string" ||
+      entry.name.length === 0 ||
+      (entry.kind !== "preload" && entry.kind !== "mod-hook") ||
+      typeof entry.file !== "string" ||
+      entry.file.length === 0 ||
+      !Array.isArray(entry.obligation_ids) ||
+      entry.obligation_ids.length === 0
+    ) {
+      errors.push(`receipt.patches[${index}]: invalid feature entry`)
+      continue
+    }
+    if (seenNames.has(entry.name)) {
+      errors.push(`receipt.patches: duplicate feature ${entry.name}`)
+      continue
+    }
+    const fileDigest = hashes[entry.file]
+    if (typeof fileDigest !== "string" || !/^[0-9a-f]{64}$/.test(fileDigest)) {
+      errors.push(`receipt.patches[${entry.name}]: missing or invalid SHA-256 in receipt.hashes[${entry.file}]`)
+    }
+    const obligationIds: string[] = []
+    let validIds = true
+    for (const rawId of entry.obligation_ids) {
+      if (typeof rawId !== "string" || rawId.length === 0) {
+        errors.push(`receipt.patches[${entry.name}]: invalid obligation_id`)
+        validIds = false
+        continue
+      }
+      if (knownObligationIds.size > 0 && !knownObligationIds.has(rawId)) {
+        errors.push(`receipt.patches[${entry.name}]: unknown obligation_id ${rawId}`)
+        validIds = false
+        continue
+      }
+      obligationIds.push(rawId)
+    }
+    if (!validIds) continue
+    seenNames.add(entry.name)
+    out.push({
+      name: entry.name,
+      kind: entry.kind,
+      file: entry.file,
+      obligation_ids: obligationIds,
+    })
+  }
+  return out
+}
+
+export function validateAotPlatformReceiptRealizations(input: {
+  platform: ObligationPlatform
+  platformObligations: readonly PatchObligation[]
+  decisionByKey: ReadonlyMap<string, PatchObligationDecision>
+  editsByName: ReadonlyMap<string, AotEditRecord>
+  receiptFeatures: readonly AotReceiptFeatureRecord[]
+  knownAdmissionIds?: ReadonlySet<string>
+  verifyAdmissionRefs?: boolean
+  errors: string[]
+  onMissingRealizationOrEdit?: (key: string) => void
+  onMissingEvidenceOrAdmission?: (key: string) => void
+}): void {
+  const { errors } = input
+  const featureByName = new Map<string, AotReceiptFeatureRecord>()
+  for (const feature of input.receiptFeatures) {
+    featureByName.set(feature.name, feature)
+  }
+  const mappedManifestPairs = new Set<string>()
+  const mappedNativeEdits = new Set<string>()
+
+  for (const obligation of input.platformObligations) {
+    const key = obligationKey(obligation)
+    const decision = input.decisionByKey.get(key)
+    if (!decision || decision.disposition !== "ported") continue
+
+    const platformRealizations = (decision.realizations ?? []).filter((realization) =>
+      realization.platforms.includes(input.platform),
+    )
+    if (platformRealizations.length === 0) {
+      input.onMissingRealizationOrEdit?.(key)
+      errors.push(`${key}: ported decision has no realization covering ${input.platform}`)
+    }
+
+    for (const realization of platformRealizations) {
+      if (realization.kind === "aot-preload" || realization.kind === "aot-mod") {
+        const expectedFeatureKind = realization.kind === "aot-preload" ? "preload" : "mod-hook"
+        const feature = featureByName.get(realization.feature)
+        if (!feature) {
+          input.onMissingRealizationOrEdit?.(key)
+          errors.push(`${key}: realization references unknown manifest feature ${realization.feature}`)
+        } else {
+          if (feature.kind !== expectedFeatureKind) {
+            input.onMissingRealizationOrEdit?.(key)
+            errors.push(
+              `${key}: feature ${realization.feature} has kind ${feature.kind}, expected ${expectedFeatureKind}`,
+            )
+          }
+          if (!feature.obligation_ids.includes(key)) {
+            input.onMissingRealizationOrEdit?.(key)
+            errors.push(`${key}: manifest feature ${realization.feature} does not list ${key} in obligation_ids`)
+          }
+          mappedManifestPairs.add(`${feature.name}::${key}`)
+        }
+      } else {
+        for (const editName of realization.edits) {
+          if (!input.editsByName.has(editName)) {
+            input.onMissingRealizationOrEdit?.(key)
+            errors.push(`${key}: missing aot-native edit ${editName} in receipt.aotEdits`)
+          } else {
+            mappedNativeEdits.add(editName)
+          }
+        }
+      }
+    }
+
+    if (input.verifyAdmissionRefs !== false) {
+      for (const admissionId of decision.admissionRefs ?? []) {
+        if (!input.knownAdmissionIds?.has(admissionId)) {
+          input.onMissingEvidenceOrAdmission?.(key)
+          errors.push(`${key}: unknown admissionRef ${admissionId}`)
+        }
+      }
+    }
+  }
+
+  for (const feature of input.receiptFeatures) {
+    for (const id of feature.obligation_ids) {
+      const pairKey = `${feature.name}::${id}`
+      if (!mappedManifestPairs.has(pairKey)) {
+        errors.push(`manifest feature ${feature.name}: obligation ${id} is not bound by a ported ledger realization`)
+      }
+    }
+  }
+
+  for (const editName of input.editsByName.keys()) {
+    if (!mappedNativeEdits.has(editName)) {
+      errors.push(`aotEdits: active binary edit ${editName} is not mapped to any ported obligation`)
+    }
+  }
+}
+
+export function collectRequiredAotPlatformEvidenceFiles(input: {
+  platform: ObligationPlatform
+  ledger?: PatchObligationLedger
+  record: AotMaintainerAdmissionRecord
+  platformObligations: readonly PatchObligation[]
+  decisionByKey: ReadonlyMap<string, PatchObligationDecision>
+  ackContext: DecisionDigestContext
+}): Set<string> {
+  const requiredEvidenceFiles = new Set<string>(input.record.evidenceRecords)
+  let usesBatchRetirement = false
+  for (const obligation of input.platformObligations) {
+    const decision = input.decisionByKey.get(obligationKey(obligation))
+    if (!decision) continue
+    const ack = resolveDecisionAcknowledgement(decision, input.platform, input.ackContext)
+    for (const ref of ack?.evidenceRefs ?? []) {
+      requiredEvidenceFiles.add(ref.split("#")[0] ?? ref)
+    }
+    if (decision.disposition === "ported") {
+      for (const ref of decision.evidenceRefs ?? []) {
+        requiredEvidenceFiles.add(ref.split("#")[0] ?? ref)
+      }
+    } else if (
+      decision.disposition === "retired" &&
+      !ack &&
+      !hasAnyPlatformAcknowledgement(decision) &&
+      input.ledger?.retirementProposal
+    ) {
+      usesBatchRetirement = true
+    }
+  }
+  if (usesBatchRetirement) {
+    for (const ref of input.ledger?.retirementProposal?.evidenceRefs ?? []) {
+      requiredEvidenceFiles.add(ref.split("#")[0] ?? ref)
+    }
+  }
+  return requiredEvidenceFiles
+}
+
 export function verifyAotAdmissionProvenance(input: {
   root: string
   version: string
@@ -1208,6 +1536,7 @@ export function verifyAotAdmissionProvenance(input: {
   executableSha256: string
   sourceCommit?: string
   record: AotMaintainerAdmissionRecord
+  ledger?: PatchObligationLedger
   platformObligations: readonly PatchObligation[]
   decisionByKey: ReadonlyMap<string, PatchObligationDecision>
   ackContext: DecisionDigestContext
@@ -1218,27 +1547,32 @@ export function verifyAotAdmissionProvenance(input: {
     return
   }
 
-  if (!record.sourceCommit) {
-    errors.push(`admissionRecord: sourceCommit is required for ${input.platform} ${input.version}`)
-  } else if (input.sourceCommit && record.sourceCommit !== input.sourceCommit) {
-    errors.push(`admissionRecord: sourceCommit ${record.sourceCommit} does not match ${input.sourceCommit}`)
+  const gitHead = resolveGitHeadCommit(input.root)
+  const candidateCommit = input.sourceCommit ?? gitHead
+  if (!candidateCommit) {
+    errors.push(`admissionRecord: candidate sourceCommit is required for ${input.platform} ${input.version}`)
+  } else if (!/^[0-9a-f]{40}$/.test(candidateCommit)) {
+    errors.push(`admissionRecord: invalid candidate sourceCommit ${candidateCommit}`)
+  }
+  if (input.sourceCommit && gitHead && input.sourceCommit !== gitHead) {
+    errors.push(`admissionRecord: supplied sourceCommit ${input.sourceCommit} does not match git HEAD ${gitHead}`)
   }
 
-  const requiredEvidenceFiles = new Set<string>(record.evidenceRecords)
-  for (const obligation of input.platformObligations) {
-    const decision = input.decisionByKey.get(obligationKey(obligation))
-    if (!decision) continue
-    if (decision.disposition === "ported") {
-      for (const ref of decision.evidenceRefs ?? []) {
-        requiredEvidenceFiles.add(ref.split("#")[0] ?? ref)
-      }
-    } else if (decision.disposition === "upstream_equivalent") {
-      const ack = resolveDecisionAcknowledgement(decision, input.platform, input.ackContext)
-      for (const ref of ack?.evidenceRefs ?? []) {
-        requiredEvidenceFiles.add(ref.split("#")[0] ?? ref)
-      }
-    }
+  const validCandidate = candidateCommit && /^[0-9a-f]{40}$/.test(candidateCommit) ? candidateCommit : null
+  if (!record.sourceCommit) {
+    errors.push(`admissionRecord: sourceCommit is required for ${input.platform} ${input.version}`)
+  } else if (validCandidate && record.sourceCommit !== validCandidate) {
+    errors.push(`admissionRecord: sourceCommit ${record.sourceCommit} does not match ${validCandidate}`)
   }
+
+  const requiredEvidenceFiles = collectRequiredAotPlatformEvidenceFiles({
+    platform: input.platform,
+    ...(input.ledger ? { ledger: input.ledger } : {}),
+    record,
+    platformObligations: input.platformObligations,
+    decisionByKey: input.decisionByKey,
+    ackContext: input.ackContext,
+  })
 
   if (!record.evidenceDigests) {
     errors.push(`admissionRecord: evidenceDigests is required for ${input.platform} ${input.version}`)
@@ -1296,6 +1630,10 @@ export function verifyAotAdmissionProvenance(input: {
   if (record.sourceCommit && parsedReceipt.sourceCommit !== record.sourceCommit) {
     errors.push(
       `admissionRecord: oracleReceipt sourceCommit ${parsedReceipt.sourceCommit} does not match ${record.sourceCommit}`,
+    )
+  } else if (validCandidate && parsedReceipt.sourceCommit !== validCandidate) {
+    errors.push(
+      `admissionRecord: oracleReceipt sourceCommit ${parsedReceipt.sourceCommit} does not match ${validCandidate}`,
     )
   }
   if (parsedReceipt.upstreamEntrypointSha256 !== input.inputHash) {

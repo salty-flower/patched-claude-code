@@ -5,17 +5,19 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir, userInfo } from "node:os"
-import { join, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
 import { buildPatchedBlob } from "../patch/aot/blob"
 import { sha256 } from "../patch/aot/bytes"
@@ -40,16 +42,23 @@ const SECURITY_TIMEOUT_MS = 35_000
 const MATERIALIZED_ENV = "PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS"
 const MACOS_KEYCHAIN_BRIDGE_SYM = Symbol.for("patched-claude-code.macos-keychain.v1")
 
-const CLEARED_AUTH_ENV = {
-  ANTHROPIC_API_KEY: undefined,
-  ANTHROPIC_AUTH_TOKEN: undefined,
-  CLAUDE_CODE_OAUTH_TOKEN: undefined,
-  CLAUDE_CODE_KEYCHAIN_PATH: undefined,
-  CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: undefined,
-  CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR: undefined,
-  CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR: undefined,
-  [MATERIALIZED_ENV]: undefined,
-} as const
+const SANITIZED_EXACT_ENV_KEYS = new Set([
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_BASE_URL",
+  "CLAUDE_CONFIG_DIR",
+  MATERIALIZED_ENV,
+])
+
+function shouldStripInheritedTestEnvKey(key: string): boolean {
+  return (
+    SANITIZED_EXACT_ENV_KEYS.has(key) ||
+    key.startsWith("CLAUDE_CODE_") ||
+    key.startsWith("CLAUDE_SECURESTORAGE_") ||
+    key.startsWith("PCC_KC_") ||
+    key.startsWith("PCC_BARE_SECURITY_")
+  )
+}
 
 type SecurityResult = {
   exitCode: number
@@ -125,10 +134,58 @@ type BridgeInternals = {
 
 let activeSuitePrefix = ""
 
-function assertIsolatedTestKeychainPath(path: string): void {
-  if (!activeSuitePrefix || !path.startsWith(`${activeSuitePrefix}/`)) {
-    throw new Error(`Refusing Keychain operation outside isolated test directory (${activeSuitePrefix}): ${path}`)
+function resolveCanonicalContainedPath(rawPath: string, suiteRoot: string, requireKeychainSuffix: boolean): string {
+  if (!suiteRoot?.startsWith("/")) {
+    throw new Error("Missing isolated test suite root.")
   }
+  if (typeof rawPath !== "string" || !rawPath.startsWith("/") || /[\0\r\n]/.test(rawPath)) {
+    throw new Error(`Refusing non-canonical test path outside isolated suite (${suiteRoot}): ${String(rawPath)}`)
+  }
+  if (requireKeychainSuffix && (!rawPath.endsWith(".keychain-db") || basename(rawPath) === ".keychain-db")) {
+    throw new Error(`Refusing non-.keychain-db Keychain path in tests: ${rawPath}`)
+  }
+  const suiteReal = realpathSync(suiteRoot)
+  const lexical = resolve(rawPath)
+  if (requireKeychainSuffix && (!lexical.endsWith(".keychain-db") || basename(lexical) === ".keychain-db")) {
+    throw new Error(`Refusing normalized non-.keychain-db Keychain path in tests: ${rawPath}`)
+  }
+  // Refuse symlink target itself if the path already exists on disk.
+  if (existsSync(lexical)) {
+    const st = lstatSync(lexical)
+    if (st.isSymbolicLink()) {
+      throw new Error(`Refusing symlink Keychain/storage path in tests: ${rawPath}`)
+    }
+    const targetReal = realpathSync(lexical)
+    if (targetReal !== suiteReal && !targetReal.startsWith(`${suiteReal}/`)) {
+      throw new Error(`Refusing path outside isolated test directory (${suiteReal}): ${rawPath} -> ${targetReal}`)
+    }
+    if (requireKeychainSuffix && !targetReal.startsWith(`${suiteReal}/`)) {
+      throw new Error(`Refusing Keychain path at suite root directory (${suiteReal}): ${rawPath}`)
+    }
+    return targetReal
+  }
+  // Walk up to the deepest existing ancestor and resolve its canonical realpath so a symlinked parent cannot escape suiteReal.
+  const tailSegments: string[] = []
+  let cursor = lexical
+  while (!existsSync(cursor)) {
+    const parent = dirname(cursor)
+    if (parent === cursor) break
+    tailSegments.unshift(basename(cursor))
+    cursor = parent
+  }
+  if (lstatSync(cursor).isSymbolicLink()) {
+    throw new Error(`Refusing symlink ancestor in test Keychain path: ${cursor}`)
+  }
+  const ancestorReal = realpathSync(cursor)
+  const canonical = join(ancestorReal, ...tailSegments)
+  if (!canonical.startsWith(`${suiteReal}/`)) {
+    throw new Error(`Refusing Keychain operation outside isolated test directory (${suiteReal}): ${rawPath}`)
+  }
+  return canonical
+}
+
+function assertIsolatedTestKeychainPath(path: string): string {
+  return resolveCanonicalContainedPath(path, activeSuitePrefix, true)
 }
 
 // Guarded `/usr/bin/security` test helper:
@@ -564,10 +621,34 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   // kind 10: allocate synchronous 1-capture closure 0x2e3c (0x10f3ebf98) tagged with SMI 0x7777 so JS can
   // invoke `val.call(0)` or `val.call(1)` synchronously inside `try { ... } catch (e) { Bun.gc(true) }`!
   label("h_k10")
+  emit(encCmpImm32(21, 10))
+  fixup((pc) => encBCond(1, pc, res("h_k11")))
   emit(encMovz(2, 0x7777))
   emit(encOrrReg(2, 2, 27))
   emit(encMovz(9, 0x2e3c))
   callFar(0x11406b380)
+  fixup((pc) => encB(pc, res("h_deliver")))
+
+  // kind 11: invoke body#290617 (0x115d4ff18) directly to exercise plugin_eval_guard_1!
+  label("h_k11")
+  emit(encCmpImm32(21, 11))
+  fixup((pc) => encBCond(1, pc, res("h_k12")))
+  fixup((pc) => encBl(pc, 0x114172a28))
+  emit(encMov64(4, 0))
+  emit(encMovz(0, 0xa))
+  emit(encMovz(1, 0xa))
+  emit(encMovz(2, 0xa))
+  emit(encMovz(3, 0xa))
+  callFar(0x115d4ff18)
+  fixup((pc) => encB(pc, res("h_deliver")))
+
+  // kind 12: enter body#290617 frame layout and jump to 0x115d50138 (Z=0/NE) to exercise plugin_eval_guard_2!
+  label("h_k12")
+  fixup((pc) => encBl(pc, 0x114172a28))
+  emit(encMov64(4, 0))
+  emit(encMovz(2, 0xa))
+  emit(encMovz(3, 0xa))
+  fixup((pc) => encBl(pc, res("h_pe2_entry")))
 
   label("h_deliver")
   emit(encMov64(20, 0))
@@ -581,11 +662,21 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encLdr64Uoff(29, 31, 0x00))
   emit(encAddImm(31, 31, 0x30))
   emit(encLdr64Uoff(1, 31, 0x40))
-  fixup((pc) => encBl(pc, 0x114173980))
-  fixup((pc) => encCbnz64(0, pc, res("h_deliver_done")))
-  emit(encLdr64Uoff(0, 31, 0x40))
-  label("h_deliver_done")
-  jumpFar(0x111619730)
+  emit(encMov64(2, 0))
+  jumpFar(0x11161972c)
+
+  label("h_pe2_entry")
+  emit(encStpPre(29, 30, -16))
+  emit(encMov64(29, 31))
+  emit(encSubImm(31, 31, 0x80))
+  emit(encStpUoff(19, 20, 0x50))
+  emit(encStpUoff(21, 22, 0x60))
+  emit(encStpUoff(23, 24, 0x70))
+  emit(encMov64(21, 4))
+  emit(encMov64(22, 3))
+  emit(encStpUoff(21, 22, 0x30))
+  emit(encCmpReg(4, 31))
+  jumpFar(0x115d50138)
 
   label("h_resume_stock")
   emit(encMov64(1, 21))
@@ -694,9 +785,70 @@ const HARNESS_DRIVER_JS = `
   const action = process.env.PCC_KC_HARNESS_ACTION;
   if (action) {
     const fsSync = process.getBuiltinModule("node:fs");
+    const pathMod = process.getBuiltinModule("node:path");
     const bridgeSym = Symbol.for("patched-claude-code.macos-keychain.v1");
     let gcOnBridgeCount = 0;
     let stackSample = "";
+
+    const assertContainedHarnessPath = (rawPath, requireKeychainSuffix) => {
+      const suiteRoot = process.env.PCC_KC_SUITE_ROOT;
+      if (!suiteRoot || !suiteRoot.startsWith("/")) {
+        throw new Error("Harness missing canonical PCC_KC_SUITE_ROOT.");
+      }
+      if (typeof rawPath !== "string" || !rawPath.startsWith("/") || /[\\0\\r\\n]/.test(rawPath)) {
+        throw new Error("Harness refusing non-canonical storage path: " + String(rawPath));
+      }
+      if (requireKeychainSuffix && (!rawPath.endsWith(".keychain-db") || pathMod.basename(rawPath) === ".keychain-db")) {
+        throw new Error("Harness refusing non-.keychain-db Keychain path: " + rawPath);
+      }
+      const suiteReal = fsSync.realpathSync(suiteRoot);
+      const lexical = pathMod.resolve(rawPath);
+      if (requireKeychainSuffix && (!lexical.endsWith(".keychain-db") || pathMod.basename(lexical) === ".keychain-db")) {
+        throw new Error("Harness refusing normalized non-.keychain-db Keychain path: " + rawPath);
+      }
+      if (fsSync.existsSync(lexical)) {
+        const st = fsSync.lstatSync(lexical);
+        if (st.isSymbolicLink()) {
+          throw new Error("Harness refusing symlink Keychain/storage path: " + rawPath);
+        }
+        const targetReal = fsSync.realpathSync(lexical);
+        if (targetReal !== suiteReal && !targetReal.startsWith(suiteReal + "/")) {
+          throw new Error("Harness refusing path escaping suite root (" + suiteReal + "): " + rawPath);
+        }
+        if (requireKeychainSuffix && (!targetReal.startsWith(suiteReal + "/") || st.isDirectory())) {
+          throw new Error("Harness refusing invalid Keychain target inside suite: " + rawPath);
+        }
+        return targetReal;
+      }
+      const tail = [];
+      let cursor = lexical;
+      while (!fsSync.existsSync(cursor)) {
+        const parent = pathMod.dirname(cursor);
+        if (parent === cursor) break;
+        tail.unshift(pathMod.basename(cursor));
+        cursor = parent;
+      }
+      if (fsSync.lstatSync(cursor).isSymbolicLink()) {
+        throw new Error("Harness refusing symlink ancestor in path: " + cursor);
+      }
+      const canonical = pathMod.join(fsSync.realpathSync(cursor), ...tail);
+      if (!canonical.startsWith(suiteReal + "/")) {
+        throw new Error("Harness refusing Keychain/storage operation outside suite (" + suiteReal + "): " + rawPath);
+      }
+      return canonical;
+    };
+
+    const verifyHarnessEnvironmentContainment = () => {
+      if (process.env.CLAUDE_CONFIG_DIR !== undefined) {
+        assertContainedHarnessPath(process.env.CLAUDE_CONFIG_DIR, false);
+      }
+      if (process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR !== undefined) {
+        assertContainedHarnessPath(process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR, false);
+      }
+      if (process.env.CLAUDE_CODE_KEYCHAIN_PATH !== undefined) {
+        assertContainedHarnessPath(process.env.CLAUDE_CODE_KEYCHAIN_PATH, true);
+      }
+    };
 
     // Optional forced-GC + stack-walk wrapper while AArch64 cave frames are live on the call stack!
     if (process.env.PCC_KC_FORCE_GC_IN_CAVE === "1" && globalThis[bridgeSym] && typeof globalThis[bridgeSym].aot === "function") {
@@ -715,8 +867,9 @@ const HARNESS_DRIVER_JS = `
 
     const maybeRemoveBefore = () => {
       if (process.env.PCC_KC_REMOVE_BEFORE === "1" && process.env.CLAUDE_CODE_KEYCHAIN_PATH) {
-        Bun.spawnSync({ cmd: ["/usr/bin/security", "delete-keychain", process.env.CLAUDE_CODE_KEYCHAIN_PATH], stdout: "ignore", stderr: "ignore" });
-        try { fsSync.rmSync(process.env.CLAUDE_CODE_KEYCHAIN_PATH, { force: true }); } catch {}
+        const safeKcPath = assertContainedHarnessPath(process.env.CLAUDE_CODE_KEYCHAIN_PATH, true);
+        Bun.spawnSync({ cmd: ["/usr/bin/security", "delete-keychain", safeKcPath], stdout: "ignore", stderr: "ignore" });
+        try { fsSync.rmSync(safeKcPath, { force: true }); } catch {}
       }
     };
 
@@ -724,18 +877,25 @@ const HARNESS_DRIVER_JS = `
     // so unpreloadedHarnessBin can test mode-3 missing-bridge behavior on every individual hook!
     const activateDeferredPath = () => {
       if (process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH !== undefined) {
+        const safeDeferred = assertContainedHarnessPath(process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH, true);
         delete process.env.PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS;
-        process.env.CLAUDE_CODE_KEYCHAIN_PATH = process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH;
+        process.env.CLAUDE_CODE_KEYCHAIN_PATH = safeDeferred;
       }
       if (process.env.PCC_KC_DEFERRED_OAUTH_FD !== undefined) {
         delete process.env.PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS;
         process.env.CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR = process.env.PCC_KC_DEFERRED_OAUTH_FD;
       }
+      verifyHarnessEnvironmentContainment();
     };
 
     globalThis.__pcc_kc_test_driver = (phase, val) => {
       if (phase === "poll") {
-        activateDeferredPath();
+        try {
+          activateDeferredPath();
+        } catch (containErr) {
+          process.stderr.write((containErr instanceof Error ? containErr.message : String(containErr)) + "\\n");
+          process.exit(2);
+        }
         if (action === "resume-stock-after-defer") return null;
         if (
           action === "storage-read" ||
@@ -768,6 +928,8 @@ const HARNESS_DRIVER_JS = `
         }
         if (action === "doctor-probe") { maybeRemoveBefore(); return { kind: 7, arg0: undefined }; }
         if (action === "caught-sync-throws") return { kind: 10, arg0: undefined };
+        if (action === "plugin-eval-guard-1") return { kind: 11, arg0: undefined };
+        if (action === "plugin-eval-guard-2") return { kind: 12, arg0: undefined };
         throw new Error("Unknown PCC_KC_HARNESS_ACTION: " + action);
       }
       return (async () => {
@@ -907,7 +1069,8 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
       /must be an absolute path; received ""/,
     )
 
-    // 2. Exact 4032-byte UTF-8 stdin boundary vs 4033-byte rejection (without leaking secret payload in error!)
+    // 2. Exact 4032-byte UTF-8 stdin boundary vs 4033-byte (odd base) and 4034-byte (even base) rejection
+    //    (without leaking secret payload in error!)
     let writtenStdin = ""
     const mockRunner = {
       runSync: () => ({ exitCode: 0, stdout: "{}" }),
@@ -942,7 +1105,27 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
     await legacyStore.update(svc, acct, exactSecret)
     expect(Buffer.byteLength(writtenStdin, "utf8")).toBe(4032)
 
-    const overSecret = `${exactSecret}Z` // +1 raw byte = +2 hex bytes -> 4034 bytes (> 4032)
+    // Exact 4033-byte UTF-8 line rejection (odd base overhead via +1 char path + exactSecret)
+    const oddKcPath = "/tmp/boundary0.keychain-db"
+    const oddLegacyStore = internals.createLegacyApiKeyStorage(oddKcPath, mockRunner)
+    const oddLine = internals.serializeSecurityInteractiveCommand([
+      "add-generic-password",
+      "-U",
+      "-a",
+      acct,
+      "-s",
+      svc,
+      "-X",
+      Buffer.from(exactSecret, "utf8").toString("hex"),
+      oddKcPath,
+    ])
+    expect(Buffer.byteLength(oddLine, "utf8")).toBe(4033)
+    await expect(oddLegacyStore.update(svc, acct, exactSecret)).rejects.toThrow(
+      /too large for security -i; refusing to expose it through process arguments/,
+    )
+
+    // Exact 4034-byte UTF-8 line rejection (+1 raw secret byte = +2 hex bytes)
+    const overSecret = `${exactSecret}Z`
     let caughtOver: Error | null = null
     try {
       await legacyStore.update(svc, acct, overSecret)
@@ -1108,6 +1291,114 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
       await cacheStore.delete()
       preflightOk = false
       expect(() => cacheStore.read()).toThrow(/Unable to access the Keychain/)
+
+      // [N2] Strict-read cache race: an older slow readAsync() started BEFORE readAsyncStrict()
+      //      must NOT overwrite readAsyncStrict()'s fresher cached result when it finishes later!
+      preflightOk = true
+      storedJson = JSON.stringify({ token: "fresh-strict-v2" })
+      releaseSlowLookup = null
+      const staleAsync = cacheStore.readAsync()
+      await Bun.sleep(15)
+      // While staleAsync is blocked inside find-generic-password (about to return "stale-inflight"),
+      // run readAsyncStrict(), which advances generation and caches "fresh-strict-v2"!
+      const strictData = await cacheStore.readAsyncStrict()
+      expect(strictData).toEqual({ token: "fresh-strict-v2" })
+      ;(releaseSlowLookup as (() => void) | null)?.()
+      await staleAsync
+      expect(cacheStore.read()).toEqual({ token: "fresh-strict-v2" })
+
+      // [N1] Real multi-process (`Bun.spawn`) fallback-lock heartbeat + concurrent stale-eviction test
+      //      without sharing the in-process queue!
+      const crossDir = join(lockTmp, "cross-proc-cfg")
+      mkdirSync(crossDir, { recursive: true })
+      const sharedStatePath = join(crossDir, "state.json")
+      writeFileSync(sharedStatePath, "{}\n")
+      const workerScript = `
+        const fs = require("node:fs");
+        const bridgeSrc = fs.readFileSync(${JSON.stringify(resolve(root, "runtime/aot/macos-keychain.js"))}, "utf8");
+        Object.defineProperty(process, "platform", { value: "darwin", configurable: true });
+        new Function(bridgeSrc)();
+        const internals = globalThis[Symbol.for("patched-claude-code.macos-keychain.v1")].__internal;
+        const [cfgDir, stateFile, field, value, holdMsStr, readyFile] = process.argv.slice(1);
+        const holdMs = Number(holdMsStr);
+        (async () => {
+          await internals.withStorageWriteLock(async () => {
+            if (readyFile) fs.writeFileSync(readyFile, String(process.pid));
+            const cur = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+            if (holdMs > 0) await Bun.sleep(holdMs);
+            cur[field] = value;
+            fs.writeFileSync(stateFile, JSON.stringify(cur));
+          }, { configDir: cfgDir, staleMs: 180, heartbeatMs: 30, maxWaitMs: 5000 });
+        })().catch((e) => { console.error(e); process.exit(1); });
+      `
+      const procAReady = join(crossDir, "procA.ready")
+      const procA = Bun.spawn({
+        cmd: [
+          process.execPath,
+          "-e",
+          workerScript,
+          crossDir,
+          sharedStatePath,
+          "procA",
+          "held-across-stale",
+          "450",
+          procAReady,
+        ],
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      const readyDeadline = Date.now() + 5_000
+      while (!existsSync(procAReady) && Date.now() < readyDeadline) {
+        await Bun.sleep(15)
+      }
+      expect(existsSync(procAReady)).toBe(true)
+      const procB = Bun.spawn({
+        cmd: [process.execPath, "-e", workerScript, crossDir, sharedStatePath, "procB", "waited-cross-proc", "0", ""],
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      const [exitA, exitB, stderrA, stderrB] = await Promise.all([
+        procA.exited,
+        procB.exited,
+        new Response(procA.stderr).text(),
+        new Response(procB.stderr).text(),
+      ])
+      expect([exitA, exitB], `A=${stderrA} B=${stderrB}`).toEqual([0, 0])
+      expect(JSON.parse(readFileSync(sharedStatePath, "utf8"))).toEqual({
+        procA: "held-across-stale",
+        procB: "waited-cross-proc",
+      })
+
+      // Plant an expired dead-owner lock in crossDir and launch two separate OS processes concurrently:
+      // atomic `${lockDir}.evict` + owner-token re-check ensures one evicts while the other serializes without clobbering!
+      const crossLock = join(crossDir, ".storage-write.lock")
+      mkdirSync(crossLock, { recursive: true })
+      const crossOwner = join(crossLock, "owner.json")
+      writeFileSync(crossOwner, JSON.stringify({ pid: 999998, token: "crashed-owner", acquiredAt: 1 }))
+      utimesSync(crossOwner, oldDate, oldDate)
+      utimesSync(crossLock, oldDate, oldDate)
+
+      const ev1 = Bun.spawn({
+        cmd: [process.execPath, "-e", workerScript, crossDir, sharedStatePath, "evictor1", "ok1", "120", ""],
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      const ev2 = Bun.spawn({
+        cmd: [process.execPath, "-e", workerScript, crossDir, sharedStatePath, "evictor2", "ok2", "120", ""],
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      const [evExit1, evExit2, evErr1, evErr2] = await Promise.all([
+        ev1.exited,
+        ev2.exited,
+        new Response(ev1.stderr).text(),
+        new Response(ev2.stderr).text(),
+      ])
+      expect([evExit1, evExit2], `ev1=${evErr1} ev2=${evErr2}`).toEqual([0, 0])
+      expect(JSON.parse(readFileSync(sharedStatePath, "utf8"))).toMatchObject({
+        evictor1: "ok1",
+        evictor2: "ok2",
+      })
     } finally {
       rmSync(lockTmp, { recursive: true, force: true })
     }
@@ -1216,25 +1507,59 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     return readFileSync(logPath, "utf8").trim().split("\n").filter(Boolean)
   }
 
+  function buildIsolatedChildEnv(
+    home: string,
+    extraEnv: Record<string, string | undefined> = {},
+    allowOutsidePathForNegativeTest = false,
+  ): Record<string, string> {
+    const clean: Record<string, string> = {}
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value === undefined || shouldStripInheritedTestEnvKey(key)) continue
+      clean[key] = value
+    }
+    clean.HOME = home
+    clean.CLAUDE_CONFIG_DIR = join(home, ".claude")
+    clean.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1"
+    clean.PATH = shimmedPath
+    clean.PCC_KC_SUITE_ROOT = suite
+
+    if (!allowOutsidePathForNegativeTest) {
+      for (const kcKey of ["CLAUDE_CODE_KEYCHAIN_PATH", "PCC_KC_DEFERRED_KEYCHAIN_PATH"] as const) {
+        const candidate = extraEnv[kcKey]
+        if (typeof candidate === "string" && candidate.startsWith("/")) {
+          assertIsolatedTestKeychainPath(candidate)
+        }
+      }
+      for (const dirKey of ["CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR"] as const) {
+        const candidate = extraEnv[dirKey]
+        if (typeof candidate === "string" && candidate.startsWith("/")) {
+          resolveCanonicalContainedPath(candidate, suite, false)
+        }
+      }
+    }
+
+    for (const [key, value] of Object.entries(extraEnv)) {
+      if (value === undefined) {
+        delete clean[key]
+      } else {
+        clean[key] = value
+      }
+    }
+    return clean
+  }
+
   function runCli(
     bin: string,
     home: string,
     args: string[],
     extraEnv: Record<string, string | undefined> = {},
     timeoutMs = 90_000,
+    allowOutsidePathForNegativeTest = false,
   ) {
     const res = Bun.spawnSync({
       cmd: [bin, ...args],
       cwd: home,
-      env: {
-        ...process.env,
-        ...CLEARED_AUTH_ENV,
-        HOME: home,
-        CLAUDE_CONFIG_DIR: join(home, ".claude"),
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-        PATH: shimmedPath,
-        ...extraEnv,
-      },
+      env: buildIsolatedChildEnv(home, extraEnv, allowOutsidePathForNegativeTest),
       stdout: "pipe",
       stderr: "pipe",
       timeout: timeoutMs,
@@ -1256,15 +1581,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     const proc = Bun.spawn({
       cmd: [bin, ...args],
       cwd: home,
-      env: {
-        ...process.env,
-        ...CLEARED_AUTH_ENV,
-        HOME: home,
-        CLAUDE_CONFIG_DIR: join(home, ".claude"),
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-        PATH: shimmedPath,
-        ...extraEnv,
-      },
+      env: buildIsolatedChildEnv(home, extraEnv),
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
@@ -1352,8 +1669,8 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     //    - Real `auth logout` on unpreloadedHarnessBin (`resume-stock-after-defer`) triggers synchronous `kc_sb_throw`
     //      inside Claude Code's own JS/AOT try/catch frames!
     //    - Individual harness actions exercise `storage-read` (`kc_sb_throw`), `legacy-sync-read` (`kc_lsr_throw`),
-    //      `legacy-async-read`, `legacy-write`, `legacy-delete`, `legacy-delete-outer`, `oauth-saver`, and `doctor-probe`,
-    //      running `Bun.gc(true)` inside the JS catch handler after C++ `unwind()`!
+    //      `legacy-async-read`, `legacy-write`, `legacy-delete`, `legacy-delete-outer`, `oauth-saver`, `doctor-probe`,
+    //      `plugin-eval-guard-1`, and `plugin-eval-guard-2`, running `Bun.gc(true)` inside the JS catch handler after C++ `unwind()`!
     for (const act of [
       "resume-stock-after-defer",
       "storage-read",
@@ -1364,6 +1681,8 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       "legacy-delete-outer",
       "oauth-saver",
       "doctor-probe",
+      "plugin-eval-guard-1",
+      "plugin-eval-guard-2",
     ] as const) {
       const res = runCli(unpreloadedHarnessBin, home, ["auth", "logout"], {
         [MATERIALIZED_ENV]: "1",
@@ -1382,7 +1701,67 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       )
     }
 
-    // Zero bare `security` calls across every startup and mode-3 failure path!
+    // 6. [B3] Harness canonical suite containment & inherited environment sanitization:
+    //    - assertIsolatedTestKeychainPath rejects outside paths, `..` traversal, non-.keychain-db files, and symlinks!
+    //    - Inherited process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH & CLAUDE_SECURESTORAGE_CONFIG_DIR are stripped!
+    //    - HARNESS_DRIVER_JS itself refuses destructive `PCC_KC_REMOVE_BEFORE=1` on outside or symlinked paths!
+    const outsideDir = realpathSync(mkdtempSync(join(tmpdir(), "pcc-kc-outside-guard-")))
+    try {
+      const outsideKc = join(outsideDir, "outside-sentinel.keychain-db")
+      writeFileSync(outsideKc, "must-never-be-deleted")
+      const symlinkInsideSuite = join(home, "escaped-link.keychain-db")
+      symlinkSync(outsideKc, symlinkInsideSuite)
+
+      expect(() => assertIsolatedTestKeychainPath(outsideKc)).toThrow(/outside isolated test directory/)
+      expect(() => assertIsolatedTestKeychainPath(join(suite, "..", "escaped.keychain-db"))).toThrow(
+        /outside isolated test directory/,
+      )
+      expect(() => assertIsolatedTestKeychainPath(join(home, "not-a-keychain.txt"))).toThrow(/non-\.keychain-db/)
+      expect(() => assertIsolatedTestKeychainPath(symlinkInsideSuite)).toThrow(/symlink/)
+
+      // Verify buildIsolatedChildEnv strips hostile inherited process.env controls
+      const prevInheritedDeferred = process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH
+      const prevInheritedSecureDir = process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR
+      process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH = outsideKc
+      process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR = outsideDir
+      try {
+        const sanitizedEnv = buildIsolatedChildEnv(home)
+        expect(sanitizedEnv.PCC_KC_DEFERRED_KEYCHAIN_PATH).toBeUndefined()
+        expect(sanitizedEnv.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBeUndefined()
+      } finally {
+        if (prevInheritedDeferred === undefined) delete process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH
+        else process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH = prevInheritedDeferred
+        if (prevInheritedSecureDir === undefined) delete process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR
+        else process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR = prevInheritedSecureDir
+      }
+
+      // Direct harness execution with outside path OR symlink inside suite + PCC_KC_REMOVE_BEFORE=1
+      // must fail closed inside HARNESS_DRIVER_JS (`exitCode === 2`) without touching `outsideKc`!
+      for (const badTarget of [outsideKc, symlinkInsideSuite]) {
+        const blockedHarness = runCli(
+          harnessBin,
+          home,
+          ["auth", "logout"],
+          {
+            [MATERIALIZED_ENV]: "1",
+            PCC_KC_HARNESS_ACTION: "doctor-probe",
+            PCC_KC_DEFERRED_KEYCHAIN_PATH: badTarget,
+            PCC_KC_REMOVE_BEFORE: "1",
+            PCC_BARE_SECURITY_LOG: bareLog,
+          },
+          30_000,
+          true,
+        )
+        expect(blockedHarness.exitCode).toBe(2)
+        expect(blockedHarness.stderr).toMatch(/Harness refusing/)
+        expect(existsSync(outsideKc)).toBe(true)
+        expect(readFileSync(outsideKc, "utf8")).toBe("must-never-be-deleted")
+      }
+    } finally {
+      rmSync(outsideDir, { recursive: true, force: true })
+    }
+
+    // Zero bare `security` calls across every startup, mode-3, and containment failure path!
     expect(readBareSecurityCalls(bareLog)).toEqual([])
   }, 150_000)
 
@@ -1440,6 +1819,26 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         asyncVal: {},
       })
       expect(readBareSecurityCalls(fdLog)).toEqual([])
+      // [N4] Unselected-mode (`w0 = 0`) stock-fallback unwind & GC controls under refusing PATH `security` shim:
+      //      Exercises `kc_lsr_stock`, `kc_lar_stock`, `kc_dp_stock`, and `kc_hook_plugin_eval_guard_1` stock fallthroughs
+      //      while their 48-byte JSC Native CallFrames stay active across `callVa(...)`!
+      const unselectedFallbackLog = join(home, "unselected-fallback-security.log")
+      for (const fallbackAct of [
+        "legacy-sync-read",
+        "legacy-async-read",
+        "doctor-probe",
+        "plugin-eval-guard-1",
+      ] as const) {
+        const fbRes = runCli(harnessBin, home, ["auth", "logout"], {
+          PCC_KC_HARNESS_ACTION: fallbackAct,
+          PCC_KC_FORCE_GC_IN_CAVE: "1",
+          PCC_BARE_SECURITY_LOG: unselectedFallbackLog,
+        })
+        expect(fbRes.exitCode, `${fallbackAct}: ${fbRes.stderr}`).toBe(0)
+        expect(`${fbRes.stdout}\n${fbRes.stderr}`).not.toContain("Trap instruction")
+        expect(`${fbRes.stdout}\n${fbRes.stderr}`).not.toContain("Segmentation fault")
+      }
+      expect(readBareSecurityCalls(unselectedFallbackLog).length).toBeGreaterThan(0)
     } finally {
       security(["delete-keychain", kcPath])
     }
@@ -1529,12 +1928,8 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       const p1 = Bun.spawn({
         cmd: [harnessBin, "auth", "logout"],
         cwd: home,
-        env: {
-          ...process.env,
-          ...CLEARED_AUTH_ENV,
-          HOME: home,
+        env: buildIsolatedChildEnv(home, {
           CLAUDE_CONFIG_DIR: configDir,
-          PATH: shimmedPath,
           CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
           PCC_KC_HARNESS_ACTION: "storage-mutate",
           PCC_KC_MUTATE_FIELD: "slowProcOne",
@@ -1542,7 +1937,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
           PCC_KC_MUTATE_HOLD_MS: "1200",
           PCC_KC_MUTATE_READY_FILE: readyFile,
           PCC_BARE_SECURITY_LOG: bareLog,
-        },
+        }),
         stdout: "pipe",
         stderr: "pipe",
       })
@@ -1556,18 +1951,14 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       const p2 = Bun.spawn({
         cmd: [harnessBin, "auth", "logout"],
         cwd: home,
-        env: {
-          ...process.env,
-          ...CLEARED_AUTH_ENV,
-          HOME: home,
+        env: buildIsolatedChildEnv(home, {
           CLAUDE_CONFIG_DIR: configDir,
-          PATH: shimmedPath,
           CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
           PCC_KC_HARNESS_ACTION: "storage-mutate",
           PCC_KC_MUTATE_FIELD: "contenderProcTwo",
           PCC_KC_MUTATE_VALUE: "serialized-after-p1",
           PCC_BARE_SECURITY_LOG: bareLog,
-        },
+        }),
         stdout: "pipe",
         stderr: "pipe",
       })
@@ -1930,20 +2321,19 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       // Zero bare `security` calls in BOTH parent and spawned `plugin eval` child!
       expect(readBareSecurityCalls(bareLog)).toEqual([])
 
-      // Inspect written eval output artifacts: no decoy or selected token leaked into output files
-      const evalFiles = readdirSync(outputDir, { recursive: true, encoding: "utf8" })
-      expect(evalFiles.length).toBeGreaterThan(0)
-      for (const rel of evalFiles) {
+      // Inspect written eval output artifacts: never swallow assertion failures alongside directory entries!
+      const evalEntries = readdirSync(outputDir, { recursive: true, encoding: "utf8" })
+      let inspectedEvalFiles = 0
+      for (const rel of evalEntries) {
         const full = join(outputDir, rel)
-        try {
-          const text = readFileSync(full, "utf8")
-          expect(text).not.toContain(selectedAccess)
-          expect(text).not.toContain(plaintextDecoy)
-          expect(text).not.toContain(bareSentinelDecoy)
-        } catch {
-          // Directory entry
-        }
+        if (!lstatSync(full).isFile()) continue
+        inspectedEvalFiles++
+        const text = readFileSync(full, "utf8")
+        expect(text).not.toContain(selectedAccess)
+        expect(text).not.toContain(plaintextDecoy)
+        expect(text).not.toContain(bareSentinelDecoy)
       }
+      expect(inspectedEvalFiles).toBeGreaterThan(0)
 
       // 2a. Negative control (empty selected Keychain, no env API key, valid decoys in `.credentials.json` and bare sentinel):
       //     must fail closed without sending any decoy credential to the API stub or calling bare `security`!
@@ -2149,15 +2539,10 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
           pluginDir,
         ],
         cwd: home,
-        env: {
-          ...process.env,
-          ...CLEARED_AUTH_ENV,
+        env: buildIsolatedChildEnv(home, {
           ...commonEnv,
-          HOME: home,
           CLAUDE_CONFIG_DIR: configDir,
-          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-          PATH: shimmedPath,
-        },
+        }),
         stdin: new Blob([streamFrame]),
         stdout: "pipe",
         stderr: "pipe",
@@ -2210,16 +2595,11 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
 
       const proc = Bun.spawn([patchedBin, "--plugin-dir", pluginDir], {
         cwd: home,
-        env: {
-          ...process.env,
-          ...CLEARED_AUTH_ENV,
+        env: buildIsolatedChildEnv(home, {
           ...commonEnv,
-          HOME: home,
           CLAUDE_CONFIG_DIR: configDir,
-          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-          PATH: shimmedPath,
           TERM: "xterm-256color",
-        },
+        }),
         terminal: pty,
       })
 

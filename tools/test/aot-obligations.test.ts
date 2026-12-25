@@ -22,6 +22,7 @@ import {
   type AotEditRecord,
   type AotMaintainerAdmissionRecord,
   deriveAotAdmission,
+  deriveAotAdmissionFromReceipt,
   isAotReleaseEligible,
   loadAotMaintainerAdmissionRecord,
 } from "../patch/aot-admission"
@@ -179,7 +180,7 @@ test("2.1.347 AOT ledger accounts for all 169 obligations across Linux and Darwi
   if (!darwinPreload) throw new Error("missing composed Darwin preload source")
   const darwinHashes: Record<string, string> = {
     ...hashes,
-    claude: "00ed32bceea8cd77bcb7bba7d048d4d19a2ef574683625f7dab5dcf59f5f018f",
+    claude: "5684073f93564c06498015b8f351009c6e85d3af77869bc90370423eb688df79",
     "anti-trace.js": createHash("sha256").update(darwinPreload).digest("hex"),
   }
 
@@ -907,6 +908,271 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
     })
     expect(verifyPass.status).toBe("passed")
     expect(verifyPass.errors).toEqual([])
+
+    // [B1] Negative cross-commit replay checks:
+    // 1) Explicit candidate commit B !== record/oracleReceipt commit A fails closed in BOTH verifiers.
+    const commitB = "f".repeat(40)
+    const explicitReplayAdm = deriveAotAdmission({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      inputHash: stockSha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches: manifestFeatures,
+      sourceCommit: commitB,
+      registry: miniRegistry,
+      ledger: miniLedger,
+      manifestFeatures,
+    })
+    expect(explicitReplayAdm.releaseEligible).toBe(false)
+    expect(explicitReplayAdm.errors).toContain(
+      `admissionRecord: sourceCommit ${sourceCommit} does not match ${commitB}`,
+    )
+
+    const explicitReplayVerify = verifyPatchObligations({
+      root: tmp,
+      version,
+      mode: "admission",
+      sourceCommit: commitB,
+      registry: miniRegistry,
+      ledger: miniLedger,
+    })
+    expect(explicitReplayVerify.status).toBe("blocked")
+    expect(explicitReplayVerify.errors).toContain(
+      `admissionRecord: sourceCommit ${sourceCommit} does not match ${commitB}`,
+    )
+
+    // 2) Omitting sourceCommit outside a git repo fails closed instead of silently skipping commit comparison!
+    const missingCandidateAdm = deriveAotAdmission({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      inputHash: stockSha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches: manifestFeatures,
+      registry: miniRegistry,
+      ledger: miniLedger,
+      manifestFeatures,
+    })
+    expect(missingCandidateAdm.releaseEligible).toBe(false)
+    expect(missingCandidateAdm.errors).toContain(
+      "admissionRecord: candidate sourceCommit is required for darwin-arm64 2.1.347",
+    )
+
+    // 3) Inside a real git repo whose HEAD is commit B (distinct from record/oracle commit A),
+    //    omitting sourceCommit (deriveAotAdmissionFromReceipt / verifyPatchObligations) AND spoofing
+    //    sourceCommit = A both fail closed against git HEAD!
+    const gitInit = Bun.spawnSync(["git", "init", "-q"], { cwd: tmp, stdout: "pipe", stderr: "pipe" })
+    expect(gitInit.exitCode).toBe(0)
+    const gitCommit = Bun.spawnSync(
+      [
+        "git",
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "candidate-commit-b",
+      ],
+      { cwd: tmp, stdout: "pipe", stderr: "pipe" },
+    )
+    expect(gitCommit.exitCode).toBe(0)
+    const headB = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: tmp, stdout: "pipe" })
+      .stdout.toString("utf8")
+      .trim()
+    expect(headB).toMatch(/^[0-9a-f]{40}$/)
+    expect(headB).not.toBe(sourceCommit)
+
+    mkdirSync(join(tmp, "patch-obligations/versions"), { recursive: true })
+    mkdirSync(join(tmp, "runtime/aot/mods/.claude-plugin"), { recursive: true })
+    mkdirSync(join(tmp, "runtime/aot/mods/hooks"), { recursive: true })
+    writeFileSync(join(tmp, "patch-obligations/registry.json"), JSON.stringify(miniRegistry))
+    writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), JSON.stringify(miniLedger))
+
+    const omittedHeadReplay = deriveAotAdmission({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      inputHash: stockSha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches: manifestFeatures,
+      registry: miniRegistry,
+      ledger: miniLedger,
+      manifestFeatures,
+    })
+    expect(omittedHeadReplay.releaseEligible).toBe(false)
+    expect(omittedHeadReplay.errors).toContain(`admissionRecord: sourceCommit ${sourceCommit} does not match ${headB}`)
+
+    const spoofedCommitOnHeadB = deriveAotAdmission({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      inputHash: stockSha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches: manifestFeatures,
+      sourceCommit,
+      registry: miniRegistry,
+      ledger: miniLedger,
+      manifestFeatures,
+    })
+    expect(spoofedCommitOnHeadB.releaseEligible).toBe(false)
+    expect(spoofedCommitOnHeadB.errors).toContain(
+      `admissionRecord: supplied sourceCommit ${sourceCommit} does not match git HEAD ${headB}`,
+    )
+
+    const omittedVerifyOnHeadB = verifyPatchObligations({
+      root: tmp,
+      version,
+      mode: "admission",
+      registry: miniRegistry,
+      ledger: miniLedger,
+    })
+    expect(omittedVerifyOnHeadB.status).toBe("blocked")
+    expect(omittedVerifyOnHeadB.errors).toContain(
+      `admissionRecord: sourceCommit ${sourceCommit} does not match ${headB}`,
+    )
+
+    // Remove temporary .git so subsequent tests using synthetic `sourceCommit = "a".repeat(40)` run cleanly
+    rmSync(join(tmp, ".git"), { recursive: true, force: true })
+
+    // [B2] Realization-to-receipt join & acknowledgement evidence parity across BOTH verifiers:
+    // 1) Substituting a nonexistent aot-native edit name reports BOTH the missing edit and orphaned active edit
+    //    in deriveAotAdmission AND verifyPatchObligations({ mode: "admission" }), even when aotAdmissionRecords is absent!
+    const badEditLedger = structuredClone(miniLedger)
+    delete badEditLedger.aotAdmissionRecords
+    const kcDec = badEditLedger.decisions.find((d) => d.familyId === "explicit-macos-keychain")
+    const kcNat = kcDec?.realizations?.find((r) => r.kind === "aot-native")
+    if (!kcNat || kcNat.kind !== "aot-native") throw new Error("expected aot-native realization")
+    kcNat.edits = ["explicit_macos_keychain.nonexistent"]
+
+    const badEditDerive = deriveAotAdmission({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      inputHash: stockSha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches: manifestFeatures,
+      sourceCommit,
+      registry: miniRegistry,
+      ledger: badEditLedger,
+      manifestFeatures,
+    })
+    const badEditVerify = verifyPatchObligations({
+      root: tmp,
+      version,
+      mode: "admission",
+      sourceCommit,
+      registry: miniRegistry,
+      ledger: badEditLedger,
+    })
+    for (const errs of [badEditDerive.errors, badEditVerify.errors]) {
+      expect(errs).toContain(
+        "explicit-macos-keychain/explicit-macos-keychain-storage-bridge: missing aot-native edit explicit_macos_keychain.nonexistent in receipt.aotEdits",
+      )
+      expect(errs).toContain(
+        "aotEdits: active binary edit explicit_macos_keychain.storage_bridge is not mapped to any ported obligation",
+      )
+    }
+
+    // 2) Acknowledgement-only evidence on partial-loss ported decisions and platform-specific retired decisions
+    //    is enforced in evidenceDigests by BOTH verifiers!
+    const lossAckEvidenceRel = "docs/records/darwin-partial-loss.md"
+    const retiredAckEvidenceRel = "docs/records/darwin-retired.md"
+    writeFileSync(join(tmp, lossAckEvidenceRel), "# Darwin Partial Loss\n")
+    writeFileSync(join(tmp, retiredAckEvidenceRel), "# Darwin Retired\n")
+
+    const extRegistry = structuredClone(miniRegistry)
+    extRegistry.obligations.push({
+      familyId: "legacy-retired",
+      invariantId: "darwin-only-retired",
+      introducedVersion: "2.1.200",
+      rationaleRefs: ["reference/v2.1.88/sources/src/utils/telemetry/instrumentation.ts#L1-L2"],
+      requiredPlatforms: ["darwin-arm64"],
+      evidenceClass: "static",
+      oracleIds: ["legacy-retired/darwin-only-retired"],
+    })
+    extRegistry.maintainerAcknowledgement = {
+      approvedBy: "sole-maintainer",
+      approvedAt: "2026-11-23",
+      catalogSha256: catalogSha256(extRegistry),
+    }
+
+    const extLedger = structuredClone(miniLedger)
+    const readDec = extLedger.decisions.find((d) => d.familyId === "file-read-path-context")
+    if (!readDec) throw new Error("missing readDec")
+    readDec.knownLoss = "grouped Read summary omits per-file basename"
+    readDec.platformAcknowledgements = {
+      "darwin-arm64": {
+        decidedBy: "sole-maintainer",
+        decidedAt: "2026-12-25",
+        reason: "Accepted partial loss on Darwin.",
+        evidenceRefs: [lossAckEvidenceRel],
+        decisionSha256: aotPlatformDecisionSha256(readDec, "darwin-arm64", {
+          targetVersion: version,
+          evidenceRefs: [lossAckEvidenceRel],
+        }),
+      },
+    }
+    const retDarwinDec: PatchObligationLedger["decisions"][number] = {
+      familyId: "legacy-retired",
+      invariantId: "darwin-only-retired",
+      disposition: "retired",
+    }
+    retDarwinDec.platformAcknowledgements = {
+      "darwin-arm64": {
+        decidedBy: "sole-maintainer",
+        decidedAt: "2026-12-25",
+        reason: "Retired on Darwin 2.1.347.",
+        evidenceRefs: [retiredAckEvidenceRel],
+        decisionSha256: aotPlatformDecisionSha256(retDarwinDec, "darwin-arm64", {
+          targetVersion: version,
+          evidenceRefs: [retiredAckEvidenceRel],
+        }),
+      },
+    }
+    extLedger.decisions.push(retDarwinDec)
+
+    // Without lossAckEvidenceRel & retiredAckEvidenceRel in evidenceDigests, BOTH verifiers block!
+    const missingAckDigestDerive = deriveAotAdmission({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      inputHash: stockSha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches: manifestFeatures,
+      sourceCommit,
+      registry: extRegistry,
+      ledger: extLedger,
+      manifestFeatures,
+    })
+    const missingAckDigestVerify = verifyPatchObligations({
+      root: tmp,
+      version,
+      mode: "admission",
+      sourceCommit,
+      registry: extRegistry,
+      ledger: extLedger,
+    })
+    for (const errs of [missingAckDigestDerive.errors, missingAckDigestVerify.errors]) {
+      expect(errs).toContain(`admissionRecord: missing evidenceDigest for ${lossAckEvidenceRel}`)
+      expect(errs).toContain(`admissionRecord: missing evidenceDigest for ${retiredAckEvidenceRel}`)
+    }
+    expect(deriveAotAdmissionFromReceipt).toBeDefined()
 
     // Mutating the oracle test file on disk after maintainer sign-off invalidates evidenceDigests!
     writeFileSync(join(tmp, testEvidenceRel), "// Mutated oracle test after sign-off\n")

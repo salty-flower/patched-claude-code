@@ -1,3 +1,4 @@
+import { strict as assert } from "node:assert"
 import { createHash } from "node:crypto"
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -59,11 +60,146 @@ export type AotEditRecord = {
   patched: string
 }
 
-export type AotReceiptFeatureRecord = {
+export const AOT_FEATURE_KINDS = ["preload", "mod-hook"] as const
+export type AotFeatureKind = (typeof AOT_FEATURE_KINDS)[number]
+
+export type AotManifestFeature = {
   name: string
-  kind: "preload" | "mod-hook"
+  kind: AotFeatureKind
   file: string
+  events: string[]
+  rationale_ref?: string
   obligation_ids: string[]
+}
+
+export type AotReceiptFeatureRecord = AotManifestFeature
+
+const AOT_FEATURE_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const AOT_EVENT_NAME_RE = /^[a-z]+(?:\.[a-z]+)+$/
+const AOT_OBLIGATION_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/
+const AOT_RATIONALE_REF_RE = /^(reference\/v2\.1\.88\/sources\/.+)#L(\d+)-L(\d+)$/
+const AOT_ALLOWED_FEATURE_KEYS = new Set(["name", "kind", "file", "events", "rationale_ref", "obligation_ids"])
+
+function assertUniqueFeatureStrings(values: unknown, label: string, pattern: RegExp, allowEmpty: boolean): string[] {
+  assert(Array.isArray(values), `${label}: expected string array`)
+  if (!allowEmpty) assert(values.length > 0, `${label}: must not be empty`)
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const [index, item] of values.entries()) {
+    assert(typeof item === "string" && pattern.test(item), `${label}[${index}]: invalid value ${String(item)}`)
+    assert(!seen.has(item), `${label}: duplicate value ${item}`)
+    seen.add(item)
+    out.push(item)
+  }
+  return out
+}
+
+export function assertSafeAotRelativePath(file: unknown, label: string): string {
+  assert(typeof file === "string" && file.length > 0, `${label}: expected non-empty path`)
+  assert(!file.startsWith("/") && !file.includes("\\"), `${label}: path must be normalized relative`)
+  const segments = file.split("/")
+  assert(
+    segments.every((segment) => segment.length > 0 && segment !== "." && segment !== ".."),
+    `${label}: invalid path segment in ${file}`,
+  )
+  return file
+}
+
+export function normalizeAotFeatureShape(
+  raw: unknown,
+  label: string,
+  knownObligationIds?: ReadonlySet<string>,
+): AotManifestFeature {
+  assert(isPlainRecord(raw), `${label}: expected feature object`)
+  for (const key of Object.keys(raw)) {
+    assert(AOT_ALLOWED_FEATURE_KEYS.has(key), `${label}: unsupported manifest field ${key}`)
+  }
+  const name = raw.name
+  assert(
+    typeof name === "string" && AOT_FEATURE_NAME_RE.test(name),
+    `${label}.name: invalid feature name ${String(name)}`,
+  )
+  const kind = raw.kind
+  assert(
+    kind === "preload" || kind === "mod-hook",
+    `${label}.kind: expected "preload" or "mod-hook", got ${String(kind)}`,
+  )
+  const file = assertSafeAotRelativePath(raw.file, `${label}.file`)
+  if (kind === "preload") {
+    assert.equal(file, "anti-trace.js", `${label}.file: preload feature must target anti-trace.js`)
+  } else {
+    assert.equal(file, `mods/hooks/${name}.js`, `${label}.file: mod-hook ${name} must target mods/hooks/${name}.js`)
+  }
+  const events = assertUniqueFeatureStrings(raw.events, `${label}.events`, AOT_EVENT_NAME_RE, kind === "preload")
+  if (kind === "preload") {
+    assert.equal(events.length, 0, `${label}.events: preload feature must not declare hook events`)
+  }
+  let rationaleRef: string | undefined
+  if (raw.rationale_ref !== undefined) {
+    assert(
+      typeof raw.rationale_ref === "string" && AOT_RATIONALE_REF_RE.test(raw.rationale_ref),
+      `${label}.rationale_ref: invalid reference ${String(raw.rationale_ref)}`,
+    )
+    rationaleRef = raw.rationale_ref
+  }
+  const obligationIds = assertUniqueFeatureStrings(
+    raw.obligation_ids,
+    `${label}.obligation_ids`,
+    AOT_OBLIGATION_ID_RE,
+    false,
+  )
+  if (knownObligationIds && knownObligationIds.size > 0) {
+    for (const id of obligationIds) {
+      assert(knownObligationIds.has(id), `${label}.obligation_ids: unknown obligation ${id}`)
+    }
+  }
+  return {
+    name,
+    kind,
+    file,
+    events,
+    ...(rationaleRef !== undefined ? { rationale_ref: rationaleRef } : {}),
+    obligation_ids: obligationIds,
+  }
+}
+
+export function validateAotReceiptFeatures(
+  value: unknown,
+  hashes?: Record<string, string>,
+  knownObligationIds?: ReadonlySet<string>,
+): AotManifestFeature[] {
+  assert(Array.isArray(value) && value.length > 0, "invalid AOT receipt patches: expected non-empty array")
+  const names = new Set<string>()
+  const files = new Set<string>()
+  let preloadCount = 0
+  let modHookCount = 0
+  const normalized: AotManifestFeature[] = []
+  for (const [index, entry] of value.entries()) {
+    let feature: AotManifestFeature
+    try {
+      feature = normalizeAotFeatureShape(entry, `receipt.patches[${index}]`, knownObligationIds)
+    } catch (error) {
+      throw new Error(`invalid AOT receipt patches entry: ${(error as Error).message}`)
+    }
+    if (names.has(feature.name)) {
+      throw new Error(`invalid AOT receipt patches entry: duplicate feature name ${feature.name}`)
+    }
+    if (files.has(feature.file)) {
+      throw new Error(`invalid AOT receipt patches entry: duplicate feature file ${feature.file}`)
+    }
+    if (hashes && (typeof hashes[feature.file] !== "string" || !/^[0-9a-f]{64}$/.test(hashes[feature.file] ?? ""))) {
+      throw new Error(`invalid AOT receipt patches entry: missing receipt hash for ${feature.file}`)
+    }
+    names.add(feature.name)
+    files.add(feature.file)
+    if (feature.kind === "preload") preloadCount++
+    else modHookCount++
+    normalized.push(feature)
+  }
+  if (preloadCount !== 1 || modHookCount === 0) {
+    throw new Error("invalid AOT receipt patches entry: expected one preload and at least one mod-hook feature")
+  }
+  return normalized
 }
 
 export function resolveGitHeadCommit(root: string): string | null {
@@ -618,11 +754,6 @@ function verifyAotLedgerObligations(
             `aot admission: ${binding.path} target platform ${record.target.platform} does not match ${platform}`,
           )
         }
-        if (candidateCommit && record.sourceCommit && record.sourceCommit !== candidateCommit) {
-          errors.push(
-            `aot admission: ${binding.path} sourceCommit ${record.sourceCommit} does not match ${candidateCommit}`,
-          )
-        }
       }
 
       const lockfilePath = join(options.root, "aot", "targets", ledger.targetVersion, `${platform}.json`)
@@ -711,6 +842,7 @@ function verifyAotLedgerObligations(
             executableSha256,
             ...(candidateCommit ? { sourceCommit: candidateCommit } : {}),
             record,
+            recordRelPath: binding.path,
             ledger,
             platformObligations,
             decisionByKey,
@@ -1344,59 +1476,12 @@ export function parseAotReceiptFeaturesInventory(
   knownObligationIds: ReadonlySet<string>,
   errors: string[],
 ): AotReceiptFeatureRecord[] {
-  if (!Array.isArray(patches) || patches.length === 0) {
-    errors.push("receipt.patches: expected non-empty feature list")
+  try {
+    return validateAotReceiptFeatures(patches, hashes, knownObligationIds.size > 0 ? knownObligationIds : undefined)
+  } catch (error) {
+    errors.push(`receipt.patches: ${(error as Error).message}`)
     return []
   }
-  const seenNames = new Set<string>()
-  const out: AotReceiptFeatureRecord[] = []
-  for (const [index, entry] of patches.entries()) {
-    if (
-      !isPlainRecord(entry) ||
-      typeof entry.name !== "string" ||
-      entry.name.length === 0 ||
-      (entry.kind !== "preload" && entry.kind !== "mod-hook") ||
-      typeof entry.file !== "string" ||
-      entry.file.length === 0 ||
-      !Array.isArray(entry.obligation_ids) ||
-      entry.obligation_ids.length === 0
-    ) {
-      errors.push(`receipt.patches[${index}]: invalid feature entry`)
-      continue
-    }
-    if (seenNames.has(entry.name)) {
-      errors.push(`receipt.patches: duplicate feature ${entry.name}`)
-      continue
-    }
-    const fileDigest = hashes[entry.file]
-    if (typeof fileDigest !== "string" || !/^[0-9a-f]{64}$/.test(fileDigest)) {
-      errors.push(`receipt.patches[${entry.name}]: missing or invalid SHA-256 in receipt.hashes[${entry.file}]`)
-    }
-    const obligationIds: string[] = []
-    let validIds = true
-    for (const rawId of entry.obligation_ids) {
-      if (typeof rawId !== "string" || rawId.length === 0) {
-        errors.push(`receipt.patches[${entry.name}]: invalid obligation_id`)
-        validIds = false
-        continue
-      }
-      if (knownObligationIds.size > 0 && !knownObligationIds.has(rawId)) {
-        errors.push(`receipt.patches[${entry.name}]: unknown obligation_id ${rawId}`)
-        validIds = false
-        continue
-      }
-      obligationIds.push(rawId)
-    }
-    if (!validIds) continue
-    seenNames.add(entry.name)
-    out.push({
-      name: entry.name,
-      kind: entry.kind,
-      file: entry.file,
-      obligation_ids: obligationIds,
-    })
-  }
-  return out
 }
 
 export function validateAotPlatformReceiptRealizations(input: {
@@ -1528,6 +1613,83 @@ export function collectRequiredAotPlatformEvidenceFiles(input: {
   return requiredEvidenceFiles
 }
 
+function normalizeRepoRelativePath(path: string): string {
+  return path.replaceAll("\\", "/").replace(/^\.\//, "")
+}
+
+function verifyGitAdmissionCommitLineage(input: {
+  root: string
+  version: string
+  testedCommit: string
+  candidateCommit: string
+  recordRelPath?: string
+  oracleReceiptRelPath?: string
+  errors: string[]
+}): void {
+  const { root, version, testedCommit, candidateCommit, errors } = input
+  const allowedAdmissionPaths = new Set<string>([
+    `patch-obligations/versions/${version}.json`,
+    ...(input.recordRelPath ? [normalizeRepoRelativePath(input.recordRelPath)] : []),
+    ...(input.oracleReceiptRelPath ? [normalizeRepoRelativePath(input.oracleReceiptRelPath)] : []),
+  ])
+
+  if (testedCommit !== candidateCommit) {
+    const anc = Bun.spawnSync(["git", "merge-base", "--is-ancestor", testedCommit, candidateCommit], {
+      cwd: root,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 5_000,
+    })
+    if (anc.exitCode !== 0) {
+      errors.push(
+        `admissionRecord: sourceCommit ${testedCommit} is not an ancestor of candidate commit ${candidateCommit}`,
+      )
+      return
+    }
+    const diffRange = Bun.spawnSync(["git", "diff", "--name-only", `${testedCommit}..${candidateCommit}`], {
+      cwd: root,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 5_000,
+    })
+    if (diffRange.exitCode !== 0) {
+      errors.push(`admissionRecord: failed to inspect git diff ${testedCommit}..${candidateCommit}`)
+      return
+    }
+    const disallowedCommitted = diffRange.stdout
+      .toString("utf8")
+      .split("\n")
+      .map((line) => normalizeRepoRelativePath(line.trim()))
+      .filter((line) => line.length > 0 && !allowedAdmissionPaths.has(line))
+    if (disallowedCommitted.length > 0) {
+      errors.push(
+        `admissionRecord: non-admission paths changed between sourceCommit ${testedCommit} and candidate commit ${candidateCommit}: ${[...new Set(disallowedCommitted)].sort().join(", ")}`,
+      )
+    }
+  }
+
+  const dirtyHead = Bun.spawnSync(["git", "diff", "--name-only", "HEAD"], {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 5_000,
+  })
+  if (dirtyHead.exitCode !== 0) {
+    errors.push(`admissionRecord: failed to inspect git working-tree status on ${candidateCommit}`)
+    return
+  }
+  const disallowedDirty = dirtyHead.stdout
+    .toString("utf8")
+    .split("\n")
+    .map((line) => normalizeRepoRelativePath(line.trim()))
+    .filter((line) => line.length > 0 && !allowedAdmissionPaths.has(line))
+  if (disallowedDirty.length > 0) {
+    errors.push(
+      `admissionRecord: dirty tracked non-admission paths on candidate commit ${candidateCommit}: ${[...new Set(disallowedDirty)].sort().join(", ")}`,
+    )
+  }
+}
+
 export function verifyAotAdmissionProvenance(input: {
   root: string
   version: string
@@ -1536,6 +1698,7 @@ export function verifyAotAdmissionProvenance(input: {
   executableSha256: string
   sourceCommit?: string
   record: AotMaintainerAdmissionRecord
+  recordRelPath?: string
   ledger?: PatchObligationLedger
   platformObligations: readonly PatchObligation[]
   decisionByKey: ReadonlyMap<string, PatchObligationDecision>
@@ -1547,7 +1710,11 @@ export function verifyAotAdmissionProvenance(input: {
     return
   }
 
-  const gitHead = resolveGitHeadCommit(input.root)
+  const isGitRepo = existsSync(join(input.root, ".git"))
+  const gitHead = isGitRepo ? resolveGitHeadCommit(input.root) : null
+  if (isGitRepo && !gitHead) {
+    errors.push(`admissionRecord: unable to resolve git HEAD for ${input.platform} ${input.version}`)
+  }
   const candidateCommit = input.sourceCommit ?? gitHead
   if (!candidateCommit) {
     errors.push(`admissionRecord: candidate sourceCommit is required for ${input.platform} ${input.version}`)
@@ -1561,8 +1728,22 @@ export function verifyAotAdmissionProvenance(input: {
   const validCandidate = candidateCommit && /^[0-9a-f]{40}$/.test(candidateCommit) ? candidateCommit : null
   if (!record.sourceCommit) {
     errors.push(`admissionRecord: sourceCommit is required for ${input.platform} ${input.version}`)
-  } else if (validCandidate && record.sourceCommit !== validCandidate) {
-    errors.push(`admissionRecord: sourceCommit ${record.sourceCommit} does not match ${validCandidate}`)
+  } else if (validCandidate) {
+    if (!isGitRepo) {
+      if (record.sourceCommit !== validCandidate) {
+        errors.push(`admissionRecord: sourceCommit ${record.sourceCommit} does not match ${validCandidate}`)
+      }
+    } else if (!input.sourceCommit || !gitHead || input.sourceCommit === gitHead) {
+      verifyGitAdmissionCommitLineage({
+        root: input.root,
+        version: input.version,
+        testedCommit: record.sourceCommit,
+        candidateCommit: validCandidate,
+        ...(input.recordRelPath ? { recordRelPath: input.recordRelPath } : {}),
+        ...(record.oracleReceipt ? { oracleReceiptRelPath: record.oracleReceipt.path } : {}),
+        errors,
+      })
+    }
   }
 
   const requiredEvidenceFiles = collectRequiredAotPlatformEvidenceFiles({
@@ -1630,10 +1811,6 @@ export function verifyAotAdmissionProvenance(input: {
   if (record.sourceCommit && parsedReceipt.sourceCommit !== record.sourceCommit) {
     errors.push(
       `admissionRecord: oracleReceipt sourceCommit ${parsedReceipt.sourceCommit} does not match ${record.sourceCommit}`,
-    )
-  } else if (validCandidate && parsedReceipt.sourceCommit !== validCandidate) {
-    errors.push(
-      `admissionRecord: oracleReceipt sourceCommit ${parsedReceipt.sourceCommit} does not match ${validCandidate}`,
     )
   }
   if (parsedReceipt.upstreamEntrypointSha256 !== input.inputHash) {

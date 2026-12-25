@@ -200,37 +200,72 @@
             if (Date.now() - newestMtimeMs > staleMs) {
               const observedToken = await readLockOwnerToken(ownerPath)
               const evictGuardDir = `${lockDir}.evict`
+              const guardOwnerPath = pathMod.join(evictGuardDir, "owner.json")
+              const guardToken = `guard-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`
               let acquiredEvictGuard = false
               try {
                 await fsPromises.mkdir(evictGuardDir)
-                acquiredEvictGuard = true
-              } catch {
-                // If an eviction guard itself crashed and aged past 5s, clean it up once; otherwise let the active evictor finish.
                 try {
-                  const guardInfo = await fsPromises.stat(evictGuardDir)
-                  if (Date.now() - guardInfo.mtimeMs > 5_000) {
-                    await fsPromises.rm(evictGuardDir, { recursive: true, force: true }).catch(() => {})
+                  await fsPromises.writeFile(
+                    guardOwnerPath,
+                    JSON.stringify({ pid: process.pid, token: guardToken, acquiredAt: Date.now() }),
+                    "utf8",
+                  )
+                  acquiredEvictGuard = true
+                } catch (guardWriteErr) {
+                  await fsPromises.rm(evictGuardDir, { recursive: true, force: true }).catch(() => {})
+                  throw guardWriteErr
+                }
+              } catch {
+                // Only evict a crashed eviction guard after the full staleMs window, verifying its observed token via atomic rename.
+                try {
+                  const [guardDirInfo, guardOwnerInfo, staleGuardToken] = await Promise.all([
+                    fsPromises.stat(evictGuardDir),
+                    fsPromises.stat(guardOwnerPath).catch(() => null),
+                    readLockOwnerToken(guardOwnerPath),
+                  ])
+                  const guardNewestMs = guardOwnerInfo
+                    ? Math.max(guardDirInfo.mtimeMs, guardOwnerInfo.mtimeMs)
+                    : guardDirInfo.mtimeMs
+                  if (
+                    Date.now() - guardNewestMs > staleMs &&
+                    (await readLockOwnerToken(guardOwnerPath)) === staleGuardToken
+                  ) {
+                    const retiredGuard = `${evictGuardDir}.stale.${process.pid}.${Math.random().toString(36).slice(2)}`
+                    await fsPromises.rename(evictGuardDir, retiredGuard)
+                    await fsPromises.rm(retiredGuard, { recursive: true, force: true }).catch(() => {})
                   }
                 } catch {}
               }
               if (acquiredEvictGuard) {
                 try {
-                  const [reDirInfo, reOwnerInfo, reToken] = await Promise.all([
+                  const [reDirInfo, reOwnerInfo, reToken, activeGuardToken] = await Promise.all([
                     fsPromises.stat(lockDir),
                     fsPromises.stat(ownerPath).catch(() => null),
                     readLockOwnerToken(ownerPath),
+                    readLockOwnerToken(guardOwnerPath),
                   ])
                   const reNewestMtimeMs = reOwnerInfo
                     ? Math.max(reDirInfo.mtimeMs, reOwnerInfo.mtimeMs)
                     : reDirInfo.mtimeMs
-                  if (reToken === observedToken && Date.now() - reNewestMtimeMs > staleMs) {
+                  if (
+                    activeGuardToken === guardToken &&
+                    reToken === observedToken &&
+                    Date.now() - reNewestMtimeMs > staleMs
+                  ) {
                     const staleStaging = `${lockDir}.stale.${process.pid}.${Math.random().toString(36).slice(2)}`
                     await fsPromises.rename(lockDir, staleStaging)
                     evictedStale = true
                     await fsPromises.rm(staleStaging, { recursive: true, force: true }).catch(() => {})
                   }
                 } finally {
-                  await fsPromises.rm(evictGuardDir, { recursive: true, force: true }).catch(() => {})
+                  if ((await readLockOwnerToken(guardOwnerPath)) === guardToken) {
+                    const releaseGuard = `${evictGuardDir}.rel.${process.pid}.${Math.random().toString(36).slice(2)}`
+                    try {
+                      await fsPromises.rename(evictGuardDir, releaseGuard)
+                      await fsPromises.rm(releaseGuard, { recursive: true, force: true }).catch(() => {})
+                    } catch {}
+                  }
                 }
               }
             }

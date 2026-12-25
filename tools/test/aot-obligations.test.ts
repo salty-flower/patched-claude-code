@@ -180,7 +180,7 @@ test("2.1.347 AOT ledger accounts for all 169 obligations across Linux and Darwi
   if (!darwinPreload) throw new Error("missing composed Darwin preload source")
   const darwinHashes: Record<string, string> = {
     ...hashes,
-    claude: "5684073f93564c06498015b8f351009c6e85d3af77869bc90370423eb688df79",
+    claude: "71795ae40e99e5784dc61cd1414112461e5246e45e704a83b5f701976f1afd9a",
     "anti-trace.js": createHash("sha256").update(darwinPreload).digest("hex"),
   }
 
@@ -910,8 +910,8 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
     expect(verifyPass.errors).toEqual([])
 
     // [B1] Negative cross-commit replay checks:
-    // 1) Explicit candidate commit B !== record/oracleReceipt commit A fails closed in BOTH verifiers.
-    const commitB = "f".repeat(40)
+    // 1) Explicit candidate commit !== record/oracleReceipt commit A fails closed in BOTH verifiers.
+    const otherCommit = "f".repeat(40)
     const explicitReplayAdm = deriveAotAdmission({
       root: tmp,
       version,
@@ -921,27 +921,27 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
       aotEdits,
       hashes,
       patches: manifestFeatures,
-      sourceCommit: commitB,
+      sourceCommit: otherCommit,
       registry: miniRegistry,
       ledger: miniLedger,
       manifestFeatures,
     })
     expect(explicitReplayAdm.releaseEligible).toBe(false)
     expect(explicitReplayAdm.errors).toContain(
-      `admissionRecord: sourceCommit ${sourceCommit} does not match ${commitB}`,
+      `admissionRecord: sourceCommit ${sourceCommit} does not match ${otherCommit}`,
     )
 
     const explicitReplayVerify = verifyPatchObligations({
       root: tmp,
       version,
       mode: "admission",
-      sourceCommit: commitB,
+      sourceCommit: otherCommit,
       registry: miniRegistry,
       ledger: miniLedger,
     })
     expect(explicitReplayVerify.status).toBe("blocked")
     expect(explicitReplayVerify.errors).toContain(
-      `admissionRecord: sourceCommit ${sourceCommit} does not match ${commitB}`,
+      `admissionRecord: sourceCommit ${sourceCommit} does not match ${otherCommit}`,
     )
 
     // 2) Omitting sourceCommit outside a git repo fails closed instead of silently skipping commit comparison!
@@ -963,88 +963,200 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
       "admissionRecord: candidate sourceCommit is required for darwin-arm64 2.1.347",
     )
 
-    // 3) Inside a real git repo whose HEAD is commit B (distinct from record/oracle commit A),
-    //    omitting sourceCommit (deriveAotAdmissionFromReceipt / verifyPatchObligations) AND spoofing
-    //    sourceCommit = A both fail closed against git HEAD!
-    const gitInit = Bun.spawnSync(["git", "init", "-q"], { cwd: tmp, stdout: "pipe", stderr: "pipe" })
-    expect(gitInit.exitCode).toBe(0)
-    const gitCommit = Bun.spawnSync(
-      [
-        "git",
-        "-c",
-        "user.name=Test",
-        "-c",
-        "user.email=test@example.invalid",
-        "commit",
-        "-q",
-        "--allow-empty",
-        "-m",
-        "candidate-commit-b",
-      ],
-      { cwd: tmp, stdout: "pipe", stderr: "pipe" },
-    )
-    expect(gitCommit.exitCode).toBe(0)
-    const headB = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: tmp, stdout: "pipe" })
-      .stdout.toString("utf8")
-      .trim()
-    expect(headB).toMatch(/^[0-9a-f]{40}$/)
-    expect(headB).not.toBe(sourceCommit)
+    // 3) Real-Git lifecycle test (positive committed admission + negative cross-commit replay):
+    //    - Commit A commits the tested lockfile, runtime/manifest files, and evidence documents.
+    //    - Commit B commits ONLY the signed admission record, oracleReceipt (bound to Commit A), and ledger update.
+    //      Clean checkout at Commit B MUST PASS across deriveAotAdmission, deriveAotAdmissionFromReceipt,
+    //      and verifyPatchObligations({ mode: "admission" })!
+    //    - Commit C touches a non-admission file (`README.md`) without changing artifact bytes:
+    //      ALL verifiers MUST FAIL CLOSED on Commit C (including when spoofing `--source-commit <commitB>`)!
+    const gitEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.invalid",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.invalid",
+    }
+    const runGit = (args: string[]) => {
+      const r = Bun.spawnSync(["git", ...args], { cwd: tmp, env: gitEnv, stdout: "pipe", stderr: "pipe" })
+      expect(r.exitCode, r.stderr.toString()).toBe(0)
+      return r.stdout.toString("utf8").trim()
+    }
 
     mkdirSync(join(tmp, "patch-obligations/versions"), { recursive: true })
     mkdirSync(join(tmp, "runtime/aot/mods/.claude-plugin"), { recursive: true })
     mkdirSync(join(tmp, "runtime/aot/mods/hooks"), { recursive: true })
-    writeFileSync(join(tmp, "patch-obligations/registry.json"), JSON.stringify(miniRegistry))
-    writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), JSON.stringify(miniLedger))
-
-    const omittedHeadReplay = deriveAotAdmission({
-      root: tmp,
-      version,
-      platform: "darwin-arm64",
-      inputHash: stockSha256,
-      executableSha256,
-      aotEdits,
-      hashes,
-      patches: manifestFeatures,
-      registry: miniRegistry,
-      ledger: miniLedger,
-      manifestFeatures,
-    })
-    expect(omittedHeadReplay.releaseEligible).toBe(false)
-    expect(omittedHeadReplay.errors).toContain(`admissionRecord: sourceCommit ${sourceCommit} does not match ${headB}`)
-
-    const spoofedCommitOnHeadB = deriveAotAdmission({
-      root: tmp,
-      version,
-      platform: "darwin-arm64",
-      inputHash: stockSha256,
-      executableSha256,
-      aotEdits,
-      hashes,
-      patches: manifestFeatures,
-      sourceCommit,
-      registry: miniRegistry,
-      ledger: miniLedger,
-      manifestFeatures,
-    })
-    expect(spoofedCommitOnHeadB.releaseEligible).toBe(false)
-    expect(spoofedCommitOnHeadB.errors).toContain(
-      `admissionRecord: supplied sourceCommit ${sourceCommit} does not match git HEAD ${headB}`,
+    writeFileSync(join(tmp, ".gitignore"), "dist/\n")
+    writeFileSync(join(tmp, "patch-obligations/registry.json"), `${JSON.stringify(miniRegistry, null, 2)}\n`)
+    // Minimal matching runtime/aot/manifest.toml + hook files so deriveAotAdmissionFromReceipt(packageSources) succeeds in tmp!
+    writeFileSync(join(tmp, "runtime/aot/mods/.claude-plugin/plugin.json"), '{"name":"pcc-test"}\n')
+    writeFileSync(join(tmp, "runtime/aot/mods/hooks/hooks.json"), '{"modules":["./register.js"]}\n')
+    writeFileSync(
+      join(tmp, "runtime/aot/mods/hooks/register.js"),
+      'import { register as regRead } from "./file-read-path-context.js";\nexport function register(on, opts) { regRead(on, opts); }\n',
     )
+    writeFileSync(join(tmp, "runtime/aot/anti-trace.js"), "// synthetic preload\n")
+    writeFileSync(
+      join(tmp, "runtime/aot/mods/hooks/file-read-path-context.js"),
+      'export function register(on) { on("ui.render", () => {}); }\n',
+    )
+    writeFileSync(
+      join(tmp, "runtime/aot/manifest.toml"),
+      [
+        "schema = 1",
+        "",
+        "[[features]]",
+        'name = "anti-trace"',
+        'kind = "preload"',
+        'file = "anti-trace.js"',
+        "events = []",
+        'obligation_ids = ["explicit-macos-keychain/explicit-macos-keychain-storage-bridge"]',
+        "",
+        "[[features]]",
+        'name = "file-read-path-context"',
+        'kind = "mod-hook"',
+        'file = "mods/hooks/file-read-path-context.js"',
+        'events = ["ui.render"]',
+        'obligation_ids = ["file-read-path-context/read-result-path-text"]',
+        "",
+      ].join("\n"),
+    )
+    // Pre-admission ledger on Commit A (no darwin-arm64 admission record yet)
+    const preAdmissionLedger = structuredClone(miniLedger)
+    delete preAdmissionLedger.aotAdmissionRecords
+    writeFileSync(
+      join(tmp, "patch-obligations/versions/2.1.347.json"),
+      `${JSON.stringify(preAdmissionLedger, null, 2)}\n`,
+    )
+    // Remove pre-created admission & oracle files before Commit A so Commit A is the pure tested candidate commit!
+    rmSync(join(tmp, darwinRecordRel), { force: true })
+    rmSync(join(tmp, oracleReceiptRel), { force: true })
 
-    const omittedVerifyOnHeadB = verifyPatchObligations({
+    // Recompute real hashes from tmp/runtime/aot so deriveAotAdmissionFromReceipt canonical receipt digest matches!
+    const packagedTmp = packageSources(undefined, {
+      repoRoot: tmp,
+      knownObligationIds: new Set(miniRegistry.obligations.map(obligationKey)),
+      skipReferenceRangeCheck: true,
+    })
+    const gitHashes: Record<string, string> = { claude: executableSha256 }
+    for (const [fKey, fBytes] of packagedTmp.files) {
+      gitHashes[fKey] = createHash("sha256").update(fBytes).digest("hex")
+    }
+    const gitPreReceiptJson = `${JSON.stringify(
+      {
+        version,
+        platform: "darwin-arm64",
+        releaseEligible: false,
+        inputHash: stockSha256,
+        aotEdits,
+        hashes: gitHashes,
+        patches: packagedTmp.patches,
+      },
+      null,
+      2,
+    )}\n`
+    writeFileSync(join(tmp, "dist/aot/2.1.347/darwin-arm64/receipt.json"), gitPreReceiptJson)
+    const gitPreReceiptSha = createHash("sha256").update(gitPreReceiptJson).digest("hex")
+
+    runGit(["init", "-q"])
+    runGit(["add", "."])
+    runGit(["commit", "-q", "-m", "tested-candidate-commit-a"])
+    const commitA = runGit(["rev-parse", "HEAD"])
+    expect(commitA).toMatch(/^[0-9a-f]{40}$/)
+
+    // Now sole maintainer signs oracleReceipt & admissionRecord referencing Commit A, and commits them as Commit B!
+    const gitOracleBytes = Buffer.from(`${JSON.stringify({ ...oracleReceipt, sourceCommit: commitA }, null, 2)}\n`)
+    writeFileSync(join(tmp, oracleReceiptRel), gitOracleBytes)
+    const gitDarwinRecord: AotMaintainerAdmissionRecord = {
+      ...darwinRecord,
+      sourceCommit: commitA,
+      preAdmissionArtifact: {
+        executableSha256,
+        receiptSha256: gitPreReceiptSha,
+      },
+      oracleReceipt: {
+        path: oracleReceiptRel,
+        sha256: createHash("sha256").update(gitOracleBytes).digest("hex"),
+      },
+    }
+    const gitDarwinRecordBytes = Buffer.from(`${JSON.stringify(gitDarwinRecord, null, 2)}\n`)
+    writeFileSync(join(tmp, darwinRecordRel), gitDarwinRecordBytes)
+    const gitLedger: PatchObligationLedger = {
+      ...miniLedger,
+      aotAdmissionRecords: {
+        "darwin-arm64": {
+          path: darwinRecordRel,
+          sha256: createHash("sha256").update(gitDarwinRecordBytes).digest("hex"),
+        },
+      },
+    }
+    writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), `${JSON.stringify(gitLedger, null, 2)}\n`)
+    runGit(["add", darwinRecordRel, oracleReceiptRel, "patch-obligations/versions/2.1.347.json"])
+    runGit(["commit", "-q", "-m", "sole-maintainer-admission-commit-b"])
+    const commitB = runGit(["rev-parse", "HEAD"])
+    expect(commitB).toMatch(/^[0-9a-f]{40}$/)
+    expect(commitB).not.toBe(commitA)
+
+    // Positive clean-checkout verification on Commit B (both omitted sourceCommit and explicit commitB)!
+    const cleanCheckoutFromReceipt = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+      root: tmp,
+    })
+    expect(cleanCheckoutFromReceipt.releaseEligible, cleanCheckoutFromReceipt.errors.join("\n")).toBe(true)
+    expect(cleanCheckoutFromReceipt.errors).toEqual([])
+
+    const cleanCheckoutVerify = verifyPatchObligations({
       root: tmp,
       version,
       mode: "admission",
       registry: miniRegistry,
-      ledger: miniLedger,
+      ledger: gitLedger,
     })
-    expect(omittedVerifyOnHeadB.status).toBe("blocked")
-    expect(omittedVerifyOnHeadB.errors).toContain(
-      `admissionRecord: sourceCommit ${sourceCommit} does not match ${headB}`,
+    expect(cleanCheckoutVerify.status, cleanCheckoutVerify.errors.join("\n")).toBe("passed")
+    expect(cleanCheckoutVerify.errors).toEqual([])
+
+    // Negative cross-commit replay on Commit C (non-admission file modified while binary/receipt bytes stay identical)!
+    writeFileSync(join(tmp, "README.md"), "# Subsequent non-admission commit C\n")
+    runGit(["add", "README.md"])
+    runGit(["commit", "-q", "-m", "subsequent-code-or-doc-commit-c"])
+    const commitC = runGit(["rev-parse", "HEAD"])
+    expect(commitC).not.toBe(commitB)
+
+    const replayOnCommitC = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+      root: tmp,
+    })
+    expect(replayOnCommitC.releaseEligible).toBe(false)
+    expect(replayOnCommitC.errors).toContain(
+      `admissionRecord: non-admission paths changed between sourceCommit ${commitA} and candidate commit ${commitC}: README.md`,
     )
 
-    // Remove temporary .git so subsequent tests using synthetic `sourceCommit = "a".repeat(40)` run cleanly
+    const replayVerifyOnCommitC = verifyPatchObligations({
+      root: tmp,
+      version,
+      mode: "admission",
+      registry: miniRegistry,
+      ledger: gitLedger,
+    })
+    expect(replayVerifyOnCommitC.status).toBe("blocked")
+    expect(replayVerifyOnCommitC.errors).toContain(
+      `admissionRecord: non-admission paths changed between sourceCommit ${commitA} and candidate commit ${commitC}: README.md`,
+    )
+
+    // Spoofing `--source-commit <commitB>` while checked out at Commit C ALSO fails closed!
+    const spoofedCommitBOnC = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+      root: tmp,
+      sourceCommit: commitB,
+    })
+    expect(spoofedCommitBOnC.releaseEligible).toBe(false)
+    expect(spoofedCommitBOnC.errors).toContain(
+      `admissionRecord: supplied sourceCommit ${commitB} does not match git HEAD ${commitC}`,
+    )
+
+    // Restore initial fixture files & remove temporary .git so subsequent non-git synthetic sub-tests run cleanly
     rmSync(join(tmp, ".git"), { recursive: true, force: true })
+    writeFileSync(join(tmp, "dist/aot/2.1.347/darwin-arm64/receipt.json"), preReceiptJson)
+    writeFileSync(join(tmp, oracleReceiptRel), oracleReceiptBytes)
+    writeFileSync(join(tmp, darwinRecordRel), darwinRecordBytes)
+    writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), `${JSON.stringify(miniLedger, null, 2)}\n`)
 
     // [B2] Realization-to-receipt join & acknowledgement evidence parity across BOTH verifiers:
     // 1) Substituting a nonexistent aot-native edit name reports BOTH the missing edit and orphaned active edit
@@ -1172,6 +1284,51 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
       expect(errs).toContain(`admissionRecord: missing evidenceDigest for ${lossAckEvidenceRel}`)
       expect(errs).toContain(`admissionRecord: missing evidenceDigest for ${retiredAckEvidenceRel}`)
     }
+
+    // 3) Malformed receipt.patches entry (e.g., mod-hook targeting anti-trace.js) is rejected identically by BOTH verifiers!
+    const [firstFeat, secondFeat] = manifestFeatures
+    if (!firstFeat || !secondFeat) throw new Error("expected 2 fixture features")
+    const badFeatureList: AotManifestFeature[] = [
+      firstFeat,
+      {
+        ...secondFeat,
+        file: "anti-trace.js",
+      },
+    ]
+    writeFileSync(
+      join(tmp, "dist/aot/2.1.347/darwin-arm64/receipt.json"),
+      `${JSON.stringify({ ...preReceiptObj, patches: badFeatureList }, null, 2)}\n`,
+    )
+    const badFeatureDerive = deriveAotAdmission({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      inputHash: stockSha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches: badFeatureList,
+      sourceCommit,
+      registry: miniRegistry,
+      ledger: miniLedger,
+      manifestFeatures,
+    })
+    const badFeatureVerify = verifyPatchObligations({
+      root: tmp,
+      version,
+      mode: "admission",
+      sourceCommit,
+      registry: miniRegistry,
+      ledger: miniLedger,
+    })
+    for (const errs of [badFeatureDerive.errors, badFeatureVerify.errors]) {
+      expect(
+        errs.some((e) =>
+          e.includes("mod-hook file-read-path-context must target mods/hooks/file-read-path-context.js"),
+        ),
+      ).toBe(true)
+    }
+    writeFileSync(join(tmp, "dist/aot/2.1.347/darwin-arm64/receipt.json"), preReceiptJson)
     expect(deriveAotAdmissionFromReceipt).toBeDefined()
 
     // Mutating the oracle test file on disk after maintainer sign-off invalidates evidenceDigests!

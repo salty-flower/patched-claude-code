@@ -60,6 +60,15 @@ function shouldStripInheritedTestEnvKey(key: string): boolean {
   )
 }
 
+function sanitizeInheritedProcessEnv(baseEnv: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const clean: Record<string, string> = {}
+  for (const [key, value] of Object.entries(baseEnv)) {
+    if (value === undefined || shouldStripInheritedTestEnvKey(key)) continue
+    clean[key] = value
+  }
+  return clean
+}
+
 type SecurityResult = {
   exitCode: number
   stdout: string
@@ -785,9 +794,11 @@ const HARNESS_DRIVER_JS = `
   const action = process.env.PCC_KC_HARNESS_ACTION;
   if (action) {
     const fsSync = process.getBuiltinModule("node:fs");
+    const osMod = process.getBuiltinModule("node:os");
     const pathMod = process.getBuiltinModule("node:path");
     const bridgeSym = Symbol.for("patched-claude-code.macos-keychain.v1");
     let gcOnBridgeCount = 0;
+    let gcInStockFallthroughCount = 0;
     let stackSample = "";
 
     const assertContainedHarnessPath = (rawPath, requireKeychainSuffix) => {
@@ -851,18 +862,29 @@ const HARNESS_DRIVER_JS = `
     };
 
     // Optional forced-GC + stack-walk wrapper while AArch64 cave frames are live on the call stack!
-    if (process.env.PCC_KC_FORCE_GC_IN_CAVE === "1" && globalThis[bridgeSym] && typeof globalThis[bridgeSym].aot === "function") {
-      const origAot = globalThis[bridgeSym].aot;
-      Object.defineProperty(globalThis[bridgeSym], "aot", {
-        value(op, a, b, c) {
-          gcOnBridgeCount++;
+    if (process.env.PCC_KC_FORCE_GC_IN_CAVE === "1") {
+      if (globalThis[bridgeSym] && typeof globalThis[bridgeSym].aot === "function") {
+        const origAot = globalThis[bridgeSym].aot;
+        Object.defineProperty(globalThis[bridgeSym], "aot", {
+          value(op, a, b, c) {
+            gcOnBridgeCount++;
+            Bun.gc(true);
+            stackSample = String(new Error("cave-stack-probe-" + String(op)).stack || "");
+            return origAot(op, a, b, c);
+          },
+          configurable: true,
+          writable: false,
+        });
+      }
+      if (typeof osMod.userInfo === "function") {
+        const origUserInfo = osMod.userInfo.bind(osMod);
+        osMod.userInfo = (...uArgs) => {
+          gcInStockFallthroughCount++;
           Bun.gc(true);
-          stackSample = String(new Error("cave-stack-probe-" + String(op)).stack || "");
-          return origAot(op, a, b, c);
-        },
-        configurable: true,
-        writable: false,
-      });
+          stackSample = String(new Error("cave-stock-fallthrough-gc-probe").stack || "");
+          return origUserInfo(...uArgs);
+        };
+      }
     }
 
     const maybeRemoveBefore = () => {
@@ -998,7 +1020,7 @@ const HARNESS_DRIVER_JS = `
             process.stdout.write(JSON.stringify(res) + "\\n");
           } else {
             const resolved = await val;
-            process.stdout.write(JSON.stringify({ result: resolved ?? null, gcOnBridgeCount, hasStack: stackSample.length > 0 }) + "\\n");
+            process.stdout.write(JSON.stringify({ result: resolved ?? null, gcOnBridgeCount, gcInStockFallthroughCount, hasStack: stackSample.length > 0 }) + "\\n");
           }
           process.exit(0);
         } catch (err) {
@@ -1308,12 +1330,18 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
       expect(cacheStore.read()).toEqual({ token: "fresh-strict-v2" })
 
       // [N1] Real multi-process (`Bun.spawn`) fallback-lock heartbeat + concurrent stale-eviction test
-      //      without sharing the in-process queue!
+      //      without sharing the in-process queue, running with `--no-env-file` and sanitized `env` so
+      //      inherited `CLAUDE_CODE_KEYCHAIN_PATH` / `CLAUDE_SECURESTORAGE_CONFIG_DIR` never leak!
       const crossDir = join(lockTmp, "cross-proc-cfg")
       mkdirSync(crossDir, { recursive: true })
       const sharedStatePath = join(crossDir, "state.json")
       writeFileSync(sharedStatePath, "{}\n")
       const workerScript = `
+        for (const k of Object.keys(process.env)) {
+          if (k.startsWith("CLAUDE_CODE_") || k.startsWith("CLAUDE_SECURESTORAGE_") || k.startsWith("PCC_KC_")) {
+            delete process.env[k];
+          }
+        }
         const fs = require("node:fs");
         const bridgeSrc = fs.readFileSync(${JSON.stringify(resolve(root, "runtime/aot/macos-keychain.js"))}, "utf8");
         Object.defineProperty(process, "platform", { value: "darwin", configurable: true });
@@ -1331,32 +1359,41 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
           }, { configDir: cfgDir, staleMs: 180, heartbeatMs: 30, maxWaitMs: 5000 });
         })().catch((e) => { console.error(e); process.exit(1); });
       `
-      const procAReady = join(crossDir, "procA.ready")
-      const procA = Bun.spawn({
-        cmd: [
-          process.execPath,
-          "-e",
-          workerScript,
-          crossDir,
-          sharedStatePath,
-          "procA",
-          "held-across-stale",
-          "450",
-          procAReady,
-        ],
-        stdout: "pipe",
-        stderr: "pipe",
-      })
-      const readyDeadline = Date.now() + 5_000
-      while (!existsSync(procAReady) && Date.now() < readyDeadline) {
-        await Bun.sleep(15)
+      const spawnIsolatedLockWorker = (workerArgs: string[]) => {
+        const workerEnv: Record<string, string> = {
+          ...sanitizeInheritedProcessEnv(),
+          HOME: crossDir,
+          CLAUDE_CONFIG_DIR: crossDir,
+          TMPDIR: lockTmp,
+        }
+        expect(workerEnv.CLAUDE_CODE_KEYCHAIN_PATH).toBeUndefined()
+        expect(workerEnv.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBeUndefined()
+        return Bun.spawn({
+          cmd: [process.execPath, "--no-env-file", "-e", workerScript, ...workerArgs],
+          cwd: crossDir,
+          env: workerEnv,
+          stdout: "pipe",
+          stderr: "pipe",
+        })
       }
-      expect(existsSync(procAReady)).toBe(true)
-      const procB = Bun.spawn({
-        cmd: [process.execPath, "-e", workerScript, crossDir, sharedStatePath, "procB", "waited-cross-proc", "0", ""],
-        stdout: "pipe",
-        stderr: "pipe",
-      })
+
+      // Prove hostile inherited CLAUDE_CODE_KEYCHAIN_PATH in parent process.env is stripped before worker startup!
+      const prevOuterKc = process.env.CLAUDE_CODE_KEYCHAIN_PATH
+      process.env.CLAUDE_CODE_KEYCHAIN_PATH = "/nonexistent-hostile-inherited-outside.keychain-db"
+      let procA: ReturnType<typeof spawnIsolatedLockWorker>
+      try {
+        const procAReady = join(crossDir, "procA.ready")
+        procA = spawnIsolatedLockWorker([crossDir, sharedStatePath, "procA", "held-across-stale", "450", procAReady])
+        const readyDeadline = Date.now() + 5_000
+        while (!existsSync(procAReady) && Date.now() < readyDeadline) {
+          await Bun.sleep(15)
+        }
+        expect(existsSync(procAReady)).toBe(true)
+      } finally {
+        if (prevOuterKc === undefined) delete process.env.CLAUDE_CODE_KEYCHAIN_PATH
+        else process.env.CLAUDE_CODE_KEYCHAIN_PATH = prevOuterKc
+      }
+      const procB = spawnIsolatedLockWorker([crossDir, sharedStatePath, "procB", "waited-cross-proc", "0", ""])
       const [exitA, exitB, stderrA, stderrB] = await Promise.all([
         procA.exited,
         procB.exited,
@@ -1378,16 +1415,8 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
       utimesSync(crossOwner, oldDate, oldDate)
       utimesSync(crossLock, oldDate, oldDate)
 
-      const ev1 = Bun.spawn({
-        cmd: [process.execPath, "-e", workerScript, crossDir, sharedStatePath, "evictor1", "ok1", "120", ""],
-        stdout: "pipe",
-        stderr: "pipe",
-      })
-      const ev2 = Bun.spawn({
-        cmd: [process.execPath, "-e", workerScript, crossDir, sharedStatePath, "evictor2", "ok2", "120", ""],
-        stdout: "pipe",
-        stderr: "pipe",
-      })
+      const ev1 = spawnIsolatedLockWorker([crossDir, sharedStatePath, "evictor1", "ok1", "120", ""])
+      const ev2 = spawnIsolatedLockWorker([crossDir, sharedStatePath, "evictor2", "ok2", "120", ""])
       const [evExit1, evExit2, evErr1, evErr2] = await Promise.all([
         ev1.exited,
         ev2.exited,
@@ -1512,11 +1541,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     extraEnv: Record<string, string | undefined> = {},
     allowOutsidePathForNegativeTest = false,
   ): Record<string, string> {
-    const clean: Record<string, string> = {}
-    for (const [key, value] of Object.entries(process.env)) {
-      if (value === undefined || shouldStripInheritedTestEnvKey(key)) continue
-      clean[key] = value
-    }
+    const clean = sanitizeInheritedProcessEnv()
     clean.HOME = home
     clean.CLAUDE_CONFIG_DIR = join(home, ".claude")
     clean.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1"
@@ -1822,6 +1847,8 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       // [N4] Unselected-mode (`w0 = 0`) stock-fallback unwind & GC controls under refusing PATH `security` shim:
       //      Exercises `kc_lsr_stock`, `kc_lar_stock`, `kc_dp_stock`, and `kc_hook_plugin_eval_guard_1` stock fallthroughs
       //      while their 48-byte JSC Native CallFrames stay active across `callVa(...)`!
+      //      Passing `USER: ""` on `doctor-probe` invokes `os.userInfo()` inside `kc_dp_stock -> APP.accountNameHelper`,
+      //      directly witnessing forced `Bun.gc(true)` + `Error.stack` walk while the cave frame is live on the stack!
       const unselectedFallbackLog = join(home, "unselected-fallback-security.log")
       for (const fallbackAct of [
         "legacy-sync-read",
@@ -1830,6 +1857,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         "plugin-eval-guard-1",
       ] as const) {
         const fbRes = runCli(harnessBin, home, ["auth", "logout"], {
+          USER: "",
           PCC_KC_HARNESS_ACTION: fallbackAct,
           PCC_KC_FORCE_GC_IN_CAVE: "1",
           PCC_BARE_SECURITY_LOG: unselectedFallbackLog,
@@ -1837,6 +1865,11 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         expect(fbRes.exitCode, `${fallbackAct}: ${fbRes.stderr}`).toBe(0)
         expect(`${fbRes.stdout}\n${fbRes.stderr}`).not.toContain("Trap instruction")
         expect(`${fbRes.stdout}\n${fbRes.stderr}`).not.toContain("Segmentation fault")
+        if (fallbackAct === "doctor-probe") {
+          const parsedFb = JSON.parse(fbRes.stdout) as { gcInStockFallthroughCount: number; hasStack: boolean }
+          expect(parsedFb.gcInStockFallthroughCount).toBeGreaterThan(0)
+          expect(parsedFb.hasStack).toBe(true)
+        }
       }
       expect(readBareSecurityCalls(unselectedFallbackLog).length).toBeGreaterThan(0)
     } finally {
@@ -2141,7 +2174,12 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
             PCC_BARE_SECURITY_LOG: bareLog,
           })
           expect(guarded.exitCode, guarded.stderr).toBe(0)
-          expect(JSON.parse(guarded.stdout)).toEqual({ result: null, gcOnBridgeCount: 0, hasStack: false })
+          expect(JSON.parse(guarded.stdout)).toEqual({
+            result: null,
+            gcOnBridgeCount: 0,
+            gcInStockFallthroughCount: 0,
+            hasStack: false,
+          })
         }
       }
 

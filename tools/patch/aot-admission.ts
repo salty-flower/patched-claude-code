@@ -354,6 +354,7 @@ export function deriveAotAdmission(input: DeriveAotAdmissionInput): AotAdmission
       executableSha256: input.executableSha256,
       ...(candidateCommit ? { sourceCommit: candidateCommit } : {}),
       record,
+      ...(ledgerAdmissionBinding ? { recordRelPath: ledgerAdmissionBinding.path } : {}),
       ledger,
       platformObligations,
       decisionByKey,

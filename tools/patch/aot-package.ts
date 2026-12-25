@@ -3,18 +3,23 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { parseSync } from "oxc-parser"
-import { loadPatchObligationRegistry, obligationKey } from "../lib/patch-obligations"
+import {
+  AOT_FEATURE_KINDS,
+  type AotFeatureKind,
+  type AotManifestFeature,
+  assertSafeAotRelativePath,
+  loadPatchObligationRegistry,
+  normalizeAotFeatureShape,
+  obligationKey,
+  validateAotReceiptFeatures,
+} from "../lib/patch-obligations"
 
-export const AOT_FEATURE_KINDS = ["preload", "mod-hook"] as const
-export type AotFeatureKind = (typeof AOT_FEATURE_KINDS)[number]
-
-export type AotManifestFeature = {
-  name: string
-  kind: AotFeatureKind
-  file: string
-  events: string[]
-  rationale_ref?: string
-  obligation_ids: string[]
+export {
+  AOT_FEATURE_KINDS,
+  type AotFeatureKind,
+  type AotManifestFeature,
+  normalizeAotFeatureShape,
+  validateAotReceiptFeatures,
 }
 
 export type PackageSourcesOptions = {
@@ -25,129 +30,12 @@ export type PackageSourcesOptions = {
 }
 
 const DEFAULT_REPO_ROOT = resolve(import.meta.dir, "../..")
-const FEATURE_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const EVENT_NAME_RE = /^[a-z]+(?:\.[a-z]+)+$/
-const OBLIGATION_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/
 const RATIONALE_REF_RE = /^(reference\/v2\.1\.88\/sources\/.+)#L(\d+)-L(\d+)$/
 const ALLOWED_TOP_LEVEL_KEYS = new Set(["schema", "features"])
-const ALLOWED_FEATURE_KEYS = new Set(["name", "kind", "file", "events", "rationale_ref", "obligation_ids"])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-function assertUniqueStrings(values: unknown, label: string, pattern: RegExp, allowEmpty: boolean): string[] {
-  assert(Array.isArray(values), `${label}: expected string array`)
-  if (!allowEmpty) assert(values.length > 0, `${label}: must not be empty`)
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const [index, item] of values.entries()) {
-    assert(typeof item === "string" && pattern.test(item), `${label}[${index}]: invalid value ${String(item)}`)
-    assert(!seen.has(item), `${label}: duplicate value ${item}`)
-    seen.add(item)
-    out.push(item)
-  }
-  return out
-}
-
-function assertSafeRelativePath(file: unknown, label: string): string {
-  assert(typeof file === "string" && file.length > 0, `${label}: expected non-empty path`)
-  assert(!file.startsWith("/") && !file.includes("\\"), `${label}: path must be normalized relative`)
-  const segments = file.split("/")
-  assert(
-    segments.every((segment) => segment.length > 0 && segment !== "." && segment !== ".."),
-    `${label}: invalid path segment in ${file}`,
-  )
-  return file
-}
-
-export function normalizeAotFeatureShape(
-  raw: unknown,
-  label: string,
-  knownObligationIds?: ReadonlySet<string>,
-): AotManifestFeature {
-  assert(isRecord(raw), `${label}: expected feature object`)
-  for (const key of Object.keys(raw)) {
-    assert(ALLOWED_FEATURE_KEYS.has(key), `${label}: unsupported manifest field ${key}`)
-  }
-  const name = raw.name
-  assert(typeof name === "string" && FEATURE_NAME_RE.test(name), `${label}.name: invalid feature name ${String(name)}`)
-  const kind = raw.kind
-  assert(
-    kind === "preload" || kind === "mod-hook",
-    `${label}.kind: expected "preload" or "mod-hook", got ${String(kind)}`,
-  )
-  const file = assertSafeRelativePath(raw.file, `${label}.file`)
-  if (kind === "preload") {
-    assert.equal(file, "anti-trace.js", `${label}.file: preload feature must target anti-trace.js`)
-  } else {
-    assert.equal(file, `mods/hooks/${name}.js`, `${label}.file: mod-hook ${name} must target mods/hooks/${name}.js`)
-  }
-  const events = assertUniqueStrings(raw.events, `${label}.events`, EVENT_NAME_RE, kind === "preload")
-  if (kind === "preload") {
-    assert.equal(events.length, 0, `${label}.events: preload feature must not declare hook events`)
-  }
-  let rationaleRef: string | undefined
-  if (raw.rationale_ref !== undefined) {
-    assert(
-      typeof raw.rationale_ref === "string" && RATIONALE_REF_RE.test(raw.rationale_ref),
-      `${label}.rationale_ref: invalid reference ${String(raw.rationale_ref)}`,
-    )
-    rationaleRef = raw.rationale_ref
-  }
-  const obligationIds = assertUniqueStrings(raw.obligation_ids, `${label}.obligation_ids`, OBLIGATION_ID_RE, false)
-  if (knownObligationIds) {
-    for (const id of obligationIds) {
-      assert(knownObligationIds.has(id), `${label}.obligation_ids: unknown obligation ${id}`)
-    }
-  }
-  return {
-    name,
-    kind,
-    file,
-    events,
-    ...(rationaleRef !== undefined ? { rationale_ref: rationaleRef } : {}),
-    obligation_ids: obligationIds,
-  }
-}
-
-export function validateAotReceiptFeatures(
-  value: unknown,
-  hashes?: Record<string, string>,
-  knownObligationIds?: ReadonlySet<string>,
-): AotManifestFeature[] {
-  assert(Array.isArray(value) && value.length > 0, "invalid AOT receipt patches: expected non-empty array")
-  const names = new Set<string>()
-  const files = new Set<string>()
-  let preloadCount = 0
-  let modHookCount = 0
-  const normalized: AotManifestFeature[] = []
-  for (const [index, entry] of value.entries()) {
-    let feature: AotManifestFeature
-    try {
-      feature = normalizeAotFeatureShape(entry, `receipt.patches[${index}]`, knownObligationIds)
-    } catch (error) {
-      throw new Error(`invalid AOT receipt patches entry: ${(error as Error).message}`)
-    }
-    if (names.has(feature.name)) {
-      throw new Error(`invalid AOT receipt patches entry: duplicate feature name ${feature.name}`)
-    }
-    if (files.has(feature.file)) {
-      throw new Error(`invalid AOT receipt patches entry: duplicate feature file ${feature.file}`)
-    }
-    if (hashes && typeof hashes[feature.file] !== "string") {
-      throw new Error(`invalid AOT receipt patches entry: missing receipt hash for ${feature.file}`)
-    }
-    names.add(feature.name)
-    files.add(feature.file)
-    if (feature.kind === "preload") preloadCount++
-    else modHookCount++
-    normalized.push(feature)
-  }
-  if (preloadCount !== 1 || modHookCount === 0) {
-    throw new Error("invalid AOT receipt patches entry: expected one preload and at least one mod-hook feature")
-  }
-  return normalized
 }
 
 type AstNode = Record<string, unknown>
@@ -400,7 +288,7 @@ export function composeTargetPreloadSource(
   const aotRoot = options.aotRoot ?? resolve(repoRoot, "runtime/aot")
   const chunks: Buffer[] = [base]
   for (const extraFile of preload.appendSourceFiles) {
-    const safePath = assertSafeRelativePath(extraFile, "preload.appendSourceFiles")
+    const safePath = assertSafeAotRelativePath(extraFile, "preload.appendSourceFiles")
     const fullPath = resolve(aotRoot, safePath)
     assert(existsSync(fullPath) && lstatSync(fullPath).isFile(), `missing AOT preload append file: ${safePath}`)
     const bytes = readFileSync(fullPath)

@@ -7,18 +7,26 @@ import {
   aotPlatformDecisionSha256,
   catalogSha256,
   computeCanonicalPreAdmissionReceiptSha256,
+  computeNonAdmissionTrackedTreeSha256,
+  DARWIN_21347_PROPOSAL_DOC_PATH,
+  DARWIN_21347_REQUIRED_ORACLE_CHECKS,
   decisionSha256,
+  isDedicatedAotAdmissionRecordRelPath,
+  isDedicatedAotOracleReceiptRelPath,
   loadPatchObligationLedger,
   loadPatchObligationRegistry,
   obligationKey,
   type PatchEvidenceReceipt,
   type PatchObligationLedger,
   type PatchObligationRegistry,
+  REQUIRED_AOT_ADMISSION_ACKNOWLEDGEMENTS,
+  resolveGitHeadCommit,
   retirementProposalSha256,
   verifyPatchObligations,
 } from "../lib/patch-obligations"
 import { loadTargetLockfile, selectTargetEdits } from "../patch/aot/target"
 import {
+  type AotAdmissionReport,
   type AotEditRecord,
   type AotMaintainerAdmissionRecord,
   deriveAotAdmission,
@@ -27,12 +35,23 @@ import {
   loadAotMaintainerAdmissionRecord,
 } from "../patch/aot-admission"
 import {
+  applyApprovedDarwin21347Admission,
+  assembleDarwin21347OracleReceiptFromChecks,
+  buildDarwin21347AdmissionProposal,
+  DARWIN_21347_EXECUTABLE_SHA256,
+  DARWIN_21347_PRE_ADMISSION_RECEIPT_SHA256,
+  renderDarwin21347AdmissionProposalMarkdown,
+  runDarwin21347OracleEvidence,
+  validateCanonicalAdmissionRecordOutputPath,
+} from "../patch/aot-darwin-admission-proposal"
+import {
   type AotManifestFeature,
   composeTargetPreloadSource,
   packageSources,
   verifyRegistrations,
 } from "../patch/aot-package"
 import { assertRequestedPlatformMatchesTargetAndReceipt } from "../patch/aot-release-package"
+import type { OracleCheck } from "./helpers/oracle-evidence"
 
 const root = resolve(import.meta.dir, "../..")
 const survey = await Bun.file(resolve(root, "docs/research/2026-12-16-aot-obligations.tsv")).text()
@@ -100,6 +119,290 @@ test("formal AOT manifest validates AST and runtime event registrations and reje
   }
 })
 
+function parseGitNulPaths(stdout: Uint8Array | Buffer): string[] {
+  const text = Buffer.from(stdout).toString("utf8")
+  if (!text) return []
+  const parts = text.split("\0")
+  if (parts[parts.length - 1] === "") parts.pop()
+  return parts.filter(Boolean)
+}
+
+function assertCommittedDarwinAdmissionLifecycle(options: {
+  testRoot: string
+  registry: PatchObligationRegistry
+  ledger: PatchObligationLedger
+  darwinReport: AotAdmissionReport
+  darwinInputHash: string
+  darwinHashes: Record<string, string>
+  darwinEdits: AotEditRecord[]
+  linuxHashes: Record<string, string>
+  linuxEdits: AotEditRecord[]
+  patches: AotManifestFeature[]
+}): void {
+  const {
+    copyFileSync,
+    existsSync,
+    lstatSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    realpathSync,
+    rmSync,
+    symlinkSync,
+    unlinkSync,
+    writeFileSync,
+  } = require("node:fs") as typeof import("node:fs")
+  const { tmpdir } = require("node:os") as typeof import("node:os")
+  const { dirname, join } = require("node:path") as typeof import("node:path")
+
+  const { testRoot, registry, ledger, darwinReport } = options
+  const darwinBinding = ledger.aotAdmissionRecords?.["darwin-arm64"]
+  if (!darwinBinding) throw new Error("expected darwin-arm64 admission binding")
+  expect(
+    isDedicatedAotAdmissionRecordRelPath("darwin-arm64", darwinBinding.path),
+    `expected dedicated Darwin admission record path, got ${darwinBinding.path}`,
+  ).toBe(true)
+  const loadedDarwin = loadAotMaintainerAdmissionRecord(testRoot, darwinBinding.path, darwinBinding.sha256)
+  expect(loadedDarwin.record.aotEdits).toBe(250)
+  expect(loadedDarwin.record.patches).toBe(14)
+  expect(darwinReport.blockerCategories.missingDisposition).toEqual([])
+  expect(darwinReport.blockerCategories.unacknowledgedLoss).toEqual([])
+  expect(darwinReport.blockerCategories.hostAuthorityViolation).toEqual([])
+
+  const testedCommit = loadedDarwin.record.sourceCommit ?? ""
+  expect(testedCommit).toMatch(/^[0-9a-f]{40}$/)
+  const admittedTreeSha256 = loadedDarwin.record.sourceTreeSha256 ?? ""
+  expect(admittedTreeSha256).toMatch(/^[0-9a-f]{64}$/)
+  const oracleReceiptRel = loadedDarwin.record.oracleReceipt?.path ?? ""
+  expect(
+    isDedicatedAotOracleReceiptRelPath("darwin-arm64", oracleReceiptRel),
+    `expected dedicated Darwin oracleReceipt path, got ${oracleReceiptRel}`,
+  ).toBe(true)
+
+  const allowedAdmissionPaths = new Set<string>([
+    "patch-obligations/versions/2.1.347.json",
+    darwinBinding.path,
+    oracleReceiptRel,
+  ])
+
+  const currentHead = resolveGitHeadCommit(testRoot) ?? ""
+  expect(currentHead).toMatch(/^[0-9a-f]{40}$/)
+
+  const revList = Bun.spawnSync(["git", "rev-list", "--parents", "-n", "1", "HEAD"], {
+    cwd: testRoot,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  expect(revList.exitCode, revList.stderr.toString()).toBe(0)
+  const parentShas = revList.stdout.toString("utf8").trim().split(/\s+/).filter(Boolean).slice(1)
+
+  const headIntroRes = parentShas[0]
+    ? Bun.spawnSync(["git", "diff", "--no-renames", "--name-only", "-z", `${parentShas[0]}..HEAD`], {
+        cwd: testRoot,
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+    : Bun.spawnSync(
+        ["git", "diff-tree", "--root", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z", "HEAD"],
+        {
+          cwd: testRoot,
+          stdout: "pipe",
+          stderr: "pipe",
+        },
+      )
+  expect(headIntroRes.exitCode, headIntroRes.stderr.toString()).toBe(0)
+  const headIntroPaths = parseGitNulPaths(headIntroRes.stdout)
+
+  const dirtyRes = Bun.spawnSync(["git", "diff", "--no-renames", "--name-only", "-z", "HEAD"], {
+    cwd: testRoot,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  expect(dirtyRes.exitCode, dirtyRes.stderr.toString()).toBe(0)
+  const dirtyPaths = parseGitNulPaths(dirtyRes.stdout)
+
+  const touchesDarwinAdmissionFiles = [...headIntroPaths, ...dirtyPaths].some((p) => allowedAdmissionPaths.has(p))
+  const liveTreeSha256 = computeNonAdmissionTrackedTreeSha256({
+    root: testRoot,
+    version: "2.1.347",
+    platform: "darwin-arm64",
+    recordRelPath: darwinBinding.path,
+    oracleReceiptRelPath: oracleReceiptRel,
+    treeRef: "HEAD",
+  })
+  const nonAdmissionDirty = [...new Set(dirtyPaths.filter((p) => !allowedAdmissionPaths.has(p)))].sort()
+
+  if (touchesDarwinAdmissionFiles || (liveTreeSha256 === admittedTreeSha256 && nonAdmissionDirty.length === 0)) {
+    expect(darwinReport.releaseEligible, darwinReport.errors.join("\n")).toBe(true)
+    expect(darwinReport.status).toBe("passed")
+    expect(darwinReport.satisfiedObligations).toBe(169)
+    expect(darwinReport.blockedObligations).toBe(0)
+    expect(darwinReport.errors).toEqual([])
+    return
+  }
+
+  expect(darwinReport.releaseEligible).toBe(false)
+  expect(darwinReport.status).toBe("blocked")
+  expect(darwinReport.errors.length).toBeGreaterThan(0)
+
+  const admittedLogRes = Bun.spawnSync(["git", "log", "-n", "1", "--format=%H", "--", darwinBinding.path], {
+    cwd: testRoot,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  expect(admittedLogRes.exitCode, admittedLogRes.stderr.toString()).toBe(0)
+  const admittedCommit = admittedLogRes.stdout.toString("utf8").trim()
+  expect(admittedCommit).toMatch(/^[0-9a-f]{40}$/)
+  const historicalGitTreeSha256 = computeNonAdmissionTrackedTreeSha256({
+    root: testRoot,
+    version: "2.1.347",
+    platform: "darwin-arm64",
+    recordRelPath: darwinBinding.path,
+    oracleReceiptRelPath: oracleReceiptRel,
+    treeRef: admittedCommit,
+  })
+  expect(historicalGitTreeSha256).toBe(admittedTreeSha256)
+
+  const sinceAdmittedRes =
+    admittedCommit === currentHead
+      ? { exitCode: 0, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) }
+      : Bun.spawnSync(["git", "diff", "--no-renames", "--name-only", "-z", `${admittedCommit}..${currentHead}`], {
+          cwd: testRoot,
+          stdout: "pipe",
+          stderr: "pipe",
+        })
+  expect(sinceAdmittedRes.exitCode, Buffer.from(sinceAdmittedRes.stderr).toString("utf8")).toBe(0)
+  const committedSinceAdmitted = parseGitNulPaths(sinceAdmittedRes.stdout)
+  const nonAdmissionCommitted = [...new Set(committedSinceAdmitted.filter((p) => !allowedAdmissionPaths.has(p)))].sort()
+  const nonAdmissionChanged = new Set<string>([...nonAdmissionCommitted, ...nonAdmissionDirty])
+
+  const allowedCommitCErrors = new Set<string>()
+  if (liveTreeSha256 !== admittedTreeSha256) {
+    allowedCommitCErrors.add(
+      `admissionRecord: non-admission tracked tree SHA-256 ${liveTreeSha256} on candidate commit ${currentHead} does not match admitted sourceTreeSha256 ${admittedTreeSha256}`,
+    )
+  }
+  if (nonAdmissionDirty.length > 0) {
+    allowedCommitCErrors.add(
+      `admissionRecord: dirty tracked non-admission paths on candidate commit ${currentHead}: ${nonAdmissionDirty.join(", ")}`,
+    )
+  }
+  for (const changedPath of nonAdmissionChanged) {
+    allowedCommitCErrors.add(`admissionRecord: evidenceDigest mismatch for ${changedPath}`)
+  }
+  for (const err of darwinReport.errors) {
+    expect(allowedCommitCErrors.has(err), `unexpected Darwin admission error on Commit C: ${err}`).toBe(true)
+  }
+
+  const overlay = mkdtempSync(join(tmpdir(), "pcc-darwin-commit-c-verify-"))
+  const writeBreakingSymlinks = (relPath: string, bytes: Buffer | string) => {
+    const parts = relPath.split("/").filter(Boolean)
+    let cur = overlay
+    for (let i = 0; i < parts.length - 1; i++) {
+      cur = join(cur, parts[i] as string)
+      if (existsSync(cur) && lstatSync(cur).isSymbolicLink()) {
+        const realDir = realpathSync(cur)
+        unlinkSync(cur)
+        mkdirSync(cur, { recursive: true })
+        for (const entry of readdirSync(realDir)) {
+          const entrySrc = join(realDir, entry)
+          const entryDst = join(cur, entry)
+          const st = lstatSync(entrySrc)
+          if (st.isFile()) {
+            copyFileSync(entrySrc, entryDst)
+          } else {
+            symlinkSync(realpathSync(entrySrc), entryDst)
+          }
+        }
+      } else {
+        mkdirSync(cur, { recursive: true })
+      }
+    }
+    const leaf = join(overlay, relPath)
+    rmSync(leaf, { force: true })
+    mkdirSync(dirname(leaf), { recursive: true })
+    writeFileSync(leaf, bytes)
+  }
+
+  try {
+    for (const topDir of ["aot", "runtime", "reference", "tools", "patches", "docs", "patch-obligations"] as const) {
+      if (existsSync(join(testRoot, topDir))) {
+        symlinkSync(join(testRoot, topDir), join(overlay, topDir))
+      }
+    }
+    const evidencePathsToRestore = new Set<string>([
+      ...Object.keys(loadedDarwin.record.evidenceDigests ?? {}),
+      DARWIN_21347_PROPOSAL_DOC_PATH,
+    ])
+    for (const relPath of evidencePathsToRestore) {
+      if (!nonAdmissionChanged.has(relPath)) continue
+      const show = Bun.spawnSync(["git", "show", `${admittedCommit}:${relPath}`], {
+        cwd: testRoot,
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      expect(show.exitCode, show.stderr.toString()).toBe(0)
+      writeBreakingSymlinks(relPath, Buffer.from(show.stdout))
+    }
+
+    const linuxBinding = ledger.aotAdmissionRecords?.["linux-x64"] ?? ledger.aotAdmissionRecord
+    if (!linuxBinding) throw new Error("missing linux-x64 binding")
+    const loadedLinux = loadAotMaintainerAdmissionRecord(testRoot, linuxBinding.path, linuxBinding.sha256)
+
+    writeBreakingSymlinks(
+      "dist/aot/2.1.347/linux-x64/receipt.json",
+      `${JSON.stringify(
+        {
+          version: "2.1.347",
+          platform: "linux-x64",
+          releaseEligible: true,
+          inputHash: loadedLinux.record.target.stockSha256,
+          aotEdits: options.linuxEdits,
+          hashes: options.linuxHashes,
+          patches: options.patches,
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeBreakingSymlinks(
+      "dist/aot/2.1.347/darwin-arm64/receipt.json",
+      `${JSON.stringify(
+        {
+          version: "2.1.347",
+          platform: "darwin-arm64",
+          releaseEligible: false,
+          inputHash: options.darwinInputHash,
+          aotEdits: options.darwinEdits,
+          hashes: options.darwinHashes,
+          patches: options.patches,
+        },
+        null,
+        2,
+      )}\n`,
+    )
+
+    const historicalDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+      root: overlay,
+      sourceCommit: testedCommit,
+    })
+    expect(historicalDerive.releaseEligible, historicalDerive.errors.join("\n")).toBe(true)
+    expect(historicalDerive.errors).toEqual([])
+
+    const historicalVerify = verifyPatchObligations({
+      root: overlay,
+      version: "2.1.347",
+      mode: "admission",
+      sourceCommit: testedCommit,
+      registry,
+    })
+    expect(historicalVerify.status, historicalVerify.errors.join("\n")).toBe("passed")
+    expect(historicalVerify.errors).toEqual([])
+  } finally {
+    rmSync(overlay, { recursive: true, force: true })
+  }
+}
+
 function extractLinuxAotEdits(): AotEditRecord[] {
   const target = loadTargetLockfile(resolve(root, "aot/targets/2.1.347/linux-x64.json"))
   return selectTargetEdits(target, false)
@@ -113,10 +416,11 @@ function extractDarwinAotEdits(): AotEditRecord[] {
 test("2.1.347 AOT ledger accounts for all 169 obligations across Linux and Darwin, keeps Linux release eligible, and fails closed on Darwin ADR-0007 gates", () => {
   const registry = loadPatchObligationRegistry(root)
   const ledger = loadPatchObligationLedger(root, "2.1.347")
+  const hasDarwinAdmission = Boolean(ledger.aotAdmissionRecords?.["darwin-arm64"])
   expect(ledger.targetKind).toBe("aot")
   expect(ledger.targetPlatforms).toEqual(["darwin-arm64", "linux-x64"])
-  expect(ledger.decisions).toHaveLength(168)
-  expect(ledger.knownBlockers).toHaveLength(1)
+  expect(ledger.decisions).toHaveLength(hasDarwinAdmission ? 169 : 168)
+  expect(ledger.knownBlockers ?? []).toHaveLength(hasDarwinAdmission ? 0 : 1)
   expect(ledger.decisions.length + (ledger.knownBlockers?.length ?? 0)).toBe(registry.obligations.length)
 
   const coveredKeys = new Set([
@@ -198,18 +502,33 @@ test("2.1.347 AOT ledger accounts for all 169 obligations across Linux and Darwi
     manifestFeatures: patches,
   })
 
-  expect(darwinReport.releaseEligible).toBe(false)
-  expect(darwinReport.status).toBe("blocked")
   expect(darwinReport.totalRegistryObligations).toBe(169)
   expect(darwinReport.platformRequiredObligations).toBe(169)
   expect(darwinReport.outOfScopePlatformObligations).toBe(0)
   expect(darwinReport.blockerCategories.missingRealizationOrEdit).toEqual([])
-  expect(darwinReport.blockerCategories.missingDisposition).toEqual([
-    "explicit-macos-keychain/explicit-macos-keychain-session-store-resume",
-  ])
   expect(darwinReport.errors.filter((e) => e.startsWith("aotEdits:"))).toEqual([])
   expect(darwinReport.errors.filter((e) => e.startsWith("manifest feature"))).toEqual([])
-  expect(darwinReport.errors).toContain("ledger: missing aotAdmissionRecord binding for darwin-arm64")
+  if (hasDarwinAdmission) {
+    assertCommittedDarwinAdmissionLifecycle({
+      testRoot: root,
+      registry,
+      ledger,
+      darwinReport,
+      darwinInputHash: darwinTarget.stock.sha256,
+      darwinHashes,
+      darwinEdits,
+      linuxHashes: hashes,
+      linuxEdits: edits,
+      patches,
+    })
+  } else {
+    expect(darwinReport.releaseEligible).toBe(false)
+    expect(darwinReport.status).toBe("blocked")
+    expect(darwinReport.blockerCategories.missingDisposition).toEqual([
+      "explicit-macos-keychain/explicit-macos-keychain-session-store-resume",
+    ])
+    expect(darwinReport.errors).toContain("ledger: missing aotAdmissionRecord binding for darwin-arm64")
+  }
 })
 
 function syntheticPassingFixture() {
@@ -719,11 +1038,13 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
     writeFileSync(join(tmp, "dist/aot/2.1.347/darwin-arm64/receipt.json"), preReceiptJson)
     const preReceiptSha = createHash("sha256").update(preReceiptJson).digest("hex")
 
-    const oracleReceiptRel = "docs/records/darwin-oracle-receipt.json"
+    const sourceTreeSha256 = "b1".repeat(32)
+    const oracleReceiptRel = "docs/records/2026-12-25-aot-darwin-oracle-receipt.json"
     const oracleReceipt: PatchEvidenceReceipt = {
       schema: 2,
       targetVersion: version,
       sourceCommit,
+      sourceTreeSha256,
       platform: "darwin-arm64",
       upstreamEntrypointSha256: stockSha256,
       patchedEntrypointSha256: executableSha256,
@@ -810,12 +1131,13 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
       },
     }
 
-    const darwinRecordRel = "docs/records/2026-12-25-aot-darwin-admission.json"
+    const darwinRecordRel = "docs/records/2026-12-25-aot-darwin-release-admission.json"
     const darwinRecord: AotMaintainerAdmissionRecord = {
       schemaVersion: 1,
       kind: "aot-maintainer-admission-acknowledgement",
       date: "2026-12-25",
       sourceCommit,
+      sourceTreeSha256,
       target: {
         version,
         platform: "darwin-arm64",
@@ -836,7 +1158,14 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
       },
       aotEdits: 1,
       patches: 2,
-      acknowledgements: [{ id: "d1", scope: "Darwin Keychain admission", disposition: "accepted" }],
+      acknowledgements: [
+        ...REQUIRED_AOT_ADMISSION_ACKNOWLEDGEMENTS.map((ack) => ({
+          id: ack.id,
+          scope: `Synthetic ${ack.id} scope`,
+          disposition: ack.disposition,
+        })),
+        { id: "d1", scope: "Darwin Keychain admission", disposition: "accepted" },
+      ],
       evidenceRecords: [evidenceRecordRel],
     }
     const darwinRecordBytes = Buffer.from(`${JSON.stringify(darwinRecord, null, 2)}\n`)
@@ -1068,12 +1397,23 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
     const commitA = runGit(["rev-parse", "HEAD"])
     expect(commitA).toMatch(/^[0-9a-f]{40}$/)
 
-    // Now sole maintainer signs oracleReceipt & admissionRecord referencing Commit A, and commits them as Commit B!
-    const gitOracleBytes = Buffer.from(`${JSON.stringify({ ...oracleReceipt, sourceCommit: commitA }, null, 2)}\n`)
+    // Now sole maintainer signs oracleReceipt & admissionRecord referencing Commit A's sourceTreeSha256, and commits them as Commit B!
+    const commitATreeSha = computeNonAdmissionTrackedTreeSha256({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      recordRelPath: darwinRecordRel,
+      oracleReceiptRelPath: oracleReceiptRel,
+      treeRef: commitA,
+    })
+    const gitOracleBytes = Buffer.from(
+      `${JSON.stringify({ ...oracleReceipt, sourceCommit: commitA, sourceTreeSha256: commitATreeSha }, null, 2)}\n`,
+    )
     writeFileSync(join(tmp, oracleReceiptRel), gitOracleBytes)
     const gitDarwinRecord: AotMaintainerAdmissionRecord = {
       ...darwinRecord,
       sourceCommit: commitA,
+      sourceTreeSha256: commitATreeSha,
       preAdmissionArtifact: {
         executableSha256,
         receiptSha256: gitPreReceiptSha,
@@ -1128,9 +1468,18 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
     const replayOnCommitC = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
       root: tmp,
     })
+    const commitCTreeSha = computeNonAdmissionTrackedTreeSha256({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      recordRelPath: darwinRecordRel,
+      oracleReceiptRelPath: oracleReceiptRel,
+      treeRef: commitC,
+    })
+    expect(commitCTreeSha).not.toBe(commitATreeSha)
     expect(replayOnCommitC.releaseEligible).toBe(false)
     expect(replayOnCommitC.errors).toContain(
-      `admissionRecord: non-admission paths changed between sourceCommit ${commitA} and candidate commit ${commitC}: README.md`,
+      `admissionRecord: non-admission tracked tree SHA-256 ${commitCTreeSha} on candidate commit ${commitC} does not match admitted sourceTreeSha256 ${commitATreeSha}`,
     )
 
     const replayVerifyOnCommitC = verifyPatchObligations({
@@ -1142,7 +1491,7 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
     })
     expect(replayVerifyOnCommitC.status).toBe("blocked")
     expect(replayVerifyOnCommitC.errors).toContain(
-      `admissionRecord: non-admission paths changed between sourceCommit ${commitA} and candidate commit ${commitC}: README.md`,
+      `admissionRecord: non-admission tracked tree SHA-256 ${commitCTreeSha} on candidate commit ${commitC} does not match admitted sourceTreeSha256 ${commitATreeSha}`,
     )
 
     // Spoofing `--source-commit <commitB>` while checked out at Commit C ALSO fails closed!
@@ -1175,24 +1524,43 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
       registry: miniRegistry,
       ledger: gitLedger,
     })
+    const renameTreeSha = computeNonAdmissionTrackedTreeSha256({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      recordRelPath: darwinRecordRel,
+      oracleReceiptRelPath: oracleReceiptRel,
+      treeRef: renameCommit,
+    })
+    expect(renameTreeSha).not.toBe(commitATreeSha)
     expect(renameDerive.releaseEligible).toBe(false)
     expect(renameVerify.status).toBe("blocked")
     for (const errs of [renameDerive.errors, renameVerify.errors]) {
       expect(errs).toContain(
-        `admissionRecord: non-admission paths changed between sourceCommit ${commitA} and candidate commit ${renameCommit}: ${stagedBacklogRel}`,
+        `admissionRecord: non-admission tracked tree SHA-256 ${renameTreeSha} on candidate commit ${renameCommit} does not match admitted sourceTreeSha256 ${commitATreeSha}`,
       )
     }
 
-    // Real-Git non-ancestor regression test ([T1]):
-    // Create a divergent commit `divergentTestedCommit` on its own branch from Commit A, then check out `commitB`
-    // and bind an admission record referencing `divergentTestedCommit` (a real Git commit in this repo that is NOT
-    // an ancestor of `commitB`!).
+    // Real-Git divergent-tree regression test ([T1]):
+    // Create a divergent commit `divergentTestedCommit` with a modified source file on its own branch from Commit A,
+    // then check out `commitB` and bind an admission record referencing `divergentTestedCommit`'s tree.
     runGit(["checkout", "-q", "-B", "divergent-candidate", commitA])
-    runGit(["commit", "-q", "--allow-empty", "-m", "divergent-non-ancestor-candidate"])
+    writeFileSync(join(tmp, "divergent-only.txt"), "divergent untested change\n")
+    runGit(["add", "divergent-only.txt"])
+    runGit(["commit", "-q", "-m", "divergent-non-ancestor-candidate"])
     const divergentTestedCommit = runGit(["rev-parse", "HEAD"])
+    const divergentTreeSha = computeNonAdmissionTrackedTreeSha256({
+      root: tmp,
+      version,
+      platform: "darwin-arm64",
+      recordRelPath: darwinRecordRel,
+      oracleReceiptRelPath: oracleReceiptRel,
+      treeRef: divergentTestedCommit,
+    })
+    expect(divergentTreeSha).not.toBe(commitATreeSha)
     runGit(["checkout", "-q", "-B", "non-ancestor-check", commitB])
     const nonAncOracleBytes = Buffer.from(
-      `${JSON.stringify({ ...oracleReceipt, sourceCommit: divergentTestedCommit }, null, 2)}\n`,
+      `${JSON.stringify({ ...oracleReceipt, sourceCommit: divergentTestedCommit, sourceTreeSha256: divergentTreeSha }, null, 2)}\n`,
     )
     writeFileSync(join(tmp, oracleReceiptRel), nonAncOracleBytes)
     const nonAncRecordBytes = Buffer.from(
@@ -1200,6 +1568,7 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
         {
           ...gitDarwinRecord,
           sourceCommit: divergentTestedCommit,
+          sourceTreeSha256: divergentTreeSha,
           oracleReceipt: {
             path: oracleReceiptRel,
             sha256: createHash("sha256").update(nonAncOracleBytes).digest("hex"),
@@ -1236,7 +1605,7 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
     expect(nonAncVerify.status).toBe("blocked")
     for (const errs of [nonAncDerive.errors, nonAncVerify.errors]) {
       expect(errs).toContain(
-        `admissionRecord: sourceCommit ${divergentTestedCommit} is not an ancestor of candidate commit ${nonAncHead}`,
+        `admissionRecord: non-admission tracked tree SHA-256 ${commitATreeSha} on candidate commit ${nonAncHead} does not match admitted sourceTreeSha256 ${divergentTreeSha}`,
       )
     }
 
@@ -1520,6 +1889,966 @@ test("Linux acknowledgements and admission records cannot be replayed on Darwin,
     expect(
       wrongPlatformVerify.errors.some((e) => e.includes("target platform linux-x64 does not match darwin-arm64")),
     ).toBe(true)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-closed while passing both deriveAotAdmission and dual-platform verifyPatchObligations when applied", () => {
+  const {
+    copyFileSync,
+    existsSync,
+    lstatSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync,
+  } = require("node:fs") as typeof import("node:fs")
+  const { tmpdir } = require("node:os") as typeof import("node:os")
+  const { join } = require("node:path") as typeof import("node:path")
+
+  const registry = loadPatchObligationRegistry(root)
+  const checkedInLedger = loadPatchObligationLedger(root, "2.1.347")
+  const hasDarwinAdmission = Boolean(checkedInLedger.aotAdmissionRecords?.["darwin-arm64"])
+  if (!hasDarwinAdmission) {
+    const signedDarwinCount = checkedInLedger.decisions.filter(
+      (d) => d.platformAcknowledgements?.["darwin-arm64"] !== undefined,
+    ).length
+    expect(signedDarwinCount).toBe(0)
+    expect(checkedInLedger.knownBlockers?.map(obligationKey)).toEqual([
+      "explicit-macos-keychain/explicit-macos-keychain-session-store-resume",
+    ])
+  }
+
+  const candidateCommit = "9".repeat(40)
+  const candidateTreeSha256 = "8".repeat(64)
+  const syntheticChecks: OracleCheck[] = Object.entries(DARWIN_21347_REQUIRED_ORACLE_CHECKS).flatMap(
+    ([oracleId, reqChecks]) =>
+      reqChecks.map((check) => ({
+        oracleIds: [oracleId],
+        platform: "darwin-arm64" as const,
+        evidenceClass: "real-os-runtime" as const,
+        check,
+        outcome: "passed" as const,
+      })),
+  )
+  const syntheticOracleReceipt = assembleDarwin21347OracleReceiptFromChecks({
+    root,
+    sourceCommit: candidateCommit,
+    sourceTreeSha256: candidateTreeSha256,
+    checks: syntheticChecks,
+  })
+
+  // Negative oracle-collection checks: missing, duplicate, skipped, failed, or weaker-class observations fail closed!
+  expect(() =>
+    assembleDarwin21347OracleReceiptFromChecks({
+      root,
+      sourceCommit: candidateCommit,
+      sourceTreeSha256: candidateTreeSha256,
+      checks: syntheticChecks.slice(1),
+    }),
+  ).toThrow(/missing (all|required) oracle observation/)
+  expect(() =>
+    assembleDarwin21347OracleReceiptFromChecks({
+      root,
+      sourceCommit: candidateCommit,
+      sourceTreeSha256: candidateTreeSha256,
+      checks: [...syntheticChecks, syntheticChecks[0] as OracleCheck],
+    }),
+  ).toThrow(/duplicate Darwin oracle observation/)
+  expect(() =>
+    assembleDarwin21347OracleReceiptFromChecks({
+      root,
+      sourceCommit: candidateCommit,
+      sourceTreeSha256: candidateTreeSha256,
+      checks: syntheticChecks.map((c, idx) => (idx === 0 ? { ...c, outcome: "skipped" as const } : c)),
+    }),
+  ).toThrow(/failed or was skipped/)
+  expect(() =>
+    assembleDarwin21347OracleReceiptFromChecks({
+      root,
+      sourceCommit: candidateCommit,
+      sourceTreeSha256: candidateTreeSha256,
+      checks: syntheticChecks.map((c) =>
+        c.oracleIds.includes("explicit-macos-keychain/explicit-macos-keychain-storage-bridge")
+          ? { ...c, evidenceClass: "runtime" as const }
+          : c,
+      ),
+    }),
+  ).toThrow(/insufficient evidenceClass/)
+
+  const proposal = buildDarwin21347AdmissionProposal({
+    root,
+    sourceCommit: candidateCommit,
+    oracleReceipt: syntheticOracleReceipt,
+    date: "2026-12-25",
+    decidedBy: "salty-flower",
+  })
+
+  // Unsigned placeholder identity ("pending-sole-maintainer") fails closed in both verifiers!
+  const unsignedProposal = buildDarwin21347AdmissionProposal({
+    root,
+    sourceCommit: candidateCommit,
+    oracleReceipt: syntheticOracleReceipt,
+    date: "2026-12-25",
+  })
+  expect(unsignedProposal.decidedBy).toBe("pending-sole-maintainer")
+
+  expect(proposal.proposedRows).toHaveLength(47)
+  expect(proposal.proposedRows.filter((r) => r.category === "session-store-equivalence")).toHaveLength(1)
+  expect(proposal.proposedRows.filter((r) => r.category === "multi-platform-equivalence")).toHaveLength(7)
+  expect(proposal.proposedRows.filter((r) => r.category === "partial-loss-ported")).toHaveLength(17)
+  expect(proposal.proposedRows.filter((r) => r.category === "paseo-scope-retired")).toHaveLength(22)
+  expect(proposal.ledger.decisions).toHaveLength(169)
+  expect(proposal.ledger.knownBlockers).toBeUndefined()
+  expect(retirementProposalSha256(proposal.ledger)).toBe(
+    checkedInLedger.retirementAcknowledgement?.proposalSha256 ?? "",
+  )
+  expect(proposal.oracleReceipt.executedOracleIds).toHaveLength(81)
+  expect(proposal.oracleReceipt.skippedOracleIds).toEqual([])
+
+  // Verify the committed proposal Markdown matches the deterministic renderer and records all 47 schema-2 digests.
+  const proposalDocOnDisk = readFileSync(resolve(root, DARWIN_21347_PROPOSAL_DOC_PATH), "utf8")
+  expect(proposalDocOnDisk).toBe(renderDarwin21347AdmissionProposalMarkdown(proposal))
+  for (const row of proposal.proposedRows) {
+    expect(proposalDocOnDisk).toContain(row.decisionSha256)
+  }
+
+  // If the pre-admission Darwin receipt exists on disk (macOS build), confirm its canonical digest matches.
+  const builtDarwinReceiptPath = resolve(root, "dist/aot/2.1.347/darwin-arm64/receipt.json")
+  if (existsSync(builtDarwinReceiptPath) && !hasDarwinAdmission) {
+    const builtDarwinReceiptSha = createHash("sha256").update(readFileSync(builtDarwinReceiptPath)).digest("hex")
+    expect(builtDarwinReceiptSha).toBe(DARWIN_21347_PRE_ADMISSION_RECEIPT_SHA256)
+  }
+
+  // Materialize a lightweight symlinked overlay directory with the proposed Commit-B files + canonical Darwin & Linux receipts
+  // and prove BOTH deriveAotAdmission (Darwin + Linux) and verifyPatchObligations (coverage + admission) pass with 0 errors.
+  const tmp = mkdtempSync(join(tmpdir(), "pcc-darwin-21347-prop-"))
+  try {
+    for (const topDir of ["aot", "runtime", "reference", "tools", "patches"] as const) {
+      symlinkSync(resolve(root, topDir), join(tmp, topDir))
+    }
+    mkdirSync(join(tmp, "docs/records"), { recursive: true })
+    for (const docsSub of ["decisions", "rules", "guides", "research"] as const) {
+      if (existsSync(resolve(root, "docs", docsSub))) {
+        symlinkSync(resolve(root, "docs", docsSub), join(tmp, "docs", docsSub))
+      }
+    }
+    for (const entry of readdirSync(resolve(root, "docs/records"))) {
+      const src = resolve(root, "docs/records", entry)
+      if (lstatSync(src).isFile()) {
+        copyFileSync(src, join(tmp, "docs/records", entry))
+      }
+    }
+    mkdirSync(join(tmp, "patch-obligations/versions"), { recursive: true })
+    copyFileSync(resolve(root, "patch-obligations/registry.json"), join(tmp, "patch-obligations/registry.json"))
+    for (const entry of readdirSync(resolve(root, "patch-obligations/versions"))) {
+      if (entry === "2.1.347.json") continue
+      const src = resolve(root, "patch-obligations/versions", entry)
+      if (lstatSync(src).isFile()) {
+        copyFileSync(src, join(tmp, "patch-obligations/versions", entry))
+      }
+    }
+
+    // Write the 3 Commit-B admission files into tmp (unlinking any existing symlink first if Commit B was already applied).
+    for (const [relPath, content] of [
+      [proposal.oracleReceiptPath, proposal.oracleReceiptJson],
+      [proposal.admissionRecordPath, proposal.admissionRecordJson],
+      ["patch-obligations/versions/2.1.347.json", proposal.ledgerJson],
+    ] as const) {
+      const targetFile = join(tmp, relPath)
+      rmSync(targetFile, { force: true })
+      mkdirSync(resolve(targetFile, ".."), { recursive: true })
+      writeFileSync(targetFile, content)
+    }
+
+    // Write canonical Darwin & Linux receipts into tmp/dist/aot/2.1.347/<platform>/receipt.json.
+    const { files, patches } = packageSources()
+    const linuxBinding = proposal.ledger.aotAdmissionRecords?.["linux-x64"]
+    if (!linuxBinding) throw new Error("missing linux-x64 admission binding")
+    const linuxLoaded = loadAotMaintainerAdmissionRecord(root, linuxBinding.path, linuxBinding.sha256)
+    const linuxHashes: Record<string, string> = {
+      claude: linuxLoaded.record.preAdmissionArtifact.executableSha256,
+    }
+    for (const [fKey, fBytes] of files) {
+      linuxHashes[fKey] = createHash("sha256").update(fBytes).digest("hex")
+    }
+    const darwinTarget = loadTargetLockfile(resolve(root, "aot/targets/2.1.347/darwin-arm64.json"))
+    const darwinPreload = composeTargetPreloadSource(files, darwinTarget.preload, { repoRoot: root })
+    if (!darwinPreload) throw new Error("missing composed Darwin preload")
+    const darwinHashes: Record<string, string> = {
+      claude: DARWIN_21347_EXECUTABLE_SHA256,
+    }
+    for (const [fKey, fBytes] of files) {
+      darwinHashes[fKey] = createHash("sha256")
+        .update(fKey === "anti-trace.js" ? darwinPreload : fBytes)
+        .digest("hex")
+    }
+
+    mkdirSync(join(tmp, "dist/aot/2.1.347/linux-x64"), { recursive: true })
+    mkdirSync(join(tmp, "dist/aot/2.1.347/darwin-arm64"), { recursive: true })
+    writeFileSync(
+      join(tmp, "dist/aot/2.1.347/linux-x64/receipt.json"),
+      `${JSON.stringify(
+        {
+          version: "2.1.347",
+          platform: "linux-x64",
+          releaseEligible: true,
+          inputHash: linuxLoaded.record.target.stockSha256,
+          aotEdits: extractLinuxAotEdits(),
+          hashes: linuxHashes,
+          patches,
+        },
+        null,
+        2,
+      )}\n`,
+    )
+    writeFileSync(
+      join(tmp, "dist/aot/2.1.347/darwin-arm64/receipt.json"),
+      `${JSON.stringify(
+        {
+          version: "2.1.347",
+          platform: "darwin-arm64",
+          releaseEligible: false,
+          inputHash: darwinTarget.stock.sha256,
+          aotEdits: extractDarwinAotEdits(),
+          hashes: darwinHashes,
+          patches,
+        },
+        null,
+        2,
+      )}\n`,
+    )
+
+    const darwinDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+      root: tmp,
+      sourceCommit: candidateCommit,
+    })
+    expect(darwinDerive.releaseEligible, darwinDerive.errors.join("\n")).toBe(true)
+    expect(darwinDerive.status).toBe("passed")
+    expect(darwinDerive.satisfiedObligations).toBe(169)
+    expect(darwinDerive.blockedObligations).toBe(0)
+    expect(darwinDerive.dispositions).toEqual({
+      ported: 81,
+      upstream_equivalent: 8,
+      retired: 80,
+      missing_or_blocked: 0,
+    })
+    expect(darwinDerive.errors).toEqual([])
+
+    const linuxDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/linux-x64/receipt.json", {
+      root: tmp,
+      sourceCommit: candidateCommit,
+    })
+    expect(linuxDerive.releaseEligible, linuxDerive.errors.join("\n")).toBe(true)
+    expect(linuxDerive.satisfiedObligations).toBe(155)
+    expect(linuxDerive.blockedObligations).toBe(0)
+    expect(linuxDerive.errors).toEqual([])
+
+    const coverageReport = verifyPatchObligations({
+      root: tmp,
+      version: "2.1.347",
+      mode: "coverage",
+      sourceCommit: candidateCommit,
+      registry,
+    })
+    expect(coverageReport.status, coverageReport.errors.join("\n")).toBe("passed")
+    expect(coverageReport.decisions).toBe(169)
+    expect(coverageReport.dispositions).toEqual({
+      ported: 81,
+      upstream_equivalent: 8,
+      retired: 80,
+    })
+    expect(coverageReport.errors).toEqual([])
+
+    const admissionReport = verifyPatchObligations({
+      root: tmp,
+      version: "2.1.347",
+      mode: "admission",
+      sourceCommit: candidateCommit,
+      registry,
+    })
+    expect(admissionReport.status, admissionReport.errors.join("\n")).toBe("passed")
+    expect(admissionReport.decisions).toBe(169)
+    expect(admissionReport.errors).toEqual([])
+
+    // 1) Default unsigned proposal ("pending-sole-maintainer") fails closed in both verifiers!
+    writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), unsignedProposal.ledgerJson)
+    writeFileSync(join(tmp, unsignedProposal.admissionRecordPath), unsignedProposal.admissionRecordJson)
+    const unsignedDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+      root: tmp,
+      sourceCommit: candidateCommit,
+    })
+    const unsignedVerify = verifyPatchObligations({
+      root: tmp,
+      version: "2.1.347",
+      mode: "admission",
+      sourceCommit: candidateCommit,
+      registry,
+    })
+    expect(unsignedDerive.releaseEligible).toBe(false)
+    expect(unsignedVerify.status).toBe("blocked")
+    for (const errs of [unsignedDerive.errors, unsignedVerify.errors]) {
+      expect(errs.some((e) => e.includes('decidedBy "pending-sole-maintainer" is a placeholder'))).toBe(true)
+    }
+
+    // 2) Removing required acknowledgement a4 (even after recomputing record & ledger SHA-256) fails closed in both verifiers!
+    const withoutA4Record: AotMaintainerAdmissionRecord = {
+      ...proposal.admissionRecord,
+      acknowledgements: proposal.admissionRecord.acknowledgements.filter((ack) => ack.id !== "a4"),
+    }
+    const withoutA4Json = `${JSON.stringify(withoutA4Record, null, 2)}\n`
+    const withoutA4Sha = createHash("sha256").update(withoutA4Json).digest("hex")
+    const withoutA4Ledger = structuredClone(proposal.ledger)
+    withoutA4Ledger.aotAdmissionRecords = {
+      ...(withoutA4Ledger.aotAdmissionRecords ?? {}),
+      "darwin-arm64": {
+        path: proposal.admissionRecordPath,
+        sha256: withoutA4Sha,
+      },
+    }
+    writeFileSync(join(tmp, proposal.admissionRecordPath), withoutA4Json)
+    writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), `${JSON.stringify(withoutA4Ledger, null, 2)}\n`)
+    const noA4Derive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+      root: tmp,
+      sourceCommit: candidateCommit,
+    })
+    const noA4Verify = verifyPatchObligations({
+      root: tmp,
+      version: "2.1.347",
+      mode: "admission",
+      sourceCommit: candidateCommit,
+      registry,
+    })
+    expect(noA4Derive.releaseEligible).toBe(false)
+    expect(noA4Verify.status).toBe("blocked")
+    for (const errs of [noA4Derive.errors, noA4Verify.errors]) {
+      expect(errs).toContain("admissionRecord: missing required artifact acknowledgement a4")
+    }
+
+    // Helper to bind mutated oracleReceipt / admissionRecord / ledger into tmp with consistent SHA-256 digests
+    // and query both verifiers simultaneously.
+    const evalMutatedCandidate = (mut: {
+      receipt?: PatchEvidenceReceipt
+      record?: AotMaintainerAdmissionRecord
+      ledger?: PatchObligationLedger
+    }) => {
+      const nextReceipt = mut.receipt ?? proposal.oracleReceipt
+      const nextReceiptJson = `${JSON.stringify(nextReceipt, null, 2)}\n`
+      const nextReceiptSha = createHash("sha256").update(nextReceiptJson).digest("hex")
+      const baseRec = mut.record ?? proposal.admissionRecord
+      const nextRec: AotMaintainerAdmissionRecord = {
+        ...baseRec,
+        oracleReceipt: {
+          path: proposal.oracleReceiptPath,
+          sha256: nextReceiptSha,
+        },
+      }
+      const nextRecJson = `${JSON.stringify(nextRec, null, 2)}\n`
+      const nextRecSha = createHash("sha256").update(nextRecJson).digest("hex")
+      const nextLed = structuredClone(mut.ledger ?? proposal.ledger)
+      nextLed.aotAdmissionRecords = {
+        ...(nextLed.aotAdmissionRecords ?? {}),
+        "darwin-arm64": {
+          path: proposal.admissionRecordPath,
+          sha256: nextRecSha,
+        },
+      }
+      writeFileSync(join(tmp, proposal.oracleReceiptPath), nextReceiptJson)
+      writeFileSync(join(tmp, proposal.admissionRecordPath), nextRecJson)
+      writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), `${JSON.stringify(nextLed, null, 2)}\n`)
+      const d = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+        root: tmp,
+        sourceCommit: candidateCommit,
+      })
+      const v = verifyPatchObligations({
+        root: tmp,
+        version: "2.1.347",
+        mode: "admission",
+        sourceCommit: candidateCommit,
+        registry,
+      })
+      return { d, v }
+    }
+
+    // 2b) Removing a required interactive privacy callback from anti-trace/disable-raw-api-body-otel fails closed in BOTH verifiers!
+    const missingPrivacyCbReceipt: PatchEvidenceReceipt = {
+      ...proposal.oracleReceipt,
+      oracleResults: proposal.oracleReceipt.oracleResults.map((res) =>
+        res.oracleId === "anti-trace/disable-raw-api-body-otel" ? { ...res, checks: res.checks.slice(0, 2) } : res,
+      ),
+    }
+    const missingPrivacyRes = evalMutatedCandidate({ receipt: missingPrivacyCbReceipt })
+    expect(missingPrivacyRes.d.releaseEligible).toBe(false)
+    expect(missingPrivacyRes.v.status).toBe("blocked")
+    for (const errs of [missingPrivacyRes.d.errors, missingPrivacyRes.v.errors]) {
+      expect(
+        errs.some((e) =>
+          e.includes("oracleReceipt oracle anti-trace/disable-raw-api-body-otel missing required check"),
+        ),
+      ).toBe(true)
+    }
+
+    // 2c) Replacing a required real-OS Keychain callback with an unrelated observation fails closed in BOTH verifiers!
+    const unrelatedKcReceipt: PatchEvidenceReceipt = {
+      ...proposal.oracleReceipt,
+      oracleResults: proposal.oracleReceipt.oracleResults.map((res) =>
+        res.oracleId === "explicit-macos-keychain/explicit-macos-keychain-storage-bridge"
+          ? { ...res, checks: ["unrelated observation"] }
+          : res,
+      ),
+    }
+    const unrelatedKcRes = evalMutatedCandidate({ receipt: unrelatedKcReceipt })
+    expect(unrelatedKcRes.d.releaseEligible).toBe(false)
+    expect(unrelatedKcRes.v.status).toBe("blocked")
+    for (const errs of [unrelatedKcRes.d.errors, unrelatedKcRes.v.errors]) {
+      expect(
+        errs.some((e) =>
+          e.includes(
+            "oracleReceipt oracle explicit-macos-keychain/explicit-macos-keychain-storage-bridge missing required check",
+          ),
+        ),
+      ).toBe(true)
+      expect(
+        errs.some((e) =>
+          e.includes(
+            'oracleReceipt oracle explicit-macos-keychain/explicit-macos-keychain-storage-bridge contains unregistered check "unrelated observation"',
+          ),
+        ),
+      ).toBe(true)
+    }
+
+    // 2d) Mutating SessionStore acknowledgement evidenceRefs and recomputing its schema-2 decisionSha256
+    //     without changing the committed proposal Markdown fails closed in BOTH verifiers!
+    const alteredSessionLedger = structuredClone(proposal.ledger)
+    const sessionDec = alteredSessionLedger.decisions.find(
+      (d) => obligationKey(d) === "explicit-macos-keychain/explicit-macos-keychain-session-store-resume",
+    )
+    if (!sessionDec?.platformAcknowledgements?.["darwin-arm64"]) {
+      throw new Error("missing SessionStore Darwin acknowledgement in proposal")
+    }
+    const reducedRefs = ["docs/records/2026-12-24-aot-darwin-keychain.md", DARWIN_21347_PROPOSAL_DOC_PATH]
+    sessionDec.platformAcknowledgements["darwin-arm64"] = {
+      ...sessionDec.platformAcknowledgements["darwin-arm64"],
+      evidenceRefs: reducedRefs,
+      decisionSha256: aotPlatformDecisionSha256(sessionDec, "darwin-arm64", {
+        targetVersion: "2.1.347",
+        evidenceRefs: reducedRefs,
+      }),
+    }
+    const alteredSessionRes = evalMutatedCandidate({ ledger: alteredSessionLedger })
+    expect(alteredSessionRes.d.releaseEligible).toBe(false)
+    expect(alteredSessionRes.v.status).toBe("blocked")
+    for (const errs of [alteredSessionRes.d.errors, alteredSessionRes.v.errors]) {
+      expect(errs).toContain(
+        `admissionRecord: darwin-arm64 decision acknowledgement for explicit-macos-keychain/explicit-macos-keychain-session-store-resume does not match approved proposal ${DARWIN_21347_PROPOSAL_DOC_PATH}`,
+      )
+    }
+
+    // 2e) Mutating an artifact acknowledgement scope (e.g. a4.scope) against the committed proposal Markdown fails closed in BOTH verifiers!
+    const alteredScopeRecord: AotMaintainerAdmissionRecord = {
+      ...proposal.admissionRecord,
+      acknowledgements: proposal.admissionRecord.acknowledgements.map((ack) =>
+        ack.id === "a4" ? { ...ack, scope: "narrowed unapproved scope" } : ack,
+      ),
+    }
+    const alteredScopeRes = evalMutatedCandidate({ record: alteredScopeRecord })
+    expect(alteredScopeRes.d.releaseEligible).toBe(false)
+    expect(alteredScopeRes.v.status).toBe("blocked")
+    for (const errs of [alteredScopeRes.d.errors, alteredScopeRes.v.errors]) {
+      expect(errs).toContain(
+        `admissionRecord: artifact acknowledgement a4 does not match approved proposal ${DARWIN_21347_PROPOSAL_DOC_PATH}`,
+      )
+    }
+
+    // 2f) Candidate-supplied path substitutions (pointing admissionRecord or oracleReceipt at an existing tracked JSON
+    //     such as docs/records/2026-12-23-aot-seam-baseline-2.1.347-darwin-arm64.json) fail closed in BOTH verifiers!
+    const seamBaselineRel = "docs/records/2026-12-23-aot-seam-baseline-2.1.347-darwin-arm64.json"
+    const origSeamBaselineBytes = readFileSync(join(tmp, seamBaselineRel))
+    try {
+      writeFileSync(join(tmp, proposal.oracleReceiptPath), proposal.oracleReceiptJson)
+      writeFileSync(join(tmp, seamBaselineRel), proposal.admissionRecordJson)
+      const substRecordLedger = structuredClone(proposal.ledger)
+      substRecordLedger.aotAdmissionRecords = {
+        ...(substRecordLedger.aotAdmissionRecords ?? {}),
+        "darwin-arm64": {
+          path: seamBaselineRel,
+          sha256: createHash("sha256").update(proposal.admissionRecordJson).digest("hex"),
+        },
+      }
+      writeFileSync(
+        join(tmp, "patch-obligations/versions/2.1.347.json"),
+        `${JSON.stringify(substRecordLedger, null, 2)}\n`,
+      )
+      const substRecDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+        root: tmp,
+        sourceCommit: candidateCommit,
+      })
+      const substRecVerify = verifyPatchObligations({
+        root: tmp,
+        version: "2.1.347",
+        mode: "admission",
+        sourceCommit: candidateCommit,
+        registry,
+      })
+      expect(substRecDerive.releaseEligible).toBe(false)
+      expect(substRecVerify.status).toBe("blocked")
+      for (const errs of [substRecDerive.errors, substRecVerify.errors]) {
+        expect(errs).toContain(
+          `admissionRecord: admission record path "${seamBaselineRel}" must use dedicated darwin-arm64 filename pattern docs/records/YYYY-MM-DD-aot-darwin-release-admission.json`,
+        )
+      }
+
+      writeFileSync(join(tmp, seamBaselineRel), proposal.oracleReceiptJson)
+      const substOracleRecord: AotMaintainerAdmissionRecord = {
+        ...proposal.admissionRecord,
+        oracleReceipt: {
+          path: seamBaselineRel,
+          sha256: createHash("sha256").update(proposal.oracleReceiptJson).digest("hex"),
+        },
+      }
+      const substOracleRecJson = `${JSON.stringify(substOracleRecord, null, 2)}\n`
+      writeFileSync(join(tmp, proposal.admissionRecordPath), substOracleRecJson)
+      const substOracleLedger = structuredClone(proposal.ledger)
+      substOracleLedger.aotAdmissionRecords = {
+        ...(substOracleLedger.aotAdmissionRecords ?? {}),
+        "darwin-arm64": {
+          path: proposal.admissionRecordPath,
+          sha256: createHash("sha256").update(substOracleRecJson).digest("hex"),
+        },
+      }
+      writeFileSync(
+        join(tmp, "patch-obligations/versions/2.1.347.json"),
+        `${JSON.stringify(substOracleLedger, null, 2)}\n`,
+      )
+      const substOracleDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+        root: tmp,
+        sourceCommit: candidateCommit,
+      })
+      const substOracleVerify = verifyPatchObligations({
+        root: tmp,
+        version: "2.1.347",
+        mode: "admission",
+        sourceCommit: candidateCommit,
+        registry,
+      })
+      expect(substOracleDerive.releaseEligible).toBe(false)
+      expect(substOracleVerify.status).toBe("blocked")
+      for (const errs of [substOracleDerive.errors, substOracleVerify.errors]) {
+        expect(errs).toContain(
+          `admissionRecord: oracleReceipt path "${seamBaselineRel}" must use dedicated darwin-arm64 filename pattern docs/records/YYYY-MM-DD-aot-darwin-oracle-receipt.json`,
+        )
+      }
+    } finally {
+      writeFileSync(join(tmp, seamBaselineRel), origSeamBaselineBytes)
+    }
+
+    // 3) apply-approved boundary rejects placeholder decidedBy, outside/protected/unrelated record paths, dirty git tree,
+    //    mismatched HEAD, and drifted proposal Markdown, and writes ONLY the 3 Commit-B files on clean HEAD!
+    expect(() => validateCanonicalAdmissionRecordOutputPath(root, "../escaped.json", "--admission-record-out")).toThrow(
+      /canonical repo-relative/,
+    )
+    expect(() =>
+      validateCanonicalAdmissionRecordOutputPath(root, "/tmp/outside.json", "--admission-record-out"),
+    ).toThrow(/canonical repo-relative/)
+    expect(() =>
+      validateCanonicalAdmissionRecordOutputPath(
+        root,
+        "docs/records/2026-12-22-aot-release-admission.json",
+        "--admission-record-out",
+      ),
+    ).toThrow(/protected Linux admission record/)
+    expect(() =>
+      validateCanonicalAdmissionRecordOutputPath(
+        root,
+        "docs/records/2026-12-23-aot-seam-baseline-2.1.347-darwin-arm64.json",
+        "--admission-record-out",
+      ),
+    ).toThrow(/dedicated filename pattern/)
+    expect(() =>
+      validateCanonicalAdmissionRecordOutputPath(
+        root,
+        "docs/records/2026-12-25-aot-darwin-release-admission.json",
+        "--oracle-receipt-out",
+      ),
+    ).toThrow(/dedicated filename pattern/)
+    expect(() =>
+      applyApprovedDarwin21347Admission({
+        root: tmp,
+        decidedBy: "pending-sole-maintainer",
+        oracleReceipt: syntheticOracleReceipt,
+      }),
+    ).toThrow(/placeholder or non-maintainer identity/)
+    expect(() =>
+      applyApprovedDarwin21347Admission({
+        root: tmp,
+        decidedBy: "salty-flower",
+        oracleReceipt: syntheticOracleReceipt,
+      }),
+    ).toThrow(/requires a git repository/)
+
+    // Initialize a real Git repo in tmp with unsigned Commit A to test evidence, apply-approved, and Commit-B/C lifecycle end-to-end!
+    rmSync(join(tmp, proposal.oracleReceiptPath), { force: true })
+    rmSync(join(tmp, proposal.admissionRecordPath), { force: true })
+    copyFileSync(
+      resolve(root, "patch-obligations/versions/2.1.347.json"),
+      join(tmp, "patch-obligations/versions/2.1.347.json"),
+    )
+    writeFileSync(join(tmp, ".gitignore"), "dist/\n")
+    const gitEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.invalid",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.invalid",
+    }
+    const runTmpGit = (args: string[]) => {
+      const r = Bun.spawnSync(["git", ...args], { cwd: tmp, env: gitEnv, stdout: "pipe", stderr: "pipe" })
+      expect(r.exitCode, r.stderr.toString()).toBe(0)
+      return r.stdout.toString("utf8").trim()
+    }
+    runTmpGit(["init", "-q"])
+    runTmpGit(["add", "."])
+    runTmpGit(["commit", "-q", "-m", "unsigned-commit-a"])
+    const tmpCommitA = runTmpGit(["rev-parse", "HEAD"])
+
+    // Evidence preflight rejects mismatched --source-commit on clean HEAD!
+    expect(() =>
+      runDarwin21347OracleEvidence({
+        root: tmp,
+        sourceCommit: "0".repeat(40),
+      }),
+    ).toThrow(/--source-commit .* does not match clean git HEAD/)
+
+    // Mismatched oracleReceipt.sourceCommit !== gitHead rejected!
+    expect(() =>
+      applyApprovedDarwin21347Admission({
+        root: tmp,
+        decidedBy: "salty-flower",
+        oracleReceipt: syntheticOracleReceipt,
+      }),
+    ).toThrow(/does not match clean git HEAD/)
+
+    const tmpHeadReceipt = assembleDarwin21347OracleReceiptFromChecks({
+      root: tmp,
+      sourceCommit: tmpCommitA,
+      checks: syntheticChecks,
+    })
+
+    // Dirty tracked working tree rejected by BOTH evidence AND apply-approved!
+    writeFileSync(join(tmp, DARWIN_21347_PROPOSAL_DOC_PATH), `${proposalDocOnDisk}\n<!-- dirty -->\n`)
+    expect(() =>
+      runDarwin21347OracleEvidence({
+        root: tmp,
+      }),
+    ).toThrow(/tracked git working tree must be clean/)
+    expect(() =>
+      applyApprovedDarwin21347Admission({
+        root: tmp,
+        decidedBy: "salty-flower",
+        oracleReceipt: tmpHeadReceipt,
+      }),
+    ).toThrow(/tracked git working tree must be clean/)
+
+    // Committed drifted proposal Markdown (missing or altered digest/scope) rejected even on clean HEAD!
+    runTmpGit(["add", DARWIN_21347_PROPOSAL_DOC_PATH])
+    runTmpGit(["commit", "-q", "-m", "drifted-proposal-doc"])
+    const driftedHead = runTmpGit(["rev-parse", "HEAD"])
+    const driftedReceipt = assembleDarwin21347OracleReceiptFromChecks({
+      root: tmp,
+      sourceCommit: driftedHead,
+      checks: syntheticChecks,
+    })
+    expect(() =>
+      applyApprovedDarwin21347Admission({
+        root: tmp,
+        decidedBy: "salty-flower",
+        oracleReceipt: driftedReceipt,
+      }),
+    ).toThrow(/do not match committed/)
+
+    // Restore exact reviewed proposal Markdown, commit clean HEAD, and verify apply-approved writes ONLY the 3 Commit-B files!
+    writeFileSync(join(tmp, DARWIN_21347_PROPOSAL_DOC_PATH), proposalDocOnDisk)
+    runTmpGit(["add", DARWIN_21347_PROPOSAL_DOC_PATH])
+    runTmpGit(["commit", "-q", "-m", "restored-reviewed-proposal-doc"])
+    const cleanHead = runTmpGit(["rev-parse", "HEAD"])
+    const cleanHeadReceipt = assembleDarwin21347OracleReceiptFromChecks({
+      root: tmp,
+      sourceCommit: cleanHead,
+      checks: syntheticChecks,
+    })
+    const applied = applyApprovedDarwin21347Admission({
+      root: tmp,
+      decidedBy: "salty-flower",
+      oracleReceipt: cleanHeadReceipt,
+    })
+    expect(applied.sourceCommit).toBe(cleanHead)
+    const statusLines = runTmpGit(["status", "--porcelain"])
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => l.replace(/^\S+\s+/, ""))
+      .sort()
+    expect(statusLines).toEqual(
+      [applied.admissionRecordPath, applied.oracleReceiptPath, "patch-obligations/versions/2.1.347.json"].sort(),
+    )
+
+    // 4) End-to-end Commit-B, Merge-Commit, Commit-C, and Malformed-Commit-B/C CI lifecycle checks:
+    runTmpGit([
+      "add",
+      applied.admissionRecordPath,
+      applied.oracleReceiptPath,
+      "patch-obligations/versions/2.1.347.json",
+    ])
+    runTmpGit(["commit", "-q", "-m", "signed-commit-b"])
+    const commitBSha = runTmpGit(["rev-parse", "HEAD"])
+
+    const runLifecycleAtTmpHead = () => {
+      const led = loadPatchObligationLedger(tmp, "2.1.347")
+      const rep = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+        root: tmp,
+      })
+      assertCommittedDarwinAdmissionLifecycle({
+        testRoot: tmp,
+        registry,
+        ledger: led,
+        darwinReport: rep,
+        darwinInputHash: darwinTarget.stock.sha256,
+        darwinHashes,
+        darwinEdits: extractDarwinAotEdits(),
+        linuxHashes,
+        linuxEdits: extractLinuxAotEdits(),
+        patches,
+      })
+      return rep
+    }
+
+    // Valid Commit B passes with releaseEligible === true.
+    expect(runLifecycleAtTmpHead().releaseEligible).toBe(true)
+
+    // Merge commit (--no-ff onto unchanged base tmpCommitA) preserves sourceTreeSha256 and passes with releaseEligible === true.
+    runTmpGit(["checkout", "-q", "-b", "sim-main", tmpCommitA])
+    runTmpGit(["merge", "--no-ff", "-q", "-m", "Merge PR #22", commitBSha])
+    expect(runLifecycleAtTmpHead().releaseEligible).toBe(true)
+
+    // Rebase & Merge (rewriting committer timestamp and commit SHAs of BOTH Commit A and Commit B onto tmpCommitA)
+    // preserves sourceTreeSha256 and passes with releaseEligible === true across BOTH verifiers!
+    runTmpGit(["checkout", "-q", "-b", "rebase-main", commitBSha])
+    const rebaseEnv = {
+      ...gitEnv,
+      GIT_COMMITTER_DATE: "2026-12-25T23:59:59Z",
+    }
+    const rebRes = Bun.spawnSync(["git", "rebase", "--force-rebase", "-q", tmpCommitA], {
+      cwd: tmp,
+      env: rebaseEnv,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    expect(rebRes.exitCode, rebRes.stderr.toString()).toBe(0)
+    const rebasedHead = runTmpGit(["rev-parse", "HEAD"])
+    expect(rebasedHead).not.toBe(commitBSha)
+    expect(runLifecycleAtTmpHead().releaseEligible).toBe(true)
+    const rebasedVerify = verifyPatchObligations({
+      root: tmp,
+      version: "2.1.347",
+      mode: "admission",
+      registry,
+    })
+    expect(rebasedVerify.status, rebasedVerify.errors.join("\n")).toBe("passed")
+
+    // Squash & Merge (collapsing Commit A + Commit B into a single linear commit S onto tmpCommitA, AND pruning
+    // cleanHead/commitBSha in an isolated post-squash clone so tested sourceCommit does NOT exist in .git at all!)
+    // preserves sourceTreeSha256 and passes BOTH on Squash Commit S AND on a subsequent Commit C lifecycle check!
+    runTmpGit(["checkout", "-q", "-b", "squash-main", tmpCommitA])
+    runTmpGit(["merge", "--squash", "-q", commitBSha])
+    runTmpGit(["commit", "-q", "-m", "tools(aot): admit Darwin arm64 2.1.347 (#22)"])
+    const squashSha = runTmpGit(["rev-parse", "HEAD"])
+    expect(squashSha).not.toBe(commitBSha)
+    expect(squashSha).not.toBe(cleanHead)
+    expect(runLifecycleAtTmpHead().releaseEligible).toBe(true)
+    const squashVerify = verifyPatchObligations({
+      root: tmp,
+      version: "2.1.347",
+      mode: "admission",
+      registry,
+    })
+    expect(squashVerify.status, squashVerify.errors.join("\n")).toBe("passed")
+
+    const squashClone = mkdtempSync(join(tmpdir(), "pcc-darwin-squash-clone-"))
+    try {
+      const cloneRes = Bun.spawnSync(
+        ["git", "clone", "-q", "--no-local", "--single-branch", "--branch", "squash-main", tmp, squashClone],
+        { env: gitEnv, stdout: "pipe", stderr: "pipe" },
+      )
+      expect(cloneRes.exitCode, cloneRes.stderr.toString()).toBe(0)
+      // Prove tested Commit A (`cleanHead`) is completely absent from `squashClone`'s Git object store!
+      const catCleanHead = Bun.spawnSync(["git", "cat-file", "-e", `${cleanHead}^{commit}`], {
+        cwd: squashClone,
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      expect(catCleanHead.exitCode).not.toBe(0)
+
+      mkdirSync(join(squashClone, "dist/aot/2.1.347/linux-x64"), { recursive: true })
+      mkdirSync(join(squashClone, "dist/aot/2.1.347/darwin-arm64"), { recursive: true })
+      copyFileSync(
+        join(tmp, "dist/aot/2.1.347/linux-x64/receipt.json"),
+        join(squashClone, "dist/aot/2.1.347/linux-x64/receipt.json"),
+      )
+      copyFileSync(
+        join(tmp, "dist/aot/2.1.347/darwin-arm64/receipt.json"),
+        join(squashClone, "dist/aot/2.1.347/darwin-arm64/receipt.json"),
+      )
+
+      const cloneSquashDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+        root: squashClone,
+      })
+      expect(cloneSquashDerive.releaseEligible, cloneSquashDerive.errors.join("\n")).toBe(true)
+      const cloneSquashVerify = verifyPatchObligations({
+        root: squashClone,
+        version: "2.1.347",
+        mode: "admission",
+        registry,
+      })
+      expect(cloneSquashVerify.status, cloneSquashVerify.errors.join("\n")).toBe("passed")
+      assertCommittedDarwinAdmissionLifecycle({
+        testRoot: squashClone,
+        registry,
+        ledger: loadPatchObligationLedger(squashClone, "2.1.347"),
+        darwinReport: cloneSquashDerive,
+        darwinInputHash: darwinTarget.stock.sha256,
+        darwinHashes,
+        darwinEdits: extractDarwinAotEdits(),
+        linuxHashes,
+        linuxEdits: extractLinuxAotEdits(),
+        patches,
+      })
+
+      // Subsequent Commit C on top of squashClone (where cleanHead is absent from .git!) drops releaseEligible to false
+      // while passing historical Commit-S overlay validation!
+      const cloneKcDoc = join(squashClone, "docs/records/2026-12-24-aot-darwin-keychain.md")
+      writeFileSync(cloneKcDoc, `${readFileSync(cloneKcDoc, "utf8")}\n<!-- post-squash commit c -->\n`)
+      expect(
+        Bun.spawnSync(["git", "add", "docs/records/2026-12-24-aot-darwin-keychain.md"], {
+          cwd: squashClone,
+          env: gitEnv,
+        }).exitCode,
+      ).toBe(0)
+      expect(
+        Bun.spawnSync(["git", "commit", "-q", "-m", "post-squash-commit-c"], { cwd: squashClone, env: gitEnv })
+          .exitCode,
+      ).toBe(0)
+      const cloneCommitCDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+        root: squashClone,
+      })
+      expect(cloneCommitCDerive.releaseEligible).toBe(false)
+      assertCommittedDarwinAdmissionLifecycle({
+        testRoot: squashClone,
+        registry,
+        ledger: loadPatchObligationLedger(squashClone, "2.1.347"),
+        darwinReport: cloneCommitCDerive,
+        darwinInputHash: darwinTarget.stock.sha256,
+        darwinHashes,
+        darwinEdits: extractDarwinAotEdits(),
+        linuxHashes,
+        linuxEdits: extractLinuxAotEdits(),
+        patches,
+      })
+    } finally {
+      rmSync(squashClone, { recursive: true, force: true })
+    }
+    runTmpGit(["checkout", "-q", "sim-main"])
+
+    // Subsequent non-admission Commit C drops releaseEligible to false while passing independent historical Commit-B validation!
+    const kcDocTmpPath = join(tmp, "docs/records/2026-12-24-aot-darwin-keychain.md")
+    const origKcDoc = readFileSync(kcDocTmpPath, "utf8")
+    writeFileSync(kcDocTmpPath, `${origKcDoc}\n<!-- post-release note on Commit C -->\n`)
+    runTmpGit(["add", "docs/records/2026-12-24-aot-darwin-keychain.md"])
+    runTmpGit(["commit", "-q", "-m", "subsequent-commit-c"])
+    expect(runLifecycleAtTmpHead().releaseEligible).toBe(false)
+
+    // Malformed Commit B (missing a4 with recomputed binding) is rejected BOTH on Commit B AND on a subsequent Commit C2!
+    runTmpGit(["checkout", "-q", "-b", "malformed-branch", cleanHead])
+    const malformedRecord: AotMaintainerAdmissionRecord = {
+      ...applied.admissionRecord,
+      acknowledgements: applied.admissionRecord.acknowledgements.filter((ack) => ack.id !== "a4"),
+    }
+    const malformedRecordJson = `${JSON.stringify(malformedRecord, null, 2)}\n`
+    const malformedRecordSha = createHash("sha256").update(malformedRecordJson).digest("hex")
+    const malformedLedger = structuredClone(applied.ledger)
+    malformedLedger.aotAdmissionRecords = {
+      ...(malformedLedger.aotAdmissionRecords ?? {}),
+      "darwin-arm64": {
+        path: applied.admissionRecordPath,
+        sha256: malformedRecordSha,
+      },
+    }
+    writeFileSync(join(tmp, applied.oracleReceiptPath), applied.oracleReceiptJson)
+    writeFileSync(join(tmp, applied.admissionRecordPath), malformedRecordJson)
+    writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), `${JSON.stringify(malformedLedger, null, 2)}\n`)
+    runTmpGit([
+      "add",
+      applied.admissionRecordPath,
+      applied.oracleReceiptPath,
+      "patch-obligations/versions/2.1.347.json",
+    ])
+    runTmpGit(["commit", "-q", "-m", "malformed-commit-b-no-a4"])
+    expect(() => runLifecycleAtTmpHead()).toThrow()
+
+    writeFileSync(kcDocTmpPath, `${origKcDoc}\n<!-- commit c2 after malformed commit b -->\n`)
+    runTmpGit(["add", "docs/records/2026-12-24-aot-darwin-keychain.md"])
+    runTmpGit(["commit", "-q", "-m", "commit-c2-after-malformed-b"])
+    expect(() => runLifecycleAtTmpHead()).toThrow()
+
+    // Real-Git Commit-B path-substitution regression:
+    // Designating docs/records/2026-12-23-aot-seam-baseline-2.1.347-darwin-arm64.json as the admission record path
+    // in Commit B MUST NOT admit that path into verifyGitAdmissionCommitLineage's allowlist, failing closed in BOTH verifiers!
+    runTmpGit(["checkout", "-q", "-b", "path-subst-branch", cleanHead])
+    writeFileSync(join(tmp, applied.oracleReceiptPath), applied.oracleReceiptJson)
+    writeFileSync(join(tmp, seamBaselineRel), applied.admissionRecordJson)
+    const gitSubstLedger = structuredClone(applied.ledger)
+    gitSubstLedger.aotAdmissionRecords = {
+      ...(gitSubstLedger.aotAdmissionRecords ?? {}),
+      "darwin-arm64": {
+        path: seamBaselineRel,
+        sha256: createHash("sha256").update(applied.admissionRecordJson).digest("hex"),
+      },
+    }
+    writeFileSync(join(tmp, "patch-obligations/versions/2.1.347.json"), `${JSON.stringify(gitSubstLedger, null, 2)}\n`)
+    runTmpGit(["add", seamBaselineRel, applied.oracleReceiptPath, "patch-obligations/versions/2.1.347.json"])
+    runTmpGit(["commit", "-q", "-m", "malformed-commit-b-substituting-seam-baseline"])
+    const substCommitBSha = runTmpGit(["rev-parse", "HEAD"])
+    const gitSubstDerive = deriveAotAdmissionFromReceipt("dist/aot/2.1.347/darwin-arm64/receipt.json", {
+      root: tmp,
+    })
+    const gitSubstVerify = verifyPatchObligations({
+      root: tmp,
+      version: "2.1.347",
+      mode: "admission",
+      registry,
+    })
+    const substTreeSha = computeNonAdmissionTrackedTreeSha256({
+      root: tmp,
+      version: "2.1.347",
+      platform: "darwin-arm64",
+      recordRelPath: seamBaselineRel,
+      oracleReceiptRelPath: applied.oracleReceiptPath,
+      treeRef: substCommitBSha,
+    })
+    expect(substTreeSha).not.toBe(applied.sourceTreeSha256)
+    expect(gitSubstDerive.releaseEligible).toBe(false)
+    expect(gitSubstVerify.status).toBe("blocked")
+    for (const errs of [gitSubstDerive.errors, gitSubstVerify.errors]) {
+      expect(errs).toContain(
+        `admissionRecord: admission record path "${seamBaselineRel}" must use dedicated darwin-arm64 filename pattern docs/records/YYYY-MM-DD-aot-darwin-release-admission.json`,
+      )
+      expect(errs).toContain(
+        `admissionRecord: non-admission tracked tree SHA-256 ${substTreeSha} on candidate commit ${substCommitBSha} does not match admitted sourceTreeSha256 ${applied.sourceTreeSha256}`,
+      )
+    }
+    expect(() => runLifecycleAtTmpHead()).toThrow()
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }

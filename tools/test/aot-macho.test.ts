@@ -26,6 +26,7 @@ import {
   rewriteMacho,
   verifyMachoOutput,
 } from "../patch/aot/macho"
+import { deriveAotAdmissionFromReceipt } from "../patch/aot-admission"
 import { stock as darwinStockRel, target as darwinTarget } from "../patch/aot-darwin"
 
 const root = resolve(import.meta.dir, "../..")
@@ -654,12 +655,14 @@ describe("Mach-O 64 arm64 AOT container backend", () => {
         expect(versionRun.exitCode, versionRun.stderr.toString()).toBe(0)
         expect(versionRun.stdout.toString().trim()).toBe("2.1.347 (Claude Code)")
 
-        const receipt = JSON.parse(readFileSync(join(isolatedTarget.output.directory, "receipt.json"), "utf8")) as {
+        const receiptPath = join(isolatedTarget.output.directory, "receipt.json")
+        const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as {
           platform: string
           releaseEligible: boolean
         }
+        const liveReport = deriveAotAdmissionFromReceipt(receiptPath, { root })
         expect(receipt.platform).toBe("darwin-arm64")
-        expect(receipt.releaseEligible).toBe(false)
+        expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
       } finally {
         rmSync(tempDir, { recursive: true, force: true })
       }

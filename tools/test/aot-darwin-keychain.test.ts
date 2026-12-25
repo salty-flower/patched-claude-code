@@ -32,7 +32,9 @@ import {
 } from "../patch/aot-darwin"
 import { composeTargetPreloadSource, packageSources } from "../patch/aot-package"
 import { startClaudeApiStub } from "./helpers/claude-api-stub"
+import { sanitizeDarwinInheritedEnv } from "./helpers/darwin-isolated-env"
 import { EventConditions } from "./helpers/event-conditions"
+import { recordOracleCheck } from "./helpers/oracle-evidence"
 import { emptyPrompt, submitPtyText } from "./helpers/pty-input"
 
 const root = resolve(import.meta.dir, "../..")
@@ -42,31 +44,8 @@ const SECURITY_TIMEOUT_MS = 35_000
 const MATERIALIZED_ENV = "PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS"
 const MACOS_KEYCHAIN_BRIDGE_SYM = Symbol.for("patched-claude-code.macos-keychain.v1")
 
-const SANITIZED_EXACT_ENV_KEYS = new Set([
-  "ANTHROPIC_API_KEY",
-  "ANTHROPIC_AUTH_TOKEN",
-  "ANTHROPIC_BASE_URL",
-  "CLAUDE_CONFIG_DIR",
-  MATERIALIZED_ENV,
-])
-
-function shouldStripInheritedTestEnvKey(key: string): boolean {
-  return (
-    SANITIZED_EXACT_ENV_KEYS.has(key) ||
-    key.startsWith("CLAUDE_CODE_") ||
-    key.startsWith("CLAUDE_SECURESTORAGE_") ||
-    key.startsWith("PCC_KC_") ||
-    key.startsWith("PCC_BARE_SECURITY_")
-  )
-}
-
 function sanitizeInheritedProcessEnv(baseEnv: NodeJS.ProcessEnv = process.env): Record<string, string> {
-  const clean: Record<string, string> = {}
-  for (const [key, value] of Object.entries(baseEnv)) {
-    if (value === undefined || shouldStripInheritedTestEnvKey(key)) continue
-    clean[key] = value
-  }
-  return clean
+  return sanitizeDarwinInheritedEnv(baseEnv)
 }
 
 type SecurityResult = {
@@ -437,6 +416,7 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
     rd === 31 || rm === 31 ? encAddImm(rd, rm, 0) : (0xaa0003e0 | (rm << 16) | rd) >>> 0
   const encMovz = (rd: number, imm16: number) => (0xd2800000 | (imm16 << 5) | rd) >>> 0
   const encOrrReg = (rd: number, rn: number, rm: number) => (0xaa000000 | (rm << 16) | (rn << 5) | rd) >>> 0
+  const encTstReg = (rn: number, rm: number) => (0xea00001f | (rm << 16) | (rn << 5)) >>> 0
   const encCmpReg = (rn: number, rm: number) => (0xeb00001f | (rm << 16) | (rn << 5)) >>> 0
   const encCmpImm32 = (rn: number, imm: number) => (0x7100001f | (imm << 10) | (rn << 5)) >>> 0
   const encLdrb = (rt: number, rn: number) => (0x39400000 | (rn << 5) | rt) >>> 0
@@ -719,12 +699,42 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encMovz(15, 0xa))
   emit(encStpUoff(14, 15, 0x20))
   emit(encMov64(29, 31))
+  // When `this` (x8) is a JSCell* (`tst x8, x28` == EQ), dispatch `{ options, prompt }` to compiled
+  // 2.1.347 Agent SDK `query(options, prompt)` (`body#228040` at 0x113d2383c)!
+  // Restore x19/x20 and sp == x29 BEFORE `callFar(0x113d2383c)` so JSC C++ `unwind()` works cleanly on throws.
+  emit(encTstReg(8, 28))
+  fixup((pc) => encBCond(0, pc, res("h_sync_sdk_query")))
   emit(encCmpImm32(8, 0))
-  fixup((pc) => encBCond(1, pc, res("h_sync_legacy")))
+  fixup((pc) => encBCond(1, pc, res("h_sync_not0")))
   callFar(0x10f3e2b20)
   fixup((pc) => encB(pc, res("h_sync_ret")))
-  label("h_sync_legacy")
+  label("h_sync_not0")
+  emit(encCmpImm32(8, 1))
+  fixup((pc) => encBCond(1, pc, res("h_sync_sdk_init")))
   callFar(0x10cbf86cc)
+  fixup((pc) => encB(pc, res("h_sync_ret")))
+  label("h_sync_sdk_init")
+  callFar(0x10df30c38)
+  callFar(0x113d2303c)
+  fixup((pc) => encB(pc, res("h_sync_ret")))
+  label("h_sync_sdk_query")
+  emit(encStpPre(19, 20, -16))
+  emit(encMov64(19, 8))
+  fixup((pc) => encAdr(0, pc, res("h_str_options")))
+  fixup((pc) => encBl(pc, res("h_cstr")))
+  emit(encMov64(1, 0))
+  emit(encMov64(0, 19))
+  fixup((pc) => encBl(pc, 0x114146dc8))
+  emit(encMov64(20, 0))
+  fixup((pc) => encAdr(0, pc, res("h_str_prompt")))
+  fixup((pc) => encBl(pc, res("h_cstr")))
+  emit(encMov64(1, 0))
+  emit(encMov64(0, 19))
+  fixup((pc) => encBl(pc, 0x114146dc8))
+  emit(encMov64(1, 0))
+  emit(encMov64(0, 20))
+  emit(encLdpPost(19, 20, 16))
+  callFar(0x113d2383c)
   label("h_sync_ret")
   emit(encLdr64Uoff(29, 31, 0x00))
   emit(encAddImm(31, 31, 0x30))
@@ -749,6 +759,8 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   pushStr("h_str_kind", "kind")
   pushStr("h_str_arg0", "arg0")
   pushStr("h_str_run", "run")
+  pushStr("h_str_options", "options")
+  pushStr("h_str_prompt", "prompt")
   while (rawBytes.length % 4 !== 0) rawBytes.push(0)
 
   const caveBuf = Buffer.from(rawBytes)
@@ -953,13 +965,162 @@ const HARNESS_DRIVER_JS = `
           };
         }
         if (action === "doctor-probe") { maybeRemoveBefore(); return { kind: 7, arg0: undefined }; }
-        if (action === "caught-sync-throws") return { kind: 10, arg0: undefined };
+        if (action === "caught-sync-throws" || action === "sdk-session-store") return { kind: 10, arg0: undefined };
         if (action === "plugin-eval-guard-1") return { kind: 11, arg0: undefined };
         if (action === "plugin-eval-guard-2") return { kind: 12, arg0: undefined };
         throw new Error("Unknown PCC_KC_HARNESS_ACTION: " + action);
       }
       return (async () => {
         try {
+          if (action === "sdk-session-store") {
+            // Initialize compiled 2.1.347 Agent SDK ESM module (body#228038 at 0x113d2303c) once!
+            val.call(2);
+            const invokeSdkQuery = (options, prompt) => val.call({ options, prompt });
+            const storeFile = assertContainedHarnessPath(process.env.PCC_KC_SDK_STORE_FILE ?? "", false);
+            const execPath = assertContainedHarnessPath(process.env.PCC_KC_SDK_EXECUTABLE ?? "", false);
+            const projectCwd = assertContainedHarnessPath(process.env.PCC_KC_SDK_CWD ?? "", false);
+            const ephemeralCfg = assertContainedHarnessPath(process.env.PCC_KC_SDK_EPHEMERAL_CFG ?? "", false);
+            const secureCfg = assertContainedHarnessPath(process.env.PCC_KC_SDK_SECURE_CFG ?? "", false);
+            const kcPath = assertContainedHarnessPath(process.env.PCC_KC_SDK_KEYCHAIN_PATH ?? "", true);
+            const modPluginDir = assertContainedHarnessPath(process.env.PCC_KC_SDK_PLUGIN_DIR ?? "", false);
+            const mode = process.env.PCC_KC_SDK_MODE ?? "turn1";
+            const prompt = process.env.PCC_KC_SDK_PROMPT ?? "Hello";
+            const requestedResumeId = process.env.PCC_KC_SDK_RESUME_ID ?? "";
+
+            const loadBackingState = () => {
+              if (!fsSync.existsSync(storeFile)) {
+                return { sessions: {}, appendCalls: [], loadCalls: [], listSessionsCalls: [] };
+              }
+              return JSON.parse(fsSync.readFileSync(storeFile, "utf8"));
+            };
+            const saveBackingState = (st) => {
+              fsSync.writeFileSync(storeFile, JSON.stringify(st, null, 2) + "\\n");
+            };
+
+            const sessionStore = {
+              async append(key, entries) {
+                const st = loadBackingState();
+                const composite = String(key.projectKey) + "/" + String(key.sessionId);
+                if (!st.sessions[composite]) {
+                  st.sessions[composite] = {
+                    projectKey: key.projectKey,
+                    sessionId: key.sessionId,
+                    mtime: 0,
+                    entries: [],
+                  };
+                }
+                if (!key.subkey) {
+                  for (const entry of entries) {
+                    st.sessions[composite].entries.push(entry);
+                  }
+                }
+                st.sessions[composite].mtime = Date.now();
+                st.appendCalls.push({ key, entryCount: Array.isArray(entries) ? entries.length : 0 });
+                saveBackingState(st);
+              },
+              async load(key) {
+                const st = loadBackingState();
+                st.loadCalls.push(key);
+                saveBackingState(st);
+                const composite = String(key.projectKey) + "/" + String(key.sessionId);
+                return st.sessions[composite] ? st.sessions[composite].entries : null;
+              },
+              async listSessions(dir) {
+                const st = loadBackingState();
+                st.listSessionsCalls.push(dir ?? "");
+                saveBackingState(st);
+                return Object.values(st.sessions)
+                  .filter((s) => !dir || s.projectKey === dir)
+                  .map((s) => ({ sessionId: s.sessionId, mtime: s.mtime }));
+              },
+            };
+
+            if (mode === "validation") {
+              let missingListErr = null;
+              let persistFalseErr = null;
+              try {
+                invokeSdkQuery(
+                  {
+                    pathToClaudeCodeExecutable: execPath,
+                    cwd: projectCwd,
+                    sessionStore: { append: sessionStore.append },
+                    continue: true,
+                  },
+                  prompt,
+                );
+              } catch (e1) {
+                Bun.gc(true);
+                missingListErr = e1 instanceof Error ? e1.message : String(e1);
+              }
+              try {
+                invokeSdkQuery(
+                  {
+                    pathToClaudeCodeExecutable: execPath,
+                    cwd: projectCwd,
+                    sessionStore,
+                    persistSession: false,
+                  },
+                  prompt,
+                );
+              } catch (e2) {
+                Bun.gc(true);
+                persistFalseErr = e2 instanceof Error ? e2.message : String(e2);
+              }
+              process.stdout.write(JSON.stringify({ missingListErr, persistFalseErr }) + "\\n");
+              process.exit(0);
+            }
+
+            const childEnv = {};
+            for (const [k, v] of Object.entries(process.env)) {
+              if (v === undefined || k.startsWith("PCC_KC_")) continue;
+              childEnv[k] = v;
+            }
+            childEnv.CLAUDE_CONFIG_DIR = ephemeralCfg;
+            childEnv.CLAUDE_SECURESTORAGE_CONFIG_DIR = secureCfg;
+            childEnv.CLAUDE_CODE_KEYCHAIN_PATH = kcPath;
+
+            const useSessionStore = mode === "turn1" || mode === "dce-probe";
+            const sdkOptions = {
+              pathToClaudeCodeExecutable: execPath,
+              cwd: projectCwd,
+              ...(useSessionStore ? { sessionStore } : {}),
+              env: childEnv,
+              plugins: [{ type: "local", path: modPluginDir }],
+              settingSources: ["user"],
+              ...(mode === "dce-probe" || mode === "local-resume" ? { resume: requestedResumeId } : {}),
+              ...(mode === "local-continue" ? { continue: true } : {}),
+            };
+
+            const q = invokeSdkQuery(sdkOptions, prompt);
+            const messageTypes = [];
+            let resultSessionId = "";
+            let resultText = "";
+            let resultErrors = [];
+            let isError = false;
+            for await (const msg of q) {
+              if (!msg || typeof msg !== "object") continue;
+              messageTypes.push(String(msg.type) + (msg.subtype ? ":" + String(msg.subtype) : ""));
+              if (typeof msg.session_id === "string" && msg.session_id.length > 0) {
+                resultSessionId = msg.session_id;
+              }
+              if (msg.type === "result") {
+                isError = Boolean(msg.is_error);
+                if (typeof msg.result === "string") resultText = msg.result;
+                if (Array.isArray(msg.errors)) resultErrors = msg.errors.map(String);
+              }
+            }
+            process.stdout.write(
+              JSON.stringify({
+                mode,
+                messageTypes,
+                resultSessionId,
+                resultText,
+                resultErrors,
+                isError,
+              }) + "\\n",
+            );
+            process.exit(0);
+          }
           if (action === "caught-sync-throws") {
             let caughtStorage = null;
             let caughtLegacy = null;
@@ -1038,6 +1199,25 @@ const HARNESS_DRIVER_JS = `
 }
 `
 
+function ensureDarwinDistSynchronized(): void {
+  if (!isDarwinArm64Host || !existsSync(stockFullPath)) return
+  const verifyRes = Bun.spawnSync([process.execPath, "tools/patch/aot-darwin.ts", "verify", stockFullPath], {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 60_000,
+  })
+  if (verifyRes.exitCode !== 0) {
+    const buildRes = Bun.spawnSync([process.execPath, "tools/patch/aot-darwin.ts", "build", stockFullPath], {
+      cwd: root,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 60_000,
+    })
+    expect(buildRes.exitCode, buildRes.stderr.toString()).toBe(0)
+  }
+}
+
 describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge unit invariants", () => {
   test("binds all 13 explicit-macos-keychain native edits and keeps Darwin releaseEligible fail-closed under ADR-0007", () => {
     const kcGroup = darwinTarget.editGroups.find((g) => g.id === "explicit-macos-keychain")
@@ -1046,16 +1226,19 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
     expect(kcGroup?.edits).toHaveLength(13)
     expect(darwinTarget.preload.appendSourceFiles).toEqual(["macos-keychain.js"])
 
+    ensureDarwinDistSynchronized()
     const receiptPath = resolve(root, darwinDirectory, "receipt.json")
     if (isDarwinArm64Host) {
       expect(existsSync(receiptPath)).toBe(true)
     }
     if (existsSync(receiptPath)) {
-      const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as { releaseEligible: boolean; aotEdits: unknown[] }
-      expect(receipt.releaseEligible).toBe(false)
-      expect(receipt.aotEdits).toHaveLength(250)
       const report = deriveAotAdmissionFromReceipt(receiptPath, { root })
-      expect(report.releaseEligible).toBe(false)
+      const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as { releaseEligible: boolean; aotEdits: unknown[] }
+      expect(receipt.releaseEligible).toBe(report.releaseEligible)
+      expect(receipt.aotEdits).toHaveLength(250)
+      if (report.releaseEligible) {
+        expect(report.errors).toEqual([])
+      }
       expect(report.blockerCategories.missingRealizationOrEdit).toEqual([])
       expect(report.errors.filter((e) => e.startsWith("aotEdits:"))).toEqual([])
       expect(report.errors.filter((e) => e.startsWith("manifest feature"))).toEqual([])
@@ -1464,6 +1647,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     copyFileSync(stockFullPath, stockBin)
     chmodSync(stockBin, 0o755)
 
+    ensureDarwinDistSynchronized()
     const distBin = resolve(root, darwinDirectory, "claude")
     expect(existsSync(distBin)).toBe(true)
     patchedBin = join(suite, "claude.patched")
@@ -1748,20 +1932,35 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       expect(() => assertIsolatedTestKeychainPath(join(home, "not-a-keychain.txt"))).toThrow(/non-\.keychain-db/)
       expect(() => assertIsolatedTestKeychainPath(symlinkInsideSuite)).toThrow(/symlink/)
 
-      // Verify buildIsolatedChildEnv strips hostile inherited process.env controls
-      const prevInheritedDeferred = process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH
-      const prevInheritedSecureDir = process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR
-      process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH = outsideKc
-      process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR = outsideDir
+      // Verify buildIsolatedChildEnv uses a strict minimal OS allowlist, stripping hostile inherited
+      // storage controls, ANTHROPIC_MODEL_* per-model routing/auth overrides, profile/header vars, and proxies!
+      const hostileOverrides: Record<string, string> = {
+        PCC_KC_DEFERRED_KEYCHAIN_PATH: outsideKc,
+        CLAUDE_SECURESTORAGE_CONFIG_DIR: outsideDir,
+        ANTHROPIC_MODEL_BASE_URL_CLAUDE_SONNET_4_6: "https://hostile.example.invalid/v1",
+        ANTHROPIC_MODEL_API_KEY_CLAUDE_SONNET_4_6: "sk-ant-hostile-model-key",
+        ANTHROPIC_MODEL_AUTH_TOKEN_CLAUDE_SONNET_4_6: "hostile-model-bearer",
+        ANTHROPIC_CUSTOM_HEADERS: "x-hostile: 1",
+        ANTHROPIC_PROFILE: "hostile-profile",
+        ANTHROPIC_CONFIG_DIR: outsideDir,
+        AWS_BEARER_TOKEN_BEDROCK: "hostile-bedrock",
+        HTTPS_PROXY: "http://127.0.0.1:9",
+      }
+      const savedEnv = new Map<string, string | undefined>()
+      for (const [k, v] of Object.entries(hostileOverrides)) {
+        savedEnv.set(k, process.env[k])
+        process.env[k] = v
+      }
       try {
         const sanitizedEnv = buildIsolatedChildEnv(home)
-        expect(sanitizedEnv.PCC_KC_DEFERRED_KEYCHAIN_PATH).toBeUndefined()
-        expect(sanitizedEnv.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBeUndefined()
+        for (const k of Object.keys(hostileOverrides)) {
+          expect(sanitizedEnv[k]).toBeUndefined()
+        }
       } finally {
-        if (prevInheritedDeferred === undefined) delete process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH
-        else process.env.PCC_KC_DEFERRED_KEYCHAIN_PATH = prevInheritedDeferred
-        if (prevInheritedSecureDir === undefined) delete process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR
-        else process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR = prevInheritedSecureDir
+        for (const [k, prev] of savedEnv) {
+          if (prev === undefined) delete process.env[k]
+          else process.env[k] = prev
+        }
       }
 
       // Direct harness execution with outside path OR symlink inside suite + PCC_KC_REMOVE_BEFORE=1
@@ -1792,6 +1991,14 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
 
     // Zero bare `security` calls across every startup, mode-3, and containment failure path!
     expect(readBareSecurityCalls(bareLog)).toEqual([])
+    recordOracleCheck({
+      oracleIds: ["explicit-macos-keychain/explicit-macos-keychain-entrypoint-guard"],
+      platform: "darwin-arm64",
+      evidenceClass: "real-os-runtime",
+      check:
+        "aot-darwin-keychain.test.ts: entrypoint_guard, empty CLAUDE_CODE_KEYCHAIN_PATH, and missing-bridge mode-3 fail closed",
+      outcome: "passed",
+    })
   }, 150_000)
 
   test("disable_default_prefetch suppresses default-Keychain lookups under explicit, materialized, and FD-isolated modes vs stock control", () => {
@@ -1876,6 +2083,14 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         }
       }
       expect(readBareSecurityCalls(unselectedFallbackLog).length).toBeGreaterThan(0)
+      recordOracleCheck({
+        oracleIds: ["explicit-macos-keychain/explicit-macos-keychain-disable-default-prefetch"],
+        platform: "darwin-arm64",
+        evidenceClass: "real-os-runtime",
+        check:
+          "aot-darwin-keychain.test.ts: disable_default_prefetch suppresses default-Keychain lookups across explicit, materialized, and FD modes",
+        outcome: "passed",
+      })
     } finally {
       security(["delete-keychain", kcPath])
     }
@@ -2065,6 +2280,17 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       expect(saverFail.stderr).not.toContain("synthetic-should-not-write")
       expect(existsSync(join(configDir, ".credentials.json"))).toBe(false)
       expect(readBareSecurityCalls(bareLog)).toEqual([])
+      recordOracleCheck({
+        oracleIds: [
+          "explicit-macos-keychain/explicit-macos-keychain-storage-bridge",
+          "explicit-macos-keychain/explicit-macos-keychain-propagate-write-failures",
+        ],
+        platform: "darwin-arm64",
+        evidenceClass: "real-os-runtime",
+        check:
+          "aot-darwin-keychain.test.ts: storage_bridge OAuth isolation, slow overlapping native mutate, and propagate_write_failures",
+        outcome: "passed",
+      })
     } finally {
       if (existsSync(kcPath)) security(["delete-keychain", kcPath])
     }
@@ -2235,6 +2461,20 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       expect(delFail.exitCode).not.toBe(0)
       expect(delFail.stderr).toContain("Unable to access the Keychain requested by CLAUDE_CODE_KEYCHAIN_PATH")
       expect(readBareSecurityCalls(bareLog)).toEqual([])
+      recordOracleCheck({
+        oracleIds: [
+          "explicit-macos-keychain/explicit-macos-keychain-legacy-api-key-sync-read",
+          "explicit-macos-keychain/explicit-macos-keychain-legacy-api-key-async-read",
+          "explicit-macos-keychain/explicit-macos-keychain-legacy-api-key-write",
+          "explicit-macos-keychain/explicit-macos-keychain-legacy-api-key-delete",
+          "explicit-macos-keychain/explicit-macos-keychain-propagate-legacy-delete-failures",
+        ],
+        platform: "darwin-arm64",
+        evidenceClass: "real-os-runtime",
+        check:
+          "aot-darwin-keychain.test.ts: legacy API-key sync/async read, write, -p x-api-key dispatch, delete, and outer delete error propagation",
+        outcome: "passed",
+      })
     } finally {
       if (existsSync(kcPath)) security(["delete-keychain", kcPath])
     }
@@ -2294,6 +2534,14 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         "Create or unlock the Keychain selected by CLAUDE_CODE_KEYCHAIN_PATH, then retry.",
       )
       expect(readBareSecurityCalls(bareLog)).toEqual([])
+      recordOracleCheck({
+        oracleIds: ["explicit-macos-keychain/explicit-macos-keychain-doctor-probe"],
+        platform: "darwin-arm64",
+        evidenceClass: "real-os-runtime",
+        check:
+          "aot-darwin-keychain.test.ts: doctor_probe checks only selected Keychain and reports unavailable in materialized/FD modes",
+        outcome: "passed",
+      })
     } finally {
       if (existsSync(kcPath)) security(["delete-keychain", kcPath])
     }
@@ -2491,6 +2739,17 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         expect(r.headers.authorization).toBeUndefined()
       }
       expect(readBareSecurityCalls(apiFdLog)).toEqual([])
+      recordOracleCheck({
+        oracleIds: [
+          "explicit-macos-keychain/explicit-macos-keychain-plugin-eval",
+          "explicit-macos-keychain/explicit-macos-keychain-plugin-eval-child",
+        ],
+        platform: "darwin-arm64",
+        evidenceClass: "real-os-runtime",
+        check:
+          "aot-darwin-keychain.test.ts: real claude plugin eval parent and FD-isolated child authenticate strictly from selected Keychain",
+        outcome: "passed",
+      })
     } finally {
       stub.stop()
       proxy.stop(true)
@@ -2686,30 +2945,59 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     }
   }, 180_000)
 
-  test("aot-release-package blocks non-experimental Darwin packaging and writes deterministic experimental Darwin packages", () => {
+  test("aot-release-package enforces current Darwin admission eligibility and writes deterministic Darwin packages", () => {
+    ensureDarwinDistSynchronized()
+    const liveReport = deriveAotAdmissionFromReceipt(resolve(root, darwinDirectory, "receipt.json"), { root })
     const outDir = join(suite, "pkg-out")
     const packager = resolve(root, "tools/patch/aot-release-package.ts")
 
-    const blocked = Bun.spawnSync({
-      cmd: [
-        process.execPath,
-        packager,
-        "2.1.347",
-        "patch.kctest",
-        "--platform",
-        "darwin-arm64",
-        "--stock",
-        stockFullPath,
-        "--out-dir",
-        join(suite, "pkg-blocked"),
-      ],
-      cwd: root,
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 120_000,
-    })
-    expect(blocked.exitCode).not.toBe(0)
-    expect(blocked.stderr.toString()).toContain("receipt.releaseEligible is false")
+    const nonExpOutDir = join(suite, "pkg-non-exp")
+    const nonExpArgs = [
+      process.execPath,
+      packager,
+      "2.1.347",
+      "patch.kctest",
+      "--platform",
+      "darwin-arm64",
+      "--stock",
+      stockFullPath,
+      "--out-dir",
+      nonExpOutDir,
+    ]
+    const nonExpFirst = Bun.spawnSync({ cmd: nonExpArgs, cwd: root, stdout: "pipe", stderr: "pipe", timeout: 120_000 })
+    if (!liveReport.releaseEligible) {
+      expect(nonExpFirst.exitCode).not.toBe(0)
+      expect(nonExpFirst.stderr.toString()).toContain("receipt.releaseEligible is false")
+    } else {
+      expect(nonExpFirst.exitCode, nonExpFirst.stderr.toString()).toBe(0)
+      const relBase = "patched-claude-code-2.1.347-darwin-arm64-patch.kctest"
+      const relArchive = join(nonExpOutDir, `${relBase}.tar.gz`)
+      const relManifestPath = join(nonExpOutDir, `${relBase}.manifest.json`)
+      expect(existsSync(relArchive)).toBe(true)
+      expect(existsSync(relManifestPath)).toBe(true)
+      const relSha1 = sha256(readFileSync(relArchive))
+      const relManifest = JSON.parse(readFileSync(relManifestPath, "utf8")) as {
+        platform: string
+        experimental: boolean
+        releaseEligible: boolean
+        admission: string
+        aotEdits: unknown[]
+      }
+      expect(relManifest.platform).toBe("darwin-arm64")
+      expect(relManifest.experimental).toBe(false)
+      expect(relManifest.releaseEligible).toBe(true)
+      expect(relManifest.admission).toBe("release-eligible")
+      expect(relManifest.aotEdits).toHaveLength(250)
+      const nonExpSecond = Bun.spawnSync({
+        cmd: nonExpArgs,
+        cwd: root,
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 120_000,
+      })
+      expect(nonExpSecond.exitCode, nonExpSecond.stderr.toString()).toBe(0)
+      expect(sha256(readFileSync(relArchive))).toBe(relSha1)
+    }
 
     const expArgs = [
       process.execPath,
@@ -2743,12 +3031,427 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     }
     expect(manifest.platform).toBe("darwin-arm64")
     expect(manifest.experimental).toBe(true)
-    expect(manifest.releaseEligible).toBe(false)
+    expect(manifest.releaseEligible).toBe(liveReport.releaseEligible)
     expect(manifest.admission).toBe("experimental-local-only")
     expect(manifest.aotEdits).toHaveLength(250)
 
     const second = Bun.spawnSync({ cmd: expArgs, cwd: root, stdout: "pipe", stderr: "pipe", timeout: 120_000 })
     expect(second.exitCode, second.stderr.toString()).toBe(0)
     expect(sha256(readFileSync(archivePath))).toBe(firstSha)
+  }, 180_000)
+
+  test("compiled 2.1.347 Agent SDK query() mirrors transcripts, confirms temp-dir copier DCE, and executes native resume/continue plus split-config ephemeral CLAUDE_SECURESTORAGE_CONFIG_DIR turns using only selected Keychain", async () => {
+    const home = makeHome("sdk-session-store-")
+    const origConfigDir = prepareProfile(home)
+    const projectDir = join(home, "sdk-workspace")
+    mkdirSync(projectDir, { recursive: true })
+    // Trust projectDir in onboarding profile state so print/SDK subprocesses run cleanly
+    const profileJson = JSON.parse(readFileSync(join(home, ".claude.json"), "utf8")) as {
+      projects: Record<string, { hasTrustDialogAccepted: boolean }>
+    }
+    profileJson.projects[projectDir] = { hasTrustDialogAccepted: true }
+    writeFileSync(join(home, ".claude.json"), `${JSON.stringify(profileJson)}\n`)
+    writeFileSync(join(origConfigDir, ".claude.json"), `${JSON.stringify(profileJson)}\n`)
+
+    const kcPath = join(home, "sdk-session-store.keychain-db")
+    const account = accountName()
+    const oauthService = serviceName(origConfigDir, "-credentials")
+    const selectedAccess = "sk-ant-oat01-synthetic-sdk-session-store-access"
+    const selectedRefresh = "rt-synthetic-sdk-session-store-refresh"
+    const origPlaintextDecoy = "sk-ant-oat01-DECOY-ORIG-PLAINTEXT-CRED"
+    const ephemeralPlaintextDecoy = "sk-ant-oat01-DECOY-EPHEMERAL-PLAINTEXT-CRED"
+    const bareSentinelDecoy = "sk-ant-oat01-DECOY-BARE-DEFAULT-KEYCHAIN"
+    const bareSecurityLog = join(home, "bare-sdk-session-store.log")
+    const storeFile = join(home, "remote-session-store.json")
+    const origCredFile = join(origConfigDir, ".credentials.json")
+
+    const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+    const proxyEnv = {
+      HTTP_PROXY: proxy.url.origin,
+      HTTPS_PROXY: proxy.url.origin,
+      NO_PROXY: "127.0.0.1,localhost",
+      DISABLE_AUTOUPDATER: "1",
+      _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
+    }
+
+    let turnCounter = 0
+    const stub = await startClaudeApiStub({
+      responder: (req) => {
+        if (req.path.endsWith("/messages/count_tokens")) {
+          return Response.json({ input_tokens: 1 }, { headers: { "request-id": "req_count" } })
+        }
+        turnCounter += 1
+        const reply = `SDK_STORE_TURN_${turnCounter}_OK`
+        const body = req.jsonBody as { model?: string; stream?: boolean } | undefined
+        const model = typeof body?.model === "string" ? body.model : "claude-sonnet-4-6"
+        if (body?.stream) {
+          const frames = [
+            [
+              "message_start",
+              {
+                type: "message_start",
+                message: {
+                  id: `msg_sdk_${turnCounter}`,
+                  type: "message",
+                  role: "assistant",
+                  model,
+                  content: [],
+                  stop_reason: null,
+                  stop_sequence: null,
+                  usage: { input_tokens: 1, output_tokens: 1 },
+                },
+              },
+            ],
+            [
+              "content_block_start",
+              { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+            ],
+            [
+              "content_block_delta",
+              { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: reply } },
+            ],
+            ["content_block_stop", { type: "content_block_stop", index: 0 }],
+            [
+              "message_delta",
+              {
+                type: "message_delta",
+                delta: { stop_reason: "end_turn", stop_sequence: null },
+                usage: { output_tokens: 1 },
+              },
+            ],
+            ["message_stop", { type: "message_stop" }],
+          ] as const
+          return new Response(frames.map(([ev, d]) => `event: ${ev}\ndata: ${JSON.stringify(d)}\n\n`).join(""), {
+            headers: { "content-type": "text/event-stream", "request-id": `req_sdk_${turnCounter}` },
+          })
+        }
+        return Response.json(
+          {
+            id: `msg_sdk_${turnCounter}`,
+            type: "message",
+            role: "assistant",
+            model,
+            content: [{ type: "text", text: reply }],
+            stop_reason: "end_turn",
+            stop_sequence: null,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          },
+          { headers: { "request-id": `req_sdk_${turnCounter}` } },
+        )
+      },
+    })
+
+    createAndUnlockKeychain(kcPath)
+    writeGenericPassword(kcPath, oauthService, account, makeOauthPayload(selectedAccess, selectedRefresh))
+    writeFileSync(origCredFile, `${makeOauthPayload(origPlaintextDecoy)}\n`)
+    chmodSync(origCredFile, 0o000)
+
+    const makeEphemeralConfigDir = (label: string) => {
+      const dir = realpathSync(mkdtempSync(join(home, `ephemeral-cfg-${label}-`)))
+      writeFileSync(join(dir, "settings.json"), `${JSON.stringify({ theme: "dark" })}\n`)
+      writeFileSync(join(dir, ".claude.json"), `${JSON.stringify(profileJson)}\n`)
+      // Plant a poisoned 0o000 unreadable .credentials.json in every ephemeral CLAUDE_CONFIG_DIR too,
+      // proving neither SDK SessionStore hydration nor child startup reads or overwrites .credentials.json!
+      const ephCred = join(dir, ".credentials.json")
+      writeFileSync(ephCred, `${makeOauthPayload(ephemeralPlaintextDecoy)}\n`)
+      chmodSync(ephCred, 0o000)
+      return dir
+    }
+
+    const destroyEphemeralConfigDir = (dir: string) => {
+      try {
+        chmodSync(join(dir, ".credentials.json"), 0o600)
+      } catch {}
+      rmSync(dir, { recursive: true, force: true })
+    }
+
+    try {
+      const baseSdkEnv = {
+        ...proxyEnv,
+        CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+        CLAUDE_SECURESTORAGE_CONFIG_DIR: origConfigDir,
+        ANTHROPIC_BASE_URL: stub.baseUrl,
+        PCC_BARE_SECURITY_LOG: bareSecurityLog,
+        PCC_BARE_SECURITY_SENTINEL: makeOauthPayload(bareSentinelDecoy),
+        PCC_KC_HARNESS_ACTION: "sdk-session-store",
+        PCC_KC_SDK_STORE_FILE: storeFile,
+        PCC_KC_SDK_EXECUTABLE: patchedBin,
+        PCC_KC_SDK_CWD: projectDir,
+        PCC_KC_SDK_SECURE_CFG: origConfigDir,
+        PCC_KC_SDK_KEYCHAIN_PATH: kcPath,
+        PCC_KC_SDK_PLUGIN_DIR: pluginDir,
+      }
+
+      // 0. Verify genuine compiled 2.1.347 body#228040 -> body#228072 synchronous option validation + C++ unwind() + GC!
+      const valCfg = makeEphemeralConfigDir("validation")
+      try {
+        const valRes = runCli(harnessBin, home, ["auth", "logout"], {
+          ...baseSdkEnv,
+          CLAUDE_CONFIG_DIR: valCfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: valCfg,
+          PCC_KC_SDK_MODE: "validation",
+        })
+        expect(valRes.exitCode, `${valRes.stdout}\n${valRes.stderr}`).toBe(0)
+        const parsedVal = JSON.parse(valRes.stdout) as {
+          missingListErr: string | null
+          persistFalseErr: string | null
+        }
+        expect(parsedVal.missingListErr).toContain(
+          "Options.continue with sessionStore requires store.listSessions to be implemented",
+        )
+        expect(parsedVal.persistFalseErr).toContain("sessionStore cannot be used with persistSession: false")
+      } finally {
+        destroyEphemeralConfigDir(valCfg)
+      }
+
+      // 1. Turn 1 in localSessionCfg: mirrors transcript via stdout `transcript_mirror` frames -> SessionStore.append()
+      //    while writing local session JSONL for zero-hydration native SDK `resume` and `continue: true` turns!
+      const localSessionCfg = makeEphemeralConfigDir("local-sdk-session")
+      let sessionId = ""
+      try {
+        const t1 = await runCliAsync(harnessBin, home, ["auth", "logout"], {
+          ...baseSdkEnv,
+          CLAUDE_CONFIG_DIR: localSessionCfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: localSessionCfg,
+          PCC_KC_SDK_MODE: "turn1",
+          PCC_KC_SDK_PROMPT: "Remember codeword ORCHID_742 and reply.",
+        })
+        expect(t1.exitCode, `${t1.stdout}\n${t1.stderr}`).toBe(0)
+        const out1 = JSON.parse(t1.stdout) as {
+          resultSessionId: string
+          resultText: string
+          isError: boolean
+          messageTypes: string[]
+        }
+        expect(out1.isError).toBe(false)
+        expect(out1.resultText).toContain("SDK_STORE_TURN_1_OK")
+        expect(out1.resultSessionId.length).toBeGreaterThan(0)
+        sessionId = out1.resultSessionId
+        // Verify origConfigDir (CLAUDE_SECURESTORAGE_CONFIG_DIR) never received a local `projects/` copy!
+        expect(existsSync(join(origConfigDir, "projects"))).toBe(false)
+
+        const storeAfterT1 = JSON.parse(readFileSync(storeFile, "utf8")) as {
+          sessions: Record<string, { projectKey: string; sessionId: string; entries: unknown[] }>
+          appendCalls: Array<{ key: { projectKey: string; sessionId: string }; entryCount: number }>
+          loadCalls: unknown[]
+          listSessionsCalls: string[]
+        }
+        expect(storeAfterT1.appendCalls.length).toBeGreaterThan(0)
+        expect(storeAfterT1.loadCalls).toEqual([])
+        expect(storeAfterT1.listSessionsCalls).toEqual([])
+        const rawStoreT1 = readFileSync(storeFile, "utf8")
+        expect(rawStoreT1).toContain("ORCHID_742")
+        expect(rawStoreT1).toContain("SDK_STORE_TURN_1_OK")
+        expect(rawStoreT1).not.toContain(selectedAccess)
+        expect(rawStoreT1).not.toContain(selectedRefresh)
+        expect(rawStoreT1).not.toContain(origPlaintextDecoy)
+        expect(rawStoreT1).not.toContain(ephemeralPlaintextDecoy)
+        expect(rawStoreT1).not.toContain(bareSentinelDecoy)
+
+        // 2. Runtime DCE proof on compiled `2.1.347` `body#228040` (`0x113d2383c..0x113d238dc`):
+        //    Because `body#228595` (`scheduledTasks`) is the sole internal caller of `body#228040` in the standalone
+        //    `claude` AOT binary, Bun AOT dead-code-eliminated `2.1.337`'s `mr()`/`ar()` `SessionStore.load()` +
+        //    temp-dir `.credentials.json` copier completely! Calling `body#228040` with `{ sessionStore, resume }`
+        //    against an empty config directory makes ZERO `store.load()` or `store.listSessions()` calls!
+        const emptyDceCfg = makeEphemeralConfigDir("empty-dce-probe")
+        try {
+          expect(existsSync(join(emptyDceCfg, "projects"))).toBe(false)
+          const dceRes = await runCliAsync(harnessBin, home, ["auth", "logout"], {
+            ...baseSdkEnv,
+            CLAUDE_CONFIG_DIR: emptyDceCfg,
+            PCC_KC_SDK_EPHEMERAL_CFG: emptyDceCfg,
+            PCC_KC_SDK_MODE: "dce-probe",
+            PCC_KC_SDK_RESUME_ID: sessionId,
+            PCC_KC_SDK_PROMPT: "DCE probe against empty config dir.",
+          })
+          // Subprocess exits non-zero / returns isError because no hidden Hydration/Copier exists in standalone `claude`!
+          const storeAfterDce = JSON.parse(readFileSync(storeFile, "utf8")) as {
+            loadCalls: unknown[]
+            listSessionsCalls: string[]
+          }
+          expect(storeAfterDce.loadCalls).toEqual([])
+          expect(storeAfterDce.listSessionsCalls).toEqual([])
+          expect(`${dceRes.stdout}\n${dceRes.stderr}`).toContain("No conversation found with session ID")
+        } finally {
+          destroyEphemeralConfigDir(emptyDceCfg)
+        }
+
+        // 3. Turn 2 (`resume: sessionId`, ZERO harness hydration) through compiled `body#228040 -> body#228072 -> body#228129`
+        //    (`--resume=<id>` transport path): returns exact `sessionId`, sends Turn-1 history to API stub, and authenticates
+        //    strictly from `CLAUDE_SECURESTORAGE_CONFIG_DIR` + `CLAUDE_CODE_KEYCHAIN_PATH`!
+        const t2 = await runCliAsync(harnessBin, home, ["auth", "logout"], {
+          ...baseSdkEnv,
+          CLAUDE_CONFIG_DIR: localSessionCfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: localSessionCfg,
+          PCC_KC_SDK_MODE: "local-resume",
+          PCC_KC_SDK_RESUME_ID: sessionId,
+          PCC_KC_SDK_PROMPT: "Resume turn 2: confirm codeword.",
+        })
+        expect(t2.exitCode, `${t2.stdout}\n${t2.stderr}`).toBe(0)
+        const out2 = JSON.parse(t2.stdout) as {
+          resultSessionId: string
+          resultText: string
+          isError: boolean
+        }
+        expect(out2.isError).toBe(false)
+        expect(out2.resultSessionId).toBe(sessionId)
+        expect(out2.resultText).toContain("SDK_STORE_TURN_2_OK")
+
+        // 4. Turn 3 (`continue: true`, no `resume`, ZERO harness hydration) through compiled `body#228040 -> body#228072 -> body#228129`
+        //    (distinct `--continue` transport path): discovers & continues exact `sessionId`, sends Turn 1 + Turn 2 history
+        //    to API stub, and authenticates strictly from `CLAUDE_SECURESTORAGE_CONFIG_DIR` + `CLAUDE_CODE_KEYCHAIN_PATH`!
+        const t3 = await runCliAsync(harnessBin, home, ["auth", "logout"], {
+          ...baseSdkEnv,
+          CLAUDE_CONFIG_DIR: localSessionCfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: localSessionCfg,
+          PCC_KC_SDK_MODE: "local-continue",
+          PCC_KC_SDK_PROMPT: "Continue turn 3: confirm full history.",
+        })
+        expect(t3.exitCode, `${t3.stdout}\n${t3.stderr}`).toBe(0)
+        const out3 = JSON.parse(t3.stdout) as {
+          resultSessionId: string
+          resultText: string
+          isError: boolean
+        }
+        expect(out3.isError).toBe(false)
+        expect(out3.resultSessionId).toBe(sessionId)
+        expect(out3.resultText).toContain("SDK_STORE_TURN_3_OK")
+
+        // 5. Split-config `CLAUDE_SECURESTORAGE_CONFIG_DIR` ephemeral subprocess `--resume` AND `--continue`:
+        //    Copy ONLY `localSessionCfg/projects` (transcripts only, zero credentials, poisoned `0o000` `.credentials.json` decoys)
+        //    into two fresh ephemeral `CLAUDE_CONFIG_DIR`s, delete `localSessionCfg` completely, and exercise both
+        //    `--resume <sessionId>` and `--continue` over `--input-format stream-json --output-format stream-json --session-mirror`!
+        const ephResumeCfg = makeEphemeralConfigDir("split-eph-resume")
+        const ephContinueCfg = makeEphemeralConfigDir("split-eph-continue")
+        cpSync(join(localSessionCfg, "projects"), join(ephResumeCfg, "projects"), { recursive: true })
+        cpSync(join(localSessionCfg, "projects"), join(ephContinueCfg, "projects"), { recursive: true })
+        destroyEphemeralConfigDir(localSessionCfg)
+        expect(existsSync(localSessionCfg)).toBe(false)
+
+        try {
+          for (const [splitLabel, splitCfg, splitArgs, splitPrompt, expectedTurnReply] of [
+            [
+              "split-resume",
+              ephResumeCfg,
+              ["--resume", sessionId],
+              "Split ephemeral resume turn 4.",
+              "SDK_STORE_TURN_4_OK",
+            ],
+            [
+              "split-continue",
+              ephContinueCfg,
+              ["--continue"],
+              "Split ephemeral continue turn 5.",
+              "SDK_STORE_TURN_5_OK",
+            ],
+          ] as const) {
+            const frame = `${JSON.stringify({
+              type: "user",
+              message: { role: "user", content: splitPrompt },
+            })}\n`
+            const splitProc = Bun.spawn({
+              cmd: [
+                patchedBin,
+                "-p",
+                "--verbose",
+                "--input-format",
+                "stream-json",
+                "--output-format",
+                "stream-json",
+                "--session-mirror",
+                ...splitArgs,
+                "--plugin-dir",
+                pluginDir,
+              ],
+              cwd: projectDir,
+              env: buildIsolatedChildEnv(home, {
+                ...proxyEnv,
+                CLAUDE_CONFIG_DIR: splitCfg,
+                CLAUDE_SECURESTORAGE_CONFIG_DIR: origConfigDir,
+                CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+                ANTHROPIC_BASE_URL: stub.baseUrl,
+                PCC_BARE_SECURITY_LOG: bareSecurityLog,
+                PCC_BARE_SECURITY_SENTINEL: makeOauthPayload(bareSentinelDecoy),
+              }),
+              stdin: new Blob([frame]),
+              stdout: "pipe",
+              stderr: "pipe",
+              timeout: 90_000,
+            })
+            const [splitExit, splitOut, splitErr] = await Promise.all([
+              splitProc.exited,
+              new Response(splitProc.stdout).text(),
+              new Response(splitProc.stderr).text(),
+            ])
+            expect(splitExit, `${splitLabel}: ${splitErr}`).toBe(0)
+            expect(splitOut).toContain(expectedTurnReply)
+            expect(splitOut).toContain(`"session_id":"${sessionId}"`)
+            expect(splitOut).toContain('"type":"transcript_mirror"')
+            expect(splitOut).not.toContain(selectedAccess)
+            expect(splitOut).not.toContain(selectedRefresh)
+          }
+        } finally {
+          destroyEphemeralConfigDir(ephResumeCfg)
+          destroyEphemeralConfigDir(ephContinueCfg)
+        }
+      } finally {
+        if (existsSync(localSessionCfg)) destroyEphemeralConfigDir(localSessionCfg)
+      }
+
+      // Verify API requests across all 5 turns carried prior-turn conversation history
+      // AND authenticated strictly with Bearer selectedAccess from the selected Keychain!
+      const msgReqs = stub.requests.filter((r) => r.path.endsWith("/messages"))
+      expect(msgReqs.length).toBeGreaterThanOrEqual(5)
+      for (const req of msgReqs) {
+        expect(req.headers.authorization).toBe(`Bearer ${selectedAccess}`)
+        expect(req.headers["x-api-key"]).toBeUndefined()
+      }
+      const turn2Bodies = msgReqs.filter((r) => r.rawBody.includes("Resume turn 2: confirm codeword."))
+      expect(turn2Bodies.length).toBeGreaterThan(0)
+      expect(turn2Bodies[0]?.rawBody).toContain("ORCHID_742")
+      expect(turn2Bodies[0]?.rawBody).toContain("SDK_STORE_TURN_1_OK")
+
+      const turn3Bodies = msgReqs.filter((r) => r.rawBody.includes("Continue turn 3: confirm full history."))
+      expect(turn3Bodies.length).toBeGreaterThan(0)
+      expect(turn3Bodies[0]?.rawBody).toContain("ORCHID_742")
+      expect(turn3Bodies[0]?.rawBody).toContain("Resume turn 2: confirm codeword.")
+      expect(turn3Bodies[0]?.rawBody).toContain("SDK_STORE_TURN_2_OK")
+
+      const turn4Bodies = msgReqs.filter((r) => r.rawBody.includes("Split ephemeral resume turn 4."))
+      expect(turn4Bodies.length).toBeGreaterThan(0)
+      expect(turn4Bodies[0]?.rawBody).toContain("ORCHID_742")
+      expect(turn4Bodies[0]?.rawBody).toContain("Continue turn 3: confirm full history.")
+
+      const turn5Bodies = msgReqs.filter((r) => r.rawBody.includes("Split ephemeral continue turn 5."))
+      expect(turn5Bodies.length).toBeGreaterThan(0)
+      expect(turn5Bodies[0]?.rawBody).toContain("ORCHID_742")
+      expect(turn5Bodies[0]?.rawBody).toContain("Continue turn 3: confirm full history.")
+
+      // Verify SessionStore recorded SDK-originated append() calls with zero harness load/listSessions calls and zero leaked credentials!
+      const finalStoreText = readFileSync(storeFile, "utf8")
+      const finalStore = JSON.parse(finalStoreText) as {
+        appendCalls: unknown[]
+        loadCalls: unknown[]
+        listSessionsCalls: string[]
+      }
+      expect(finalStore.appendCalls.length).toBeGreaterThan(0)
+      expect(finalStore.loadCalls).toEqual([])
+      expect(finalStore.listSessionsCalls).toEqual([])
+      expect(finalStoreText).not.toContain(selectedAccess)
+      expect(finalStoreText).not.toContain(selectedRefresh)
+      expect(finalStoreText).not.toContain(origPlaintextDecoy)
+      expect(finalStoreText).not.toContain(ephemeralPlaintextDecoy)
+      expect(finalStoreText).not.toContain(bareSentinelDecoy)
+
+      // Zero bare `security` calls across every parent SDK host and spawned child process!
+      expect(readBareSecurityCalls(bareSecurityLog)).toEqual([])
+    } finally {
+      try {
+        chmodSync(origCredFile, 0o600)
+      } catch {}
+      stub.stop()
+      proxy.stop(true)
+      security(["delete-keychain", kcPath])
+    }
   }, 180_000)
 })

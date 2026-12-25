@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "kind": "aot-maintainer-admission-acknowledgement",
+  "date": "2026-12-25",
+  "sourceCommit": "2ad84a5fef413417bbc4c201ac24c18dba18bb33",
+  "sourceTreeSha256": "49400f8721703ed354472c7950dd40ffc358dd90e97cbb1445a0dc5713b1e771",
+  "target": {
+    "version": "2.1.347",
+    "platform": "darwin-arm64",
+    "stockSha256": "5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57"
+  },
+  "preAdmissionArtifact": {
+    "executableSha256": "71795ae40e99e5784dc61cd1414112461e5246e45e704a83b5f701976f1afd9a",
+    "receiptSha256": "faedc0eaa393d3a91e3b0b32d20f62138448c5707cd8ede9684d7a778c751453"
+  },
+  "oracleReceipt": {
+    "path": "docs/records/2026-12-25-aot-darwin-oracle-receipt.json",
+    "sha256": "413cf8d359483ab038a8f770e528d81173f8cdcc35d00cbbf234885c82aaf5e6"
+  },
+  "evidenceDigests": {
+    "docs/decisions/0014-enforce-privacy-outside-functional-mods.md": "0bc3a7b81f9ab3318e9a8d631d032d80ea85bd9dfab52fbaaeba4a683808a65c",
+    "docs/records/2026-09-09-2.1.266-target-bump.md": "cb5a6f8ed8e77f0dd475ef66f5e47281be4a68352aed2e87c37e8c02f4c0ba3c",
+    "docs/records/2026-09-24-2.1.281-agents-md-hook-obligation.md": "9f6c046a9a1bed10584b241e085ac6d74f115a604e772e7988e823252ee1980c",
+    "docs/records/2026-09-24-2.1.281-obligation-decisions.md": "5b7c59fad84005f80988975530e8e4c51cf9d5c1af800d160d250d17141e4ee8",
+    "docs/records/2026-09-30-2.1.285-ultracode-decisions.md": "3d55a16c2687b2adc95fa7ad41b65c16082e166c1851a72613eb625d70665aae",
+    "docs/records/2026-10-24-2.1.310-maintainer-review.md": "ff26d74b27555f5fde49e0a4993ae0b8d930fba061ac5152e265fdf1140ab2c9",
+    "docs/records/2026-10-24-2.1.310-target-bump.md": "e3da65297f829b5d60ae60576c2bdae7fb9c6e16cd85d8b86fdf4071514025fa",
+    "docs/records/2026-11-04-2.1.318-maintainer-review.md": "24e535cdf41f0743004e20bc2ad710f4ca6d4896f995dfb3a8c2e5096125b7fc",
+    "docs/records/2026-11-04-2.1.318-target-bump.md": "497517a16920d0b5c67ab4bd26615c065a324e581a30e55799807721325cafe6",
+    "docs/records/2026-12-17-aot-analytics-callers.md": "1a29c431af91c47936a99e7fc9eb83e9c8016c949d905197e57bd9d74bc736e0",
+    "docs/records/2026-12-17-aot-native-agent-history.md": "7e7f1a148d11510cdf3416071bc332c437df235089aac6659bf59797656bf1a8",
+    "docs/records/2026-12-17-aot-native-privacy.md": "368392a1e37fb3b251dcc60410a932dfdbcb09946247d49d199e5675f2992a06",
+    "docs/records/2026-12-17-aot-native-tools-policy.md": "118a261ff2651f6d12683bfe6187fba02a992e84a29d721b746397e273414ac3",
+    "docs/records/2026-12-17-aot-routing-context-family-map.md": "2f52930430ccfa921a946dd71a88219e2b829126e63bdc6163b05de658d529ad",
+    "docs/records/2026-12-19-aot-native-picker-effort.md": "dba7c4263a689814ed84be720da90836b0359b7b8c6ff432e0de0bf25e3fe011",
+    "docs/records/2026-12-19-aot-native-statusline.md": "da88dd6ebafed99dfd614d61682fa471b966347f39eb8b5dec11afaaafb255f9",
+    "docs/records/2026-12-19-aot-native-thinking.md": "062014babc37774bc0e1cc71709bd35d00acb02c74f1d08c075140ac3a12c438",
+    "docs/records/2026-12-20-aot-local-tier1-exporters-trace.md": "14aa1517e4cfe3bce7a271d99f38aac6825917db658c4ce8689de27b84f7ee5a",
+    "docs/records/2026-12-20-aot-local-tier1-recorders.md": "7f8850b22b5866ed0655768b641f7308b6c3a639295242843555afe933f8876b",
+    "docs/records/2026-12-20-aot-local-tier1-surveys.md": "e0616f8ce3424f2f1a863c8f069b34d633546e0d420747cd8ee111f829e753ce",
+    "docs/records/2026-12-20-aot-tier1-surfaces.md": "ff7c637d151537a49fe58bfb3169652125f74da1bfaaaccec7cdc1b60ad9e3de",
+    "docs/records/2026-12-20-aot-worker-entrypoints.md": "c4999f97f95143144ca8a89c1b8480c410d8363a21837e8a4d5970da0c0d6288",
+    "docs/records/2026-12-21-aot-arch-cleanup.md": "80cc22e6a6c6e91444421eff56fba33a1d7fb36d0289c0898299ae1d308392d0",
+    "docs/records/2026-12-21-aot-linux-prompt-effort.md": "6a325314fd17adbe8b3ad8b8a91689bdbe0273787e7221f2a0c54a90b22809a7",
+    "docs/records/2026-12-21-aot-release-admission.md": "205d7cff7b271424d06279cd00dddd68e6bcdb07647399bfae700d8916f09402",
+    "docs/records/2026-12-24-aot-darwin-keychain.md": "9acf5101717100498696bfa97524822c332eb34026db9ff1323e68f434f69396",
+    "docs/records/2026-12-25-aot-darwin-admission-proposal.md": "f7520e844a305c5f75072645130611b21fb0e0fb9a37d7e9bb1120a40de8b230",
+    "docs/research/2026-12-16-aot-obligations.tsv": "ac77320e4d08d2050d5aac63bbf57d1bd47d71da2eb0993f9cfc775675e293fe",
+    "docs/rules/AOT-Patches.md": "24193db79ac9053ac0fe9949d02efd160c84a9742a68c25cf415b1467e0d65ef",
+    "patch-obligations/versions/2.1.273.json": "8354149b1a2672e5d84f48e347b380438e72a643403c164b2a937053ef04efae",
+    "patch-obligations/versions/2.1.282.json": "6a107a2729e784e77a7283dbd17f97ad6ff7aaa1e197d64db16f5286dad80628",
+    "patch-obligations/versions/2.1.301.json": "be8187fdd168f3bc2891fc697ed209f39fdd3b623e61cbc627a3ad713dc6876c",
+    "tools/test/aot-darwin-functional.test.ts": "26bb9af46f35aa63eefa72fa1eefea9ea4ac64a2a8e74e5f3c770f1d05a6c974",
+    "tools/test/aot-darwin-keychain.test.ts": "7b7ebadea8d6eddc0613ad660c9b3aa9b4098518b30cf1cdaf97b11f430e5e0a",
+    "tools/test/aot-darwin-privacy.test.ts": "e5bd8fba52d33bf15c68eeb01493883515a83c9ec6825ee73ea647b2980f6994",
+    "tools/test/aot/mods.test.ts": "f4ad67111d826feaad8e072dadb9d4effbaaf009cb75f1217eb9fc9c21514333",
+    "tools/test/aot/native-agent-history.test.ts": "fae9360469a240ebfcbf6ce46504472d93415ea5dbf9d7ff9c5b223900be7e6a",
+    "tools/test/aot/native-picker-effort.test.ts": "a5a1b5589c6c179ac2f66317fd5bb8f48fb4d123c1ff874a77cb4de20686a9c0",
+    "tools/test/aot/native-statusline.test.ts": "9f2af97a25343a9f5131b83d1b3023393940eb7d58d371819acf70a247f0254d",
+    "tools/test/aot/native-thinking.test.ts": "ab83475aef8924c140db707b82bfa96c8692e4f5d1c990cd4eaf8073807e6673",
+    "tools/test/aot/native-tools.test.ts": "803dce8f022064bce9e7e42d745b7d2ca77248578b5a081b8f17dfa71579f36c",
+    "tools/test/aot/privacy.test.ts": "34cf7f3867f6502d6fe536d0d4989ac30165d88e5d1019681407ef6a51e07780",
+    "tools/test/aot/routing-context.test.ts": "e1bcec3f2ea79d557059438afc69bda2383eb7649133b738dbce051f6447069e",
+    "tools/test/aot/telemetry-lifecycle.test.ts": "6fa1424f32acff933ff384cd06bb84f4f4db465be950dd5dd7f39ed36ec19f10",
+    "tools/test/aot/tier1-exporter-trace-closures.test.ts": "4f5b1f55ecdaab87a06e46fe129291cc070fb347d8acb629ba10435e4cbbff01",
+    "tools/test/aot/tier1-recorder-closures.test.ts": "f1f698e8454e98b7e4596e801b38900da1178f422f02a3d12240a86772d2fd48",
+    "tools/test/aot/tier1-surfaces.test.ts": "15ea032d598becdbfeeb37eadb5ecfe8e108963a7dcfb74ef4ace37ae7429bda",
+    "tools/test/aot/tier1-survey-closures.test.ts": "d37386e441d66db3a545d54e443739708cb5a73781ce815030a6deed759d0901",
+    "tools/test/aot/worker-entrypoints.test.ts": "69ff90a04bb33901c4a8e4e7161ef89884cec7e4db3a353a6481493a2c06fcf7"
+  },
+  "aotEdits": 250,
+  "patches": 14,
+  "acknowledgements": [
+    {
+      "id": "a1a",
+      "scope": "Darwin arm64 OAuth sign-in/refresh/callback, tenant-transition, and explicit-Keychain auth Tier-1 static branches",
+      "disposition": "accepted_static_pre_construction"
+    },
+    {
+      "id": "a1b",
+      "scope": "Darwin arm64 offline-blocked feedback_survey recorder and caller sites",
+      "disposition": "accepted_static_pre_construction"
+    },
+    {
+      "id": "a1c",
+      "scope": "Darwin arm64 Datadog remote intake response/gzip-retry boundary, BigQuery OAuth 401 refresh recovery, dead-code USER_TYPE=ant endpoint override, and static-census limits for computed targets",
+      "disposition": "accepted_offline_boundary"
+    },
+    {
+      "id": "a2",
+      "scope": "Darwin arm64 blocked or scope-limited worker live paths: daemon remoteControl live bridge, scheduled cloud poll, Chrome AEAD localPairing sealed reply, CCR session-tunnel relay, attach-serve post-gate, and self-hosted runner/proxy plus --ant-* tooling",
+      "disposition": "accepted_blocked_scope"
+    },
+    {
+      "id": "a3",
+      "scope": "Darwin arm64 --voice-call-helper pre-telemetry native voice-call.node path excluded from automated tests",
+      "disposition": "accepted_blocked_pre_telemetry"
+    },
+    {
+      "id": "a4",
+      "scope": "Darwin arm64 2.1.347 obligation dispositions aligned with Paseo/Agent SDK primary product scope: 22 TUI/later/workflow-history/auto-mode retirements, 8 upstream-equivalence decisions including standalone AOT Agent SDK SessionStore DCE and Paseo split-config resume/continue, 17 partial-loss and host-authority Mod acknowledgements, and 12 explicit-macos-keychain native/preload realizations for the 250-edit Mach-O artifact",
+      "disposition": "accepted_final_obligation_dispositions"
+    }
+  ],
+  "evidenceRecords": [
+    "docs/records/2026-12-17-aot-native-privacy.md",
+    "docs/records/2026-12-17-aot-analytics-callers.md",
+    "docs/records/2026-12-20-aot-tier1-surfaces.md",
+    "docs/records/2026-12-20-aot-worker-entrypoints.md",
+    "docs/records/2026-12-20-aot-local-tier1-recorders.md",
+    "docs/records/2026-12-20-aot-local-tier1-surveys.md",
+    "docs/records/2026-12-20-aot-local-tier1-exporters-trace.md",
+    "docs/records/2026-12-21-aot-arch-cleanup.md",
+    "docs/records/2026-12-21-aot-linux-prompt-effort.md",
+    "docs/records/2026-12-24-aot-darwin-keychain.md",
+    "docs/records/2026-12-25-aot-darwin-admission-proposal.md"
+  ]
+}

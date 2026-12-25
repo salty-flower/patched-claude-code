@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { loadPatchObligationLedger, loadPatchObligationRegistry, obligationKey } from "../lib/patch-obligations"
 import { validateAotHeader } from "../patch/aot/blob"
 import { getContainerBackend } from "../patch/aot/engine"
 import { type AotTargetLockfile, loadTargetLockfile, parseTargetLockfile, selectTargetEdits } from "../patch/aot/target"
@@ -12,7 +13,9 @@ import {
   targetPath as darwinTargetPath,
 } from "../patch/aot-darwin"
 import { directory, inputHash, stock, target, targetPath } from "../patch/aot-linux"
+import { packageSources, verifyRegistrations } from "../patch/aot-package"
 import { observeSymbolArgs, sym, whex } from "./aot/target-symbols"
+import { recordOracleCheck } from "./helpers/oracle-evidence"
 
 const root = resolve(import.meta.dir, "../..")
 const lockfilePath = resolve(root, "aot/targets/2.1.347/linux-x64.json")
@@ -94,6 +97,55 @@ describe("AOT target lockfile", () => {
     expect(fullEdits).toHaveLength(250)
     expect(fullEdits[fullEdits.length - 1]?.name).toBe("explicit_macos_keychain.cave")
     expect(getContainerBackend(darwinTarget.format).format).toBe("macho64-arm64")
+  })
+
+  test("2.1.347 darwin-arm64 static realizations map every static ported obligation to verified lockfile edits and manifest registrations", async () => {
+    const registry = loadPatchObligationRegistry(root)
+    const ledger = loadPatchObligationLedger(root, "2.1.347")
+    const manifestText = readFileSync(resolve(root, "runtime/aot/manifest.toml"), "utf8")
+    const knownObligationIds = new Set(registry.obligations.map(obligationKey))
+    const { patches } = packageSources(manifestText, { repoRoot: root, knownObligationIds })
+    await verifyRegistrations(manifestText)
+
+    const editsByName = new Map(selectTargetEdits(darwinTarget, false).map((e) => [e.name, e]))
+    const featuresByName = new Map(patches.map((f) => [f.name, f]))
+    const decisionByKey = new Map(ledger.decisions.map((d) => [obligationKey(d), d]))
+
+    const verifiedStaticOracleIds: string[] = []
+    for (const obligation of registry.obligations) {
+      if (!obligation.requiredPlatforms.includes("darwin-arm64") || obligation.evidenceClass !== "static") continue
+      const key = obligationKey(obligation)
+      const decision = decisionByKey.get(key)
+      if (!decision || decision.disposition !== "ported") continue
+
+      const darwinRealizations = (decision.realizations ?? []).filter((r) => r.platforms.includes("darwin-arm64"))
+      expect(darwinRealizations.length, `${key} missing darwin-arm64 realization`).toBeGreaterThan(0)
+      for (const realization of darwinRealizations) {
+        if (realization.kind === "aot-native") {
+          for (const editName of realization.edits) {
+            const edit = editsByName.get(editName)
+            expect(edit, `${key} missing edit ${editName}`).toBeDefined()
+            expect(edit?.original.length).toBeGreaterThan(0)
+            expect(edit?.original.length).toBe(edit?.patched.length)
+          }
+        } else {
+          const feature = featuresByName.get(realization.feature)
+          expect(feature, `${key} missing feature ${realization.feature}`).toBeDefined()
+          expect(feature?.obligation_ids).toContain(key)
+        }
+      }
+      verifiedStaticOracleIds.push(...obligation.oracleIds)
+    }
+
+    expect(verifiedStaticOracleIds).toHaveLength(56)
+    recordOracleCheck({
+      oracleIds: verifiedStaticOracleIds,
+      platform: "darwin-arm64",
+      evidenceClass: "static",
+      check:
+        "aot-target-lockfile.test.ts: verified 250-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+      outcome: "passed",
+    })
   })
 
   test("rejects unsupported schema, format, and malformed digests", () => {

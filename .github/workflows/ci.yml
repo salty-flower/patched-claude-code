@@ -70,7 +70,7 @@ jobs:
                   full=true
                   typecheck=true
                   ;;
-                docs/records/*aot*|docs/guides/AOT-*|docs/rules/AOT-Patches.md)
+                docs/records/*aot*|docs/guides/AOT-*|docs/guides/Releasing.md|docs/rules/AOT-Patches.md|docs/rules/Releases.md)
                   full=true
                   typecheck=true
                   ;;

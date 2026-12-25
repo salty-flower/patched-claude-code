@@ -2,12 +2,10 @@
 
 ## Release boundary
 
-This artifact is Linux x64 only for Claude Code 2.1.347.
-No Darwin arm64 or cross-platform claim is admitted.
+Claude Code `2.1.347` AOT artifacts are admitted for both `linux-x64` (`223` ELF edits, [2026-12-22 admission record](../records/2026-12-22-aot-release-admission.json)) and `darwin-arm64` (`250` Mach-O edits, [2026-12-25 Darwin admission record](../records/2026-12-25-aot-darwin-release-admission.json)).
 The legacy JS release path is retired.
-Linux x64 prerelease artifacts are published by [`.github/workflows/aot-release.yml`](../../.github/workflows/aot-release.yml) under the isolated `aot-claude-code-2.1.347-linux-x64-patch.<n>` tag namespace.
-The pinned 2.1.347 Linux x64 artifact has maintainer-recorded privacy admission evidence in the [2026-12-22 AOT release admission](../records/2026-12-22-aot-release-admission.md).
-After the [architecture cleanup](../records/2026-12-21-aot-arch-cleanup.md), `receipt.releaseEligible` is derived by `tools/patch/aot-admission.ts`; all 155 Linux x64 platform obligations are dispositioned (14 Darwin-only obligations out of scope), and the 223-edit artifact is bound by the [2026-12-22 release admission record](../records/2026-12-22-aot-release-admission.md) with `releaseEligible: true`.
+Formal dual-platform releases are published by [`.github/workflows/aot-release.yml`](../../.github/workflows/aot-release.yml) under `aot-claude-code-2.1.347-patch.<n>`, while isolated single-platform prereleases use `aot-claude-code-2.1.347-(linux-x64|darwin-arm64)-patch.<n>` (`--prerelease --latest=false`).
+`receipt.releaseEligible` is derived fail-closed by `tools/patch/aot-admission.ts` across all 169 registry obligations (`155/155` Linux x64, `169/169` Darwin arm64).
 
 ## Build and package
 
@@ -29,9 +27,9 @@ just aot-package 2.1.347 patch.1
 
 A release-eligible package records `experimental: false`, `releaseEligible: true`, and `admission: "release-eligible"`; the release workflow uses this path without `--experimental`.
 Passing `--experimental` writes an explicitly experimental local artifact whose base name ends in `-experimental` and whose manifest records `experimental: true`, `releaseTag: null`, `sourceCommit: null`, and `admission: "experimental-local-only"`; it is not a release tag and is never published by the release workflow.
-Release builds pass `--release-tag <tag> --source-commit <40-hex-git-sha>` together; local non-release packaging leaves both `null`.
+Release builds pass `--release-tag <tag> --source-commit <40-hex-git-sha>` together with a `patch.<n>` release id; local non-release packaging leaves both `null` and accepts arbitrary safe local release ids.
 Without `--experimental`, packaging MUST fail closed unless the built receipt has `releaseEligible: true`; do not edit `receipt.json` to bypass the gate.
-Only the 2.1.347 Linux x64 ELF is accepted; unknown versions, release ids, stock hashes, or extra payload files are rejected.
+Only the pinned 2.1.347 `linux-x64` ELF (`just aot-package`) and `darwin-arm64` Mach-O (`just aot-darwin-package`) targets are accepted; unknown versions, release ids, stock hashes, cross-platform release tags, or extra payload files are rejected.
 
 The stock ELF is pinned to SHA-256 `4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9`.
 On a cache miss for the default path, packaging downloads the official Linux x64 binary and caches it at `staging/2.1.347/platform-merge/linux-x64/claude` after checking that hash.
@@ -45,12 +43,10 @@ Rebuilding the same inputs produces byte-identical archive, manifest, and `.sha2
 
 ## Release workflow
 
-[`.github/workflows/aot-release.yml`](../../.github/workflows/aot-release.yml) is the standalone AOT release publisher.
-It runs only on manual `workflow_dispatch` or a pushed tag matching `aot-claude-code-2.1.347-linux-x64-patch.*`.
-The workflow runs `just typecheck`, the full `just aot-test` suite, `just aot-admission`, builds the non-experimental package with `just aot-package --release-tag ... --source-commit ...`, verifies the archive/manifest hashes and extracted payload, and attaches the archive, manifest, checksum, and generated release notes.
-When `publish=true` (or on a tag push), it creates or updates a GitHub prerelease with `--prerelease --latest=false`.
-The manifest `releaseTag` and `sourceCommit` fields are populated from the workflow tag and checked-out commit; local packages without those flags keep both `null`.
-A formal release is not created until dual-platform coverage is admitted.
+[`.github/workflows/aot-release.yml`](../../.github/workflows/aot-release.yml) is the standalone AOT release publisher; see [Releasing](Releasing.md) for dispatch steps and [Releases](../rules/Releases.md) for channel rules.
+Dual-platform tags (`aot-claude-code-2.1.347-patch.<n>`) and `target_scope=dual-platform` dispatches with `publish=true` publish a formal GitHub release (`--latest`) containing both `linux-x64` and `darwin-arm64` bundles after both platform gates, admission checks, and final remote-tag commit verification pass.
+Single-platform tags (`aot-claude-code-2.1.347-(linux-x64|darwin-arm64)-patch.<n>`) and single-platform dispatches with `publish=true` publish isolated GitHub prereleases (`--prerelease --latest=false`); `publish=false` uploads only the workflow artifact bundle without touching GitHub Releases.
+Workflow builds populate `manifest.releaseTag` and `manifest.sourceCommit` from the resolved tag and checked-out commit; local builds without `--release-tag` and `--source-commit` keep both `null`.
 
 ## Install and run
 
@@ -110,9 +106,8 @@ Compare `manifest.executable.sha256Hex` against `receipt.hashes.claude` and the 
 
 ## Known release boundary
 
-- Linux x64 only; Darwin arm64 requires a separate writer, signing verification, and native evidence.
+- Dual-platform `linux-x64` (`223` edits) and `darwin-arm64` (`250` edits) on `2.1.347` are release-admitted; formal releases (`aot-claude-code-2.1.347-patch.<n>`) require both platforms to pass verification and admission, while single-platform builds remain GitHub prereleases (`--prerelease --latest=false`).
 - Only an artifact whose bound receipt has `releaseEligible: true` may be packaged without `--experimental`; false, missing, or non-boolean values remain fail-closed.
 - Experimental output is local-only and is not published by `aot-release.yml`.
-- Linux x64-only artifacts are published as GitHub prereleases with `--latest=false`; a formal release requires dual-platform coverage.
-- The legacy JS release path is retired; only the pinned 2.1.347 Linux x64 AOT release is active.
+- The legacy JS release path is retired; only the pinned 2.1.347 AOT release channels are active.
 - Reference files, staged raw bundles, and reconstructed sources are outside the private artifact boundary.

@@ -1,77 +1,69 @@
-# Release the Linux x64 AOT prerelease artifact
+# Release Claude Code 2.1.347 AOT artifacts
 
 ## Scope
 
-This repository publishes the Linux x64 Claude Code `2.1.347` AOT artifact as a GitHub prerelease.
-Because only Linux x64 is admitted, it is not a formal release and MUST NOT be marked Latest; a formal release requires dual-platform coverage and fresh maintainer admission.
-The legacy JavaScript bundle release path (`release.yml`, `auto-release.yml`, and `claude-code-*-patch.*` tags) is retired; do not use `just release-dry` or legacy release commit titles for new releases.
-Historical JS patch sources and tests remain for audit.
+- **Formal dual-platform release** (`target_scope=dual-platform`, tag `aot-claude-code-2.1.347-patch.<n>`): builds, tests, admits, and packages both `linux-x64` (`ubuntu-24.04`) and `darwin-arm64` (`macos-15`), then publishes a formal GitHub release (`--latest`) with all six assets.
+- **Single-platform prerelease** (`target_scope=linux-x64|darwin-arm64`, tag `aot-claude-code-2.1.347-<platform>-patch.<n>`): publishes an isolated GitHub prerelease (`--prerelease --latest=false`).
+- **Retired**: legacy JS bundle workflows (`release.yml`, `auto-release.yml`), `just release-dry`, and `claude-code-*-patch.*` tags.
 
-The release contract is [Releases](../rules/Releases.md), and installation/verification details are in [AOT-Linux-Artifact](AOT-Linux-Artifact.md).
+Contract: [Releases](../rules/Releases.md). Artifact layout and verification: [AOT-Linux-Artifact](AOT-Linux-Artifact.md).
 
 ## Preconditions
 
-- Linux x64 host or the `ubuntu-24.04` GitHub runner.
-- `main` contains the pinned 2.1.347 AOT work and has passed [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
-- The fulfillable local checks pass:
+- `main` has passed [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) and carries current maintainer admission for both platforms (`releaseEligible: true`).
+- Local host verification (run the matching platform block):
 
 ```sh
-just typecheck
-just aot-test
-just aot-admission
+# Linux x64
+just typecheck && just aot-test && just aot-admission
+
+# Darwin arm64
+just typecheck && just aot-darwin-test && just aot-darwin-admission
 ```
 
-`just aot-admission` must exit `0` and report `releaseEligible: true`.
-Do not bypass admission by editing `receipt.json`; experimental packages are not publishable artifacts.
+Both admission checks must exit `0` with `releaseEligible: true`. Never edit `receipt.json` or publish `--experimental` output.
 
 ## Dry run and publish
 
-The standalone [`aot-release.yml`](../../.github/workflows/aot-release.yml) workflow runs the full gate and builds the non-experimental package.
-Start with a dry run:
+Start with a dual-platform dry run (`publish=false`):
 
 ```sh
 gh workflow run aot-release.yml \
   --ref main \
   -f release_id=patch.1 \
+  -f target_scope=dual-platform \
   -f publish=false
 gh run watch
 ```
 
-The dry run uploads a workflow artifact containing the archive, beside manifest (with `releaseTag` and `sourceCommit`), checksum, and generated release notes, without creating a GitHub release.
-When the output is verified, publish the prerelease:
+Inspect the uploaded `aot-release-2.1.347-dual-platform-patch.1` bundle (`linux-x64/` + `darwin-arm64/` archives, manifests, `.sha256` files, and `aot-release-notes.md`), then publish the formal release:
 
 ```sh
 gh workflow run aot-release.yml \
   --ref main \
   -f release_id=patch.1 \
+  -f target_scope=dual-platform \
   -f publish=true
 gh run watch
 ```
 
-A pushed tag matching `aot-claude-code-2.1.347-linux-x64-patch.*` also triggers prerelease publishing.
-The tag must point at the checked-out commit; the workflow fails if an existing tag points elsewhere.
-Never use the legacy `claude-code-*-patch.*` tag namespace.
-
-The release id must match `patch.<n>`.
-The workflow publishes with `--prerelease --latest=false`, so it does not create a formal release or move the GitHub Latest pointer.
+Pushing `aot-claude-code-2.1.347-patch.<n>` at the admitted `main` commit also triggers formal dual-platform publishing; pushing `aot-claude-code-2.1.347-(linux-x64|darwin-arm64)-patch.<n>` triggers a single-platform prerelease.
 
 ## Verify and install
 
-From the workflow/release assets, download:
-
-- `patched-claude-code-2.1.347-linux-x64-<release-id>.tar.gz`
-- `patched-claude-code-2.1.347-linux-x64-<release-id>.manifest.json`
-- `patched-claude-code-2.1.347-linux-x64-<release-id>.tar.gz.sha256`
-
-Verify the checksum and extract:
+Download the platform's `.tar.gz`, `.manifest.json`, and `.tar.gz.sha256` assets:
 
 ```sh
+# Linux x64
 sha256sum -c patched-claude-code-2.1.347-linux-x64-patch.1.tar.gz.sha256
 tar -xzf patched-claude-code-2.1.347-linux-x64-patch.1.tar.gz
-cd patched-claude-code-2.1.347-linux-x64-patch.1
-./claude --version
+./patched-claude-code-2.1.347-linux-x64-patch.1/claude --version
+
+# Darwin arm64
+shasum -a 256 -c patched-claude-code-2.1.347-darwin-arm64-patch.1.tar.gz.sha256
+tar -xzf patched-claude-code-2.1.347-darwin-arm64-patch.1.tar.gz
+/usr/bin/codesign --verify --strict patched-claude-code-2.1.347-darwin-arm64-patch.1/claude
+./patched-claude-code-2.1.347-darwin-arm64-patch.1/claude --version
 ```
 
-`./claude --version` must print `2.1.347 (Claude Code)`.
-See [AOT-Linux-Artifact](AOT-Linux-Artifact.md#install-and-run) for plugin/mod usage and payload hash checks.
-The packaged `mods/` directory must be copied to a writable location before passing `--plugin-dir`.
+`./claude --version` must print `2.1.347 (Claude Code)`. Copy `mods/` to a writable location before passing `--plugin-dir`.

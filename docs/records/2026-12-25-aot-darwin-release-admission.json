@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "kind": "aot-maintainer-admission-acknowledgement",
   "date": "2026-12-25",
-  "sourceCommit": "2ad84a5fef413417bbc4c201ac24c18dba18bb33",
-  "sourceTreeSha256": "49400f8721703ed354472c7950dd40ffc358dd90e97cbb1445a0dc5713b1e771",
+  "sourceCommit": "a3ec069ec4f2feee8db331c246646508a37ad1b3",
+  "sourceTreeSha256": "c7683eeee25fa62b7887ef97454927c9d1dbf12c124ab663675a87819afabf44",
   "target": {
     "version": "2.1.347",
     "platform": "darwin-arm64",
@@ -15,7 +15,7 @@
   },
   "oracleReceipt": {
     "path": "docs/records/2026-12-25-aot-darwin-oracle-receipt.json",
-    "sha256": "413cf8d359483ab038a8f770e528d81173f8cdcc35d00cbbf234885c82aaf5e6"
+    "sha256": "793ba6efecbcb69df7ebf8e99c95460a48b31e468f356eadf3f93d0e1150f821"
   },
   "evidenceDigests": {
     "docs/decisions/0014-enforce-privacy-outside-functional-mods.md": "0bc3a7b81f9ab3318e9a8d631d032d80ea85bd9dfab52fbaaeba4a683808a65c",
@@ -46,12 +46,12 @@
     "docs/records/2026-12-24-aot-darwin-keychain.md": "9acf5101717100498696bfa97524822c332eb34026db9ff1323e68f434f69396",
     "docs/records/2026-12-25-aot-darwin-admission-proposal.md": "f7520e844a305c5f75072645130611b21fb0e0fb9a37d7e9bb1120a40de8b230",
     "docs/research/2026-12-16-aot-obligations.tsv": "ac77320e4d08d2050d5aac63bbf57d1bd47d71da2eb0993f9cfc775675e293fe",
-    "docs/rules/AOT-Patches.md": "24193db79ac9053ac0fe9949d02efd160c84a9742a68c25cf415b1467e0d65ef",
+    "docs/rules/AOT-Patches.md": "7914f6dca8acfd395de94cea609853024c081c350c776e70b19ce8bb9ab90cbf",
     "patch-obligations/versions/2.1.273.json": "8354149b1a2672e5d84f48e347b380438e72a643403c164b2a937053ef04efae",
     "patch-obligations/versions/2.1.282.json": "6a107a2729e784e77a7283dbd17f97ad6ff7aaa1e197d64db16f5286dad80628",
     "patch-obligations/versions/2.1.301.json": "be8187fdd168f3bc2891fc697ed209f39fdd3b623e61cbc627a3ad713dc6876c",
     "tools/test/aot-darwin-functional.test.ts": "26bb9af46f35aa63eefa72fa1eefea9ea4ac64a2a8e74e5f3c770f1d05a6c974",
-    "tools/test/aot-darwin-keychain.test.ts": "7b7ebadea8d6eddc0613ad660c9b3aa9b4098518b30cf1cdaf97b11f430e5e0a",
+    "tools/test/aot-darwin-keychain.test.ts": "9a1de9b3142717ddc17f1dfe2fb9f2716774b05c32111e77f0a2c58dd7de63df",
     "tools/test/aot-darwin-privacy.test.ts": "e5bd8fba52d33bf15c68eeb01493883515a83c9ec6825ee73ea647b2980f6994",
     "tools/test/aot/mods.test.ts": "f4ad67111d826feaad8e072dadb9d4effbaaf009cb75f1217eb9fc9c21514333",
     "tools/test/aot/native-agent-history.test.ts": "fae9360469a240ebfcbf6ce46504472d93415ea5dbf9d7ff9c5b223900be7e6a",
@@ -63,7 +63,7 @@
     "tools/test/aot/routing-context.test.ts": "e1bcec3f2ea79d557059438afc69bda2383eb7649133b738dbce051f6447069e",
     "tools/test/aot/telemetry-lifecycle.test.ts": "6fa1424f32acff933ff384cd06bb84f4f4db465be950dd5dd7f39ed36ec19f10",
     "tools/test/aot/tier1-exporter-trace-closures.test.ts": "4f5b1f55ecdaab87a06e46fe129291cc070fb347d8acb629ba10435e4cbbff01",
-    "tools/test/aot/tier1-recorder-closures.test.ts": "f1f698e8454e98b7e4596e801b38900da1178f422f02a3d12240a86772d2fd48",
+    "tools/test/aot/tier1-recorder-closures.test.ts": "abe803cc4b19cc0cae087c51841e266c86ec3688c9ec5d67efd42cbb6cfb5e98",
     "tools/test/aot/tier1-surfaces.test.ts": "15ea032d598becdbfeeb37eadb5ecfe8e108963a7dcfb74ef4ace37ae7429bda",
     "tools/test/aot/tier1-survey-closures.test.ts": "d37386e441d66db3a545d54e443739708cb5a73781ce815030a6deed759d0901",
     "tools/test/aot/worker-entrypoints.test.ts": "69ff90a04bb33901c4a8e4e7161ef89884cec7e4db3a353a6481493a2c06fcf7"

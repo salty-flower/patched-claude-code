@@ -225,6 +225,12 @@ aot-darwin-admission-proposal *args:
 aot-bump-preflight *args:
   bun tools/debug/aot-bump-preflight.ts {{args}}
 
+aot-darwin-admission *args:
+  bun tools/patch/aot-admission.ts --receipt dist/aot/2.1.347/darwin-arm64/receipt.json {{args}}
+
+aot-darwin-package *args:
+  bun tools/patch/aot-release-package.ts --platform darwin-arm64 {{args}}
+
 aot-admission *args:
   bun tools/patch/aot-admission.ts {{args}}
 

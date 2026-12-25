@@ -24,13 +24,27 @@ import { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { createGzip } from "node:zlib"
 import { createCommand, runCli } from "../lib/cli"
-import { OBLIGATION_PLATFORMS, type ObligationPlatform, resolveGitHeadCommit } from "../lib/patch-obligations"
+import {
+  loadAotMaintainerAdmissionRecord,
+  loadPatchObligationLedger,
+  loadPatchObligationRegistry,
+  OBLIGATION_PLATFORMS,
+  type ObligationPlatform,
+  obligationKey,
+  resolveGitHeadCommit,
+  resolveLedgerAotAdmissionBinding,
+} from "../lib/patch-obligations"
 import { directNativeBinaryUrl } from "../lib/upstream-channels"
-import type { AotTargetLockfile } from "./aot/target"
-import { deriveAotAdmissionFromReceipt } from "./aot-admission"
+import { type AotTargetLockfile, selectTargetEdits } from "./aot/target"
+import { deriveAotAdmission, deriveAotAdmissionFromReceipt } from "./aot-admission"
 import { target as darwinTarget } from "./aot-darwin"
 import { target as defaultTarget } from "./aot-linux"
-import { type AotManifestFeature, validateAotReceiptFeatures } from "./aot-package"
+import {
+  type AotManifestFeature,
+  composeTargetPreloadSource,
+  packageSources,
+  validateAotReceiptFeatures,
+} from "./aot-package"
 
 const ROOT = process.env.PATCHED_CC_ROOT ?? join(import.meta.dir, "..", "..")
 const TARGETS_BY_PLATFORM: Record<ObligationPlatform, { target: AotTargetLockfile; toolPath: string }> = {
@@ -231,6 +245,46 @@ export function validateCoordinates(
   }
 }
 
+export const RELEASE_BOUND_ID_RE = /^patch\.[0-9]+$/
+
+const FORMAL_DUAL_TAG_RE = /^aot-claude-code-([0-9]+\.[0-9]+\.[0-9]+)-(patch\.[0-9]+)$/
+const SINGLE_PLATFORM_TAG_RE = /^aot-claude-code-([0-9]+\.[0-9]+\.[0-9]+)-(linux-x64|darwin-arm64)-(patch\.[0-9]+)$/
+
+export type ParsedAotReleaseTag =
+  | { channel: "formal"; version: string; releaseId: string }
+  | { channel: "prerelease"; version: string; platform: ObligationPlatform; releaseId: string }
+
+export function parseAotReleaseTag(tag: string): ParsedAotReleaseTag | null {
+  const dual = FORMAL_DUAL_TAG_RE.exec(tag)
+  if (dual) {
+    return { channel: "formal", version: dual[1] as string, releaseId: dual[2] as string }
+  }
+  const single = SINGLE_PLATFORM_TAG_RE.exec(tag)
+  if (single) {
+    return {
+      channel: "prerelease",
+      version: single[1] as string,
+      platform: single[2] as ObligationPlatform,
+      releaseId: single[3] as string,
+    }
+  }
+  return null
+}
+
+export function dualPlatformReleaseTag(version: string, releaseId: string): string {
+  return `aot-claude-code-${version}-${releaseId}`
+}
+
+export function singlePlatformReleaseTag(version: string, platform: ObligationPlatform, releaseId: string): string {
+  return `aot-claude-code-${version}-${platform}-${releaseId}`
+}
+
+export function isFormalDualPlatformReleaseTag(version: string, releaseId: string, releaseTag: string | null): boolean {
+  if (releaseTag === null || !RELEASE_BOUND_ID_RE.test(releaseId)) return false
+  const parsed = parseAotReleaseTag(releaseTag)
+  return parsed !== null && parsed.channel === "formal" && parsed.version === version && parsed.releaseId === releaseId
+}
+
 export function validateReleaseMetadata(input: {
   version: string
   platform?: ObligationPlatform
@@ -248,12 +302,74 @@ export function validateReleaseMetadata(input: {
   if (experimental) {
     throw new Error("--release-tag and --source-commit are not allowed with --experimental")
   }
-  const expectedTag = `aot-claude-code-${version}-${platform}-${releaseId}`
-  if (releaseTag !== expectedTag) {
-    throw new Error(`release tag must match ${expectedTag}: ${releaseTag}`)
+  if (!RELEASE_BOUND_ID_RE.test(releaseId)) {
+    throw new Error(`release-bound packaging requires release id matching patch.<n>, got: ${releaseId}`)
+  }
+  const expectedDualTag = dualPlatformReleaseTag(version, releaseId)
+  const expectedSingleTag = singlePlatformReleaseTag(version, platform, releaseId)
+  const parsed = parseAotReleaseTag(releaseTag)
+  if (
+    parsed === null ||
+    parsed.version !== version ||
+    parsed.releaseId !== releaseId ||
+    (parsed.channel === "prerelease" && parsed.platform !== platform)
+  ) {
+    throw new Error(`release tag must match ${expectedDualTag} or ${expectedSingleTag}: ${releaseTag}`)
   }
   if (!/^[0-9a-f]{40}$/.test(sourceCommit)) {
     throw new Error(`invalid source commit SHA: ${sourceCommit}`)
+  }
+}
+
+export function assertFormalDualPlatformReleaseEligible(options: {
+  root?: string
+  version: string
+  sourceCommit?: string
+}): void {
+  const root = options.root ?? ROOT
+  const registry = loadPatchObligationRegistry(root)
+  const ledger = loadPatchObligationLedger(root, options.version)
+  const knownObligationIds = new Set(registry.obligations.map(obligationKey))
+  const { files, patches } = packageSources(undefined, { repoRoot: root, knownObligationIds })
+
+  for (const platform of OBLIGATION_PLATFORMS) {
+    const binding = resolveLedgerAotAdmissionBinding(ledger, platform)
+    if (!binding) {
+      throw new Error(
+        `AOT formal dual-platform packaging blocked: missing ${platform} admission binding in patch-obligations/versions/${options.version}.json`,
+      )
+    }
+    const loaded = loadAotMaintainerAdmissionRecord(root, binding.path, binding.sha256)
+    const platformTarget = resolvePlatformConfig(platform).target
+    const composedPreload = composeTargetPreloadSource(files, platformTarget.preload, { repoRoot: root })
+    if (!composedPreload) {
+      throw new Error(`AOT formal dual-platform packaging blocked: missing composed preload for ${platform}`)
+    }
+    const hashes: Record<string, string> = {
+      [platformTarget.output.binaryName]: loaded.record.preAdmissionArtifact.executableSha256,
+    }
+    for (const [fKey, fBytes] of files) {
+      hashes[fKey] = sha256Buffer(fKey === platformTarget.preload.sourceFile ? composedPreload : fBytes).hex
+    }
+    const report = deriveAotAdmission({
+      root,
+      version: options.version,
+      platform,
+      inputHash: platformTarget.stock.sha256,
+      executableSha256: loaded.record.preAdmissionArtifact.executableSha256,
+      aotEdits: selectTargetEdits(platformTarget, false),
+      hashes,
+      patches,
+      ...(options.sourceCommit ? { sourceCommit: options.sourceCommit } : {}),
+      registry,
+      ledger,
+      manifestFeatures: patches,
+    })
+    if (!report.releaseEligible || report.errors.length > 0) {
+      throw new Error(
+        `AOT formal dual-platform packaging blocked: ${platform} ${options.version} is not release-eligible:\n${report.errors.map((error) => `- ${error}`).join("\n")}`,
+      )
+    }
   }
 }
 
@@ -782,6 +898,13 @@ async function packageArtifact(args: Args): Promise<{
         throw new Error(
           `AOT packaging blocked: admission verification failed for ${args.platform} ${args.version}:\n${admissionReport.errors.map((error) => `- ${error}`).join("\n")}`,
         )
+      }
+      if (isFormalDualPlatformReleaseTag(args.version, args.releaseId, args.releaseTag)) {
+        assertFormalDualPlatformReleaseEligible({
+          root: ROOT,
+          version: args.version,
+          ...(candidateCommit ? { sourceCommit: candidateCommit } : {}),
+        })
       }
     }
 

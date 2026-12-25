@@ -377,11 +377,14 @@ function ptyHarness() {
     if (!echoed)
       throw new Error(`Input failed to echo cleanly for ${JSON.stringify(text)}; line=${JSON.stringify(line())}`)
     await input.key("\r")
-    for (let retry = 0; retry < 4; retry++) {
+    for (let retry = 0; retry < 12; retry++) {
       await Bun.sleep(250)
       if (line().trim() !== `❯ ${text}`) return
       await input.key("\r")
     }
+    throw new Error(
+      `Input failed to submit after Enter retries for ${JSON.stringify(text)}; line=${JSON.stringify(line())}`,
+    )
   }
   return { events, terminal, pty, screen, line, input, readyPrompt, submit }
 }

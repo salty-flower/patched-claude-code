@@ -7,30 +7,50 @@ on:
         description: "Patch release id, for example patch.1"
         required: true
         default: "patch.1"
+      target_scope:
+        description: "Release scope: dual-platform formal release or single-platform prerelease"
+        type: choice
+        required: true
+        default: "dual-platform"
+        options:
+          - "dual-platform"
+          - "linux-x64"
+          - "darwin-arm64"
       publish:
-        description: "Create or update the GitHub prerelease"
+        description: "Create or update the GitHub release (formal for dual-platform, prerelease for single-platform)"
         type: boolean
         required: true
         default: false
   push:
     tags:
+      - "aot-claude-code-2.1.347-patch.*"
       - "aot-claude-code-2.1.347-linux-x64-patch.*"
+      - "aot-claude-code-2.1.347-darwin-arm64-patch.*"
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   AOT_VERSION: "2.1.347"
-  AOT_PLATFORM: "linux-x64"
 
 concurrency:
-  group: aot-release-2.1.347-linux-x64
+  group: aot-release-2.1.347
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: aot-release (ubuntu-24.04)
+  coordinates:
+    name: aot-coordinates (ubuntu-24.04)
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.coord.outputs.version }}
+      release_id: ${{ steps.coord.outputs.release_id }}
+      target_scope: ${{ steps.coord.outputs.target_scope }}
+      channel: ${{ steps.coord.outputs.channel }}
+      tag: ${{ steps.coord.outputs.tag }}
+      publish: ${{ steps.coord.outputs.publish }}
+      head_commit: ${{ steps.coord.outputs.head_commit }}
+      run_linux: ${{ steps.coord.outputs.run_linux }}
+      run_darwin: ${{ steps.coord.outputs.run_darwin }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -42,36 +62,68 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_RELEASE_ID: ${{ inputs.release_id }}
+          INPUT_TARGET_SCOPE: ${{ inputs.target_scope }}
           INPUT_PUBLISH: ${{ inputs.publish }}
           REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "push" ]]; then
             tag="$REF_NAME"
-            if [[ ! "$tag" =~ ^aot-claude-code-([0-9]+\.[0-9]+\.[0-9]+)-linux-x64-(patch\.[0-9]+)$ ]]; then
-              echo "tag must match aot-claude-code-<version>-linux-x64-patch.<n>" >&2
+            if [[ "$tag" =~ ^aot-claude-code-([0-9]+\.[0-9]+\.[0-9]+)-(patch\.[0-9]+)$ ]]; then
+              version="${BASH_REMATCH[1]}"
+              release_id="${BASH_REMATCH[2]}"
+              target_scope="dual-platform"
+            elif [[ "$tag" =~ ^aot-claude-code-([0-9]+\.[0-9]+\.[0-9]+)-(linux-x64|darwin-arm64)-(patch\.[0-9]+)$ ]]; then
+              version="${BASH_REMATCH[1]}"
+              target_scope="${BASH_REMATCH[2]}"
+              release_id="${BASH_REMATCH[3]}"
+            else
+              echo "tag must match aot-claude-code-<version>-patch.<n> or aot-claude-code-<version>-(linux-x64|darwin-arm64)-patch.<n>: $tag" >&2
               exit 2
             fi
-            version="${BASH_REMATCH[1]}"
-            release_id="${BASH_REMATCH[2]}"
             publish=true
           else
             version="$AOT_VERSION"
             release_id="$INPUT_RELEASE_ID"
+            target_scope="${INPUT_TARGET_SCOPE:-dual-platform}"
             if [[ ! "$release_id" =~ ^patch\.[0-9]+$ ]]; then
               echo "release_id must match patch.<n>: $release_id" >&2
               exit 2
             fi
-            tag="aot-claude-code-${version}-linux-x64-${release_id}"
+            case "$target_scope" in
+              dual-platform)
+                tag="aot-claude-code-${version}-${release_id}"
+                ;;
+              linux-x64|darwin-arm64)
+                tag="aot-claude-code-${version}-${target_scope}-${release_id}"
+                ;;
+              *)
+                echo "unsupported target_scope: $target_scope" >&2
+                exit 2
+                ;;
+            esac
             publish="${INPUT_PUBLISH:-false}"
           fi
           if [[ "$version" != "$AOT_VERSION" ]]; then
-            echo "unsupported AOT version: $version; only $AOT_VERSION Linux x64 is supported" >&2
+            echo "unsupported AOT version: $version; only $AOT_VERSION is supported" >&2
             exit 2
           fi
           if [[ "$EVENT_NAME" == "workflow_dispatch" && "$publish" == "true" && "${GITHUB_REF:-}" != "refs/heads/main" ]]; then
             echo "publish=true workflow_dispatch must run from refs/heads/main; use publish=false for branch dry-runs" >&2
             exit 2
+          fi
+          if [[ "$target_scope" == "dual-platform" ]]; then
+            channel="formal"
+            run_linux="true"
+            run_darwin="true"
+          elif [[ "$target_scope" == "linux-x64" ]]; then
+            channel="prerelease"
+            run_linux="true"
+            run_darwin="false"
+          else
+            channel="prerelease"
+            run_linux="false"
+            run_darwin="true"
           fi
           head_commit="$(git rev-parse HEAD)"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
@@ -87,10 +139,37 @@ jobs:
           {
             echo "version=$version"
             echo "release_id=$release_id"
+            echo "target_scope=$target_scope"
+            echo "channel=$channel"
             echo "tag=$tag"
             echo "publish=$publish"
             echo "head_commit=$head_commit"
+            echo "run_linux=$run_linux"
+            echo "run_darwin=$run_darwin"
           } >> "$GITHUB_OUTPUT"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install tool dependencies
+        run: bun install --cwd tools --frozen-lockfile
+
+      - name: Verify dual-platform obligation coverage
+        run: bun run tools/patch/verify-patch-obligations.ts --version "$AOT_VERSION" --mode coverage
+
+  release-linux-x64:
+    name: aot-release-linux-x64 (ubuntu-24.04)
+    needs: coordinates
+    if: needs.coordinates.outputs.run_linux == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      AOT_PLATFORM: "linux-x64"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.coordinates.outputs.head_commit }}
+          fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -137,23 +216,23 @@ jobs:
       - name: Run full Linux x64 AOT suite
         run: just aot-test
 
-      - name: Verify AOT release admission
+      - name: Verify Linux x64 AOT release admission
         run: just aot-admission
 
-      - name: Build release-eligible AOT package
+      - name: Build release-eligible Linux x64 AOT package
         env:
-          RELEASE_ID: ${{ steps.coord.outputs.release_id }}
-          TAG: ${{ steps.coord.outputs.tag }}
-          HEAD_COMMIT: ${{ steps.coord.outputs.head_commit }}
-        run: just aot-package "$AOT_VERSION" "$RELEASE_ID" --release-tag "$TAG" --source-commit "$HEAD_COMMIT"
+          RELEASE_ID: ${{ needs.coordinates.outputs.release_id }}
+          TAG: ${{ needs.coordinates.outputs.tag }}
+          HEAD_COMMIT: ${{ needs.coordinates.outputs.head_commit }}
+        run: just aot-package "$AOT_VERSION" "$RELEASE_ID" --platform linux-x64 --release-tag "$TAG" --source-commit "$HEAD_COMMIT"
 
-      - name: Validate AOT package metadata and checksums
+      - name: Validate Linux x64 AOT package metadata and checksums
         shell: bash
         env:
-          VERSION: ${{ steps.coord.outputs.version }}
-          RELEASE_ID: ${{ steps.coord.outputs.release_id }}
-          TAG: ${{ steps.coord.outputs.tag }}
-          HEAD_COMMIT: ${{ steps.coord.outputs.head_commit }}
+          VERSION: ${{ needs.coordinates.outputs.version }}
+          RELEASE_ID: ${{ needs.coordinates.outputs.release_id }}
+          TAG: ${{ needs.coordinates.outputs.tag }}
+          HEAD_COMMIT: ${{ needs.coordinates.outputs.head_commit }}
         run: |
           set -euo pipefail
           base="patched-claude-code-${VERSION}-${AOT_PLATFORM}-${RELEASE_ID}"
@@ -181,108 +260,353 @@ jobs:
           jq -r '.hashes | to_entries[] | "\(.value)  \(.key)"' "$verify_dir/$base/manifest.json" |
             (cd "$verify_dir/$base" && sha256sum -c -)
 
-      - name: Write AOT release notes
+      - name: Upload Linux x64 package artifact
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: aot-package-${{ needs.coordinates.outputs.version }}-linux-x64-${{ needs.coordinates.outputs.release_id }}
+          path: dist/aot/package/${{ needs.coordinates.outputs.version }}/linux-x64/
+          if-no-files-found: error
+
+  release-darwin-arm64:
+    name: aot-release-darwin-arm64 (macos-15)
+    needs: coordinates
+    if: needs.coordinates.outputs.run_darwin == 'true'
+    runs-on: macos-15
+    env:
+      AOT_PLATFORM: "darwin-arm64"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.coordinates.outputs.head_commit }}
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install missing macOS tools
+        run: |
+          set -euo pipefail
+          test "$(uname -sm)" = "Darwin arm64"
+          missing=()
+          command -v just >/dev/null || missing+=(just)
+          command -v jq >/dev/null || missing+=(jq)
+          command -v rg >/dev/null || missing+=(ripgrep)
+          if (( ${#missing[@]} > 0 )); then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install "${missing[@]}"
+          fi
+
+      - name: Tool availability
+        run: |
+          set -euo pipefail
+          test "$(uname -sm)" = "Darwin arm64"
+          bun --version
+          just --version
+          jq --version
+          gh --version
+          git --version
+          tar --version
+          curl --version
+          shasum --version
+          rg --version
+          test -x /usr/bin/codesign
+          test -x /usr/bin/security
+
+      - name: Install tool dependencies
+        run: bun install --cwd tools --frozen-lockfile
+
+      - name: Typecheck tools
+        run: just typecheck
+
+      - name: Run full Darwin arm64 AOT suite
+        run: |
+          just aot-darwin-test
+          bun test tools/test/aot-macho.test.ts tools/test/aot-target-lockfile.test.ts tools/test/aot-obligations.test.ts tools/test/aot-workflows.test.ts
+
+      - name: Verify Darwin arm64 AOT release admission
+        run: just aot-darwin-admission
+
+      - name: Build release-eligible Darwin arm64 AOT package
+        env:
+          RELEASE_ID: ${{ needs.coordinates.outputs.release_id }}
+          TAG: ${{ needs.coordinates.outputs.tag }}
+          HEAD_COMMIT: ${{ needs.coordinates.outputs.head_commit }}
+        run: just aot-package "$AOT_VERSION" "$RELEASE_ID" --platform darwin-arm64 --release-tag "$TAG" --source-commit "$HEAD_COMMIT"
+
+      - name: Validate Darwin arm64 AOT package metadata and checksums
         shell: bash
         env:
-          VERSION: ${{ steps.coord.outputs.version }}
-          RELEASE_ID: ${{ steps.coord.outputs.release_id }}
-          TAG: ${{ steps.coord.outputs.tag }}
-          HEAD_COMMIT: ${{ steps.coord.outputs.head_commit }}
+          VERSION: ${{ needs.coordinates.outputs.version }}
+          RELEASE_ID: ${{ needs.coordinates.outputs.release_id }}
+          TAG: ${{ needs.coordinates.outputs.tag }}
+          HEAD_COMMIT: ${{ needs.coordinates.outputs.head_commit }}
         run: |
           set -euo pipefail
           base="patched-claude-code-${VERSION}-${AOT_PLATFORM}-${RELEASE_ID}"
           dir="dist/aot/package/${VERSION}/${AOT_PLATFORM}"
+          archive="${dir}/${base}.tar.gz"
           manifest="${dir}/${base}.manifest.json"
-          executable_sha="$(jq -r '.executable.sha256Hex' "$manifest")"
-          receipt_sha="$(jq -r '.receipt.sha256Hex' "$manifest")"
-          archive_sha="$(jq -r '.artifact.sha256Hex' "$manifest")"
-          stock_sha="$(jq -r '.stockInputHash' "$manifest")"
-          admission_sha="$(sha256sum docs/records/2026-12-22-aot-release-admission.json)"
-          admission_sha="${admission_sha%% *}"
-          {
-            printf '# Claude Code %s Linux x64 AOT patch prerelease (%s)\n\n' "$VERSION" "$RELEASE_ID"
-            printf 'Linux x64 only GitHub prerelease. Built from the pinned official %s stock ELF.\n' "$VERSION"
-            printf 'A formal release requires dual-platform coverage; no Darwin arm64 artifact is admitted.\n\n'
-            printf '## Artifacts\n\n'
-            printf -- '- %s.tar.gz\n' "$base"
-            printf -- '- %s.manifest.json\n' "$base"
-            printf -- '- %s.tar.gz.sha256\n\n' "$base"
-            printf '## Verification\n\n'
-            printf -- '- Release tag: %s\n' "$TAG"
-            printf -- '- Source commit: %s\n' "$HEAD_COMMIT"
-            printf -- '- Archive SHA-256: %s\n' "$archive_sha"
-            printf -- '- Executable SHA-256: %s\n' "$executable_sha"
-            printf -- '- Receipt SHA-256: %s\n' "$receipt_sha"
-            printf -- '- Pinned stock SHA-256: %s\n' "$stock_sha"
-            printf -- '- Maintainer admission record SHA-256: %s\n' "$admission_sha"
-            printf -- '- Admission: releaseEligible true; 155/155 Linux x64 obligations satisfied; 14 Darwin-only out of scope; 0 blocked.\n'
-            printf -- '- Artifact: 223 aotEdits; 14 features; non-experimental release-eligible package.\n\n'
-            printf '## Install\n\n'
-            printf '    sha256sum -c %s.tar.gz.sha256\n' "$base"
-            printf '    tar -xzf %s.tar.gz\n' "$base"
-            printf '    cd %s\n' "$base"
-            printf '    ./claude --version\n\n'
-            printf 'Mods are optional. Copy mods/ to a writable absolute path before using --plugin-dir; do not point --plugin-dir at the pristine packaged directory.\n\n'
-            printf '## Known limits\n\n'
-            printf -- '- Linux x64 only; published as a prerelease with --latest=false. No Darwin arm64 or Nix support claim is admitted.\n'
-            printf -- '- The maintainer admission record documents accepted partial-loss and host-authority dispositions for this artifact.\n'
-            printf -- '- An intermittent PTY startup SIGSEGV was observed on an earlier artifact and did not reproduce in the final verification; its root cause remains unknown.\n'
-            printf -- '- The legacy JavaScript bundle release path is retired; upstream releases after the last JS-bearing release ship native BUNAOT01 binaries without extractable JavaScript modules.\n'
-          } > dist/aot-release-notes.md
+          sha_file="${archive}.sha256"
+          test -s "$archive"
+          test -s "$manifest"
+          test -s "$sha_file"
+          (cd "$dir" && shasum -a 256 -c "${base}.tar.gz.sha256")
+          jq -e --arg version "$VERSION" --arg platform "$AOT_PLATFORM" --arg tag "$TAG" --arg commit "$HEAD_COMMIT" \
+            '.experimental == false and .releaseEligible == true and .admission == "release-eligible" and .version == $version and .platform == $platform and .releaseTag == $tag and .sourceCommit == $commit' \
+            "$manifest" >/dev/null
+          expected="$(jq -r '.artifact.sha256Hex' "$manifest")"
+          actual_line="$(shasum -a 256 "$archive")"
+          actual="${actual_line%% *}"
+          test "$expected" = "$actual"
+          recorded="$(awk '{print $1}' "$sha_file")"
+          test "$recorded" = "$actual"
+          verify_dir="$(mktemp -d)"
+          trap 'rm -rf "$verify_dir"' EXIT
+          tar -xzf "$archive" -C "$verify_dir"
+          /usr/bin/codesign --verify --strict "$verify_dir/$base/claude"
+          "$verify_dir/$base/claude" --version | rg -qx '2\.1\.347 \(Claude Code\)'
+          jq -r '.hashes | to_entries[] | "\(.value)  \(.key)"' "$verify_dir/$base/manifest.json" |
+            (cd "$verify_dir/$base" && shasum -a 256 -c -)
 
-      - name: Upload release artifact
+      - name: Upload Darwin arm64 package artifact
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: aot-release-${{ steps.coord.outputs.version }}-${{ env.AOT_PLATFORM }}-${{ steps.coord.outputs.release_id }}
+          name: aot-package-${{ needs.coordinates.outputs.version }}-darwin-arm64-${{ needs.coordinates.outputs.release_id }}
+          path: dist/aot/package/${{ needs.coordinates.outputs.version }}/darwin-arm64/
+          if-no-files-found: error
+
+  publish:
+    name: aot-publish (ubuntu-24.04)
+    needs: [coordinates, release-linux-x64, release-darwin-arm64]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.coordinates.result == 'success' &&
+        (needs.coordinates.outputs.run_linux != 'true' || needs.release-linux-x64.result == 'success') &&
+        (needs.coordinates.outputs.run_darwin != 'true' || needs.release-darwin-arm64.result == 'success')
+      }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.coordinates.outputs.head_commit }}
+          fetch-depth: 0
+
+      - name: Download Linux x64 package artifact
+        if: needs.coordinates.outputs.run_linux == 'true'
+        uses: actions/download-artifact@v8.0.1
+        with:
+          name: aot-package-${{ needs.coordinates.outputs.version }}-linux-x64-${{ needs.coordinates.outputs.release_id }}
+          path: dist/aot/package/${{ needs.coordinates.outputs.version }}/linux-x64
+
+      - name: Download Darwin arm64 package artifact
+        if: needs.coordinates.outputs.run_darwin == 'true'
+        uses: actions/download-artifact@v8.0.1
+        with:
+          name: aot-package-${{ needs.coordinates.outputs.version }}-darwin-arm64-${{ needs.coordinates.outputs.release_id }}
+          path: dist/aot/package/${{ needs.coordinates.outputs.version }}/darwin-arm64
+
+      - name: Validate AOT package metadata and checksums
+        shell: bash
+        env:
+          VERSION: ${{ needs.coordinates.outputs.version }}
+          RELEASE_ID: ${{ needs.coordinates.outputs.release_id }}
+          TARGET_SCOPE: ${{ needs.coordinates.outputs.target_scope }}
+          CHANNEL: ${{ needs.coordinates.outputs.channel }}
+          TAG: ${{ needs.coordinates.outputs.tag }}
+          HEAD_COMMIT: ${{ needs.coordinates.outputs.head_commit }}
+        run: |
+          set -euo pipefail
+          if [[ "$CHANNEL" == "formal" ]]; then
+            platforms=(linux-x64 darwin-arm64)
+          else
+            platforms=("$TARGET_SCOPE")
+          fi
+          for plat in "${platforms[@]}"; do
+            base="patched-claude-code-${VERSION}-${plat}-${RELEASE_ID}"
+            dir="dist/aot/package/${VERSION}/${plat}"
+            archive="${dir}/${base}.tar.gz"
+            manifest="${dir}/${base}.manifest.json"
+            sha_file="${archive}.sha256"
+            test -s "$archive"
+            test -s "$manifest"
+            test -s "$sha_file"
+            (cd "$dir" && sha256sum -c "${base}.tar.gz.sha256")
+            jq -e --arg version "$VERSION" --arg platform "$plat" --arg tag "$TAG" --arg commit "$HEAD_COMMIT" \
+              '.experimental == false and .releaseEligible == true and .admission == "release-eligible" and .version == $version and .platform == $platform and .releaseTag == $tag and .sourceCommit == $commit' \
+              "$manifest" >/dev/null
+          done
+
+      - name: Write AOT release notes
+        shell: bash
+        env:
+          VERSION: ${{ needs.coordinates.outputs.version }}
+          RELEASE_ID: ${{ needs.coordinates.outputs.release_id }}
+          TARGET_SCOPE: ${{ needs.coordinates.outputs.target_scope }}
+          CHANNEL: ${{ needs.coordinates.outputs.channel }}
+          TAG: ${{ needs.coordinates.outputs.tag }}
+          HEAD_COMMIT: ${{ needs.coordinates.outputs.head_commit }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          ledger="patch-obligations/versions/${VERSION}.json"
+          if [[ "$CHANNEL" == "formal" ]]; then
+            platforms=(linux-x64 darwin-arm64)
+            heading="# Claude Code ${VERSION} Dual-Platform AOT Release (${RELEASE_ID})"
+            lead="Formal dual-platform GitHub release covering Linux x64 (ELF64) and Darwin arm64 (Mach-O 64)."
+          else
+            platforms=("$TARGET_SCOPE")
+            heading="# Claude Code ${VERSION} ${TARGET_SCOPE} AOT patch prerelease (${RELEASE_ID})"
+            lead="Single-platform (${TARGET_SCOPE}) GitHub prerelease (--prerelease --latest=false). A formal release requires dual-platform coverage."
+          fi
+          # shellcheck disable=SC2016
+          {
+            printf '%s\n\n%s\n\n' "$heading" "$lead"
+            printf '## Release coordinates\n\n'
+            printf -- '- Release tag: %s\n' "$TAG"
+            printf -- '- Release channel: %s\n' "$CHANNEL"
+            printf -- '- Source commit: %s\n\n' "$HEAD_COMMIT"
+            printf '## Artifacts\n\n'
+            for plat in "${platforms[@]}"; do
+              base="patched-claude-code-${VERSION}-${plat}-${RELEASE_ID}"
+              printf -- '- %s.tar.gz\n' "$base"
+              printf -- '- %s.manifest.json\n' "$base"
+              printf -- '- %s.tar.gz.sha256\n' "$base"
+            done
+            printf '\n## Platform verification\n\n'
+            for plat in "${platforms[@]}"; do
+              base="patched-claude-code-${VERSION}-${plat}-${RELEASE_ID}"
+              manifest="dist/aot/package/${VERSION}/${plat}/${base}.manifest.json"
+              archive_sha="$(jq -r '.artifact.sha256Hex' "$manifest")"
+              exec_sha="$(jq -r '.executable.sha256Hex' "$manifest")"
+              receipt_sha="$(jq -r '.receipt.sha256Hex' "$manifest")"
+              stock_sha="$(jq -r '.stockInputHash' "$manifest")"
+              edits_count="$(jq -r '.aotEdits | length' "$manifest")"
+              features_count="$(jq -r '.patches | length' "$manifest")"
+              adm_path="$(jq -r --arg p "$plat" '.aotAdmissionRecords[$p].path' "$ledger")"
+              adm_sha_line="$(sha256sum "$adm_path")"
+              adm_sha="${adm_sha_line%% *}"
+              printf '### %s\n\n' "$plat"
+              printf -- '- Archive SHA-256: %s\n' "$archive_sha"
+              printf -- '- Executable SHA-256: %s\n' "$exec_sha"
+              printf -- '- Receipt SHA-256: %s\n' "$receipt_sha"
+              printf -- '- Pinned stock SHA-256: %s\n' "$stock_sha"
+              printf -- '- Maintainer admission record: %s (%s)\n' "$adm_path" "$adm_sha"
+              printf -- '- Artifact inventory: %s aotEdits; %s features; releaseEligible true.\n\n' "$edits_count" "$features_count"
+            done
+            printf '## Install\n\n'
+            printf 'Verify checksum (`sha256sum -c` on Linux, `shasum -a 256 -c` on macOS) and extract:\n\n'
+            for plat in "${platforms[@]}"; do
+              base="patched-claude-code-${VERSION}-${plat}-${RELEASE_ID}"
+              if [[ "$plat" == "darwin-arm64" ]]; then
+                printf '    shasum -a 256 -c %s.tar.gz.sha256\n' "$base"
+              else
+                printf '    sha256sum -c %s.tar.gz.sha256\n' "$base"
+              fi
+              printf '    tar -xzf %s.tar.gz\n' "$base"
+              printf '    ./%s/claude --version\n\n' "$base"
+            done
+            printf 'Mods are optional. Copy `mods/` to a writable absolute path before using `--plugin-dir`; do not point `--plugin-dir` at the pristine packaged directory.\n'
+          } > dist/aot-release-notes.md
+
+      - name: Upload release artifact bundle
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: aot-release-${{ needs.coordinates.outputs.version }}-${{ needs.coordinates.outputs.target_scope }}-${{ needs.coordinates.outputs.release_id }}
           path: |
-            dist/aot/package/${{ steps.coord.outputs.version }}/${{ env.AOT_PLATFORM }}/
+            dist/aot/package/${{ needs.coordinates.outputs.version }}/
             dist/aot-release-notes.md
           if-no-files-found: error
 
       - name: Publish GitHub release
-        if: steps.coord.outputs.publish == 'true'
+        if: needs.coordinates.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.coord.outputs.version }}
-          RELEASE_ID: ${{ steps.coord.outputs.release_id }}
-          TAG: ${{ steps.coord.outputs.tag }}
-          HEAD_COMMIT: ${{ steps.coord.outputs.head_commit }}
+          VERSION: ${{ needs.coordinates.outputs.version }}
+          RELEASE_ID: ${{ needs.coordinates.outputs.release_id }}
+          TARGET_SCOPE: ${{ needs.coordinates.outputs.target_scope }}
+          CHANNEL: ${{ needs.coordinates.outputs.channel }}
+          TAG: ${{ needs.coordinates.outputs.tag }}
+          HEAD_COMMIT: ${{ needs.coordinates.outputs.head_commit }}
         run: |
           set -euo pipefail
-          base="patched-claude-code-${VERSION}-${AOT_PLATFORM}-${RELEASE_ID}"
-          dir="dist/aot/package/${VERSION}/${AOT_PLATFORM}"
-          assets=(
-            "${dir}/${base}.tar.gz"
-            "${dir}/${base}.manifest.json"
-            "${dir}/${base}.tar.gz.sha256"
-          )
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "$TAG" \
-              --notes-file dist/aot-release-notes.md \
-              --prerelease \
-              --latest=false
+          if [[ "$CHANNEL" == "formal" ]]; then
+            platforms=(linux-x64 darwin-arm64)
+            edit_flags=(--prerelease=false --latest)
+            create_flags=(--latest)
+          else
+            platforms=("$TARGET_SCOPE")
+            edit_flags=(--prerelease --latest=false)
+            create_flags=(--prerelease --latest=false)
+          fi
+          assets=()
+          asset_names=()
+          for plat in "${platforms[@]}"; do
+            base="patched-claude-code-${VERSION}-${plat}-${RELEASE_ID}"
+            dir="dist/aot/package/${VERSION}/${plat}"
+            assets+=(
+              "${dir}/${base}.tar.gz"
+              "${dir}/${base}.manifest.json"
+              "${dir}/${base}.tar.gz.sha256"
+            )
+            asset_names+=(
+              "${base}.tar.gz"
+              "${base}.manifest.json"
+              "${base}.tar.gz.sha256"
+            )
+          done
+          verify_remote_tag_commit() {
+            git update-ref -d "refs/tags/$TAG" 2>/dev/null || true
+            git fetch --no-tags origin "+refs/tags/${TAG}:refs/tags/${TAG}" >/dev/null 2>&1
+            local tag_commit
+            tag_commit="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+            if [[ "$tag_commit" != "$HEAD_COMMIT" ]]; then
+              echo "remote tag $TAG points to $tag_commit, not admitted source commit $HEAD_COMMIT" >&2
+              exit 1
+            fi
+          }
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            verify_remote_tag_commit
+          else
+            git push origin "${HEAD_COMMIT}:refs/tags/${TAG}"
+            verify_remote_tag_commit
+          fi
+          if release_json="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets 2>/dev/null)"; then
+            if jq -e '.isDraft == true' <<<"$release_json" >/dev/null; then
+              echo "refusing to update unexpected draft release for $TAG" >&2
+              exit 1
+            fi
             gh release upload "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
               --clobber \
               "${assets[@]}"
-          elif git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            while IFS= read -r existing_asset; do
+              [[ -z "$existing_asset" ]] && continue
+              keep=false
+              for expected_name in "${asset_names[@]}"; do
+                if [[ "$existing_asset" == "$expected_name" ]]; then
+                  keep=true
+                  break
+                fi
+              done
+              if [[ "$keep" != "true" ]]; then
+                gh release delete-asset "$TAG" "$existing_asset" --repo "$GITHUB_REPOSITORY" --yes
+              fi
+            done < <(jq -r '.assets[].name' <<<"$release_json")
+            verify_remote_tag_commit
+            gh release edit "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$TAG" \
+              --notes-file dist/aot-release-notes.md \
+              "${edit_flags[@]}"
+          else
             gh release create "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
               --title "$TAG" \
               --notes-file dist/aot-release-notes.md \
-              --prerelease \
-              --latest=false \
-              "${assets[@]}"
-          else
-            gh release create "$TAG" \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$HEAD_COMMIT" \
-              --title "$TAG" \
-              --notes-file dist/aot-release-notes.md \
-              --prerelease \
-              --latest=false \
+              "${create_flags[@]}" \
               "${assets[@]}"
           fi

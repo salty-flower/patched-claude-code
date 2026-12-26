@@ -345,7 +345,11 @@ async function entrypoint(binary: string, scenario: "status" | 400 | 401) {
       expect(log).toContain('MCP server "local" Connection failed')
       expect(log).toContain("Hooks: UserPromptSubmit [echo AOT_HOOK_RAN] finished with status 0")
       const messages = stub.requests.filter((r) => r.path === "/v1/messages")
-      expect(messages).toHaveLength(denied ? 2 : 4)
+      // Invalid requests exhaust the default Opus fallback chain. Authentication failures stay on the first model.
+      const models = denied ? ["claude-opus-5-6"] : ["claude-opus-5-6", "claude-opus-5-5", "claude-opus-5"]
+      expect(messages.map((message) => JSON.parse(message.rawBody).model)).toEqual(
+        models.flatMap((model) => Array(denied ? 2 : 4).fill(model)),
+      )
       for (const message of messages) {
         expect(message.headers["x-api-key"]).toBe("sk-ant-local-dummy")
         expect(message.rawBody).toContain("AOT_HOOK_RAN")
@@ -1519,8 +1523,8 @@ test("non-streaming refusal fallback, at_mention, inline raw API body recorders 
         ],
         [
           "attach-sink-entry",
-          `wrapper-entry ${whex("nonstreaming_refusal_wrapper_caller_1")}`,
-          `wrapper-entry ${whex("nonstreaming_refusal_wrapper_caller_2")}`,
+          `queue-entry ${whex("nonstreaming_refusal_queue_caller")}`,
+          `wrapper-entry ${whex("nonstreaming_refusal_wrapper_caller")}`,
         ],
       )
       if (binary === stock) {

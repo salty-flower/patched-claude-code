@@ -18,6 +18,7 @@
     "analytics_pending_slow_push_tail": "0x9129c3b",
     "analytics_queue_entry": "0x9129b24",
     "analytics_sink_attached": "0x932d542",
+    "analytics_sync_queue_caller": "0x9129ae3",
     "analytics_wrapper_body": "0x9129a56",
     "analytics_wrapper_entry": "0x9129a4c",
     "async_caller_continue": "0x9924755",
@@ -124,8 +125,8 @@
     "model_effort_padding_start": "0x51d3ff8",
     "native_tools_ask_description_patched": "0x6153d64",
     "native_tools_ask_description_stock": "0x63927dc",
-    "nonstreaming_refusal_wrapper_caller_1": "0xa1b6c3a",
-    "nonstreaming_refusal_wrapper_caller_2": "0xd858d0e",
+    "nonstreaming_refusal_queue_caller": "0xd85f90f",
+    "nonstreaming_refusal_wrapper_caller": "0xd858d0e",
     "oauth_refresh_failure_builder": "0xd334a57",
     "oauth_refresh_failure_second_probe": "0xd334b6c",
     "otel.wrapper_to_body": "0x994b9be",
@@ -172,6 +173,7 @@
     "raw_api_bodies_inline": "0xd7b1d6e",
     "refusal_nonstreaming_builder": "0xa1b8dd9",
     "refusal_nonstreaming_fallback_call": "0xa1b8de9",
+    "refusal_nonstreaming_payload_store": "0xa1b8dde",
     "refusal_nonstreaming_recorder": "0xd81f8e2",
     "refusal_streaming_recorder": "0xd7c8dfe",
     "refusal_streaming_site": "0xa1c6817",
@@ -265,7 +267,6 @@
     "trace_mcp_helper": "0xa4ccdfb",
     "web_search_selector": "0x9f47ee4",
     "wrapper_caller_logout_1": "0x11324210",
-    "wrapper_caller_logout_2": "0xb438e4c",
-    "refusal_nonstreaming_payload_store": "0xa1b8dde"
+    "wrapper_caller_logout_2": "0xb438e4c"
   }
 }

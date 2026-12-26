@@ -131,11 +131,22 @@ function checkPreAnalyticsFastPath(home: string, isStock: boolean, run: string, 
   const log = readFileSync(path, "utf8")
   renameSync(path, resolve(home, `native-${run}.log`))
   const events = log.split("\n").filter((line) => line.startsWith("AOT "))
-  const expected =
-    isStock && hitsProfiler
-      ? ["AOT live", `AOT argument ${whex("profiler_startup_builder")}`, `AOT exit ${exit}`]
-      : ["AOT live", `AOT exit ${exit}`]
-  expect(events).toEqual(expected)
+  const expected = ["AOT live"]
+  if (isStock && hitsProfiler) expected.push(`AOT argument ${whex("profiler_startup_builder")}`)
+  // Only the unknown standalone option enters the feature helper before exiting.
+  if (isStock && run === "standalone-session-tunnel") {
+    expected.push(
+      "AOT feature-builder",
+      "AOT wrapper-body",
+      "AOT pending-allocation",
+      "AOT early-queue",
+      "AOT pending-push",
+      `AOT append ${whex("analytics_sync_queue_caller")} 0 1`,
+      "AOT pending-length 0 1",
+    )
+  }
+  expected.push(`AOT exit ${exit}`)
+  expect(events, run).toEqual(expected)
 }
 
 function assertZeroSpool(home: string, out: string, err: string) {

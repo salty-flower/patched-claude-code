@@ -8,6 +8,12 @@
 
 Contract: [Releases](../rules/Releases.md). Artifact layout and verification: [AOT-Linux-Artifact](AOT-Linux-Artifact.md).
 
+## Prepare platform evidence
+
+Run `just aot-linux-obligation-evidence` or `just aot-darwin-obligation-evidence` on the matching platform with a clean tracked tree and a verified build.
+Use `just aot-linux-admission-proposal` or `just aot-darwin-admission-proposal` to review the unsigned JSON and remaining gaps.
+The maintainer must approve the exact platform decisions and artifact before release.
+
 ## Preconditions
 
 - `main` has passed [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) and carries current maintainer admission for both platforms (`releaseEligible: true`).

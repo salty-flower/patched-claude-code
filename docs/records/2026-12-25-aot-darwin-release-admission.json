@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "kind": "aot-maintainer-admission-acknowledgement",
   "date": "2026-12-25",
-  "sourceCommit": "a3ec069ec4f2feee8db331c246646508a37ad1b3",
-  "sourceTreeSha256": "c7683eeee25fa62b7887ef97454927c9d1dbf12c124ab663675a87819afabf44",
+  "sourceCommit": "27d720cccb50b6c45b21a078aeb850822d9650b0",
+  "sourceTreeSha256": "171398011eaf1d7c72e94c27a212e28429ad62f0a2a15c8a08d2447c948bc18f",
   "target": {
     "version": "2.1.347",
     "platform": "darwin-arm64",
@@ -15,7 +15,7 @@
   },
   "oracleReceipt": {
     "path": "docs/records/2026-12-25-aot-darwin-oracle-receipt.json",
-    "sha256": "793ba6efecbcb69df7ebf8e99c95460a48b31e468f356eadf3f93d0e1150f821"
+    "sha256": "a57f32e6cbae15b3d5076211e376f58208d51664321820e19b5980ba9137f7f6"
   },
   "evidenceDigests": {
     "docs/decisions/0014-enforce-privacy-outside-functional-mods.md": "0bc3a7b81f9ab3318e9a8d631d032d80ea85bd9dfab52fbaaeba4a683808a65c",
@@ -50,9 +50,9 @@
     "patch-obligations/versions/2.1.273.json": "8354149b1a2672e5d84f48e347b380438e72a643403c164b2a937053ef04efae",
     "patch-obligations/versions/2.1.282.json": "6a107a2729e784e77a7283dbd17f97ad6ff7aaa1e197d64db16f5286dad80628",
     "patch-obligations/versions/2.1.301.json": "be8187fdd168f3bc2891fc697ed209f39fdd3b623e61cbc627a3ad713dc6876c",
-    "tools/test/aot-darwin-functional.test.ts": "26bb9af46f35aa63eefa72fa1eefea9ea4ac64a2a8e74e5f3c770f1d05a6c974",
-    "tools/test/aot-darwin-keychain.test.ts": "9a1de9b3142717ddc17f1dfe2fb9f2716774b05c32111e77f0a2c58dd7de63df",
-    "tools/test/aot-darwin-privacy.test.ts": "e5bd8fba52d33bf15c68eeb01493883515a83c9ec6825ee73ea647b2980f6994",
+    "tools/test/aot-darwin-functional.test.ts": "ffb3bca764e2ac1d9935259c49cc4fff55b4a22ed1e68ab08dbbc696423696a2",
+    "tools/test/aot-darwin-keychain.test.ts": "e6c378d6e6c7fe6eabada0c4a7200e946f80e8c93baa46ec7efac35ce3fe19dc",
+    "tools/test/aot-darwin-privacy.test.ts": "367bea2108848bd23b27caba34a4fc773c0df7e11c82644c9394902c2b0b44d8",
     "tools/test/aot/mods.test.ts": "f4ad67111d826feaad8e072dadb9d4effbaaf009cb75f1217eb9fc9c21514333",
     "tools/test/aot/native-agent-history.test.ts": "fae9360469a240ebfcbf6ce46504472d93415ea5dbf9d7ff9c5b223900be7e6a",
     "tools/test/aot/native-picker-effort.test.ts": "a5a1b5589c6c179ac2f66317fd5bb8f48fb4d123c1ff874a77cb4de20686a9c0",

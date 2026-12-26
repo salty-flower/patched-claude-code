@@ -36,12 +36,12 @@ const widths = {
   InlinedStrings: 1,
 }
 type Section = keyof typeof widths
-const profiles = {
-  stock: "315caa03dca54455c2673b2090b4698d0a4651bcd73953c8",
-  canary: "a675ed240917d3963c456c7dc451b15c8ce003c32dc8a69a",
+const profiles: Record<"stock" | "canary", readonly string[]> = {
+  stock: ["315caa03dca54455c2673b2090b4698d0a4651bcd73953c8", "6cd88c39b6674efb31865afb636c8a2af7bd9361e50d9d6f"],
+  canary: ["a675ed240917d3963c456c7dc451b15c8ce003c32dc8a69a"],
 }
-const darwinProfiles: Partial<Record<keyof typeof profiles, string>> = {
-  stock: "204362efda89ac154c4c44e955553144a1056b1d47073dcb",
+const darwinProfiles: Partial<Record<keyof typeof profiles, readonly string[]>> = {
+  stock: ["204362efda89ac154c4c44e955553144a1056b1d47073dcb", "22fe0a99f35516ad4c4c44dd55553144a118e67828894243"],
 }
 const flagNames = [
   "IsObfuscated",
@@ -136,7 +136,7 @@ export function parseHeader(file: Buffer, profile: ImageProfile = "stock") {
   const u = (p: number) => h.readUInt32LE(p)
   const stamp = h.toString("hex", 8, 16),
     identity = h.toString("hex", 16, 32)
-  const expectedProfile =
+  const expectedProfiles =
     container === "macho64-arm64"
       ? profile === "any"
         ? undefined
@@ -144,10 +144,7 @@ export function parseHeader(file: Buffer, profile: ImageProfile = "stock") {
       : profile === "any"
         ? undefined
         : profiles[profile]
-  check(
-    profile === "any" || (expectedProfile !== undefined && stamp + identity === expectedProfile),
-    "stamp or identity",
-  )
+  check(profile === "any" || expectedProfiles?.includes(stamp + identity), "stamp or identity")
   const size = wide(h, 32),
     codeOffset = wide(h, 40),
     codeSize = wide(h, 48),

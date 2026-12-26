@@ -2,6 +2,8 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import historicalDarwin from "../../aot/targets/2.1.347/darwin-arm64.json"
+import historicalLinux from "../../aot/targets/2.1.347/linux-x64.json"
 import { parseImage } from "../debug/aot/image"
 import {
   finalizeSetSeam,
@@ -13,8 +15,9 @@ import {
 } from "../debug/aot/seam-finder"
 import { buildSeamIndex, resolveArm64BranchTarget } from "../debug/aot/seam-index"
 import { parseCliArgs } from "../debug/aot-seam-finder"
-import { inputHash as darwinInputHash, stock as darwinStock } from "../patch/aot-darwin"
-import { inputHash, stock } from "../patch/aot-linux"
+
+const { path: darwinStock, sha256: darwinInputHash } = historicalDarwin.stock
+const { path: stock, sha256: inputHash } = historicalLinux.stock
 
 const root = resolve(import.meta.dir, "../..")
 const stockPath = resolve(root, stock)
@@ -556,3 +559,16 @@ darwinStockTest(
   },
   90000,
 )
+
+for (const platform of ["linux-x64", "darwin-arm64"]) {
+  const path = resolve(root, "staging/2.1.358/platform-merge", platform, "claude")
+  test.skipIf(!(await Bun.file(path).exists()))(
+    `validate 2.1.358 ${platform} seam coordinates and header`,
+    () => {
+      const { options } = parseCliArgs(["--validate-oracle", "2.1.358", path])
+      const manifest = locateSeams(readFileSync(path), options)
+      expect(manifest.oracleValidation).toEqual({ version: "2.1.358", passed: true, checkedCount: 45, mismatches: [] })
+    },
+    30000,
+  )
+}

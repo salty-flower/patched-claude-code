@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "kind": "aot-maintainer-admission-acknowledgement",
+  "date": "2026-12-26",
+  "sourceCommit": "a8a7508d3010b30dfdad1fdca94452b12ddb994a",
+  "sourceTreeSha256": "bc2897129928ecf37c89b51b760ed51e2da81ff11ff91b161c7bf125e2e22ea8",
+  "target": {
+    "version": "2.1.347",
+    "platform": "linux-x64",
+    "stockSha256": "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9"
+  },
+  "preAdmissionArtifact": {
+    "executableSha256": "2d17fc44f46fdeb34f48760616c8ce609c4745692d774f0ffa5d523b112cc402",
+    "receiptSha256": "2ae219b1227099d6bf768ebfea93b27c06ae011c69869067d9c475b656580b0a"
+  },
+  "oracleReceipt": {
+    "path": "docs/records/2026-12-26-aot-linux-x64-oracle-receipt.json",
+    "sha256": "25644687306778fba7224688e52149a9150ed90be511df34b5c897f22e126942"
+  },
+  "aotEdits": 223,
+  "patches": 14,
+  "acknowledgements": [
+    {
+      "id": "a1a",
+      "scope": "OAuth sign-in/refresh/callback and tenant-transition Tier-1 static branches (bc1d461, fb64c37, 100c03d8 and login/refresh/callback/tenant auth callers)",
+      "disposition": "accepted_static_pre_construction"
+    },
+    {
+      "id": "a1b",
+      "scope": "Six offline-blocked feedback_survey sites (107923bc, 10792672, 107928f8, 106ca72a, 106c1c8c, 106c1d3e)",
+      "disposition": "accepted_static_pre_construction"
+    },
+    {
+      "id": "a1c",
+      "scope": "Datadog remote intake response/gzip-retry boundary, BigQuery OAuth 401 refresh recovery, dead-code USER_TYPE=ant endpoint override, and static-census limits for computed targets and alternate runtime mappings",
+      "disposition": "accepted_offline_boundary"
+    },
+    {
+      "id": "a2",
+      "scope": "Blocked or scope-limited worker live paths: daemon remoteControl live bridge, scheduled cloud poll, Chrome AEAD localPairing sealed reply, CCR session-tunnel relay, attach-serve post-gate, remote-control/daemon live bridge, and self-hosted runner/proxy plus --ant-* tooling",
+      "disposition": "accepted_blocked_scope"
+    },
+    {
+      "id": "a3",
+      "scope": "--voice-call-helper pre-telemetry native voice-call.node path excluded from automated tests",
+      "disposition": "accepted_blocked_pre_telemetry"
+    },
+    {
+      "id": "a4",
+      "scope": "Final 2026-12-21/22 Linux x64 2.1.347 obligation dispositions: TUI-only retirements, later-command and workflow-history retirements, seven equivalence decisions, partial-loss and host-authority acknowledgements, auto-mode classifier retirement, and anti-trace prompt-privacy native ports for the 223-edit artifact",
+      "disposition": "accepted_final_obligation_dispositions"
+    }
+  ],
+  "evidenceRecords": [
+    "docs/records/2026-12-17-aot-native-privacy.md",
+    "docs/records/2026-12-17-aot-analytics-callers.md",
+    "docs/records/2026-12-20-aot-tier1-surfaces.md",
+    "docs/records/2026-12-20-aot-worker-entrypoints.md",
+    "docs/records/2026-12-20-aot-local-tier1-recorders.md",
+    "docs/records/2026-12-20-aot-local-tier1-surveys.md",
+    "docs/records/2026-12-20-aot-local-tier1-exporters-trace.md",
+    "docs/records/2026-12-21-aot-arch-cleanup.md",
+    "docs/records/2026-12-21-aot-linux-prompt-effort.md"
+  ],
+  "evidenceDigests": {
+    "docs/decisions/0014-enforce-privacy-outside-functional-mods.md": "0bc3a7b81f9ab3318e9a8d631d032d80ea85bd9dfab52fbaaeba4a683808a65c",
+    "docs/records/2026-09-09-2.1.266-target-bump.md": "cb5a6f8ed8e77f0dd475ef66f5e47281be4a68352aed2e87c37e8c02f4c0ba3c",
+    "docs/records/2026-09-24-2.1.281-agents-md-hook-obligation.md": "9f6c046a9a1bed10584b241e085ac6d74f115a604e772e7988e823252ee1980c",
+    "docs/records/2026-09-24-2.1.281-obligation-decisions.md": "5b7c59fad84005f80988975530e8e4c51cf9d5c1af800d160d250d17141e4ee8",
+    "docs/records/2026-09-30-2.1.285-ultracode-decisions.md": "3d55a16c2687b2adc95fa7ad41b65c16082e166c1851a72613eb625d70665aae",
+    "docs/records/2026-10-24-2.1.310-maintainer-review.md": "ff26d74b27555f5fde49e0a4993ae0b8d930fba061ac5152e265fdf1140ab2c9",
+    "docs/records/2026-10-24-2.1.310-target-bump.md": "e3da65297f829b5d60ae60576c2bdae7fb9c6e16cd85d8b86fdf4071514025fa",
+    "docs/records/2026-11-04-2.1.318-maintainer-review.md": "24e535cdf41f0743004e20bc2ad710f4ca6d4896f995dfb3a8c2e5096125b7fc",
+    "docs/records/2026-11-04-2.1.318-target-bump.md": "497517a16920d0b5c67ab4bd26615c065a324e581a30e55799807721325cafe6",
+    "docs/records/2026-12-17-aot-analytics-callers.md": "1a29c431af91c47936a99e7fc9eb83e9c8016c949d905197e57bd9d74bc736e0",
+    "docs/records/2026-12-17-aot-native-agent-history.md": "7e7f1a148d11510cdf3416071bc332c437df235089aac6659bf59797656bf1a8",
+    "docs/records/2026-12-17-aot-native-privacy.md": "368392a1e37fb3b251dcc60410a932dfdbcb09946247d49d199e5675f2992a06",
+    "docs/records/2026-12-17-aot-native-tools-policy.md": "118a261ff2651f6d12683bfe6187fba02a992e84a29d721b746397e273414ac3",
+    "docs/records/2026-12-17-aot-routing-context-family-map.md": "2f52930430ccfa921a946dd71a88219e2b829126e63bdc6163b05de658d529ad",
+    "docs/records/2026-12-19-aot-native-picker-effort.md": "dba7c4263a689814ed84be720da90836b0359b7b8c6ff432e0de0bf25e3fe011",
+    "docs/records/2026-12-19-aot-native-statusline.md": "da88dd6ebafed99dfd614d61682fa471b966347f39eb8b5dec11afaaafb255f9",
+    "docs/records/2026-12-19-aot-native-thinking.md": "062014babc37774bc0e1cc71709bd35d00acb02c74f1d08c075140ac3a12c438",
+    "docs/records/2026-12-20-aot-local-tier1-exporters-trace.md": "14aa1517e4cfe3bce7a271d99f38aac6825917db658c4ce8689de27b84f7ee5a",
+    "docs/records/2026-12-20-aot-local-tier1-recorders.md": "7f8850b22b5866ed0655768b641f7308b6c3a639295242843555afe933f8876b",
+    "docs/records/2026-12-20-aot-local-tier1-surveys.md": "e0616f8ce3424f2f1a863c8f069b34d633546e0d420747cd8ee111f829e753ce",
+    "docs/records/2026-12-20-aot-tier1-surfaces.md": "ff7c637d151537a49fe58bfb3169652125f74da1bfaaaccec7cdc1b60ad9e3de",
+    "docs/records/2026-12-20-aot-worker-entrypoints.md": "c4999f97f95143144ca8a89c1b8480c410d8363a21837e8a4d5970da0c0d6288",
+    "docs/records/2026-12-21-aot-arch-cleanup.md": "80cc22e6a6c6e91444421eff56fba33a1d7fb36d0289c0898299ae1d308392d0",
+    "docs/records/2026-12-21-aot-linux-prompt-effort.md": "6a325314fd17adbe8b3ad8b8a91689bdbe0273787e7221f2a0c54a90b22809a7",
+    "docs/records/2026-12-21-aot-release-admission.md": "205d7cff7b271424d06279cd00dddd68e6bcdb07647399bfae700d8916f09402",
+    "docs/research/2026-12-16-aot-obligations.tsv": "ac77320e4d08d2050d5aac63bbf57d1bd47d71da2eb0993f9cfc775675e293fe",
+    "docs/rules/AOT-Patches.md": "7914f6dca8acfd395de94cea609853024c081c350c776e70b19ce8bb9ab90cbf",
+    "patch-obligations/versions/2.1.273.json": "8354149b1a2672e5d84f48e347b380438e72a643403c164b2a937053ef04efae",
+    "patch-obligations/versions/2.1.282.json": "6a107a2729e784e77a7283dbd17f97ad6ff7aaa1e197d64db16f5286dad80628",
+    "patch-obligations/versions/2.1.301.json": "be8187fdd168f3bc2891fc697ed209f39fdd3b623e61cbc627a3ad713dc6876c",
+    "tools/test/aot-darwin-functional.test.ts": "ffb3bca764e2ac1d9935259c49cc4fff55b4a22ed1e68ab08dbbc696423696a2",
+    "tools/test/aot-darwin-privacy.test.ts": "367bea2108848bd23b27caba34a4fc773c0df7e11c82644c9394902c2b0b44d8",
+    "tools/test/aot/mods.test.ts": "f4ad67111d826feaad8e072dadb9d4effbaaf009cb75f1217eb9fc9c21514333",
+    "tools/test/aot/native-agent-history.test.ts": "fae9360469a240ebfcbf6ce46504472d93415ea5dbf9d7ff9c5b223900be7e6a",
+    "tools/test/aot/native-picker-effort.test.ts": "380d87cb470e5a084453ae3b6baf717b10a6a647f351378538b36796d761736a",
+    "tools/test/aot/native-statusline.test.ts": "9f2af97a25343a9f5131b83d1b3023393940eb7d58d371819acf70a247f0254d",
+    "tools/test/aot/native-thinking.test.ts": "597e76f7adb4dee9e0cbc17cb14b3cc5f4e5e7dbf333e339cb522f60ce593712",
+    "tools/test/aot/native-tools.test.ts": "6a6844b85ab614e576455c6ce1e2cdb73d3e0ddd6db9cacd9d756c29d2809f93",
+    "tools/test/aot/privacy.test.ts": "877b8d1d89f2e5aef23a74149ae4920228508b15582cdc9ee1025c7d8b041aaa",
+    "tools/test/aot/routing-context.test.ts": "e8d40f25c6d39cbfbbc45d0bca73ebad66ae8809e108a3c781b6972073831293",
+    "tools/test/aot/telemetry-lifecycle.test.ts": "1e51f341c770b988e7bf964cc75941c412b70fd7852356a92d2e277065f93bea",
+    "tools/test/aot/tier1-exporter-trace-closures.test.ts": "4f5b1f55ecdaab87a06e46fe129291cc070fb347d8acb629ba10435e4cbbff01",
+    "tools/test/aot/tier1-recorder-closures.test.ts": "abe803cc4b19cc0cae087c51841e266c86ec3688c9ec5d67efd42cbb6cfb5e98",
+    "tools/test/aot/tier1-surfaces.test.ts": "15ea032d598becdbfeeb37eadb5ecfe8e108963a7dcfb74ef4ace37ae7429bda",
+    "tools/test/aot/tier1-survey-closures.test.ts": "27a7843e74369cba6e6f3e6ac21b7cc18ff662b7975e3459da5a4463f207ca55",
+    "tools/test/aot/worker-entrypoints.test.ts": "69ff90a04bb33901c4a8e4e7161ef89884cec7e4db3a353a6481493a2c06fcf7"
+  }
+}

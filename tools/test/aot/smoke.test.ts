@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
+import { deriveAotAdmissionFromReceipt } from "../../patch/aot-admission"
 import { directory, stock } from "../../patch/aot-linux"
 import { packageSources, verifyRegistrations } from "../../patch/aot-package"
 import { editOffset } from "./target-symbols"
@@ -76,10 +77,11 @@ test("clean offline build matches the package and verification rejects producer 
     expect(built.exitCode, built.stderr.toString()).toBe(0)
     const receipt = resolve(directory, "receipt.json")
     expect(readFileSync(resolve(cwd, directory, "receipt.json"), "utf8")).toBe(readFileSync(receipt, "utf8"))
+    const liveReport = deriveAotAdmissionFromReceipt(receipt, { root })
     const binary = resolve(cwd, directory, "claude")
     const bytes = readFileSync(binary)
     const { aotEdits, releaseEligible } = await Bun.file(receipt).json()
-    expect(releaseEligible).toBe(true)
+    expect(releaseEligible).toBe(liveReport.releaseEligible)
     expect(aotEdits).toHaveLength(223)
     expect(
       aotEdits.find((edit: { name: string }) => edit.name === "subagent_preserve_tool_results.enable_all_subagents"),

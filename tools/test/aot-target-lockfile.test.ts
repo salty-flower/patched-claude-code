@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { verifyTargetMidFunctionJumpSafety } from "../debug/aot/jump-safety"
 import { loadPatchObligationLedger, loadPatchObligationRegistry, obligationKey } from "../lib/patch-obligations"
 import { validateAotHeader } from "../patch/aot/blob"
 import { getContainerBackend } from "../patch/aot/engine"
@@ -97,6 +98,111 @@ describe("AOT target lockfile", () => {
     expect(fullEdits).toHaveLength(250)
     expect(fullEdits[fullEdits.length - 1]?.name).toBe("explicit_macos_keychain.cave")
     expect(getContainerBackend(darwinTarget.format).format).toBe("macho64-arm64")
+  })
+
+  test("2.1.347 linux-x64 static realizations map every static ported obligation to verified lockfile edits and manifest registrations", async () => {
+    const registry = loadPatchObligationRegistry(root)
+    const ledger = loadPatchObligationLedger(root, "2.1.347")
+    const manifestText = readFileSync(resolve(root, "runtime/aot/manifest.toml"), "utf8")
+    const knownObligationIds = new Set(registry.obligations.map(obligationKey))
+    const { patches } = packageSources(manifestText, { repoRoot: root, knownObligationIds })
+    await verifyRegistrations(manifestText)
+
+    const editsByName = new Map(selectTargetEdits(target, false).map((e) => [e.name, e]))
+    const featuresByName = new Map(patches.map((f) => [f.name, f]))
+    const decisionByKey = new Map(ledger.decisions.map((d) => [obligationKey(d), d]))
+
+    const verifiedStaticOracleIds: string[] = []
+    for (const obligation of registry.obligations) {
+      if (!obligation.requiredPlatforms.includes("linux-x64") || obligation.evidenceClass !== "static") continue
+      const key = obligationKey(obligation)
+      const decision = decisionByKey.get(key)
+      if (!decision || decision.disposition !== "ported") continue
+
+      const linuxRealizations = (decision.realizations ?? []).filter((r) => r.platforms.includes("linux-x64"))
+      expect(linuxRealizations.length, `${key} missing linux-x64 realization`).toBeGreaterThan(0)
+      for (const realization of linuxRealizations) {
+        if (realization.kind === "aot-native") {
+          for (const editName of realization.edits) {
+            const edit = editsByName.get(editName)
+            expect(edit, `${key} missing edit ${editName}`).toBeDefined()
+            expect(edit?.original.length).toBeGreaterThan(0)
+            expect(edit?.original.length).toBe(edit?.patched.length)
+          }
+        } else {
+          const feature = featuresByName.get(realization.feature)
+          expect(feature, `${key} missing feature ${realization.feature}`).toBeDefined()
+          expect(feature?.obligation_ids).toContain(key)
+        }
+      }
+      verifiedStaticOracleIds.push(...obligation.oracleIds)
+    }
+
+    expect(verifiedStaticOracleIds).toHaveLength(56)
+    recordOracleCheck({
+      oracleIds: verifiedStaticOracleIds,
+      platform: "linux-x64",
+      evidenceClass: "static",
+      check:
+        "aot-target-lockfile.test.ts: verified 223-edit linux-x64 ELF lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+      outcome: "passed",
+    })
+  })
+
+  test("verifies mid-function forward jumps initialize live stack slots across staged stock binaries and rejects skipped slot writes", () => {
+    const linuxStockFullPath = resolve(root, stock)
+    expect(existsSync(linuxStockFullPath)).toBe(true)
+    const linuxStockBytes = readFileSync(linuxStockFullPath)
+    const linuxJumpReport = verifyTargetMidFunctionJumpSafety(linuxStockBytes, target)
+    expect(linuxJumpReport.checkedBodies).toBe(184)
+    expect(linuxJumpReport.checkedForwardJumps).toBeGreaterThanOrEqual(59)
+    expect(linuxJumpReport.violations).toEqual([])
+
+    const unfixedPluginLoaded = cloneTarget()
+    for (const group of unfixedPluginLoaded.editGroups) {
+      for (const edit of group.edits) {
+        if (edit.name === "plugin_loaded") {
+          edit.original = "bf34064301"
+          edit.patched = "e924010000"
+        }
+      }
+    }
+    expect(() => verifyTargetMidFunctionJumpSafety(linuxStockBytes, unfixedPluginLoaded)).toThrow(
+      /plugin_loaded .* skips write to \[rsp\+0x10\]/,
+    )
+
+    const unfixedLinuxCompaction = cloneTarget()
+    for (const group of unfixedLinuxCompaction.editGroups) {
+      for (const edit of group.edits) {
+        if (edit.name === "tier1.otel.span.compaction.fn483156") {
+          edit.patched = "e9880000009090909090909090909090"
+        }
+      }
+    }
+    expect(() => verifyTargetMidFunctionJumpSafety(linuxStockBytes, unfixedLinuxCompaction)).toThrow(
+      /tier1\.otel\.span\.compaction\.fn483156 .* skips write to \[rbp-0xc0\]/,
+    )
+
+    const darwinStockFullPath = resolve(root, darwinStock)
+    if (existsSync(darwinStockFullPath)) {
+      const darwinStockBytes = readFileSync(darwinStockFullPath)
+      const darwinJumpReport = verifyTargetMidFunctionJumpSafety(darwinStockBytes, darwinTarget)
+      expect(darwinJumpReport.checkedBodies).toBe(207)
+      expect(darwinJumpReport.checkedForwardJumps).toBeGreaterThanOrEqual(69)
+      expect(darwinJumpReport.violations).toEqual([])
+
+      const unfixedDarwinCompaction = structuredClone(darwinTarget)
+      for (const group of unfixedDarwinCompaction.editGroups) {
+        for (const edit of group.edits) {
+          if (edit.name === "tier1.otel.span.compaction.fn485278") {
+            edit.patched = "1f2003d51f2003d521000014"
+          }
+        }
+      }
+      expect(() => verifyTargetMidFunctionJumpSafety(darwinStockBytes, unfixedDarwinCompaction)).toThrow(
+        /tier1\.otel\.span\.compaction\.fn485278 .* skips write to \[sp\+0xd8\]/,
+      )
+    }
   })
 
   test("2.1.347 darwin-arm64 static realizations map every static ported obligation to verified lockfile edits and manifest registrations", async () => {

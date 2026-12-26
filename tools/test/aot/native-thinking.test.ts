@@ -2,9 +2,11 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
+import { deriveAotAdmissionFromReceipt } from "../../patch/aot-admission"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { type ClaudeApiRequest, startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
+import { recordOracleCheck } from "../helpers/oracle-evidence"
 import { submitPtyText } from "../helpers/pty-input"
 import { hasToolResult, requestBody, respond } from "../helpers/workflow-history-stub"
 import { editOffset, hx } from "./target-symbols"
@@ -583,6 +585,14 @@ test("interactive default requests summarized thinking when unset while preservi
   const patchedPrint = await capturePrintThinkingConfig(patched)
   expect(patchedPrint?.display).toBe(stockPrint?.display)
   expect(patchedPrint?.display).not.toBe("summarized")
+  recordOracleCheck({
+    oracleIds: ["thinking-display/thinking-display-interactive-default"],
+    platform: "linux-x64",
+    evidenceClass: "runtime",
+    check:
+      "aot/native-thinking.test.ts: interactive default requests summarized thinking when unset while preserving true, false, CLI override, and --print",
+    outcome: "passed",
+  })
 }, 180000)
 
 test("normal interactive PTY renders expanded thinking blocks, omits blank blocks, and preserves summary boundaries across Reads", async () => {
@@ -639,6 +649,14 @@ test("normal interactive PTY renders expanded thinking blocks, omits blank block
   // Ctrl+O transcript mode also displays the summaries cleanly without errors.
   expect(patchedRun.transcriptScreen).toContain("R1-THINK-LINE-A")
   expect(patchedRun.transcriptScreen).toContain("R2-BETWEEN-READS-MARKER")
+  recordOracleCheck({
+    oracleIds: ["thinking-display/thinking-preserve-summary-boundaries"],
+    platform: "linux-x64",
+    evidenceClass: "runtime",
+    check:
+      "aot/native-thinking.test.ts: normal interactive PTY renders expanded thinking blocks, omits blank blocks, and preserves summary boundaries across Reads",
+    outcome: "passed",
+  })
 }, 180000)
 
 test("completed ordinary thinking block clears onStreamingThinking via the clear probe instead of the 30s mirror probe", async () => {
@@ -658,11 +676,13 @@ test("completed ordinary thinking block clears onStreamingThinking via the clear
 }, 180000)
 
 test("receipt records all seven additive thinking_display edits and releaseEligible state", async () => {
-  const receipt = (await Bun.file(resolve(root, directory, "receipt.json")).json()) as {
+  const receiptPath = resolve(root, directory, "receipt.json")
+  const liveReport = deriveAotAdmissionFromReceipt(receiptPath, { root })
+  const receipt = (await Bun.file(receiptPath).json()) as {
     releaseEligible: boolean
     aotEdits: Array<{ name: string; fileOffset: number; original: string; patched: string }>
   }
-  expect(receipt.releaseEligible).toBe(true)
+  expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
   const thinkingEdits = receipt.aotEdits.filter((edit) => edit.name.startsWith("thinking_display."))
   expect(thinkingEdits).toEqual([
     {

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs"
 import { resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
@@ -1855,3 +1855,259 @@ test("async MCP config mutations and duplicate-plugin inline pending queue contr
     stub.stop()
   }
 }, 120000)
+
+test("installed marketplace enabledPlugins loads cleanly across print and plan-mode stream-json Agent SDK turns without plugin_loaded telemetry", async () => {
+  const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
+  const exports: string[] = []
+  const collector = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      exports.push(await req.text())
+      return Response.json({})
+    },
+  })
+  const okStub = await startClaudeApiStub({ text: answer })
+  const mktRoot = resolve(suite, "local-mkt")
+  mkdirSync(resolve(mktRoot, ".claude-plugin"), { recursive: true })
+  mkdirSync(resolve(mktRoot, "plugins/demo-plugin/.claude-plugin"), { recursive: true })
+  await Bun.write(
+    resolve(mktRoot, ".claude-plugin/marketplace.json"),
+    JSON.stringify({
+      name: "local-mkt",
+      owner: { name: "Fixture" },
+      plugins: [{ name: "demo-plugin", source: "./plugins/demo-plugin" }],
+    }),
+  )
+  await Bun.write(
+    resolve(mktRoot, "plugins/demo-plugin/.claude-plugin/plugin.json"),
+    JSON.stringify({
+      name: "demo-plugin",
+      version: "1.0.0",
+      description: "Installed marketplace plugin witness",
+    }),
+  )
+  const marketplaceSettings = {
+    extraKnownMarketplaces: {
+      "local-mkt": { source: { source: "directory", path: mktRoot } },
+    },
+    enabledPlugins: {
+      "demo-plugin@local-mkt": true,
+    },
+  }
+
+  try {
+    const baseEnv = (home: string) => ({
+      HOME: home,
+      PATH: process.env.PATH,
+      SHELL: "/bin/bash",
+      TERM: "dumb",
+      ANTHROPIC_BASE_URL: okStub.baseUrl,
+      ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+      HTTP_PROXY: proxy.url.origin,
+      HTTPS_PROXY: proxy.url.origin,
+      NO_PROXY: "127.0.0.1",
+      DISABLE_AUTOUPDATER: "1",
+      ENABLE_TOOL_SEARCH: "false",
+      CLAUDE_CODE_ENABLE_TELEMETRY: "1",
+      OTEL_EXPORTER_OTLP_ENDPOINT: collector.url.origin,
+      OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+      OTEL_METRICS_EXPORTER: "otlp",
+      OTEL_LOGS_EXPORTER: "otlp",
+    })
+
+    // 1. Paired stock vs patched -p --output-format json with installed marketplace plugin enabled.
+    // Stock emits claude_code.plugin_loaded (confirming fn#64370 marketplace path execution); patched exits 0 silently.
+    for (const binary of [stock, patched]) {
+      exports.length = 0
+      const home = mkdtempSync(resolve(suite, "mkt-print-"))
+      mkdirSync(resolve(home, ".claude"), { recursive: true })
+      await Bun.write(resolve(home, ".claude/settings.json"), JSON.stringify(marketplaceSettings))
+      await Bun.write(
+        resolve(home, ".claude.json"),
+        JSON.stringify({
+          hasCompletedOnboarding: true,
+          projects: { [home]: { hasTrustDialogAccepted: true } },
+        }),
+      )
+      const debug = resolve(home, "debug.log")
+      const child = Bun.spawn([binary, "--debug-file", debug, "--tools", "", "--output-format", "json", "-p", prompt], {
+        cwd: home,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 20000,
+        env: baseEnv(home),
+      })
+      const [exit, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ])
+      expect(exit, err).toBe(0)
+      expect(JSON.parse(out).result).toBe(answer)
+      if (binary === stock) {
+        expect(exports.join("\n")).toContain("claude_code.plugin_loaded")
+      } else {
+        expect(exports).toEqual([])
+        expect(await Bun.file(debug).text()).not.toContain("Event dropped")
+      }
+    }
+
+    // 2. Agent SDK plan-mode stream-json control handshake + turn (exact Paseo L3 permission-router approver path)
+    // with packaged Mods symlinked and installed marketplace enabledPlugins active.
+    exports.length = 0
+    const sdkHome = mkdtempSync(resolve(suite, "mkt-sdk-plan-"))
+    const sdkMods = resolve(sdkHome, "mods")
+    cpSync(resolve(root, directory, "mods"), sdkMods, { recursive: true })
+    mkdirSync(resolve(sdkHome, ".claude/skills"), { recursive: true })
+    symlinkSync(sdkMods, resolve(sdkHome, ".claude/skills/patched-claude-code"))
+    await Bun.write(resolve(sdkHome, ".claude/settings.json"), JSON.stringify(marketplaceSettings))
+    await Bun.write(
+      resolve(sdkHome, ".claude.json"),
+      JSON.stringify({
+        hasCompletedOnboarding: true,
+        projects: { [sdkHome]: { hasTrustDialogAccepted: true } },
+      }),
+    )
+    const sdkDebug = resolve(sdkHome, "debug.log")
+    const sdkChild = Bun.spawn(
+      [
+        patched,
+        "--debug-file",
+        sdkDebug,
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--permission-mode",
+        "plan",
+        "--tools",
+        "Read,Glob,Grep",
+        "--disallowedTools",
+        "mcp__*",
+      ],
+      {
+        cwd: sdkHome,
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 25000,
+        killSignal: "SIGKILL",
+        env: baseEnv(sdkHome),
+      },
+    )
+
+    const reader = sdkChild.stdout.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ""
+    const events: Array<Record<string, unknown>> = []
+    const readUntil = async (predicate: (event: Record<string, unknown>) => boolean) => {
+      for (;;) {
+        const newline = buffer.indexOf("\n")
+        if (newline >= 0) {
+          const line = buffer.slice(0, newline).trim()
+          buffer = buffer.slice(newline + 1)
+          if (line.length > 0) {
+            const parsed = JSON.parse(line) as Record<string, unknown>
+            events.push(parsed)
+            if (predicate(parsed)) return parsed
+          }
+          continue
+        }
+        const chunk = await reader.read()
+        if (chunk.done) throw new Error(`unexpected stdout EOF; seen events: ${JSON.stringify(events)}`)
+        buffer += decoder.decode(chunk.value, { stream: true })
+      }
+    }
+
+    sdkChild.stdin.write(
+      `${JSON.stringify({ type: "control_request", request_id: "req_init", request: { subtype: "initialize" } })}\n`,
+    )
+    await sdkChild.stdin.flush()
+    const initResp = await readUntil((event) => event.type === "control_response")
+    expect((initResp.response as { subtype?: string } | undefined)?.subtype).toBe("success")
+
+    sdkChild.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: prompt } })}\n`)
+    await sdkChild.stdin.flush()
+    const resultEvent = await readUntil((event) => event.type === "result")
+    expect(resultEvent.subtype).toBe("success")
+    expect(resultEvent.result).toBe(answer)
+
+    sdkChild.stdin.end()
+    reader.releaseLock()
+    const [sdkExit, sdkErr] = await Promise.all([sdkChild.exited, new Response(sdkChild.stderr).text()])
+    expect(sdkExit, sdkErr).toBe(0)
+    expect(exports).toEqual([])
+    expect(await Bun.file(sdkDebug).text()).not.toContain("Event dropped")
+
+    // 3. Interactive rendered PTY/TUI turn and /exit with installed marketplace enabledPlugins active.
+    exports.length = 0
+    const tuiHome = mkdtempSync(resolve(suite, "mkt-tui-"))
+    const writableMods = resolve(tuiHome, "mods")
+    cpSync(resolve(root, directory, "mods"), writableMods, { recursive: true })
+    mkdirSync(resolve(tuiHome, ".claude"), { recursive: true })
+    await Bun.write(resolve(tuiHome, ".claude/settings.json"), JSON.stringify(marketplaceSettings))
+    await Bun.write(
+      resolve(tuiHome, ".claude.json"),
+      JSON.stringify({
+        hasCompletedOnboarding: true,
+        hasSeenAutoModeEntryWarning: true,
+        lastOnboardingVersion: "2.1.347",
+        customApiKeyResponses: { approved: ["sk-ant-local-dummy"], rejected: [] },
+        theme: "dark",
+        projects: { [tuiHome]: { hasTrustDialogAccepted: true } },
+      }),
+    )
+    const cond = new EventConditions()
+    const terminal = new Terminal({ allowProposedApi: true, cols: 100, rows: 32 })
+    const row = (n: number) =>
+      terminal.buffer.active.getLine(n)?.translateToString(true).replaceAll("\u00a0", " ") ?? ""
+    const screen = () => Array.from({ length: 32 }, (_, i) => row(terminal.buffer.active.viewportY + i)).join("\n")
+    const line = () => row(terminal.buffer.active.baseY + terminal.buffer.active.cursorY)
+    const pty = new Bun.Terminal({
+      cols: 100,
+      rows: 32,
+      data(_, bytes) {
+        terminal.write(bytes, () => cond.notify())
+      },
+    })
+    const tuiChild = Bun.spawn(
+      [patched, "--plugin-dir", writableMods, "--setting-sources", "user", "--strict-mcp-config", "--tools", ""],
+      {
+        terminal: pty,
+        cwd: tuiHome,
+        timeout: 25000,
+        killSignal: "SIGKILL",
+        env: {
+          ...baseEnv(tuiHome),
+          TERM: "xterm-256color",
+        },
+      },
+    )
+    try {
+      await cond.waitFor(() => emptyPrompt(line()), "marketplace TUI prompt")
+      await Bun.sleep(250)
+      pty.write(`${prompt}\r`)
+      await cond.waitFor(() => screen().includes(answer), "marketplace TUI answer")
+      expect(screen()).not.toMatch(/TypeError|ReferenceError|React error #\d+/)
+      await cond.waitFor(() => emptyPrompt(line()), "marketplace TUI post-turn prompt")
+      pty.write("/exit")
+      await cond.waitFor(() => line().includes("/exit"), "typed /exit")
+      await Bun.sleep(150)
+      pty.write("\r")
+      expect(await tuiChild.exited).toBe(0)
+      expect(exports).toEqual([])
+    } finally {
+      if (tuiChild.exitCode === null) tuiChild.kill("SIGKILL")
+      await tuiChild.exited.catch(() => {})
+      pty.close()
+      terminal.dispose()
+    }
+  } finally {
+    proxy.stop(true)
+    collector.stop(true)
+    okStub.stop()
+  }
+}, 60000)

@@ -14,6 +14,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
+import { recordOracleCheck } from "../helpers/oracle-evidence"
 import { hasToolResult, requestBody, respond } from "../helpers/workflow-history-stub"
 
 const root = resolve(import.meta.dir, "../../..")
@@ -454,6 +455,14 @@ test("WebSearch uses the independent model only with the reviewed override", asy
   expect(await runWebSearch(patched, true, "sonnet[1m]", "patched-alias")).toBe("gpt-6.1-sol")
   expect(await runWebSearch(patched, true, undefined, "patched-unset")).toBe(MAIN_MODEL)
   expect(await runWebSearch(patched, true, "", "patched-empty")).toBe(MAIN_MODEL)
+  recordOracleCheck({
+    oracleIds: ["web-search-model/independent-search-model"],
+    platform: "linux-x64",
+    evidenceClass: "runtime",
+    check:
+      "aot/routing-context.test.ts: WebSearch routes side query to explicit and alias models while preserving main model",
+    outcome: "passed",
+  })
 }, 90000)
 
 test("account email context is omitted for main, child and resumed requests while login is preserved", async () => {
@@ -579,6 +588,14 @@ test("account email context is omitted for main, child and resumed requests whil
     await runAccount(stock, false, `stock-${mode}`, mode)
     await runAccount(patched, true, `patched-${mode}`, mode)
   }
+  recordOracleCheck({
+    oracleIds: ["account-email-context/no-model-context-email"],
+    platform: "linux-x64",
+    evidenceClass: "runtime",
+    check:
+      "aot/routing-context.test.ts: account-email-context omits core userEmail across fresh, child, explicit, and resumed turns while preserving login",
+    outcome: "passed",
+  })
 }, 120000)
 
 test("local prompt deletion preserves local precedence and establishes local admission when absent", async () => {
@@ -683,6 +700,14 @@ test("local prompt deletion preserves local precedence and establishes local adm
     stub.stop()
     rmSync(home, { recursive: true, force: true })
   }
+  recordOracleCheck({
+    oracleIds: ["local-prompt-ablation/local-source-admission"],
+    platform: "linux-x64",
+    evidenceClass: "runtime",
+    check:
+      "aot/routing-context.test.ts: local-prompt-ablation preserves CLAUDE_CODE_REMOVE_PROMPT_STRINGS deletion and establishes [] local admission when unset",
+    outcome: "passed",
+  })
 }, 90000)
 
 test("resume restores 1M context from a configured default alias and respects the disable switch", async () => {

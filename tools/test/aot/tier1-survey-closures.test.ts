@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
+import { deriveAotAdmissionFromReceipt } from "../../patch/aot-admission"
 import { directory, inputHash, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
@@ -467,11 +468,12 @@ function surveyEnv(
 test("all 17 feedback_survey recorder sites, pre-construction edits, offline gate bytes, and releaseEligible hold", async () => {
   const stockBytes = readFileSync(stock)
   const patchedBytes = readFileSync(patched)
+  const liveReport = deriveAotAdmissionFromReceipt(receiptPath, { root })
   const receipt = (await Bun.file(receiptPath).json()) as {
     releaseEligible: boolean
     aotEdits: { name: string; fileOffset: number; original: string; patched: string }[]
   }
-  expect(receipt.releaseEligible).toBe(true)
+  expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
 
   for (const spec of allSurveySites) {
     // Every target site in stock is a 5-byte E8 call to OTelRecorderWrapper 0x9586390.

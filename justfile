@@ -222,6 +222,9 @@ aot-darwin-obligation-evidence output="dist/patch-obligation-evidence/2.1.347/da
 aot-darwin-admission-proposal *args:
   bun tools/patch/aot-darwin-admission-proposal.ts propose {{args}}
 
+aot-linux-obligation-evidence output="dist/patch-obligation-evidence/2.1.347/linux-x64-aot.json":
+  bun tools/patch/aot-linux-admission-proposal.ts evidence --output {{quote(output)}}
+
 aot-bump-preflight *args:
   bun tools/debug/aot-bump-preflight.ts {{args}}
 

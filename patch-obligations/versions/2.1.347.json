@@ -13,7 +13,7 @@
     },
     "darwin-arm64": {
       "path": "docs/records/2026-12-25-aot-darwin-release-admission.json",
-      "sha256": "05af50f4d59116207a916d44de4f659a9225069b0f1ba4680f9df8c300b9a88f"
+      "sha256": "987c5e55bdd94c281ec6b80cfd8c7c93163366b7127aa568869e22f525c70182"
     }
   },
   "decisions": [

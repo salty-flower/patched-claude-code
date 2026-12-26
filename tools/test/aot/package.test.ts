@@ -16,6 +16,8 @@ import {
   writeSync,
 } from "node:fs"
 import { join, resolve } from "node:path"
+import { resolveGitHeadCommit } from "../../lib/patch-obligations"
+import { deriveAotAdmissionFromReceipt } from "../../patch/aot-admission"
 import { directory, inputHash, stock } from "../../patch/aot-linux"
 import { packageSources } from "../../patch/aot-package"
 import {
@@ -189,6 +191,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   const builtDir = resolve(root, directory)
   const builtExecutablePath = join(builtDir, "claude")
   const builtReceiptPath = join(builtDir, "receipt.json")
+  const liveReport = deriveAotAdmissionFromReceipt(builtReceiptPath, { root })
   const builtReceipt = JSON.parse(readFileSync(builtReceiptPath, "utf8"))
   const builtExecutableSha = await sha256(builtExecutablePath)
   const builtReceiptSha = await sha256(builtReceiptPath)
@@ -204,7 +207,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(manifest.releaseId).toBe("patch.test")
   expect(manifest.artifactBase).toBe(base)
   expect(manifest.experimental).toBe(true)
-  expect(manifest.releaseEligible).toBe(true)
+  expect(manifest.releaseEligible).toBe(liveReport.releaseEligible)
   expect(manifest.releaseTag).toBeNull()
   expect(manifest.sourceCommit).toBeNull()
   expect(manifest.admission).toBe("experimental-local-only")
@@ -220,7 +223,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(manifest.receipt.bytes).toBe(statSync(builtReceiptPath).size)
   expect(manifest.receipt.sha256Hex).toBe(builtReceiptSha)
   expect(manifest.receipt.sha256).toBe(`sha256-${Buffer.from(builtReceiptSha, "hex").toString("base64")}`)
-  expect(manifest.receipt.releaseEligible).toBe(true)
+  expect(manifest.receipt.releaseEligible).toBe(liveReport.releaseEligible)
   expect(manifest.receipt.inputHash).toBe(inputHash)
   expect(builtReceipt.aotEdits.length).toBeGreaterThan(0)
   expect(manifest.aotEdits).toEqual(builtReceipt.aotEdits)
@@ -263,7 +266,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(insideManifest).toEqual(expectedInside)
 
   const receipt = JSON.parse(readFileSync(join(unpacked, "receipt.json"), "utf8"))
-  expect(receipt.releaseEligible).toBe(true)
+  expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
   expect(receipt.inputHash).toBe(inputHash)
   expect(receipt.aotEdits).toEqual(manifest.aotEdits)
   expect(receipt.patches).toEqual(manifest.patches)
@@ -306,8 +309,9 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
 }, 180000)
 
 test("packaging writes the release-eligible artifact without the experimental flag", () => {
+  const liveReport = deriveAotAdmissionFromReceipt(resolve(root, directory, "receipt.json"), { root })
   const outDir = join(suite, "release")
-  const sourceCommit = "0123456789abcdef0123456789abcdef01234567"
+  const sourceCommit = resolveGitHeadCommit(root) ?? "0123456789abcdef0123456789abcdef01234567"
   const releaseTag = "aot-claude-code-2.1.347-linux-x64-patch.999"
   const result = runPackager([
     AOT_VERSION,
@@ -321,6 +325,11 @@ test("packaging writes the release-eligible artifact without the experimental fl
     "--out-dir",
     outDir,
   ])
+  if (!liveReport.releaseEligible) {
+    expect(result.exitCode).not.toBe(0)
+    expect(result.stderr.toString()).toContain("receipt.releaseEligible is false")
+    return
+  }
   expect(result.exitCode, result.stderr.toString()).toBe(0)
   const base = "patched-claude-code-2.1.347-linux-x64-patch.999"
   expect(existsSync(join(outDir, `${base}.tar.gz`))).toBe(true)

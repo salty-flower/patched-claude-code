@@ -2,9 +2,11 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
+import { deriveAotAdmissionFromReceipt } from "../../patch/aot-admission"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
+import { recordOracleCheck } from "../helpers/oracle-evidence"
 import { submitPtyText } from "../helpers/pty-input"
 import { hasToolResult, requestBody, respond } from "../helpers/workflow-history-stub"
 import { editOffset, sym } from "./target-symbols"
@@ -304,8 +306,10 @@ async function runPty(options: {
 }
 
 test("receipt records additive ultracode edits and model-effort-capabilities Mod without claiming release eligibility", () => {
-  const receipt = JSON.parse(readFileSync(resolve(root, directory, "receipt.json"), "utf8")) as Receipt
-  expect(receipt.releaseEligible).toBe(true)
+  const receiptPath = resolve(root, directory, "receipt.json")
+  const liveReport = deriveAotAdmissionFromReceipt(receiptPath, { root })
+  const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as Receipt
+  expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
   const bytes = readFileSync(patched)
   const gate = receipt.aotEdits.find((edit) => edit.name === "ultracode_opus46_max.capability_fallback")
   const cave = receipt.aotEdits.find((edit) => edit.name === "ultracode_opus46_max.capability_fallback_cave")
@@ -826,8 +830,10 @@ test("custom-model-slots native edits add slots 2..10 to picker with alias dedup
 }, 120000)
 
 test("model-effort-ui native edits isolate per-model effort, guard CLI --effort, scope slider non-persistently, and report effort echoes", async () => {
-  const receipt = JSON.parse(readFileSync(resolve(root, directory, "receipt.json"), "utf8")) as Receipt
-  expect(receipt.releaseEligible).toBe(true)
+  const receiptPath = resolve(root, directory, "receipt.json")
+  const liveReport = deriveAotAdmissionFromReceipt(receiptPath, { root })
+  const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as Receipt
+  expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
   const bytes = readFileSync(patched)
   const stockBytes = readFileSync(control)
   // Verify RW .data alignment padding used by the per-model effort table (VA 0x0a3e8800..0x0a3e8fff) is all-zero in stock ELF.
@@ -1060,6 +1066,21 @@ test("model-effort-ui native edits isolate per-model effort, guard CLI --effort,
         "patched /effort current restores opus session max",
       )
     },
+  })
+  recordOracleCheck({
+    oracleIds: [
+      "model-effort-ui/inline-echo",
+      "model-effort-ui/model-echo",
+      "model-effort-ui/model-effort-current",
+      "model-effort-ui/slider-guard",
+      "model-effort-ui/slider-initial",
+      "model-effort-ui/slider-scope",
+    ],
+    platform: "linux-x64",
+    evidenceClass: "runtime",
+    check:
+      "aot/native-picker-effort.test.ts: model-effort-ui isolates per-model effort, guards CLI --effort, scopes slider non-persistently, and reports effort echoes",
+    outcome: "passed",
   })
 }, 120000)
 

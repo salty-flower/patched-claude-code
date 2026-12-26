@@ -3,6 +3,7 @@ import { chmodSync, copyFileSync, cpSync, mkdtempSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
+import { recordOracleCheck } from "../helpers/oracle-evidence"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
 import { checkNative, debuggerArgs } from "./native-observer"
 import { whex } from "./target-symbols"
@@ -403,5 +404,15 @@ for (const enabled of [false, true])
         proxy.stop(true)
         stub.stop()
       }
+    }
+    if (enabled) {
+      recordOracleCheck({
+        oracleIds: ["local-prompt-ablation/telemetry-unreachable"],
+        platform: "linux-x64",
+        evidenceClass: "runtime",
+        check:
+          "aot/privacy.test.ts: native Tier-2 choke-point and Tier-1 producer edits keep telemetry queues, raw API bodies, and OTel exports unreachable",
+        outcome: "passed",
+      })
     }
   }, 45000)

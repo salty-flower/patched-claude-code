@@ -2089,6 +2089,14 @@ function parseGitZPaths(stdout: Uint8Array | Buffer): string[] {
   return entries.filter((entry) => entry.length > 0)
 }
 
+function isAllowedSiblingDedicatedAdmissionPath(currentPlatform: ObligationPlatform, relPath: string): boolean {
+  const siblingPlatform: ObligationPlatform = currentPlatform === "darwin-arm64" ? "linux-x64" : "darwin-arm64"
+  return (
+    isDedicatedAotAdmissionRecordRelPath(siblingPlatform, relPath) ||
+    isDedicatedAotOracleReceiptRelPath(siblingPlatform, relPath)
+  )
+}
+
 export function computeNonAdmissionTrackedTreeSha256(input: {
   root: string
   version: string
@@ -2127,7 +2135,7 @@ export function computeNonAdmissionTrackedTreeSha256(input: {
     }
     const header = entry.slice(0, tabIdx)
     const relPath = entry.slice(tabIdx + 1)
-    if (allowedAdmissionPaths.has(relPath)) continue
+    if (allowedAdmissionPaths.has(relPath) || isAllowedSiblingDedicatedAdmissionPath(input.platform, relPath)) continue
     canonicalRows.push(`${header}\t${relPath}\n`)
   }
   canonicalRows.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
@@ -2183,7 +2191,9 @@ function verifyGitNonAdmissionTrackedTree(input: {
     errors.push(`admissionRecord: failed to inspect git working-tree status on ${candidateCommit}`)
     return
   }
-  const disallowedDirty = parseGitZPaths(dirtyHead.stdout).filter((entry) => !allowedAdmissionPaths.has(entry))
+  const disallowedDirty = parseGitZPaths(dirtyHead.stdout).filter(
+    (entry) => !allowedAdmissionPaths.has(entry) && !isAllowedSiblingDedicatedAdmissionPath(platform, entry),
+  )
   if (disallowedDirty.length > 0) {
     errors.push(
       `admissionRecord: dirty tracked non-admission paths on candidate commit ${candidateCommit}: ${[...new Set(disallowedDirty)].sort().join(", ")}`,

@@ -15,6 +15,7 @@ import { Terminal } from "@xterm/headless"
 import { directory, stock as stockPath, target } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { EventConditions } from "../helpers/event-conditions"
+import { recordOracleCheck } from "../helpers/oracle-evidence"
 import { submitPtyText } from "../helpers/pty-input"
 import { hasToolResult, requestBody, respond } from "../helpers/workflow-history-stub"
 import { editOffset, observeSymbolArgs, sym } from "./target-symbols"
@@ -470,6 +471,13 @@ test("patched AskUserQuestion PTY renders and submits six questions in one call"
     await Bun.sleep(200)
     await submitPtyText(input, "/exit")
     expect(await child.exited).toBe(0)
+    recordOracleCheck({
+      oracleIds: ["ask-user-question-unlimited/unbounded-coherent-question-batch"],
+      platform: "linux-x64",
+      evidenceClass: "runtime",
+      check: "aot/native-tools.test.ts: AskUserQuestion renders and submits a 6-question TUI batch cleanly",
+      outcome: "passed",
+    })
   } finally {
     if (child.exitCode === null) child.kill("SIGKILL")
     await child.exited.catch(() => {})

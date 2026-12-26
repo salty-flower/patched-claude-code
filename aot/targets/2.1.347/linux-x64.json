@@ -226,8 +226,8 @@
         {
           "name": "plugin_loaded",
           "fileOffset": 167336351,
-          "original": "bf34064301",
-          "patched": "e924010000"
+          "original": "bf34064301e8d7dbaefe4883f80a",
+          "patched": "48c744241006000000e91b010000"
         },
         {
           "name": "api_request.input",

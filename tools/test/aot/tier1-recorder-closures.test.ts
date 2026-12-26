@@ -44,7 +44,8 @@ const siteBreakpoints: readonly [number, string][] = [
   [sym("site.assistant_response_brief"), "site.assistant_response_brief"],
   [sym("site.tool_decision_interactive"), "site.tool_decision_interactive"],
   [sym("site.safety_event"), "site.safety_event"],
-  [sym("site.side_query_plugin_hook"), "site.side_query_plugin_hook"],
+  [sym("site.api_request"), "site.api_request"],
+  [sym("site.side_query_error"), "site.side_query_error"],
   [sym("site.host_otel_router"), "site.host_otel_router"],
 ]
 
@@ -1123,113 +1124,125 @@ test("Target 8: safety_event recorder fires on stock and stays unreached on patc
   }
 }, 60_000)
 
-test("Target 9a: side-query plugin-hook recorder fires on stock and stays unreached on patched", async () => {
-  let sideReqs = 0
-  const stub = await startClaudeApiStub({
-    responder(req) {
-      if (req.path.endsWith("/messages/count_tokens")) {
-        return Response.json({ input_tokens: 10 })
-      }
-      const body = requestBody(req)
-      if (JSON.stringify(body.messages ?? "").includes("SIDE_QUERY_PROBE")) {
-        sideReqs += 1
-        return Response.json({
-          id: "msg_local_side_1",
-          type: "message",
-          role: "assistant",
-          model: body.model ?? "claude-sonnet-4-6",
-          content: [{ type: "text", text: "SIDE_QUERY_REPLY_OK" }],
-          stop_reason: "end_turn",
-          usage: { input_tokens: 15, output_tokens: 5 },
-        })
-      }
-      return respond(req, [{ type: "text", text: "SIDE_QUERY_MAIN_OK" }])
-    },
-  })
-  const sinks = createLocalSinks()
-  try {
-    for (const binary of [stock, patched]) {
-      sinks.reset()
-      sideReqs = 0
-      const isStock = binary === stock
-      const home = mkdtempSync(resolve(suite, `t9a-${isStock ? "stock" : "patched"}-`))
-      const cwd = resolve(home, "work")
-      const mkt = resolve(home, "mkt")
-      mkdirSync(resolve(mkt, ".claude-plugin"), { recursive: true })
-      mkdirSync(resolve(mkt, "plugins/mod-demo/.claude-plugin"), { recursive: true })
-      mkdirSync(resolve(mkt, "plugins/mod-demo/hooks"), { recursive: true })
-      mkdirSync(cwd, { recursive: true })
+// 2.1.358 shares the success recorder with the main turn but keeps a distinct side-query error path.
+for (const outcome of ["success", "error"] as const) {
+  test(`side-query plugin hook ${outcome} records only on stock`, async () => {
+    let sideReqs = 0
+    const stub = await startClaudeApiStub({
+      responder(req) {
+        if (req.path.endsWith("/messages/count_tokens")) {
+          return Response.json({ input_tokens: 10 })
+        }
+        const body = requestBody(req)
+        if (JSON.stringify(body.messages ?? "").includes("SIDE_QUERY_PROBE")) {
+          sideReqs += 1
+          if (outcome === "error") {
+            return Response.json(
+              { type: "error", error: { type: "invalid_request_error", message: "SIDE_QUERY_ERROR" } },
+              { status: 400 },
+            )
+          }
+          return Response.json({
+            id: "msg_local_side_1",
+            type: "message",
+            role: "assistant",
+            model: body.model ?? "claude-sonnet-4-6",
+            content: [{ type: "text", text: "SIDE_QUERY_REPLY_OK" }],
+            stop_reason: "end_turn",
+            usage: { input_tokens: 15, output_tokens: 5 },
+          })
+        }
+        return respond(req, [{ type: "text", text: "SIDE_QUERY_MAIN_OK" }])
+      },
+    })
+    const sinks = createLocalSinks()
+    try {
+      for (const binary of [stock, patched]) {
+        sinks.reset()
+        sideReqs = 0
+        const isStock = binary === stock
+        const home = mkdtempSync(resolve(suite, `t9a-${isStock ? "stock" : "patched"}-`))
+        const cwd = resolve(home, "work")
+        const mkt = resolve(home, "mkt")
+        mkdirSync(resolve(mkt, ".claude-plugin"), { recursive: true })
+        mkdirSync(resolve(mkt, "plugins/mod-demo/.claude-plugin"), { recursive: true })
+        mkdirSync(resolve(mkt, "plugins/mod-demo/hooks"), { recursive: true })
+        mkdirSync(cwd, { recursive: true })
 
-      writeFileSync(
-        resolve(mkt, ".claude-plugin/marketplace.json"),
-        JSON.stringify({
-          name: "local-mod-mkt",
-          owner: { name: "local" },
-          plugins: [{ name: "mod-demo", source: "./plugins/mod-demo", description: "Local hooks module fixture" }],
-        }),
-      )
-      writeFileSync(
-        resolve(mkt, "plugins/mod-demo/.claude-plugin/plugin.json"),
-        JSON.stringify({
-          name: "mod-demo",
-          version: "1.0.0",
-          description: "Local hooks module fixture",
-          hooks: "./hooks/hooks.json",
-        }),
-      )
-      writeFileSync(resolve(mkt, "plugins/mod-demo/hooks/hooks.json"), JSON.stringify({ modules: ["./mod.js"] }))
-      writeFileSync(
-        resolve(mkt, "plugins/mod-demo/hooks/mod.js"),
-        [
-          "export function register(on) {",
-          '  on("turn.start", async ($, e, next) => {',
-          '    await $.model.complete({ model: "claude-sonnet-4-6", prompt: "SIDE_QUERY_PROBE", maxTokens: 32 })',
-          "    return next(e)",
-          "  })",
-          "}",
-          "",
-        ].join("\n"),
-      )
+        writeFileSync(
+          resolve(mkt, ".claude-plugin/marketplace.json"),
+          JSON.stringify({
+            name: "local-mod-mkt",
+            owner: { name: "local" },
+            plugins: [{ name: "mod-demo", source: "./plugins/mod-demo", description: "Local hooks module fixture" }],
+          }),
+        )
+        writeFileSync(
+          resolve(mkt, "plugins/mod-demo/.claude-plugin/plugin.json"),
+          JSON.stringify({
+            name: "mod-demo",
+            version: "1.0.0",
+            description: "Local hooks module fixture",
+            hooks: "./hooks/hooks.json",
+          }),
+        )
+        writeFileSync(resolve(mkt, "plugins/mod-demo/hooks/hooks.json"), JSON.stringify({ modules: ["./mod.js"] }))
+        writeFileSync(
+          resolve(mkt, "plugins/mod-demo/hooks/mod.js"),
+          [
+            "export function register(on) {",
+            '  on("turn.start", async ($, e, next) => {',
+            '    await $.model.complete({ model: "claude-sonnet-4-6", prompt: "SIDE_QUERY_PROBE", maxTokens: 32 })' +
+              (outcome === "error" ? ".catch(() => undefined)" : ""),
+            "    return next(e)",
+            "  })",
+            "}",
+            "",
+          ].join("\n"),
+        )
 
-      const env = baseEnv(home, stub.baseUrl, sinks)
-      expect(Bun.spawnSync([binary, "plugin", "marketplace", "add", mkt], { cwd, env }).exitCode).toBe(0)
-      expect(Bun.spawnSync([binary, "plugin", "install", "mod-demo@local-mod-mkt"], { cwd, env }).exitCode).toBe(0)
+        const env = baseEnv(home, stub.baseUrl, sinks)
+        expect(Bun.spawnSync([binary, "plugin", "marketplace", "add", mkt], { cwd, env }).exitCode).toBe(0)
+        expect(Bun.spawnSync([binary, "plugin", "install", "mod-demo@local-mod-mkt"], { cwd, env }).exitCode).toBe(0)
 
-      sinks.reset()
-      const logPath = resolve(home, "t9a.log")
-      const run = await runGdbCommand(
-        binary,
-        ["-p", "--model", "claude-sonnet-4-6", "--no-session-persistence", "hello"],
-        cwd,
-        env,
-        logPath,
-      )
-      expect(run.exit).toBe(0)
-      expect(sideReqs).toBe(1)
-      expect(run.out).toContain("SIDE_QUERY_MAIN_OK")
-      const events = readObserverEvents(logPath, 0)
-      if (isStock) {
-        expect(events).toContain("T1R site.side_query_plugin_hook")
-        expect(events).toContain(`T1R recorder ${whex("site.side_query_plugin_hook", 5)}`)
-        const apiReqCount = (
-          sinks.collected
-            .map((c) => c.body)
-            .join("\n")
-            .match(/claude_code\.api_request/g) ?? []
-        ).length
-        expect(apiReqCount).toBeGreaterThanOrEqual(2)
-      } else {
-        expect(events).toEqual(["T1R live", "T1R exit 0"])
-        expect(sinks.collected).toEqual([])
-        expect(sinks.proxyHits).toBe(0)
-        assertZeroSpoolFiles(home)
+        sinks.reset()
+        const logPath = resolve(home, "t9a.log")
+        const run = await runGdbCommand(
+          binary,
+          ["-p", "--model", "claude-sonnet-4-6", "--no-session-persistence", "hello"],
+          cwd,
+          env,
+          logPath,
+        )
+        expect(run.exit).toBe(0)
+        expect(sideReqs).toBe(1)
+        expect(run.out).toContain("SIDE_QUERY_MAIN_OK")
+        const events = readObserverEvents(logPath, 0)
+        if (isStock) {
+          const logs = sinks.collected.map((c) => c.body).join("\n")
+          const counts = {
+            "site.api_request": outcome === "success" ? 2 : 1,
+            "site.side_query_error": outcome === "error" ? 1 : 0,
+          }
+          for (const [site, count] of Object.entries(counts)) {
+            expect(events.filter((event) => event === `T1R ${site}`)).toHaveLength(count)
+            expect(events.filter((event) => event === `T1R recorder ${whex(site, 5)}`)).toHaveLength(count)
+          }
+          expect(logs.match(/claude_code\.api_request/g) ?? []).toHaveLength(counts["site.api_request"])
+          expect(logs.match(/claude_code\.api_error/g) ?? []).toHaveLength(counts["site.side_query_error"])
+        } else {
+          expect(events).toEqual(["T1R live", "T1R exit 0"])
+          expect(sinks.collected).toEqual([])
+          expect(sinks.proxyHits).toBe(0)
+          assertZeroSpoolFiles(home)
+        }
       }
+    } finally {
+      sinks.stop()
+      stub.stop()
     }
-  } finally {
-    sinks.stop()
-    stub.stop()
-  }
-}, 60_000)
+  }, 60_000)
+}
 
 test("Target 9b: host OTLP event router fires on stock and stays unreached on patched", async () => {
   const stub = await startClaudeApiStub({ text: "HOST_ROUTER_TURN_OK" })

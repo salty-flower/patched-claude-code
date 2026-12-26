@@ -11,6 +11,8 @@ Contract: [Releases](../rules/Releases.md). Artifact layout and verification: [A
 ## Prepare platform evidence
 
 Run `just aot-linux-obligation-evidence` or `just aot-darwin-obligation-evidence` on the matching platform with a clean tracked tree and a verified build.
+For a remote Linux runner, dispatch `ci.yml` on the candidate branch.
+After the native tests, the workflow saves the receipt as `linux-oracle-<commit>` before checking admission.
 Use `just aot-linux-admission-proposal` or `just aot-darwin-admission-proposal` to review the unsigned JSON and remaining gaps.
 The maintainer must approve the exact platform decisions and artifact before release.
 

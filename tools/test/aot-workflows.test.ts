@@ -50,6 +50,13 @@ test("ci gates the pinned Linux x64 AOT target without the retired JS pipeline",
   expect(aot).toContain("bun install --cwd tools --frozen-lockfile")
   expect(aot).toContain("run: just typecheck")
   expect(aot).toContain("run: just aot-test")
+  expect(workflowStep(aot, "Collect Linux oracle evidence for maintainer review")).toContain(
+    "run: just aot-linux-obligation-evidence",
+  )
+  const evidence = workflowStep(aot, "Save Linux oracle evidence")
+  expect(evidence).toContain("if: github.event_name == 'workflow_dispatch'")
+  expect(evidence).toContain("path: dist/patch-obligation-evidence/${{ env.AOT_VERSION }}/linux-x64-aot.json")
+  expect(aot.indexOf("name: Save Linux oracle evidence")).toBeLessThan(aot.indexOf("run: just aot-admission"))
   expect(aot).toContain("run: just aot-admission")
   expect(aot).toContain('run: just aot-package "$AOT_VERSION" "ci.${GITHUB_SHA::12}"')
   expect(workflowStep(aot, "Validate AOT package metadata and checksums")).toContain(

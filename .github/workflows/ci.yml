@@ -188,6 +188,18 @@ jobs:
       - name: Validate pinned Linux AOT package and stock controls
         run: just aot-test
 
+      - name: Collect Linux oracle evidence for maintainer review
+        if: github.event_name == 'workflow_dispatch'
+        run: just aot-linux-obligation-evidence
+
+      - name: Save Linux oracle evidence
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: linux-oracle-${{ github.sha }}
+          path: dist/patch-obligation-evidence/${{ env.AOT_VERSION }}/linux-x64-aot.json
+          if-no-files-found: error
+
       - name: Verify AOT release admission
         run: just aot-admission
 

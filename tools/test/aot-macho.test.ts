@@ -587,26 +587,26 @@ describe("Mach-O 64 arm64 AOT container backend", () => {
   })
 
   darwinStockTest(
-    "pinned 2.1.347 darwin-arm64 Mach-O parses all 309,100 functions and 8-byte positional string tables",
+    "pinned 2.1.358 darwin-arm64 Mach-O parses all 327,278 functions and 8-byte positional string tables",
     () => {
       const file = readFileSync(darwinStockPath)
       expect(sha256(file)).toBe(darwinTarget.stock.sha256)
       const image = parseImage(file)
       expect(image.header.container).toBe("macho64-arm64")
       expect(image.header.formatVersion).toBe(6)
-      expect(image.header.base).toBe(0x3eac000)
-      expect(image.header.codeBase).toBe(0x73dc000)
+      expect(image.header.base).toBe(0x3e54000)
+      expect(image.header.codeBase).toBe(0x7714000)
       expect(image.header.options).toMatchObject({
         architecture: 0,
         imageForm: 1,
         omitsFunctionSource: 1,
         targetFeatures: 63,
       })
-      expect(image.header.counts.functions).toBe(309100)
-      expect(image.text.textAt(1)).toBe("ui")
-      expect(image.text.textAt(2)).toBe("edits")
-      // Exercise positional LongStrings entry 0 (StringHeaders index 92675 has w0 === 0, w1 !== 0)
-      expect(image.text.textAt(92675)).toContain("Tool call result not in this copy")
+      expect(image.header.counts.functions).toBe(327278)
+      expect(image.text.textAt(1)).toBe("operator")
+      expect(image.text.textAt(2)).toBe("createKeywordTypeNode")
+      // Exercise positional LongStrings entry 0 (StringHeaders index 95571 has w0 === 0, w1 !== 0)
+      expect(image.text.textAt(95571)).toContain("Tool call result not in this copy")
 
       const mutated = Buffer.from(file.subarray(0, image.header.base + 1024))
       mutated.writeUInt32LE(0xffffffff, image.header.base + 72)
@@ -616,7 +616,7 @@ describe("Mach-O 64 arm64 AOT container backend", () => {
   )
 
   darwinHostStockTest(
-    "pinned 2.1.347 darwin-arm64 probe, build, verify, and macOS codesign --strict succeed with releaseEligible false",
+    "pinned 2.1.358 darwin-arm64 probe, build, verify, and macOS codesign --strict succeed with releaseEligible false",
     async () => {
       const tempDir = mkdtempSync(join(tmpdir(), "aot-darwin-target-"))
       try {
@@ -629,7 +629,7 @@ describe("Mach-O 64 arm64 AOT container backend", () => {
         }
         const probeRes = await runAotTarget({ target: isolatedTarget, mode: "probe", input: darwinStockPath })
         expect(probeRes.hash).toBe(darwinTarget.probe.sha256)
-        expect(probeRes.probeOutput).toBe(`${darwinTarget.probe.marker}\n2.1.347 (Claude Code)`)
+        expect(probeRes.probeOutput).toBe(`${darwinTarget.probe.marker}\n2.1.358 (Claude Code)`)
 
         const csProbe = Bun.spawnSync(["/usr/bin/codesign", "--verify", "--strict", probeRes.output], {
           stdout: "pipe",
@@ -653,7 +653,7 @@ describe("Mach-O 64 arm64 AOT container backend", () => {
           stderr: "pipe",
         })
         expect(versionRun.exitCode, versionRun.stderr.toString()).toBe(0)
-        expect(versionRun.stdout.toString().trim()).toBe("2.1.347 (Claude Code)")
+        expect(versionRun.stdout.toString().trim()).toBe("2.1.358 (Claude Code)")
 
         const receiptPath = join(isolatedTarget.output.directory, "receipt.json")
         const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as {

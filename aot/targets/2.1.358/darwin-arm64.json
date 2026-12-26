@@ -1,0 +1,1642 @@
+{
+  "schema": 1,
+  "version": "2.1.358",
+  "platform": "darwin-arm64",
+  "os": "darwin",
+  "arch": "arm64",
+  "format": "macho64-arm64",
+  "stock": {
+    "path": "staging/2.1.358/platform-merge/darwin-arm64/claude",
+    "sha256": "82c0947e258f28cc8531d6d37fb367f06f2731c9bc06368a54038250c34b8d89",
+    "binaryName": "claude"
+  },
+  "output": {
+    "directory": "dist/aot/2.1.358/darwin-arm64",
+    "binaryName": "claude",
+    "probeBinaryName": "claude.probe"
+  },
+  "preload": {
+    "moduleName": "/$bunfs/root/anti-trace.js",
+    "sourceFile": "anti-trace.js",
+    "appendSourceFiles": [
+      "macos-keychain.js"
+    ]
+  },
+  "probe": {
+    "moduleName": "/$bunfs/root/__flash_358_probe.js",
+    "marker": "__FLASH_358_PRELOAD_OK__",
+    "source": "process.stderr.write(\"__FLASH_358_PRELOAD_OK__\\n\");\n",
+    "sha256": "150823458716703c93ec917cd93beb4b4dd55974af5a81f60d89d9f1f16dc341"
+  },
+  "aot": {
+    "magic": "BUNAOT01",
+    "fileOffset": 65355776
+  },
+  "editGroups": [
+    {
+      "id": "header",
+      "description": "BUNAOT01 header flags (disable function-source compilation, enable inspector compilation).",
+      "applyInProbe": true,
+      "edits": [
+        {
+          "name": "no_compile_function_source",
+          "fileOffset": 65355865,
+          "original": "01",
+          "patched": "00"
+        },
+        {
+          "name": "compile_inspector",
+          "fileOffset": 65355868,
+          "original": "00",
+          "patched": "01"
+        }
+      ]
+    },
+    {
+      "id": "tier2-chokepoints",
+      "description": "ADR-0014 Two-Tier Amendment Tier-2 structural choke points guaranteeing zero pending-queue pushes, zero sink attachment/dispatch, zero OTel recording, and zero BatchLogRecordProcessor buffering/timers.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "analytics.pending_and_dispatch",
+          "fileOffset": 127279952,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "analytics.pending_enqueue",
+          "fileOffset": 127280244,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "analytics.attach_sink",
+          "fileOffset": 128261144,
+          "original": "fd7bbfa9fd030091",
+          "patched": "00008052c0035fd6"
+        },
+        {
+          "name": "analytics.async.pending_and_dispatch",
+          "fileOffset": 148653344,
+          "original": "3b000094",
+          "patched": "18000014"
+        },
+        {
+          "name": "otel.recorder_wrapper",
+          "fileOffset": 131567148,
+          "original": "bf2800f1a1010054a10100b43f001cea",
+          "patched": "e10300aa420180d247d1e09509000014"
+        },
+        {
+          "name": "otel.recorder_body",
+          "fileOffset": 131567284,
+          "original": "5f2800f1",
+          "patched": "64010014"
+        },
+        {
+          "name": "otel.blrp_ctor.exporting",
+          "fileOffset": 149855480,
+          "original": "e4077fb2",
+          "patched": "e40b40b2"
+        },
+        {
+          "name": "otel.blrp_ctor.shutdown",
+          "fileOffset": 149855500,
+          "original": "01009052a100a072018000b8",
+          "patched": "21204011018000b8e40b40b2"
+        },
+        {
+          "name": "otel.blrp_ctor.shutdown_slow_cbnz",
+          "fileOffset": 149856220,
+          "original": "e1e9ffb5",
+          "patched": "c1e9ffb5"
+        },
+        {
+          "name": "otel.blrp_ctor.shutdown_slow_jmp",
+          "fileOffset": 149856232,
+          "original": "4cffff17",
+          "patched": "4bffff17"
+        },
+        {
+          "name": "otel.blrp_enqueue",
+          "fileOffset": 150918088,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "analytics.feature_ok",
+          "fileOffset": 127280732,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "analytics.feature_sad",
+          "fileOffset": 154973044,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "analytics.feature_bad",
+          "fileOffset": 138809532,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        }
+      ]
+    },
+    {
+      "id": "tier1-producers",
+      "description": "ADR-0014 Tier-1 strict pre-construction edits for sensitive and low-cardinality producers, beta tracing, external OTel recorder sites, and outbound W3C trace headers.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "analytics.profiler.detailed",
+          "fileOffset": 125413328,
+          "original": "42bf4bd1420042f9e00302aa3451fc95",
+          "patched": "c00080d21f2003d51f2003d51f2003d5"
+        },
+        {
+          "name": "analytics.profiler.sample",
+          "fileOffset": 125413364,
+          "original": "e30300aa3a64f895",
+          "patched": "f30300aa0c000014"
+        },
+        {
+          "name": "analytics.managed_settings_os_read",
+          "fileOffset": 127485700,
+          "original": "e08341f8",
+          "patched": "0a000014"
+        },
+        {
+          "name": "analytics.inline.mcp_oauth_refresh_failure",
+          "fileOffset": 205685772,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "managed_settings_resolved",
+          "fileOffset": 132228844,
+          "original": "3d020094",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "mcp_server_connection",
+          "fileOffset": 157730852,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "hook_execution_start",
+          "fileOffset": 133128796,
+          "original": "69bc82d2",
+          "patched": "70000014"
+        },
+        {
+          "name": "hook_execution_complete",
+          "fileOffset": 133194876,
+          "original": "00230054",
+          "patched": "18010014"
+        },
+        {
+          "name": "hook_registered",
+          "fileOffset": 138603532,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "retention_sweep",
+          "fileOffset": 155150804,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "internal_error",
+          "fileOffset": 185622504,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "api_error",
+          "fileOffset": 212748500,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "user_prompt",
+          "fileOffset": 140166068,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tool_decision",
+          "fileOffset": 147052620,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tool_result",
+          "fileOffset": 147435756,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "plugin_loaded",
+          "fileOffset": 139005692,
+          "original": "a96784d2",
+          "patched": "1c000014"
+        },
+        {
+          "name": "plugin_loaded.helper",
+          "fileOffset": 139015556,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "api_request",
+          "fileOffset": 145766336,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "api_request.merge",
+          "fileOffset": 145889816,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "api_request.input",
+          "fileOffset": 160588932,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "assistant_response",
+          "fileOffset": 145842420,
+          "original": "e1cf40f9",
+          "patched": "65000014"
+        },
+        {
+          "name": "api_request.span_input",
+          "fileOffset": 145843328,
+          "original": "09ef85d2",
+          "patched": "d8000014"
+        },
+        {
+          "name": "subagent_completed",
+          "fileOffset": 164945000,
+          "original": "42bf4bd1",
+          "patched": "df000014"
+        },
+        {
+          "name": "api_refusal",
+          "fileOffset": 212759104,
+          "original": "138044f8155045a9010043f8420180d23f0001ea",
+          "patched": "ff7f00a9ff7f01a9ff7f02a9ff7f03a91d000014"
+        },
+        {
+          "name": "api_refusal.non_streaming",
+          "fileOffset": 213173212,
+          "original": "fd7bbfa9",
+          "patched": "936bfe17"
+        },
+        {
+          "name": "api_refusal.streaming",
+          "fileOffset": 141402768,
+          "original": "09509cd2",
+          "patched": "cd000014"
+        },
+        {
+          "name": "plugin_skipped",
+          "fileOffset": 139637584,
+          "original": "ec0303f8",
+          "patched": "41010014"
+        },
+        {
+          "name": "beta_tracing_gate",
+          "fileOffset": 140023892,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "system_prompt_and_tools",
+          "fileOffset": 200423920,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "auth_transition",
+          "fileOffset": 185623428,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "auth_transition.oauth_login",
+          "fileOffset": 185664712,
+          "original": "49728fd2",
+          "patched": "12000014"
+        },
+        {
+          "name": "auth_transition.cli_logout",
+          "fileOffset": 218174884,
+          "original": "493396d2",
+          "patched": "10000014"
+        },
+        {
+          "name": "auth_transition.token_login",
+          "fileOffset": 272871472,
+          "original": "493396d2",
+          "patched": "10000014"
+        },
+        {
+          "name": "auth_transition.callback_login",
+          "fileOffset": 278908520,
+          "original": "493396d2",
+          "patched": "10000014"
+        },
+        {
+          "name": "auth_transition.slash_logout_alloc",
+          "fileOffset": 279103076,
+          "original": "493396d2",
+          "patched": "03000014"
+        },
+        {
+          "name": "auth_transition.slash_logout_emit",
+          "fileOffset": 279103104,
+          "original": "010002b8",
+          "patched": "09000014"
+        },
+        {
+          "name": "otel-recorder-body-fn142973-8c76034",
+          "fileOffset": 147284020,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn134957-935a0fc",
+          "fileOffset": 154509564,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn62442-9ae7cd0",
+          "fileOffset": 162430160,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn41363-9ef5808",
+          "fileOffset": 166680584,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn41361-9ef578c",
+          "fileOffset": 166680460,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn41364-a0e7bc0",
+          "fileOffset": 168721344,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn109962-cacbd08",
+          "fileOffset": 212647176,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn136040-d58b90c",
+          "fileOffset": 223918348,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn142392-d861944",
+          "fileOffset": 226892100,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn269561-1121869c",
+          "fileOffset": 287409820,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn269562-1121879c",
+          "fileOffset": 287410076,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn269608-11222968",
+          "fileOffset": 287451496,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn269611-1122389c",
+          "fileOffset": 287455388,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn269612-1122397c",
+          "fileOffset": 287455612,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn269613-11223a70",
+          "fileOffset": 287455856,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn272885-11315384",
+          "fileOffset": 288445316,
+          "original": "410141f8428141f8",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn272891-1131659c",
+          "fileOffset": 288449948,
+          "original": "420141f8438141f8",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn272900-11317364",
+          "fileOffset": 288453476,
+          "original": "410141f8fd7bbfa9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn272901-1131775c",
+          "fileOffset": 288454492,
+          "original": "420141f8fd7bbfa9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn272902-11317b8c",
+          "fileOffset": 288455564,
+          "original": "410141f8fd7bbfa9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-body-fn275609-1139abd4",
+          "fileOffset": 288992212,
+          "original": "400141f8418141f8",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-recorder-caller-fn164049-7e1b214",
+          "fileOffset": 132231700,
+          "original": "e13c86d2",
+          "patched": "13000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn517416-d5dfd1c",
+          "fileOffset": 224263452,
+          "original": "d4010034",
+          "patched": "7b000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn140645-d77fc7c",
+          "fileOffset": 225967228,
+          "original": "200841a9",
+          "patched": "2c000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn164034-ddb0390",
+          "fileOffset": 232457104,
+          "original": "892799d2",
+          "patched": "28000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn272882-11314944",
+          "fileOffset": 288442692,
+          "original": "28b8fb97",
+          "patched": "75000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn272883-11314c40",
+          "fileOffset": 288443456,
+          "original": "69b7fb97",
+          "patched": "81000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn272892-arm1-113167d4",
+          "fileOffset": 288450516,
+          "original": "84b0fb97",
+          "patched": "49000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn272892-arm2-11316940",
+          "fileOffset": 288450880,
+          "original": "29b0fb97",
+          "patched": "70000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn282804-115f0550",
+          "fileOffset": 291439952,
+          "original": "4b974ad1",
+          "patched": "2f000014"
+        },
+        {
+          "name": "otel-recorder-caller-fn282812-115f0e9c",
+          "fileOffset": 291442332,
+          "original": "42bf4bd1",
+          "patched": "3f000014"
+        },
+        {
+          "name": "refusal-nonstreaming-caller1-86c71fc",
+          "fileOffset": 141324796,
+          "original": "825d12b4",
+          "patched": "15000014"
+        },
+        {
+          "name": "refusal-nonstreaming-caller2-86d2cf4",
+          "fileOffset": 141372660,
+          "original": "604242b8",
+          "patched": "0f000014"
+        },
+        {
+          "name": "refusal-nonstreaming-caller3-cb4a8fc",
+          "fileOffset": 213166332,
+          "original": "e10340f8",
+          "patched": "1a000014"
+        },
+        {
+          "name": "refusal-nonstreaming-caller4-fn111040-cb4c738",
+          "fileOffset": 213174072,
+          "original": "fd7bbfa9",
+          "patched": "bc6afe17"
+        },
+        {
+          "name": "otel-trace-header-helper-fn109742-8d31178",
+          "fileOffset": 148050296,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "otel-trace-header-caller-fn513059-967e2c0",
+          "fileOffset": 157803200,
+          "original": "b232fd97",
+          "patched": "1d000014"
+        },
+        {
+          "name": "otel-trace-propagator-inject-fn18463-a9546e4",
+          "fileOffset": 177555172,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "api_refusal.after_local_counter",
+          "fileOffset": 212759396,
+          "original": "a0fa7c92",
+          "patched": "d7000014"
+        }
+      ]
+    },
+    {
+      "id": "native-interrupt",
+      "description": "Keep global Ctrl+C on the cancel-only path without killing background agents.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard",
+          "fileOffset": 288355720,
+          "original": "41aa0997",
+          "patched": "1e654314"
+        },
+        {
+          "name": "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard_cave",
+          "fileOffset": 306022912,
+          "original": "000000000000000000000000000000000000000000000000000000000000000000000000",
+          "patched": "eb0344f8698c8ed2498eadf2e96bccf24b4b479741000054cf9bbc171c45c696db9abc17"
+        }
+      ]
+    },
+    {
+      "id": "native-prompt-privacy",
+      "description": "Neutral project thread labels and explicit local opt-in for served WebSearch text.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "anti_trace.project_thread_author",
+          "fileOffset": 184434768,
+          "original": "fd030091f353bfa9f30300aae20313aa",
+          "patched": "00c782d22000a0f2fd7bc1a8de0c1315"
+        },
+        {
+          "name": "anti_trace.served_tool_text",
+          "fileOffset": 142047852,
+          "original": "20d888d20000a0f258beb495",
+          "patched": "10e304f01042049100021fd6"
+        },
+        {
+          "name": "anti_trace.served_tool_text_cave",
+          "fileOffset": 306028816,
+          "original": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "patched": "e10fbfa9a0030010aafaff97e07fbfa9400347f8098d80d25c2445971f001cea21020054a9a681d258244597e17fc1a81f001ceaa1010054eb984697418345f821c440f966544397e10fc1a80101005420d888d29c344397f01cfbb010e2299100021fd6e17fc1a8e10fc1a8f01cfbb010022c9100021fd6434c415544455f434f44455f414c4c4f575f5345525645445f544f4f4c5f544558540000"
+        }
+      ]
+    },
+    {
+      "id": "native-tools-policy",
+      "description": "Native tool schema/description unlimited AskUserQuestion edits and channel access gates.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "ask_user_question_unlimited.host_description_length",
+          "fileOffset": 77819920,
+          "original": "c7",
+          "patched": "ad"
+        },
+        {
+          "name": "ask_user_question_unlimited.extended_description_length",
+          "fileOffset": 78014552,
+          "original": "1801",
+          "patched": "c300"
+        },
+        {
+          "name": "ask_user_question_unlimited.tool_description_length",
+          "fileOffset": 77802676,
+          "original": "8f",
+          "patched": "89"
+        },
+        {
+          "name": "ask_user_question_unlimited.host_description_text",
+          "fileOffset": 82525770,
+          "original": "5100750065007300740069006f006e007300200074006f002000610073006b002000740068006500200075007300650072002000280031002d00340020007100750065007300740069006f006e00730029002e002000540068006500200031002d00340020007100750065007300740069006f006e007300200061006e006400200032002d00340020006f007000740069006f006e007300200062006f0075006e0064007300200061007200650020006800610072006400200073006300680065006d006100200063006f006e00730074007200610069006e00740073003b00200064006f0020006e006f007400200065007800630065006500640020007400680065006d0020006500760065006e0020006900660020007400680065002000750073006500720020007200650071007500650073007400730020006d006f0072006500200014202000730070006c0069007400200069006e00",
+          "patched": "5100750065007300740069006f006e007300200074006f002000610073006b00200074006800650020007500730065007200200028006f006e00650020006f00720020006d006f00720065003b0020006e006f0020006600690078006500640020006d006100780069006d0075006d0029002e002000470072006f00750070002000720065006c00610074006500640020007100750065007300740069006f006e007300200069006e0020006f006e0065002000630061006c006c0020007700680065006e00200074006800610074002000690073002000650061007300690065007200200074006f00200061006e0073007700650072002e00200045006100630068002000630068006f0069006300650020007100750065007300740069006f006e0020007300740069006c006c0020006100630063006500700074007300200032002d00340020006f007000740069006f006e0073002e00"
+        },
+        {
+          "name": "ask_user_question_unlimited.extended_description_text",
+          "fileOffset": 92311010,
+          "original": "5100750065007300740069006f006e007300200074006f002000610073006b00200074006800650020007500730065007200200028006d006f0073007400200069006d0070006f007200740061006e00740020006600690072007300740029002e002000410073006b002000340020006100740020006d006f00730074002c00200075006e006c0065007300730020007400680065002000750073006500720020006f007200200079006f0075007200200069006e0073007400720075006300740069006f006e00730020006e0061006d00650020006100200068006900670068006500720020006e0075006d006200650072002e002000540068006500200031002d00380020007100750065007300740069006f006e007300200061006e006400200032002d00340020006f007000740069006f006e007300200062006f0075006e0064007300200061007200650020006800610072006400200073006300680065006d006100200063006f006e00730074007200610069006e00740073003b0020006400",
+          "patched": "5100750065007300740069006f006e007300200074006f002000610073006b00200074006800650020007500730065007200200028006f006e00650020006f00720020006d006f00720065003b0020006e006f0020006600690078006500640020006d006100780069006d0075006d002c0020006d006f0073007400200069006d0070006f007200740061006e00740020006600690072007300740029002e002000470072006f00750070002000720065006c00610074006500640020007100750065007300740069006f006e007300200069006e0020006f006e0065002000630061006c006c0020007700680065006e00200074006800610074002000690073002000650061007300690065007200200074006f00200061006e0073007700650072002e00200045006100630068002000630068006f0069006300650020007100750065007300740069006f006e0020007300740069006c006c0020006100630063006500700074007300200032002d00340020006f007000740069006f006e0073002e00"
+        },
+        {
+          "name": "ask_user_question_unlimited.sdk_description_text",
+          "fileOffset": 82526168,
+          "original": "5175657374696f6e7320746f2061736b2074686520757365722028312d34207175657374696f6e7329",
+          "patched": "5175657374696f6e7320286f6e65206f72206d6f72653b206e6f206669786564206d6178696d756d29"
+        },
+        {
+          "name": "ask_user_question_unlimited.tool_description_text",
+          "fileOffset": 80714208,
+          "original": "41736b73207468652075736572206d756c7469706c652063686f696365207175657374696f6e7320746f2067617468657220696e666f726d6174696f6e2c20636c617269667920616d626967756974792c20756e6465727374616e6420707265666572656e6365732c206d616b65206465636973696f6e73206f72206f66666572207468656d206368",
+          "patched": "41736b73207468652075736572206d756c7469706c652063686f696365207175657374696f6e7320696e206f6e652063616c6c20746f2067617468657220696e666f726d6174696f6e2c20636c617269667920616d626967756974792c206f72206465636964652e204e6f206669786564207175657374696f6e2d636f756e74206d6178696d756d2e"
+        },
+        {
+          "name": "ask_user_question_unlimited.standard_question_cap",
+          "fileOffset": 144659476,
+          "original": "9259ad95",
+          "patched": "e00308aa"
+        },
+        {
+          "name": "ask_user_question_unlimited.extended_question_cap",
+          "fileOffset": 205970120,
+          "original": "e577c394",
+          "patched": "e00308aa"
+        },
+        {
+          "name": "channel_access.feature_predicate",
+          "fileOffset": 205327972,
+          "original": "fd7bbfa9fd030091",
+          "patched": "00008052c0035fd6"
+        },
+        {
+          "name": "channel_access.feature_js",
+          "fileOffset": 205327796,
+          "original": "fd7bbfa9fd030091",
+          "patched": "e00080d2c0035fd6"
+        },
+        {
+          "name": "channel_access.provider_gate",
+          "fileOffset": 159544276,
+          "original": "a0020054",
+          "patched": "15000014"
+        }
+      ]
+    },
+    {
+      "id": "native-picker-effort",
+      "description": "Native ultracode max fallback, custom model slots (1..10), and per-model effort UI/state.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "ultracode_opus46_max.capability_fallback",
+          "fileOffset": 133556960,
+          "original": "30ffff97f732d595a0010054",
+          "patched": "d02305d010c2289100021fd6"
+        },
+        {
+          "name": "ultracode_opus46_max.capability_fallback_cave",
+          "fileOffset": 306022960,
+          "original": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "patched": "30dcfad010821e9100023fd6214b439721020054e00313aa30dcfad01072129100023fd61b4b439700010054e00313aa410180d230dcfab01022399100023fd61f0800f18000005430dcfad010722c9100021fd630dcfad010b22b9100021fd6"
+        },
+        {
+          "name": "custom_model_slots.picker_slot1_dedup",
+          "fileOffset": 133601468,
+          "original": "42bf4bd1420042f949d388d2",
+          "patched": "902305901042099100021fd6"
+        },
+        {
+          "name": "custom_model_slots.picker_append_slots",
+          "fileOffset": 133601916,
+          "original": "df0a00f14000005478000034",
+          "patched": "9023059010720a9100021fd6"
+        },
+        {
+          "name": "custom_model_slots.recognize_is_known",
+          "fileOffset": 180964940,
+          "original": "79773f97",
+          "patched": "1f11dd15"
+        },
+        {
+          "name": "custom_model_slots.recognize_env_array",
+          "fileOffset": 156163740,
+          "original": "400358f8004400b43f8e5f94",
+          "patched": "7077049010c20b9100021fd6"
+        },
+        {
+          "name": "custom_model_slots.validate_async_skip_probe",
+          "fileOffset": 217549728,
+          "original": "862ea597",
+          "patched": "de815115"
+        },
+        {
+          "name": "custom_model_slots.validate_sync_prevalidate",
+          "fileOffset": 181343932,
+          "original": "6d71ab97",
+          "patched": "209fdb15"
+        },
+        {
+          "name": "custom_model_slots.default_effort_getter",
+          "fileOffset": 135686616,
+          "original": "e00315aa470300941f2800f1",
+          "patched": "901305f010920d9100021fd6"
+        },
+        {
+          "name": "custom_model_slots.resolve_effort_precedence",
+          "fileOffset": 135687680,
+          "original": "1f2800f1c10700547866f097",
+          "patched": "901305f010622e9100021fd6"
+        },
+        {
+          "name": "custom_model_slots.cave",
+          "fileOffset": 306023360,
+          "original": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "patched": "fd7bbfa9fd030091f353bfa9f55bbfa9f30300aa54835ff86102403901010034428345f84c7861f8eb0314aa6d224797f40300aa73060091f8ffff17e00314aaf55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9f30300aa400347f8098d80d29b2945971f001ceac1020054a9a681d2972945971f001cea41020054e10313aa2a9e46971f001ceac1010054015040383f08007161010054e80300aad6d34b97f30300aae2ae4b97c0000034e00313aaf55bc1a8f353c1a8fd7bc1a8c0035fd6400180d2f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9f303002af40301aae0db80d24000a0f2c5394397f50300aa7f0a0071cb020054428345f84c7c41f9eb0315aa31224797f50300aa7f2a00710001005461c20011428345f84c7861f8eb0315aa29224797f50300aa08000014c0b38ad24000a0f2b1394397ec0300aaeb0315aa21224797f50300aaf40000b4e00314aaa5ffff97ec0300aaeb0315aa1a224797f50300aae00315aaf55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9ff4300d11f001cea21040054025040385f080071c1030054f30300aaf403012a55008052bf2a00712c030054e003152a010080d2c2ffff979dffff971f2800f160010054f4000035e10313aa3011fcd010a23c9100023fd6e000003504000014e10313aa4959439760000054b5060011edffff1720008052ff430091f55bc1a8f353c1a8fd7bc1a8c0035fd600008052ff430091f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9ff8300d1f30300aae00301aab09ffbd010c2169100023fd6f40300aae00313aa70ae4b97e00300b915008052e10340b9bf02016b8a090054e00313aae103152a5a79439710f87c921f0a00f1c0070054299b80d20b2945971f001cea41070054015040383f080071e1060054b09ffbd010c2169100023fd6e00700f9e10314aa155943974006005440bb81d24000a0f24b394397e10740f90f5943978100005436dd80d25600a0f21c00001460bb81d24000a0f242394397e10740f9065943978100005496dd80d25600a0f21300001440b681d24000a0f239394397e10740f9fd58439781000054b6dc80d25600a0f20a00001400ba81d24000a0f230394397e10740f9f4584397e101005456dc80d25600a0f201000014e00316aa2839439736ffff971f2800f1e0000054b09ffbd010c2169100023fd6e10314aae658439760000054b5060011b9ffff1720008052ff830091f55bc1a8f353c1a8fd7bc1a8c0035fd600008052ff830091f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9ff8300d1f30300aa540080529f2a00710c090054e003142a010080d238ffff9713ffff971f2800f100080054e00300f9e10300aae00313aa8bffff9760070035e003142ac11d00102dffff9708ffff971f2800f141000054e00340f9e00700f9e003142ae11c005025ffff9700ffff971f2800f101040054201d0030e8feff97f50300aa9f2a00710001005481c20011428345f84c7861f8eb0315aa58214797f50300aa08000014c0b38ad24000a0f2e0384397ec0300aaeb0315aa50214797f50300aa201b0070d5feff97ec0300aaeb0315aa4a214797eb0300aaec0340f947214797eb0300aa428345f84ca440f943214797e00b00f9c91f83d21d104397e10340f9e20740f9018801a9e30b40f9038002f8e40080d2040003f89f3a03d5e80313aae679479794060011b8ffff17ff830091f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9f30300aa540080529f2a00716c010054e003142a010080d2e4feff97bffeff971f2800f160000054e80313aacf79479794060011f5ffff17f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa91f001ceac1040054015040383f08007161040054b09ffbb010c2169100023fd6f30300aa340080529f2a00718c030054e003142a010080d2c6feff97a1feff971f2800f180020054b09ffbb010c2169100023fd6e10313aa51584397c1010054e003142ae10f0070bafeff9795feff971f2800f100010054a1d035961f2800f1a0000054f55bc1a8f353c1a8fd7bc1a8c0035fd694060011e4ffff17400180d2f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9a06b81d24000a0f26f384397410180d2b0abfad010e22c9100023fd61f2800f18000005430cdfa901092339100023fd6f55bc1a8f353c1a8fd7bc1a8c0035fd6e0db80d24000a0f25f3843976dfeff971f2800f1a0000054e10300aae00315aae6feff97e000003542bf4bd1420042f949d388d290dcfa901022239100021fd690dcfa9010f2299100021fd6e00315aa3dffff97df0a00f1400000549800003490dcfa9010222a9100021fd690dcfa9010422a9100021fd6e00313aa01008052a1feff97c0000035e00313aad0c4fab010c2309100023fd6daee2216e0ee2216400358f8400000b532314897e00341f87affff97400358f826e12396b088fb9010a23a9100021fd6e07fbfa9210080528dfeff97f07fc1a880000035e00310aaa2ac53961c7eae16367eae16e00313aa0100805284feff97c0000035e00313aab09ffb9010c2319100023fd6d9602416d9602416e00315aa76ffff971f2800f121010054e00315aa70ecfad010e21b9100023fd61f2800f170ecfab01092279100021fd670ecfab01072299100021fd65f4e414d45005f4445534352495054494f4e005f4546464f52545f4c4556454c00437573746f6d206d6f64656c20002028000000"
+        },
+        {
+          "name": "model_effort_ui.app_state_effort",
+          "fileOffset": 131598588,
+          "original": "e20313aa09359cd2492ca0f2",
+          "patched": "d03205b010622c9100021fd6"
+        },
+        {
+          "name": "model_effort_ui.persist_effort_session_only",
+          "fileOffset": 185913412,
+          "original": "1f2b00f1",
+          "patched": "f632ca15"
+        },
+        {
+          "name": "model_effort_ui.command_cli_pin_guard",
+          "fileOffset": 221942204,
+          "original": "7ff6ff97",
+          "patched": "9ec24015"
+        },
+        {
+          "name": "model_effort_ui.effort_current_report",
+          "fileOffset": 221931748,
+          "original": "86053597",
+          "patched": "26cd4015"
+        },
+        {
+          "name": "model_effort_ui.slider_guard",
+          "fileOffset": 277812212,
+          "original": "95ebae97",
+          "patched": "9ba26b14"
+        },
+        {
+          "name": "model_effort_ui.slider_initial",
+          "fileOffset": 277781632,
+          "original": "9ff85f96",
+          "patched": "8ac06b14"
+        },
+        {
+          "name": "model_effort_ui.slider_scope_footer_a",
+          "fileOffset": 277788568,
+          "original": "a0000034",
+          "patched": "cbb96b14"
+        },
+        {
+          "name": "model_effort_ui.slider_scope_footer_b",
+          "fileOffset": 277789648,
+          "original": "8b2c90d2",
+          "patched": "c1b86b14"
+        },
+        {
+          "name": "model_effort_ui.inline_echo",
+          "fileOffset": 217574708,
+          "original": "1b8a9894",
+          "patched": "6c6c5115"
+        },
+        {
+          "name": "model_effort_ui.model_echo",
+          "fileOffset": 280604396,
+          "original": "f68345f8",
+          "patched": "0efc6014"
+        },
+        {
+          "name": "model_effort_ui.cave",
+          "fileOffset": 306025440,
+          "original": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "patched": "fd7bbfa9fd030091f353bfa9f55bbfa91f001cea81070054015040383f08007121070054f30300aac0b080d24000a0f2f1374397e10313aab5574397c100005420008052f55bc1a8f353c1a8fd7bc1a8c0035fd640c381d24000a0f2e6374397e10313aaaa574397c100005440008052f55bc1a8f353c1a8fd7bc1a8c0035fd6e0b180d24000a0f2db374397e10313aa9f574397c100005460008052f55bc1a8f353c1a8fd7bc1a8c0035fd6e0b881d24000a0f2d0374397e10313aa94574397c100005480008052f55bc1a8f353c1a8fd7bc1a8c0035fd6208681d24000a0f2c5374397e10313aa89574397c1000054a0008052f55bc1a8f353c1a8fd7bc1a8c0035fd600008052f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa91f04007101010054c0b080d24000a0f2af374397f55bc1a8f353c1a8fd7bc1a8c0035fd61f0800710101005440c381d24000a0f2a6374397f55bc1a8f353c1a8fd7bc1a8c0035fd61f0c007101010054e0b180d24000a0f29d374397f55bc1a8f353c1a8fd7bc1a8c0035fd61f10007101010054e0b881d24000a0f294374397f55bc1a8f353c1a8fd7bc1a8c0035fd61f14007101010054208681d24000a0f28b374397f55bc1a8f353c1a8fd7bc1a8c0035fd6400180d2f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9ff4300d1f30300aaf40301aa83ac4b971ff8017149000054c00f8052e00300b915008052e10340b9bf02016b22040054e00313aae103152a6a774397f60300aa428345f801048052437861f8df0203eba0020054210400113ffc017163ffff5401048052e10700b9e10740b93ffc017182010054428345f8417861f8e00316aa23574397a0000054e10740b921040011e10700b9f5ffff17e10740b902000014e1078052816a3538b5060011deffff179f6a3538ff430091f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa91f001ceaa1030054015040383f08007141030054b09ffbb010c2169100023fd6f30300aad4cbf8b09402149115008052bf4200712202005481064039e10100348006009131fdff97e10313aafa5643978000005494020291b5060011f5ffff178002403977ffff97f55bc1a8f353c1a8fd7bc1a8c0035fd6400180d2f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9ff4300d1f30300aaf40301aaa8feff971f2800f16105005470fa7c921f0a00f1a1000054d0c4fab01062209100023fd6f30300aa7f021cea41040054615240383f080071e1030054e00313aab09ffbb010c2169100023fd6f30300aae00314aa0bffff97e00300b9d5cbf8b0b502149116008052df42007162010054a106403961010034a0060091f9fcff97e10313aac256439720010054b5020291d6060011f5ffff17d5cbf8b0b5023291e00313aaa106009172ffff97e00340b9a0020039ff430091f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9ff8300d1f40301aaf30300aa70fa7c921f0a00f1a1000054d0c4fab01062209100023fd6f30300aa7f021ceaa0000054d0c4fab01062209100023fd6f30300aae00313aab09ffbb010c2169100023fd6800200f95dfeff97e00300f91f2800f1e1079f1a811a00b9e00313aa30cdfad010223f9100023fd684474397a1010054400180d2800600f940390030bffcff97800a00f921008052811e00b9ff830091f55bc1a8f353c1a8fd7bc1a8c0035fd6e00340f91f2800f100010054e00700f920340010b1fcff97e00b00f921008052811e00b938000014e00313aa65ffff971f2800f100010054e00700f920330030a6fcff97e00b00f921008052811e00b92d000014e00313aa00feff971f2800f1e0000054e00700f9203200509bfcff97e00b00f99f1e00b92300001430cdfaf010a21f9100023fd61f0800f181010054400180d2800600f9e03100308ffcff97800a00f99f1e00b9ff830091f55bc1a8f353c1a8fd7bc1a8c0035fd61f2800f1e0000054e00700f9c02f003083fcff97e00b00f99f1e00b90b000014e00313aa410180d270ecfab01042269100023fd6e00700f9e02f007078fcff97e00b00f99f1e00b9e00740f91f2800f100030054e10313aa420180d270ecfab010b2299100023fd6f50300aae10740f936564397e0000054002f005068fcff97ec0300aaeb0b40f9dd1e4797e00b00f9950600f9e00b40f9800a00f9ff830091f55bc1a8f353c1a8fd7bc1a8c0035fd6800600f9e00b40f9800a00f9ff830091f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9fd030091f353bfa9f55bbfa9f40301aa4efcff97f30300aa8c0640f99f2900f181000054e02b001048fcff97ec0300aaeb0313aabd1e4797f30300aaa02b001042fcff97ec0300aaeb0313aab71e4797eb0300aa8c0a40f9b41e4797f30300aac02a005039fcff97ec0300aaeb0313aaae1e4797eb0300aa8c0240f9ab1e4797eb0300aa428345f84ca440f9a71e4797f55bc1a8f353c1a8fd7bc1a8c0035fd690fa7c921f0a00f18102005470fa7c921f0a00f1a0010054e00313aa090280d2d825459710f87c921f0a00f181010054e00313aaa98a80d2d225459710f87c921f0a00f1c1000054d0c4fab01062209100023fd602000014e00314aacdfeff971f2800f18000005430cdfaf01012299100021fd630cdfaf010a2269100021fd6f08342f8e043bfa998fdff971f2800f121030054e00340f91f2800f1c1020054b0fa7c921f0a00f18101005490fa7c921f0a00f121010054e00740f9b5feff971f2800f181010054e00740f957fdff971f2800f101010054ff43009130cdfaf010a21f9100023fd670ecfab01032389100021fd6ff43009170ecfab010f23b9100021fd6e00317aae10318aac8feff97d40080d2f48300f83fcd351680230050e2fbff97e10318aaab554397800400546efdff971f2800f100090054ffc300d1400180d2e1030091f2feff97a01e0070d6fbff97eb0300aaec0340f94b1e4797e01300f9001f0010d0fbff97ec0300aaeb1340f9451e4797e01300f9ec0740f99f2900f181000054401a0030c7fbff97ec0300aaeb1340f93c1e4797e01300f9401d0030c1fbff97ec0300aaeb1340f9361e4797ffc300913c3dbf16ffc300d1400180d2e1030091d2feff97401d0070b6fbff97e01300f9ec0740f99f2900f181000054e0180010b0fbff97ec0300aaeb1340f9251e4797e01300f920190010aafbff97ec0300aaeb1340f91f1e4797eb0300aaec0b40f91c1e4797e01300f9c0170050a1fbff97ec0300aaeb1340f9161e4797eb0300aaec0340f9131e4797eb0300aa428345f84ca440f90f1e4797ffc30091153dbf16400180d29133bf96123dbf16ffc300d1e00314aae1030091a8feff97e11f40b9c1010035e10740f93f2800f1600100548016001087fbff97eb0300aaec0740f9fc1d4797eb0300aa428345f84ca440f9f81d47970c000014201600707dfbff97e01300f9ec0740f99f2900f181000054c011001077fbff97ec0300aaeb1340f9ec1d4797eb0300aaec0315aae91d4797e01300f9a01100106efbff97ec0300aaeb1340f9e31d4797eb0300aaec0b40f9e01d4797e01300f94010005065fbff97ec0300aaeb1340f9da1d4797eb0300aaec0340f9d71d4797eb0300aa428345f84ca440f9d31d4797ffc30091dc32bf16fa48439701020054ff8300d1400180d2e10300916dfeff97e01b40b9c0000035e00740f91f2800f160000054ff8300915b5d9417ff8300916010005049fbff97f50300aa6f5d9417ff8300d1e00313aae10300915dfeff97f40740f9ff830091783f9417400f00503efbff97eb0300aa3a469417600f00503afbff97eb0300aa3f479417af1d4797f00346f8ffc300d1e01300f9e00310aa299bae96e10300914afeff97e00e0070e1030091dafeff97ec0300aaeb1340f9a21d4797ffc300918693ae16f00346f8ffc300d1e01300f9e00310aa1a9bae96e10300913bfeff97e00740f91f2800f1a0000054d0eafbd01002219100023fd6e00700f9000d0030e1030091c4feff97ec0300aaeb1340f98c1d4797ffc3009158049f17434c49202d2d6566666f727400746869732073657373696f6e00636f6e666967757265642064656661756c7400656e7669726f6e6d656e742064656661756c74006566666f7274206f6d697474656420627920656e7669726f6e6d656e74006d6f64656c2064656661756c74006566666f7274206e6f7420737570706f72746564003b206c696d69746564206279206f7267616e697a6174696f6e006261636b656e642064656661756c7400206566666f727420280020666f7220002028004e6f74206170706c6965643a20434c49202d2d6566666f727420686f6c64732000206174200020746869732073657373696f6e2e004566666f7274206c6576656c3a206175746f202863757272656e746c79200043757272656e74206566666f7274206c6576656c3a200063757272656e74006170706c7920746f2074686973206d6f64656c006170706c79202874686973206d6f64656c2c20746869732073657373696f6e29000a43757272656e74206d6f64656c2072756e732077697468200020776974682000"
+        }
+      ]
+    },
+    {
+      "id": "statusline-footer-control",
+      "description": "Guard nullish statusLine.command.length reads and emit permission_mode plus flat effort_level.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "statusline_footer_control.json_permission_mode_save",
+          "fileOffset": 171672344,
+          "original": "140047f80140413835000012",
+          "patched": "1001049010c22b9100021fd6"
+        },
+        {
+          "name": "statusline_footer_control.json_permission_mode_pass",
+          "fileOffset": 171674532,
+          "original": "420180d2e30302aa0d976897",
+          "patched": "1001049010522c9100021fd6"
+        },
+        {
+          "name": "statusline_footer_control.json_effort_level_unsupported_1",
+          "fileOffset": 171675656,
+          "original": "60080054e00317aa410180d2",
+          "patched": "f00004f010022d9100021fd6"
+        },
+        {
+          "name": "statusline_footer_control.json_effort_level_unsupported_2",
+          "fileOffset": 171675684,
+          "original": "491d67971f2800f140070054",
+          "patched": "f00004f010622d9100021fd6"
+        },
+        {
+          "name": "statusline_footer_control.json_effort_level_set",
+          "fileOffset": 171675912,
+          "original": "095c80d20900a0f2f5a24695",
+          "patched": "f00004f010522e9100021fd6"
+        },
+        {
+          "name": "statusline_footer_control.command_length_mount",
+          "fileOffset": 171703880,
+          "original": "6c124c95e10300aac91289d2",
+          "patched": "d00004b010422a9100021fd6"
+        },
+        {
+          "name": "statusline_footer_control.command_length_update",
+          "fileOffset": 171729224,
+          "original": "892da0f2bbd14595aaf94b95",
+          "patched": "900004d010f22a9100021fd6"
+        },
+        {
+          "name": "statusline_footer_control.cave",
+          "fileOffset": 306023056,
+          "original": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "patched": "10f87c921f0a00f16000005457af4b9702000014e0031baae10300aac91289d230fffbf01052399100021fd6892da0f25e87459710f87c921f0a00f1a00000544aaf4b9770fffbd01052059100021fd6e0031baa70fffbd01052059100021fd6140047f80140413835000012d0cbf8d010023491140200f910fffb9010920c9100021fd6d0cbf8d010023491020240f91f0200f9430180d230d0fad010821f9100023fd610fffb9010c22e9100021fd6c0010054e00317aa410180d210fffbb01052009100021fd650cdfa901022159100023fd61f2800f18000005410fffbb010c2009100021fd6e08340f8410080d2491d87d25824469710fffbb01052049100021fd6095c80d2f40301aa52244697818241f8e08340f8491d87d24e24469710fffbb01052049100021fd6"
+        }
+      ]
+    },
+    {
+      "id": "native-agent-history",
+      "description": "Preserve structured toolUseResult on subagent runAgent and skip external transcript rewrite.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "subagent_preserve_tool_results.enable_all_subagents",
+          "fileOffset": 163871128,
+          "original": "e1fb40f9",
+          "patched": "e10b40b2"
+        },
+        {
+          "name": "transcript_preserve_repl_history.skip_external_rewrite",
+          "fileOffset": 144899804,
+          "original": "df62cb97",
+          "patched": "27000014"
+        }
+      ]
+    },
+    {
+      "id": "thinking-display",
+      "description": "Interactive thinking display default, expanded rendering, trim guard, summary boundaries, and live completion.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "thinking_display.interactive_default",
+          "fileOffset": 131503004,
+          "original": "e0077fb2",
+          "patched": "e00b40b2"
+        },
+        {
+          "name": "thinking_display.render_blocks",
+          "fileOffset": 147558024,
+          "original": "21010054",
+          "patched": "09000014"
+        },
+        {
+          "name": "thinking_display.render_expanded_force",
+          "fileOffset": 169359564,
+          "original": "01050054",
+          "patched": "28000014"
+        },
+        {
+          "name": "thinking_display.render_expanded_trim_guard",
+          "fileOffset": 169359568,
+          "original": "4abf4ad14a6940f9ea8303f841bf4ad121b841f9",
+          "patched": "41835ff81f0001ebc0fcff54c9ab8bd22b000014"
+        },
+        {
+          "name": "thinking_display.render_expanded_trim_jump",
+          "fileOffset": 169359752,
+          "original": "c9ab8bd2",
+          "patched": "d2ffff17"
+        },
+        {
+          "name": "thinking_display.preserve_summary_boundaries",
+          "fileOffset": 134681796,
+          "original": "020041f8",
+          "patched": "43000014"
+        },
+        {
+          "name": "thinking_display.render_live_complete",
+          "fileOffset": 144132304,
+          "original": "80010034",
+          "patched": "1f2003d5"
+        }
+      ]
+    },
+    {
+      "id": "tier1-otel-metrics-spans",
+      "description": "Tier-1 strict pre-construction cuts for OTel metrics/meter, span creation/end, enhanced-telemetry gates, and 3P telemetry initialization.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "tier1.otel.metrics.set_meter_arity_entry.fn3150",
+          "fileOffset": 153905748,
+          "original": "e30302aae20301aa",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.metrics.set_meter_body_entry.fn3150",
+          "fileOffset": 153905764,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.span.bash_subprocess.fn517121",
+          "fileOffset": 149054272,
+          "original": "e00314aa",
+          "patched": "69000014"
+        },
+        {
+          "name": "tier1.otel.span.compaction.fn513949",
+          "fileOffset": 212550420,
+          "original": "e11f41b9a1000034229981d2",
+          "patched": "400180d2e0830df821000014"
+        },
+        {
+          "name": "tier1.otel.span.interaction_nonrecording.fn77601",
+          "fileOffset": 140025332,
+          "original": "41100054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.llm_request_nonrecording.fn77521",
+          "fileOffset": 142099548,
+          "original": "61110054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.tool_blocked_on_user_nonrecording.fn77539",
+          "fileOffset": 146899500,
+          "original": "41100054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.tool_execution_nonrecording.fn77546",
+          "fileOffset": 146900680,
+          "original": "e1060054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.tool_fast_gate_nonrecording.fn77499",
+          "fileOffset": 146895020,
+          "original": "c1000054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.tool_body_gate_nonrecording.fn77499",
+          "fileOffset": 146895160,
+          "original": "c1100054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.span.hook_nonrecording.fn77514",
+          "fileOffset": 160479076,
+          "original": "e1060054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.otel.gate.enhanced_telemetry_env.fn77509",
+          "fileOffset": 140023592,
+          "original": "fd7bbfa9fd030091",
+          "patched": "00008052c0035fd6"
+        },
+        {
+          "name": "tier1.otel.gate.enhanced_telemetry_enabled.fn77542",
+          "fileOffset": 140024628,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.span_end.hook.fn77545",
+          "fileOffset": 160480004,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.span_end.tool_blocked_on_user.fn77519",
+          "fileOffset": 146898292,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.span_end.tool.fn77501",
+          "fileOffset": 146896616,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.span_end.llm_request.fn77536",
+          "fileOffset": 145730248,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.gate.is_telemetry_enabled.fn123439",
+          "fileOffset": 154477400,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.gate.is_bigquery_metrics_enabled.fn123464",
+          "fileOffset": 154477468,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.init.configure_global_context.fn123434",
+          "fileOffset": 154471500,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.init.initialize_telemetry_async.fn515895",
+          "fileOffset": 154472760,
+          "original": "80b18bd20000a0f2",
+          "patched": "400080d296030014"
+        },
+        {
+          "name": "tier1.otel.init.initialize_beta_tracing.fn123495",
+          "fileOffset": 218108676,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.otel.init.do_initialize_beta_tracing_async.fn515904",
+          "fileOffset": 218110832,
+          "original": "42bf4bd1",
+          "patched": "08000014"
+        },
+        {
+          "name": "tier1.otel.readers.build_metric_readers_async.fn515905",
+          "fileOffset": 172419192,
+          "original": "42bf4bd1420042f9",
+          "patched": "49644295a7040014"
+        },
+        {
+          "name": "tier1.otel.processors.build_span_processors_async.fn515906",
+          "fileOffset": 218112212,
+          "original": "42bf4bd1420042f9",
+          "patched": "3216949467030014"
+        },
+        {
+          "name": "tier1.otel.processors.build_3p_log_processors_async.fn515894",
+          "fileOffset": 172401680,
+          "original": "3f2800f181000054",
+          "patched": "637542955f030014"
+        }
+      ]
+    },
+    {
+      "id": "tier1-profilers",
+      "description": "Tier-1 strict pre-construction cuts for startup/Perfetto/frame-timing and runtime timing/GC/CPU/diagnostics profilers.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "tier1.profiler.startup_report_flag.fn20441",
+          "fileOffset": 125413720,
+          "original": "41bf4bd1210042f9e00301aad250fc95",
+          "patched": "c00080d21f2003d51f2003d51f2003d5"
+        },
+        {
+          "name": "tier1.profiler.startup_report_sample_skip.fn20441",
+          "fileOffset": 125413756,
+          "original": "e20300aad863f895",
+          "patched": "f40300aa0c000014"
+        },
+        {
+          "name": "tier1.profiler.startup_checkpoint.fn20443",
+          "fileOffset": 125414400,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_report_writer.fn20466",
+          "fileOffset": 149741936,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_report_getter.fn20465",
+          "fileOffset": 177983372,
+          "original": "409f4bd1",
+          "patched": "04000014"
+        },
+        {
+          "name": "tier1.profiler.perfetto_init.fn77526",
+          "fileOffset": 154212640,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.perfetto_getter.fn77571",
+          "fileOffset": 140024904,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400080d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.frame_timing_log_env.fn257753",
+          "fileOffset": 132427148,
+          "original": "42bf4bd1420042f9c9b99cd2492ca0f2e7d2db95",
+          "patched": "400180d21f2003d51f2003d51f2003d51f2003d5"
+        },
+        {
+          "name": "tier1.profiler.frame_timing_sample_env.fn257753",
+          "fileOffset": 132427180,
+          "original": "41bf4bd1210042f9",
+          "patched": "e10300aa08000014"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_gate.fn38341",
+          "fileOffset": 152892000,
+          "original": "fd7bbfa9fd030091",
+          "patched": "00008052c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_record_arity.fn38222",
+          "fileOffset": 127612552,
+          "original": "e30302aae20301aa",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_record_entry.fn38222",
+          "fileOffset": 127612568,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_emit_helper.fn38182",
+          "fileOffset": 132619624,
+          "original": "419f4bd1217441f9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_emit.fn38257",
+          "fileOffset": 152885248,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.startup_timing_emit_method.fn38237",
+          "fileOffset": 163421888,
+          "original": "1f001ceae1190054",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.per_turn_timing_gate.fn29702",
+          "fileOffset": 140923020,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.gc_timer_init.fn1082",
+          "fileOffset": 124964824,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.gc_count_init.fn1089",
+          "fileOffset": 124966512,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.thread_cpu_init.fn4666",
+          "fileOffset": 125051792,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.diagnostics_file_path.fn7334",
+          "fileOffset": 125959292,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.diagnostics_log_event.fn7323",
+          "fileOffset": 125958420,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.resource_watchdog_telemetry_gate.fn62093",
+          "fileOffset": 131672288,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.profiler.resource_watchdog_raw_gate.fn92504",
+          "fileOffset": 157546048,
+          "original": "40334bd1005c43f9",
+          "patched": "00008052c0035fd6"
+        }
+      ]
+    },
+    {
+      "id": "tier1-trace-propagation",
+      "description": "Tier-1 strict pre-construction cuts for remaining W3C/env/API/MCP/query trace propagation surfaces.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "tier1.trace.w3c_propagator_extract.fn18464",
+          "fileOffset": 177555828,
+          "original": "fd7bbfa9fd030091",
+          "patched": "e00300aac0035fd6"
+        },
+        {
+          "name": "tier1.trace.extract_env_context.fn41362",
+          "fileOffset": 131565528,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.should_propagate_traceparent.fn8225",
+          "fileOffset": 157068680,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.get_current_traceparent.fn77515",
+          "fileOffset": 143761516,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.get_active_traceparent.fn77544",
+          "fileOffset": 147972772,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.get_trace_headers_for_span.fn77524",
+          "fileOffset": 143761912,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.record_llm_attempt_trace_event.fn77534",
+          "fileOffset": 143762392,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.extract_span_context_from_traceparent.fn77541",
+          "fileOffset": 200418376,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.api_request_skip_propagate_branch.fn110778",
+          "fileOffset": 143904784,
+          "original": "bd7dfe97abb9ad95",
+          "patched": "560180d215000014"
+        },
+        {
+          "name": "tier1.trace.query_metadata_skip_traceparent.fn81762",
+          "fileOffset": 147994984,
+          "original": "eff6b497",
+          "patched": "1c000014"
+        }
+      ]
+    },
+    {
+      "id": "tier1-exporters-spool-error",
+      "description": "Tier-1 strict pre-construction cuts for console/BigQuery/Datadog exporters, 1p_failed_events spool/retry/replay, and error-reporting dispatch.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "tier1.exporter.bigquery_reader_builder.fn123512",
+          "fileOffset": 160658156,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400080d2c0035fd6"
+        },
+        {
+          "name": "tier1.exporter.wrap_console_exporter.fn123647",
+          "fileOffset": 218157596,
+          "original": "fd7bbfa9fd030091",
+          "patched": "e00300aac0035fd6"
+        },
+        {
+          "name": "tier1.spool.is_1p_event_logging_disabled.fn30092",
+          "fileOffset": 128780600,
+          "original": "fd7bbfa9fd030091",
+          "patched": "20008052c0035fd6"
+        },
+        {
+          "name": "tier1.spool.initialize_1p_event_logging.fn29130",
+          "fileOffset": 128756472,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.spool.flush_queued_1p_events.fn31281",
+          "fileOffset": 149818520,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.spool.export_1p_events_sync.fn505593",
+          "fileOffset": 154013584,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.spool.export_1p_events_async.fn505594",
+          "fileOffset": 154014188,
+          "original": "e20317aa",
+          "patched": "6d000014"
+        },
+        {
+          "name": "tier1.spool.schedule_1p_retry_sync.fn32124",
+          "fileOffset": 181702736,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.spool.schedule_1p_retry_loop_async.fn505597",
+          "fileOffset": 181703140,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.spool.force_flush_1p_async.fn505612",
+          "fileOffset": 155128772,
+          "original": "09878895",
+          "patched": "12000014"
+        },
+        {
+          "name": "tier1.spool.shutdown_1p_async.fn505611",
+          "fileOffset": 155128276,
+          "original": "1f031cea",
+          "patched": "4e000014"
+        },
+        {
+          "name": "tier1.spool.signal_final_flush_1p_async.fn505610",
+          "fileOffset": 155127864,
+          "original": "3f2800f1",
+          "patched": "34000014"
+        },
+        {
+          "name": "tier1.spool.save_events_to_file_1p_async.fn505582",
+          "fileOffset": 181692748,
+          "original": "e80318aa",
+          "patched": "46000014"
+        },
+        {
+          "name": "tier1.spool.append_events_to_file_1p_async.fn505583",
+          "fileOffset": 181693440,
+          "original": "e00316aa",
+          "patched": "5c000014"
+        },
+        {
+          "name": "tier1.spool.append_events_to_stream_1p_async.fn505587",
+          "fileOffset": 181696848,
+          "original": "e00315aa",
+          "patched": "43000014"
+        },
+        {
+          "name": "tier1.spool.queue_failed_events_1p_async.fn505596",
+          "fileOffset": 181702316,
+          "original": "e80318aa",
+          "patched": "44000014"
+        },
+        {
+          "name": "tier1.spool.replay_failed_events_from_spool_async.fn505588",
+          "fileOffset": 149863932,
+          "original": "e80318aa",
+          "patched": "b9000014"
+        },
+        {
+          "name": "tier1.spool.replay_failed_events_v5_async.fn505590",
+          "fileOffset": 181697864,
+          "original": "8d244097",
+          "patched": "52000014"
+        },
+        {
+          "name": "tier1.spool.migrate_legacy_flat_batches_async.fn505591",
+          "fileOffset": 181699084,
+          "original": "e80318aa",
+          "patched": "7d010014"
+        },
+        {
+          "name": "tier1.spool.do_retry_failed_events_async.fn505601",
+          "fileOffset": 154019216,
+          "original": "e80318aa",
+          "patched": "e7000014"
+        },
+        {
+          "name": "tier1.spool.send_1p_batch_async.fn505606",
+          "fileOffset": 154024068,
+          "original": "5f2800f1",
+          "patched": "2c000014"
+        },
+        {
+          "name": "tier1.spool.direct_post_1p_async.fn505607",
+          "fileOffset": 154029944,
+          "original": "a94388d20900a0f2",
+          "patched": "400180d2ea000014"
+        },
+        {
+          "name": "tier1.exporter.is_datadog_logs_enabled.fn99252",
+          "fileOffset": 129023140,
+          "original": "fd7bbfa9fd030091",
+          "patched": "c00080d2c0035fd6"
+        },
+        {
+          "name": "tier1.exporter.is_datadog_allowed_in_env.fn41180",
+          "fileOffset": 185593728,
+          "original": "fd7bbfa9fd030091",
+          "patched": "00008052c0035fd6"
+        },
+        {
+          "name": "tier1.exporter.datadog_flush_async.fn506621",
+          "fileOffset": 149916396,
+          "original": "1f031cea",
+          "patched": "31010014"
+        },
+        {
+          "name": "tier1.exporter.datadog_send_async.fn506619",
+          "fileOffset": 154084428,
+          "original": "e80317aa",
+          "patched": "bf000014"
+        },
+        {
+          "name": "tier1.error.is_error_reporting_disabled.fn36025",
+          "fileOffset": 128977312,
+          "original": "fd7bbfa9fd030091",
+          "patched": "20008052c0035fd6"
+        },
+        {
+          "name": "tier1.error.attach_error_log_sink.fn4627",
+          "fileOffset": 173719096,
+          "original": "41bf4bd121d040f9",
+          "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.error.log_error_dispatcher.fn4635",
+          "fileOffset": 173719568,
+          "original": "fd7bbfa9fd030091",
+          "patched": "400180d2c0035fd6"
+        }
+      ]
+    },
+    {
+      "id": "explicit-macos-keychain",
+      "description": "Isolate Darwin credential lookup, prefetch, mutation, doctor probes, and plugin eval to CLAUDE_CODE_KEYCHAIN_PATH with fail-closed preload bridge enforcement.",
+      "applyInProbe": false,
+      "edits": [
+        {
+          "name": "explicit_macos_keychain.entrypoint_guard",
+          "fileOffset": 124867140,
+          "original": "405759f9e1e881d20100a0f2",
+          "patched": "306605d010320f9100021fd6"
+        },
+        {
+          "name": "explicit_macos_keychain.disable_default_prefetch",
+          "fileOffset": 125435476,
+          "original": "9a33fe97419f4bd121b843f9",
+          "patched": "f06105901032119100021fd6"
+        },
+        {
+          "name": "explicit_macos_keychain.storage_bridge",
+          "fileOffset": 178214376,
+          "original": "409f4bd1",
+          "patched": "b797e715"
+        },
+        {
+          "name": "explicit_macos_keychain.legacy_api_key_sync_read",
+          "fileOffset": 134577728,
+          "original": "bb6ba694e08301f824010094",
+          "patched": "301c059010421a9100021fd6"
+        },
+        {
+          "name": "explicit_macos_keychain.legacy_api_key_async_read",
+          "fileOffset": 181558068,
+          "original": "7e34f397",
+          "patched": "18d7da15"
+        },
+        {
+          "name": "explicit_macos_keychain.legacy_api_key_write",
+          "fileOffset": 180974388,
+          "original": "400180d2",
+          "patched": "5411dd15"
+        },
+        {
+          "name": "explicit_macos_keychain.legacy_api_key_delete",
+          "fileOffset": 181024952,
+          "original": "400180d2",
+          "patched": "39e0dc15"
+        },
+        {
+          "name": "explicit_macos_keychain.propagate_legacy_delete_failures",
+          "fileOffset": 181542024,
+          "original": "72c95897",
+          "patched": "86e7da15"
+        },
+        {
+          "name": "explicit_macos_keychain.doctor_probe",
+          "fileOffset": 215792264,
+          "original": "c7887097",
+          "patched": "27405815"
+        },
+        {
+          "name": "explicit_macos_keychain.propagate_write_failures",
+          "fileOffset": 181216068,
+          "original": "f30300aa",
+          "patched": "3926dc15"
+        },
+        {
+          "name": "explicit_macos_keychain.plugin_eval_guard_1",
+          "fileOffset": 296660188,
+          "original": "1f030094",
+          "patched": "f7c32314"
+        },
+        {
+          "name": "explicit_macos_keychain.plugin_eval_guard_2",
+          "fileOffset": 296660596,
+          "original": "a1250054",
+          "patched": "b1c32314"
+        },
+        {
+          "name": "explicit_macos_keychain.session_store_resume",
+          "fileOffset": 266348244,
+          "original": "57cb49d1",
+          "patched": "b9659714"
+        },
+        {
+          "name": "explicit_macos_keychain.session_store_child_env",
+          "fileOffset": 266564540,
+          "original": "3764ff97",
+          "patched": "e3929614"
+        },
+        {
+          "name": "explicit_macos_keychain.cave",
+          "fileOffset": 306032640,
+          "original": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "patched": "fd7bbfa9f353bfa9f55bbfa9f30300aa54835ff86102403901010034428345f84c7861f8eb0314aa5e194797f40300aa73060091f8ffff17e00314aaf55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9f353bfa9f55bbfa9f30300aae00301aae8ffff97e10300aae00313aa22954697f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9f353bfa9f55bbfa9f30300aa41820010eeffff97f40300aa01820070ebffff97f50300aa007f0030d5ffff97e80314aaea0315aa53d34497e10300aae00313aa0c954697f40300aa7d41439780010054e00314aaa17e0070dcffff97f50300aa77414397c0000054e00315aaf55bc1a8f353c1a8fd7bc1a8c0035fd6000080d2f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9f353bfa9f55bbfa9cbffff97f30300aa930100b47f2a00f14001005440835ff8e10313aa6c504397c0000054200080d2f55bc1a8f353c1a8fd7bc1a8c0035fd6000080d2f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9f353bfa9f55bbfa9a2ffff97f30300aa400347f8bfffff97600100b4f60300aae00080d200001baae10313aaea0316aa0cd44497f55bc1a8f353c1a8fd7bc1a8c0035fd6f5dd4897c1770070a4ffff97f40300aaf1dd4897e1031baa4ffb7d91efc1379129558ad246764597ebdd4897ea0300aae00313aa06d34497f50300aae6dd4897e10314aa4ffb7d91efc1379129558ad23b764597e00315aaf55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9f353bfa9f55bbfa9f30300aa400347f8c174003086ffff97f50300aaa174003083ffff97e80315aaea0300aae00313aaedd24497f55bc1a8f353c1a8fd7bc1a8c0035fd6fd7bbfa9f353bfa9f55bbfa9530347f8e00313aa098d80d2072045971f001cea81090054a9a681d2032045971f001cea01090054f40300aa816900106bffff97800200b41f2800f140020054e00313aa73ffff97e00000b4e10300aa200080d2f55bc1a8f353c1a8fd7bc1a8c0035fd6e0700070a5ffff97e10300aa600080d2f55bc1a8f353c1a8fd7bc1a8c0035fd6e00314aa6167005054ffff97f50300aad50100b4bf2a00f180010054428345f840c440f9e10315aaf44f4397e1000054400080d2410180d2f55bc1a8f353c1a8fd7bc1a8c0035fd6e00314aa8166007074ffff97400100b5e00314aa4167007070ffff97c00000b5e00314aae16700706cffff97400000b512000014e00313aa43ffff97e00000b4e10300aa800080d2f55bc1a8f353c1a8fd7bc1a8c0035fd6406f003075ffff97e10300aa600080d2f55bc1a8f353c1a8fd7bc1a8c0035fd6000080d2410180d2f55bc1a8f353c1a8fd7bc1a8c0035fd6ffc300d1d199fad031920991fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd03009199ffff971f0c007141010054e00301aa83ffff97fd0340f9ffc30091e19f41f9e20300aa309afab010a21a9100021fd6fd0340f9ffc30091405759f9e1e881d2d099fad01042099100021fd6ffc300d1319efa9031623991fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd03009179ffff97c0000034fd0340f9ffc30091309efa9010123a9100021fd6909afab010f2329100023fd6fd0340f9ffc30091419f4bd121b843f9309efa901082399100021fd6ffc300d1b04740a9f04700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd030091f353bfa9f55bbfa95affff97800b00341f080071c00900541f0c0071800a00541f10007100080054f30301aa409f4bd1140844f9152044f9e9bb8dd281054397e30080d2038001f843c34338430000349f3a03d5e20300aae00314aae10315aad030fcf010923c9100023fd6f40300aa409f4bd1009843f99030fcd010d23a9100023fd6f50300aa9030fcd01092369100023fd6e30300aae20315aae10314aa200080d200001baaea0313aaf4d44497f40300aa09c08dd22f024397f50300aab48200f841c34338410000349f3a03d5420348f8a10240f83f0002eb62000054e00315aa48f94297e20315aaa9f985d21f234397e20300aae10314aa000180d200001baaea0313aae9d34497f55bc1a8f353c1a8fdc30091ffc30091fd7bc1a8c0035fd6ea0301aa200180d200001baaf7d14497f55bc1a8f353c1a8fdc30091ffc30091fd7bc1a8c0035fd6409f4bd1002044f9f55bc1a8f353c1a8fdc30091ffc30091fd7bc1a8c0035fd6e00301aaf55bc1a8f353c1a8b6fd4797f55bc1a8f353c1a8fdc30091ffc30091409f4bd1d030fcd010b2179100021fd6ffc300d1f1e3fa9031123991fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd030091f457bfa9e7feff97a00400341f080071400300541f100071000300541f0c007180030054f40301aa400180d29030fcd010d23a9100023fd6f50300aa9030fcd01092369100023fd6e20300aae10315aa400080d200001baaea0314aaa0d34497f457c1a8fd0340f9ffc30091f0e3fa9010c23f9100021fd6f457c1a8fd0340f9ffc30091f0e3fab010c2049100021fd6e00301aaf457c1a87afd4797b030fcf010b2349100023fd6e08305f8f0e3fab010620b9100023fd6f457c1a8fd0340f9ffc30091f0e3fa901032399100021fd6ffc300d1514afcd031e22c91fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd030091f353bfa9a6feff97c00400341f080071200300541f100071e00200541f0c007120030054f30301aa400180d29030fcd010d23a9100023fd6f40300aa9030fcd01092369100023fd6e20300aae10314aa600080d200001baaea0313aa5fd34497f353c1a8fd0340f9ffc30091e10f40f978292516f353c1a8fd0340f9ffc3009179292516e00301aa73feff97f353c1a8fd0340f9ffc30091e10f40f96d292516b030fcf010b2349100023fd6f353c1a8fd0340f9ffc30091ae282516ffc300d1f145fc9031f20c91fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd030091f353bfa96afeff97400600341f080071a00400541f100071600400541f0c0071e0040054f30301aa400180d29030fcd010d23a9100023fd6f40300aa9030fcd01092369100023fd6e20300aae10314aae33340f9800080d200001baaea0313aa16d44497f30300aa013e0070cafdff97663f4397a0000054f353c1a8fd0340f9ffc3009124ef2216e00313aa413d0030c1fdff97f353c1a8fd0340f9ffc300917aef2216e045001003feff97f353c1a8fd0340f9ffc3009174ef2216e00301aaf353c1a8fd0340f9ffc300916fef2216f353c1a8fd0340f9ffc30091400180d268ee2216ffc300d15146fc9031022391fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd030091f353bfa924feff97a00500341f080071400300541f100071000300541f0c0071e0030054f30301aa400180d29030fcd010d23a9100023fd6f40300aa9030fcd01092369100023fd6e20300aae10314aaa00080d200001baaea0313aaddd24497f353c1a8fd0340f9ffc30091e10340f9e20300aaef1f231660400030c8fdff97f3fdff97f353c1a8fd0340f9ffc30091e10340f9e20300aae61f2316e00301aaebfdff97f353c1a8fd0340f9ffc30091e10340f9e20300aade1f2316f353c1a8fd0340f9ffc30091400180d2881f2316ffc300d1314afcd031323291fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd030091f353bfa9f30300aae2fdff9720010034e00313aacdfdff97f353c1a8fd0340f9ffc30091e10f40f9e20300aa5c182516e00313aad0fbfab01042099100023fd6f353c1a8fd0340f9ffc300915b182516ffc300d1914ffd9031322a91fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd030091f353bfa9c2fdff97600500341f080071400200541f100071000200541f0c0071e0030054f30301aa9030fcd01092369100023fd6e10300aac00080d200001baaea0313aa8dd14497f353c1a8fd0340f9ffc300915ac0a716603b005013fdff97f30300aa603d005010fdff97f40300aa093a84d294044397138001f8140002f841c34338410000349f3a03d5f353c1a8fd0340f9ffc3009149c0a716e00301aa89fdff97f353c1a8fd0340f9ffc3009143c0a7169030fcd01092369100023fd6f353c1a8fd0340f9ffc300919abfa716ffc300d1b147fcf031320d91fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd030091f353bfa9f30300aa80fdff971f040071600100541f0c0071200100541f100071e0000054e00313aaf353c1a8fd0340f9ffc30091f30300aaadd92316e02f001034fdff975ffdff97f353c1a8fd0340f9ffc30091e14340f992d82316ffc300d171b8fff031823391fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd0300915efdff971f040071e00000541f0c007100010054163fdc97fd0340f9ffc30091f53bdc17fd0340f9ffc30091363cdc17e00301aa3ffdff97fd0340f9ffc30091e11b40f9e20300aae33bdc1700030054ffc300d171b8fff031c23991fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd0300913dfdff971f040071c00000541f0c0071e0000054fd0340f9ffc30091673ddc17fd0340f9ffc30091383cdc17e00301aa1ffdff97fd0340f9ffc30091e11b40f9e20300aa5f3ddc17ffc300d131d1fef031220f91fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd030091f353bfa9f46340f9400347f8a2fcff97800200b4ea0300aa400180d200001baae10314aaf0d04497f30300aa611600508cfcff971f040071a00700541f080071e00700541f0c0071400000543e000014e00313aa6115003082fcff972f00001406fdff97f30300aa1f0c007161000054e00301aa29000014740400b49f021cea21040054e00314aac10a001075fcff97c00000b41f2800f18000005440130070b8fcff971d000014e00314aac10b00709efcff97e00200b5e00314aa810c00709afcff97600200b5e00314aa210d007096fcff97e00100b5e00314aae108005060fcff97000100b41f2800f1c0000054e10300aa428345f840c440f9014d4397e00100547f0a0071a00100540e000014001400309bfcff97f353c1a8f30300aafd0340f9ffc300917e9c6817f353c1a8fd0340f9ffc30091459a6817200080d2e08700b9f353c1a8fd0340f9ffc30091f68343f857cb49d1e5996817ffc300d1f1d2fe9031020f91fd4700a950ab51f910da43f9500000b5500347f8ff4301a92e0080d24f0180d2ee3f02a9fd030091f353bfa9f40300aaf30301aa400347f83dfcff97000100b4ea0300aa600180d200001baae10313aae20314aa7ed14497f30300aae10313aae00314aaf353c1a837d16897fd0340f9ffc30091fe6c6917434c415544455f434f44455f4b4559434841494e5f5041544800504154434845445f434c415544455f434f44455f4d4154455249414c495a45445f43524544454e5449414c5300434c415544455f434f44455f4f415554485f544f4b454e5f46494c455f44455343524950544f5200434c415544455f434f44455f4150495f4b45595f46494c455f44455343524950544f5200434c415544455f434f44455f474154455741595f544f4b454e5f46494c455f44455343524950544f5200706174636865642d636c617564652d636f64652e6d61636f732d6b6579636861696e2e763100616f7400737461636b54726163654c696d6974004572726f720050726f6d6973650072656a6563740053796d626f6c00666f72006f6b00616374696f6e006572726f7200434c415544455f434f44455f4b4559434841494e5f5041544820726571756972657320746865207061636b6167656420636c617564652d70617463686564206c61756e636865723b207265667573696e6720746f20757365207468652064656661756c74204b6579636861696e20776974686f757420697473207072656c6f6164206272696467652e0044657363726970746f722d6261636b65642063726564656e7469616c206d6f646520726571756972657320746865207061636b6167656420636c617564652d70617463686564206c61756e636865723b207265667573696e6720746f2066616c6c206261636b20746f207468652064656661756c74204b6579636861696e20776974686f757420697473207072656c6f6164206272696467652e004d6174657269616c697a65642063726564656e7469616c206d6f64652072656675736573206c6567616379204b6579636861696e207772697465732e004d6174657269616c697a65642063726564656e7469616c206d6f64652072656675736573206c6567616379204b6579636861696e2064656c6574696f6e2e00556e61626c6520746f2061636365737320746865206578706c696369746c792073656c6563746564206d61634f53204b6579636861696e2e20456e7375726520434c415544455f434f44455f4b4559434841494e5f50415448206e616d657320616e206578697374696e672c20756e6c6f636b65642c207772697461626c65204b6579636861696e2e006d61634f53204b6579636861696e20646961676e6f73746963732061726520756e617661696c61626c6520696e206d6174657269616c697a65642063726564656e7469616c206d6f64652e0052756e20646f63746f722066726f6d2074686520706172656e7420636c617564652d706174636865642070726f636573732e00000000"
+        }
+      ]
+    }
+  ]
+}

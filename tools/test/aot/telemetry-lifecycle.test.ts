@@ -30,7 +30,7 @@ beforeAll(async () => {
   copyFileSync(resolve(root, stockPath), stock)
   const hash = new Bun.CryptoHasher("sha256")
   for await (const chunk of Bun.file(stock).stream()) hash.update(chunk)
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(stock, 0o700)
 })
 
@@ -1095,7 +1095,7 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
       OTEL_LOGS_EXPORTER: "otlp",
     })
 
-    // 1. Streaming stop_reason: "refusal" recorder (0xcf57e6e) and refusal wrapper callers.
+    // 1. Streaming stop_reason: "refusal" recorder and refusal wrapper callers.
     for (const binary of [stock, patched]) {
       exports.length = 0
       const home = mkdtempSync(resolve(suite, "refusal-"))
@@ -1128,7 +1128,7 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
         new Response(child.stderr).text(),
       ])
       expect(exit, err).toBe(1)
-      expect(JSON.parse(out).stop_reason).toBe("refusal")
+      expect(JSON.parse(out)).toMatchObject({ stop_reason: "refusal", safety_stops: 2 })
       checkNative(
         home,
         binary === stock,
@@ -1152,7 +1152,7 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
       }
     }
 
-    // 2. Direct body plugin_skipped (0xa0504de), second hook_registered (0x9e68f01), and beta tracing system_prompt (0xc71d82f) + tool (0xc71de3e).
+    // 2. Direct body plugin_skipped, second hook_registered, and beta tracing system_prompt + tool.
     const cmdHookPlugin = resolve(suite, "beta-cmd-hook")
     mkdirSync(resolve(cmdHookPlugin, ".claude-plugin"), { recursive: true })
     mkdirSync(resolve(cmdHookPlugin, "hooks"), { recursive: true })
@@ -1251,7 +1251,7 @@ test("direct recorder controls for API refusal, skipped plugins, beta tracing pr
         resolve(home, ".claude.json"),
         JSON.stringify({
           hasCompletedOnboarding: true,
-          lastOnboardingVersion: "2.1.347",
+          lastOnboardingVersion: "2.1.358",
           theme: "dark",
           oauthAccount: { accountUuid: "fake", emailAddress: "test@example.invalid" },
           projects: { [home]: { hasTrustDialogAccepted: true } },
@@ -1469,7 +1469,7 @@ test("non-streaming refusal fallback, at_mention, inline raw API body recorders 
       OTEL_LOGS_EXPORTER: "otlp",
     })
 
-    // 1. Non-streaming stop_reason: "refusal" fallback (0xcfb0f1a via 0x9ce16d8) under wrapper-wide $analytics.
+    // 1. Non-streaming stop_reason: "refusal" fallback under wrapper-wide $analytics.
     for (const binary of [stock, patched]) {
       exports.length = 0
       const home = mkdtempSync(resolve(suite, "nonstream-refusal-"))
@@ -1502,7 +1502,8 @@ test("non-streaming refusal fallback, at_mention, inline raw API body recorders 
         new Response(child.stderr).text(),
       ])
       expect(exit, err).toBe(1)
-      expect(JSON.parse(out).stop_reason).toBe("refusal")
+      expect(JSON.parse(out)).toMatchObject({ stop_reason: "refusal", safety_stops: 2 })
+      expect(await Bun.file(resolve(home, "native.log")).text()).toContain("local refusal counter fallback")
       checkNative(
         home,
         binary === stock,
@@ -1512,7 +1513,7 @@ test("non-streaming refusal fallback, at_mention, inline raw API body recorders 
           "wrapper-body",
           "sink-attached",
           `argument ${whex("refusal_nonstreaming_builder")}`,
-          `argument ${whex("refusal_nonstreaming_fallback_call")}`,
+          `argument ${whex("refusal_nonstreaming_payload_store")}`,
           `argument ${whex("refusal_nonstreaming_recorder")}`,
           `recorder ${whex("refusal_streaming_recorder", 5)}`,
         ],
@@ -1530,7 +1531,7 @@ test("non-streaming refusal fallback, at_mention, inline raw API body recorders 
       }
     }
 
-    // 2. @mention (0xadd4ad3) and inline OTEL_LOG_RAW_API_BODIES=true (0xcf434c4) under wrapper-wide $analytics.
+    // 2. @mention and inline OTEL_LOG_RAW_API_BODIES=true under wrapper-wide $analytics.
     const mentionCanary = "AOT_MENTIONED_FILE_CANARY"
     for (const binary of [stock, patched]) {
       exports.length = 0
@@ -1604,7 +1605,7 @@ test("non-streaming refusal fallback, at_mention, inline raw API body recorders 
       }
     }
 
-    // 3. Outbound W3C traceparent helpers across loopback HTTP MCP tool execution (0x9710260, 0x9fe2e69).
+    // 3. Outbound W3C traceparent helpers across loopback HTTP MCP tool execution.
     for (const binary of [stock, patched]) {
       exports.length = 0
       mcpTraceparents.length = 0
@@ -1682,7 +1683,7 @@ test("async MCP config mutations and duplicate-plugin inline pending queue contr
   const stub = await startClaudeApiStub({ text: answer })
   const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
   try {
-    // 1. Async 0x8f5cde2 choke-point controls across mcp add, add-json, remove and reset-project-choices.
+    // 1. Async choke-point controls across mcp add, add-json, remove and reset-project-choices.
     const steps = [
       {
         name: "add",
@@ -1773,7 +1774,7 @@ test("async MCP config mutations and duplicate-plugin inline pending queue contr
       expect(projects[0].mcpServers?.srv2?.command).toBe("/bin/true")
     }
 
-    // 2. Newly covered inline 6538 pending-queue caller (64357 at 0x94acdca) on duplicate --plugin-dir collision.
+    // 2. Inline pending-queue caller on duplicate --plugin-dir collision.
     const dup1 = resolve(suite, "dup-plugin-1")
     const dup2 = resolve(suite, "dup-plugin-2")
     for (const dir of [dup1, dup2]) {
@@ -1917,7 +1918,7 @@ test("installed marketplace enabledPlugins loads cleanly across print and plan-m
     })
 
     // 1. Paired stock vs patched -p --output-format json with installed marketplace plugin enabled.
-    // Stock emits claude_code.plugin_loaded (confirming fn#64370 marketplace path execution); patched exits 0 silently.
+    // Stock emits claude_code.plugin_loaded from the marketplace path and patched exits 0 silently.
     for (const binary of [stock, patched]) {
       exports.length = 0
       const home = mkdtempSync(resolve(suite, "mkt-print-"))
@@ -2054,7 +2055,7 @@ test("installed marketplace enabledPlugins loads cleanly across print and plan-m
       JSON.stringify({
         hasCompletedOnboarding: true,
         hasSeenAutoModeEntryWarning: true,
-        lastOnboardingVersion: "2.1.347",
+        lastOnboardingVersion: "2.1.358",
         customApiKeyResponses: { approved: ["sk-ant-local-dummy"], rejected: [] },
         theme: "dark",
         projects: { [tuiHome]: { hasTrustDialogAccepted: true } },

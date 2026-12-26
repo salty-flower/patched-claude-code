@@ -1472,6 +1472,14 @@ export const DARWIN_21347_REQUIRED_ORACLE_CHECKS: Readonly<Record<string, readon
   "web-search-model/independent-search-model": [DARWIN_FUNC_WEBSEARCH_CHECK],
 }
 
+// The SDK now hydrates sessions in native code. Its real-OS check is mandatory for this target.
+export const DARWIN_21358_REQUIRED_ORACLE_CHECKS: Readonly<Record<string, readonly string[]>> = {
+  ...DARWIN_21347_REQUIRED_ORACLE_CHECKS,
+  "explicit-macos-keychain/explicit-macos-keychain-session-store-resume": [
+    "aot-darwin-keychain.test.ts: compiled 2.1.358 Agent SDK query() SessionStore.load()/listSessions() hydration against empty ephemeral config dirs isolates selected Keychain with zero plaintext materialization or bare security calls",
+  ],
+}
+
 export type ApprovedDarwinProposalDecision = {
   key: string
   disposition: Disposition
@@ -2503,8 +2511,13 @@ export function verifyAotAdmissionProvenance(input: {
     errors.push("admissionRecord: oracleReceipt skippedOracleIds do not match oracleResults")
   }
 
-  if (isPinnedDarwin21347) {
-    for (const [oracleId, requiredChecks] of Object.entries(DARWIN_21347_REQUIRED_ORACLE_CHECKS)) {
+  const darwinChecks = isPinnedDarwin21347
+    ? DARWIN_21347_REQUIRED_ORACLE_CHECKS
+    : input.platform === "darwin-arm64" && input.version === "2.1.358"
+      ? DARWIN_21358_REQUIRED_ORACLE_CHECKS
+      : undefined
+  if (darwinChecks) {
+    for (const [oracleId, requiredChecks] of Object.entries(darwinChecks)) {
       const res = resultByOracle.get(oracleId)
       if (!res) {
         errors.push(`admissionRecord: oracleReceipt missing required Darwin oracle ${oracleId}`)
@@ -2525,7 +2538,7 @@ export function verifyAotAdmissionProvenance(input: {
       }
     }
     for (const actualOracleId of resultByOracle.keys()) {
-      if (!Object.hasOwn(DARWIN_21347_REQUIRED_ORACLE_CHECKS, actualOracleId)) {
+      if (!Object.hasOwn(darwinChecks, actualOracleId)) {
         errors.push(`admissionRecord: oracleReceipt contains unexpected Darwin oracle ${actualOracleId}`)
       }
     }

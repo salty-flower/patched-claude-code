@@ -22,7 +22,7 @@ import { checkNative, debuggerArgs } from "./native-observer"
 const root = resolve(import.meta.dir, "../../..")
 const answer = "AOT_REPLAY_ANSWER"
 
-// AOT 2.1.347 enumerates failed batches under the bootstrap UUID, before
+// AOT 2.1.358 enumerates failed batches under the bootstrap UUID, before
 // --session-id takes effect. Hold the initial config read until --debug
 // exposes that UUID. Only rename the seed, preserving its run ID and bytes.
 function stageBatch(home: string, seed: string, match: boolean) {
@@ -163,7 +163,7 @@ test("the stock startup exporter replays a prior failed batch while the host pol
     copyFileSync(resolve(root, stock), original)
     const hash = new Bun.CryptoHasher("sha256")
     for await (const chunk of Bun.file(original).stream()) hash.update(chunk)
-    expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+    expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
     chmodSync(original, 0o700)
     const prior = await launch(suite, original)
     expect(prior.files).toHaveLength(1)

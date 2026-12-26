@@ -20,7 +20,7 @@ const witness = "LOCAL_READ_BODY"
 const filename = "example.txt"
 
 // Pin the native section in the received prompt without copying its prose.
-// The 2.1.347 lean_body in this fixture spans 2,025 UTF-16 code units.
+// The 2.1.358 lean_body in this fixture spans 2,025 UTF-16 code units.
 function countNativeSections(system: string) {
   let count = 0
   for (const start of system.matchAll(/^/gm)) {
@@ -35,7 +35,7 @@ beforeAll(async () => {
   copyFileSync(resolve(root, stock), control)
   const hash = new Bun.CryptoHasher("sha256")
   for await (const chunk of Bun.file(control).stream()) hash.update(chunk)
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(control, 0o700)
   // Inline plugin loading may generate type declarations. Keep the build output immutable.
   cpSync(resolve(root, directory, "mods"), plugin, { recursive: true })
@@ -51,7 +51,7 @@ async function session(binary: string, withPlugin: boolean, expectedSha256: stri
     resolve(home, ".claude.json"),
     JSON.stringify({
       hasCompletedOnboarding: true,
-      lastOnboardingVersion: "2.1.347",
+      lastOnboardingVersion: "2.1.358",
       theme: "dark",
       customApiKeyResponses: { approved: [apiKey], rejected: [] },
       projects: { [home]: { hasTrustDialogAccepted: true } },
@@ -235,7 +235,7 @@ async function readFixtureSession(
     writeFileSync(
       imageFile,
       Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nXcAAAAASUVORK5CYII=",
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGP4/x8AAwAB//wl3FEAAAAASUVORK5CYII=",
         "base64",
       ),
     )
@@ -270,7 +270,7 @@ async function readFixtureSession(
     resolve(home, ".claude.json"),
     JSON.stringify({
       hasCompletedOnboarding: true,
-      lastOnboardingVersion: "2.1.347",
+      lastOnboardingVersion: "2.1.358",
       theme: "dark",
       customApiKeyResponses: { approved: [apiKey], rejected: [] },
       projects: { [home]: { hasTrustDialogAccepted: true } },
@@ -400,7 +400,7 @@ async function suggestionSurface(binary: string, withPlugin: boolean) {
     resolve(home, ".claude.json"),
     JSON.stringify({
       hasCompletedOnboarding: true,
-      lastOnboardingVersion: "2.1.347",
+      lastOnboardingVersion: "2.1.358",
       theme: "dark",
       customApiKeyResponses: { approved: [apiKey], rejected: [] },
       projects: { [home]: { hasTrustDialogAccepted: true } },
@@ -456,8 +456,8 @@ async function suggestionSurface(binary: string, withPlugin: boolean) {
     pty.write("/lat")
     await waitFor(
       () =>
-        screen().includes('No commands match "/lat"') ||
-        screen().includes("Schedule a prompt; use 10m or [YYYY-MM-dd] HH:mm[:ss]"),
+        screen().includes("❯ /lat") &&
+        (withPlugin ? screen().includes(laterDescription) : /^\s*\/[a-z-]+\s+/m.test(screen())),
       "suggestion surface",
     )
     const suggestion = screen()
@@ -535,7 +535,8 @@ test("narrow Read rows keep the native summary and wrap the full basename withou
 const laterDescription = "Schedule a prompt; use 10m or [YYYY-MM-dd] HH:mm[:ss]"
 test("the packaged Mods register /later suggestion metadata once on the native surface", async () => {
   const stockScreen = await suggestionSurface(control, false)
-  expect(stockScreen).toContain('No commands match "/lat"')
+  // 2.1.358 displays fuzzy matches even when /later is absent.
+  expect(stockScreen).not.toMatch(/^\s*\/later\b/m)
   expect(stockScreen).not.toContain(laterDescription)
   const patchedScreen = await suggestionSurface(patched, true)
   expect(patchedScreen).not.toContain('No commands match "/lat"')

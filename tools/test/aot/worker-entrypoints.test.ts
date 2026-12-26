@@ -32,7 +32,7 @@ beforeAll(async () => {
   copyFileSync(resolve(root, stockPath), stock)
   const hash = new Bun.CryptoHasher("sha256")
   for await (const chunk of Bun.file(stock).stream()) hash.update(chunk)
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(stock, 0o700)
 })
 
@@ -436,7 +436,7 @@ test("bg-pty-host live Unix-socket attach, control framing, resize, and bidirect
 
       const [out, err, exit] = await Promise.all([outPromise, errPromise, child.exited])
       expect(exit, err).toBe(0)
-      expect(controlMsgs.some((m) => m.t === "hello" && m.version === "2.1.347")).toBe(true)
+      expect(controlMsgs.some((m) => m.t === "hello" && m.version === "2.1.358")).toBe(true)
       expect(controlMsgs.some((m) => m.t === "live")).toBe(true)
       expect(controlMsgs.some((m) => m.t === "exit" && m.code === 0)).toBe(true)
       expect(ptyOutput).toContain("ECHO:hello_pty_attach")

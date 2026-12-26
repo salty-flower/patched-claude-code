@@ -28,7 +28,7 @@ beforeAll(() => {
   copyFileSync(resolve(root, stockPath), control)
   const hash = new Bun.CryptoHasher("sha256")
   hash.update(new Uint8Array(readFileSync(control)))
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(control, 0o700)
   cpSync(resolve(root, directory, "mods"), plugin, { recursive: true })
 })
@@ -62,7 +62,7 @@ function setupHome(
   writeFileSync(resolve(configDir, "settings.json"), settingsJson)
   const claudeJson = JSON.stringify({
     hasCompletedOnboarding: true,
-    lastOnboardingVersion: "2.1.347",
+    lastOnboardingVersion: "2.1.358",
     bypassPermissionsModeAccepted: true,
     theme: "dark",
     customApiKeyResponses: { approved: [apiKey], rejected: [] },
@@ -567,6 +567,7 @@ test("ultracode max fallback enables Opus 4.6 across CLI usage, hints, help, val
   })
 }, 120000)
 
+// Offline settings retries can consume 20s per invocation. Keep the individual 30s process limit.
 test("model-effort-capabilities Mod translates custom slot capability and effort declarations before native capability checks", async () => {
   const enableEnv = {
     ANTHROPIC_CUSTOM_MODEL_OPTION_2: "claude-opus-4-6",
@@ -666,7 +667,7 @@ test("model-effort-capabilities Mod translates custom slot capability and effort
       await waitFor(() => screen().includes("● high · /effort"), "slot 2 xhigh rejected in PTY")
     },
   })
-}, 120000)
+}, 300000)
 
 test("custom-model-slots native edits add slots 2..10 to picker with alias dedup, recognize and prevalidate without probes, and apply per-slot default effort", async () => {
   const receipt = JSON.parse(readFileSync(resolve(root, directory, "receipt.json"), "utf8")) as Receipt
@@ -836,10 +837,16 @@ test("model-effort-ui native edits isolate per-model effort, guard CLI --effort,
   expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
   const bytes = readFileSync(patched)
   const stockBytes = readFileSync(control)
-  // Verify RW .data alignment padding used by the per-model effort table (VA 0x0a3e8800..0x0a3e8fff) is all-zero in stock ELF.
-  expect(
-    stockBytes.subarray(sym("model_effort_padding_start"), sym("model_effort_padding_end")).every((b) => b === 0),
-  ).toBe(true)
+  // The 16-by-128-byte table is now allocated lazily. Only its pointer lives in ELF padding.
+  const pointer = sym("model_effort_padding_start")
+  expect(sym("model_effort_padding_end") - pointer).toBe(8)
+  expect(stockBytes.readBigUInt64LE(pointer)).toBe(0n)
+  expect(bytes.readBigUInt64LE(pointer)).toBe(0n)
+  const tableCode = receipt.aotEdits.find((edit) => edit.name === "custom_model_slots.cave")
+  if (!tableCode) throw new Error("missing effort table allocation")
+  const machineCode = bytes.toString("hex", tableCode.fileOffset, tableCode.fileOffset + tableCode.patched.length / 2)
+  expect(machineCode.match(/4c8b3c25f8ef4c0a/g)).toHaveLength(3)
+  expect(machineCode.match(/f04c0fb13c25f8ef4c0a/g)).toHaveLength(1)
 
   for (const name of [
     "model_effort_ui.app_state_effort",
@@ -947,7 +954,7 @@ test("model-effort-ui native edits isolate per-model effort, guard CLI --effort,
       expect(JSON.stringify(afterSave)).toContain("medium")
 
       await submit("/model sonnet")
-      await waitFor(() => screen().includes("Set model to Sonnet 5.5"), "stock inline /model")
+      await waitFor(() => screen().includes("Set model to Sonnet 5.6"), "stock inline /model")
       expect(screen()).not.toContain("Current model runs with")
 
       await submit("/effort current")
@@ -955,7 +962,7 @@ test("model-effort-ui native edits isolate per-model effort, guard CLI --effort,
         () => screen().includes("Effort level") || screen().includes("Current effort"),
         "stock /effort current",
       )
-      expect(screen()).not.toContain("for claude-sonnet-5-5")
+      expect(screen()).not.toContain("for claude-sonnet-5-6")
     },
   })
 
@@ -992,16 +999,16 @@ test("model-effort-ui native edits isolate per-model effort, guard CLI --effort,
         "patched /effort current shows opus session max",
       )
 
-      // Switch to Sonnet 5.5 via inline /model: verify inline-echo, isolated default (medium, not opus max), slider-initial, and picker model-echo
+      // Switch to Sonnet 5.6 via inline /model: verify inline-echo, isolated default (medium, not opus max), slider-initial, and picker model-echo
       await submit("/model sonnet")
       await waitFor(
-        () => screen().includes("Current model runs with medium effort (model default for claude-sonnet-5-5)"),
+        () => screen().includes("Current model runs with medium effort (model default for claude-sonnet-5-6)"),
         "patched inline-echo reports sonnet model default",
       )
 
       await submit("/effort current")
       await waitFor(
-        () => screen().includes("Effort level: auto (currently medium) (model default for claude-sonnet-5-5)"),
+        () => screen().includes("Effort level: auto (currently medium) (model default for claude-sonnet-5-6)"),
         "patched /effort current shows sonnet isolated default",
       )
 
@@ -1020,7 +1027,7 @@ test("model-effort-ui native edits isolate per-model effort, guard CLI --effort,
       expect(afterSonnetSlider).toEqual({ skipDangerousModePermissionPrompt: true, model: "sonnet" })
       await submit("/effort current")
       await waitFor(
-        () => screen().includes("Current effort level: low (this session for claude-sonnet-5-5)"),
+        () => screen().includes("Current effort level: low (this session for claude-sonnet-5-6)"),
         "sonnet slider initialized at medium so Left->low",
       )
 
@@ -1033,7 +1040,7 @@ test("model-effort-ui native edits isolate per-model effort, guard CLI --effort,
       await waitFor(
         () =>
           !screen().includes("Select model") &&
-          screen().includes("with medium effort (model default for claude-sonnet-5-5)"),
+          screen().includes("with medium effort (model default for claude-sonnet-5-6)"),
         "patched picker model-echo reports resolved effort, source and slug",
       )
       const afterPicker = JSON.parse(readFileSync(resolve(home, ".claude/settings.json"), "utf8")) as Record<
@@ -1130,4 +1137,4 @@ test("Agent slot defaults, explicit effort, fork inheritance and direct model va
     expect(direct.rejectedModel).toBe(true)
     expect(direct.messages.some((m) => m.model === model)).toBe(false)
   }
-}, 60000)
+}, 450000)

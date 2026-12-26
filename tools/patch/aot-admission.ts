@@ -11,6 +11,7 @@ import {
   type AotEditRecord,
   type AotMaintainerAdmissionAcknowledgement,
   type AotMaintainerAdmissionRecord,
+  aotPlatformDecisionSha256,
   catalogSha256,
   computeCanonicalPreAdmissionReceiptSha256,
   type DecisionDigestContext,
@@ -28,9 +29,11 @@ import {
   type PatchObligationLedger,
   type PatchObligationRegistry,
   parseAotMaintainerAdmissionRecord,
+  REQUIRED_AOT_ADMISSION_ACKNOWLEDGEMENTS,
   resolveDecisionAcknowledgement,
   resolveGitHeadCommit,
   resolveLedgerAotAdmissionBinding,
+  retirementProposalSha256,
   validateAcknowledgement,
   validateAotEditsInventory,
   validateAotPlatformReceiptRealizations,
@@ -634,18 +637,54 @@ export function deriveAotAdmissionFromReceipt(
   })
 }
 
+// Render only review material. The normal release gate still needs signed decisions and execution evidence.
+export function unsignedAotAdmissionProposal(root: string, report: AotAdmissionReport) {
+  const { targetVersion, platform } = report
+  const registry = loadPatchObligationRegistry(root)
+  const ledger = loadPatchObligationLedger(root, targetVersion)
+  const decisions = new Map(ledger.decisions.map((d) => [obligationKey(d), d]))
+  const rows = registry.obligations
+    .filter((o) => o.requiredPlatforms.includes(platform))
+    .map((o) => {
+      const key = obligationKey(o)
+      const decision = decisions.get(key)
+      if (!decision) throw new Error(`missing decision for ${key}`)
+      const evidenceRefs = decision.evidenceRefs ?? []
+      return {
+        key,
+        disposition: decision.disposition,
+        realizations: decision.realizations?.filter((r) => r.platforms.includes(platform)),
+        knownLoss: decision.knownLoss,
+        evidenceRefs,
+        oracleIds: o.oracleIds,
+        evidenceClass: o.evidenceClass,
+        decisionSha256: aotPlatformDecisionSha256(decision, platform, { targetVersion, evidenceRefs }),
+      }
+    })
+  return {
+    schema: 1,
+    kind: "unsigned-aot-admission-proposal",
+    report,
+    requiredArtifactAcknowledgements: REQUIRED_AOT_ADMISSION_ACKNOWLEDGEMENTS,
+    retirementProposal: ledger.retirementProposal,
+    retirementProposalSha256: retirementProposalSha256(ledger),
+    rows,
+  }
+}
+
 function main(): number {
   const program = createCommand("aot-admission")
-    .option("--receipt <path>", "path to AOT receipt.json", join("dist", "aot", "2.1.347", "linux-x64", "receipt.json"))
+    .option("--receipt <path>", "path to AOT receipt.json", join("dist", "aot", "2.1.358", "linux-x64", "receipt.json"))
     .option("--source-commit <sha>", "candidate git commit SHA to verify against non-legacy admission records")
+    .option("--propose", "emit unsigned platform decisions with the admission report", false)
     .option("--report-only", "exit 0 even when releaseEligible is false", false)
     .parse(process.argv.slice(2), { from: "user" })
-  const opts = program.opts<{ receipt: string; sourceCommit?: string; reportOnly?: boolean }>()
+  const opts = program.opts<{ receipt: string; sourceCommit?: string; reportOnly?: boolean; propose?: boolean }>()
   const report = deriveAotAdmissionFromReceipt(opts.receipt, {
     root: DEFAULT_ROOT,
     ...(opts.sourceCommit ? { sourceCommit: opts.sourceCommit } : {}),
   })
-  console.log(JSON.stringify(report, null, 2))
+  console.log(JSON.stringify(opts.propose ? unsignedAotAdmissionProposal(DEFAULT_ROOT, report) : report, null, 2))
   return report.releaseEligible || opts.reportOnly ? 0 : 1
 }
 

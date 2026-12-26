@@ -31,7 +31,7 @@ test("retired JS release workflows are removed", () => {
 })
 
 test("ci gates the pinned Linux x64 AOT target without the retired JS pipeline", () => {
-  expect(CI).toContain('AOT_VERSION: "2.1.347"')
+  expect(CI).toContain('AOT_VERSION: "2.1.358"')
   expect(CI).toContain('AOT_PLATFORM: "linux-x64"')
   expect(CI).toContain("permissions:\n  contents: read")
   expect(CI).not.toContain("2.1.337")
@@ -64,8 +64,8 @@ test("ci routes AOT source, lockfile, admission, release docs, and workflow edit
   for (const [path, expected, label] of [
     ["tools/patch/aot-linux.ts", "true true", "aot-source"],
     ["runtime/aot/manifest.toml", "true true", "aot-runtime"],
-    ["aot/targets/2.1.347/linux-x64.json", "true true", "aot-lockfile"],
-    ["aot/targets/2.1.347/darwin-arm64.json", "true true", "aot-darwin-lockfile"],
+    ["aot/targets/2.1.358/linux-x64.json", "true true", "aot-lockfile"],
+    ["aot/targets/2.1.358/darwin-arm64.json", "true true", "aot-darwin-lockfile"],
     ["docs/records/2026-12-22-aot-release-admission.json", "true true", "aot-linux-admission"],
     ["docs/records/2026-12-25-aot-darwin-release-admission.json", "true true", "aot-darwin-admission"],
     ["docs/rules/Releases.md", "true true", "releases-rule"],
@@ -91,13 +91,13 @@ test("ci routes AOT source, lockfile, admission, release docs, and workflow edit
 
 test("aot-release orchestrates dual-platform formal releases and isolated single-platform prereleases", () => {
   expect(RELEASE).toContain("workflow_dispatch:")
-  expect(RELEASE).toContain('      - "aot-claude-code-2.1.347-patch.*"')
-  expect(RELEASE).toContain('      - "aot-claude-code-2.1.347-linux-x64-patch.*"')
-  expect(RELEASE).toContain('      - "aot-claude-code-2.1.347-darwin-arm64-patch.*"')
+  expect(RELEASE).toContain('      - "aot-claude-code-2.1.358-patch.*"')
+  expect(RELEASE).toContain('      - "aot-claude-code-2.1.358-linux-x64-patch.*"')
+  expect(RELEASE).toContain('      - "aot-claude-code-2.1.358-darwin-arm64-patch.*"')
   expect(RELEASE).toContain("permissions:\n  contents: read")
-  expect(RELEASE).toContain("group: aot-release-2.1.347")
+  expect(RELEASE).toContain("group: aot-release-2.1.358")
   expect(RELEASE).toContain("cancel-in-progress: false")
-  expect(RELEASE).toContain('AOT_VERSION: "2.1.347"')
+  expect(RELEASE).toContain('AOT_VERSION: "2.1.358"')
   expect(RELEASE).not.toContain("--experimental")
 
   const coordsJob = workflowJob(RELEASE, "coordinates")
@@ -126,16 +126,16 @@ test("aot-release orchestrates dual-platform formal releases and isolated single
     ).toBe(0)
     const headSha = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: tmpGit }).stdout.toString("utf8").trim()
     expect(
-      Bun.spawnSync(["git", "tag", "aot-claude-code-2.1.347-patch.1", headSha], { cwd: tmpGit, env: gitEnv }).exitCode,
+      Bun.spawnSync(["git", "tag", "aot-claude-code-2.1.358-patch.1", headSha], { cwd: tmpGit, env: gitEnv }).exitCode,
     ).toBe(0)
     expect(
-      Bun.spawnSync(["git", "tag", "aot-claude-code-2.1.347-linux-x64-patch.1", headSha], {
+      Bun.spawnSync(["git", "tag", "aot-claude-code-2.1.358-linux-x64-patch.1", headSha], {
         cwd: tmpGit,
         env: gitEnv,
       }).exitCode,
     ).toBe(0)
     expect(
-      Bun.spawnSync(["git", "tag", "aot-claude-code-2.1.347-darwin-arm64-patch.1", headSha], {
+      Bun.spawnSync(["git", "tag", "aot-claude-code-2.1.358-darwin-arm64-patch.1", headSha], {
         cwd: tmpGit,
         env: gitEnv,
       }).exitCode,
@@ -147,7 +147,7 @@ test("aot-release orchestrates dual-platform formal releases and isolated single
         cwd: tmpGit,
         env: {
           PATH: process.env.PATH ?? "/usr/bin:/bin",
-          AOT_VERSION: "2.1.347",
+          AOT_VERSION: "2.1.358",
           GITHUB_OUTPUT: outPath,
           ...env,
         },
@@ -170,14 +170,14 @@ test("aot-release orchestrates dual-platform formal releases and isolated single
     }
 
     // 1. Formal dual-platform tag push
-    const dualTagPush = evalCoord({ EVENT_NAME: "push", REF_NAME: "aot-claude-code-2.1.347-patch.1" })
+    const dualTagPush = evalCoord({ EVENT_NAME: "push", REF_NAME: "aot-claude-code-2.1.358-patch.1" })
     expect(dualTagPush.exitCode, dualTagPush.stderr).toBe(0)
     expect(dualTagPush.outputs).toEqual({
-      version: "2.1.347",
+      version: "2.1.358",
       release_id: "patch.1",
       target_scope: "dual-platform",
       channel: "formal",
-      tag: "aot-claude-code-2.1.347-patch.1",
+      tag: "aot-claude-code-2.1.358-patch.1",
       publish: "true",
       head_commit: headSha,
       run_linux: "true",
@@ -185,14 +185,14 @@ test("aot-release orchestrates dual-platform formal releases and isolated single
     })
 
     // 2. Isolated single-platform prerelease tag pushes (Linux x64 & Darwin arm64)
-    const linuxTagPush = evalCoord({ EVENT_NAME: "push", REF_NAME: "aot-claude-code-2.1.347-linux-x64-patch.1" })
+    const linuxTagPush = evalCoord({ EVENT_NAME: "push", REF_NAME: "aot-claude-code-2.1.358-linux-x64-patch.1" })
     expect(linuxTagPush.exitCode, linuxTagPush.stderr).toBe(0)
     expect(linuxTagPush.outputs.channel).toBe("prerelease")
     expect(linuxTagPush.outputs.target_scope).toBe("linux-x64")
     expect(linuxTagPush.outputs.run_linux).toBe("true")
     expect(linuxTagPush.outputs.run_darwin).toBe("false")
 
-    const darwinTagPush = evalCoord({ EVENT_NAME: "push", REF_NAME: "aot-claude-code-2.1.347-darwin-arm64-patch.1" })
+    const darwinTagPush = evalCoord({ EVENT_NAME: "push", REF_NAME: "aot-claude-code-2.1.358-darwin-arm64-patch.1" })
     expect(darwinTagPush.exitCode, darwinTagPush.stderr).toBe(0)
     expect(darwinTagPush.outputs.channel).toBe("prerelease")
     expect(darwinTagPush.outputs.target_scope).toBe("darwin-arm64")
@@ -208,14 +208,14 @@ test("aot-release orchestrates dual-platform formal releases and isolated single
       GITHUB_REF: "refs/heads/main",
     })
     expect(dispatchDual.exitCode, dispatchDual.stderr).toBe(0)
-    expect(dispatchDual.outputs.tag).toBe("aot-claude-code-2.1.347-patch.2")
+    expect(dispatchDual.outputs.tag).toBe("aot-claude-code-2.1.358-patch.2")
     expect(dispatchDual.outputs.channel).toBe("formal")
     expect(dispatchDual.outputs.run_linux).toBe("true")
     expect(dispatchDual.outputs.run_darwin).toBe("true")
     expect(dispatchDual.outputs.publish).toBe("true")
 
     // 4. Negative checks: legacy tag namespace, unsupported version, malformed release_id, and non-main publish
-    expect(evalCoord({ EVENT_NAME: "push", REF_NAME: "claude-code-2.1.347-patch.1" }).exitCode).toBe(2)
+    expect(evalCoord({ EVENT_NAME: "push", REF_NAME: "claude-code-2.1.358-patch.1" }).exitCode).toBe(2)
     expect(evalCoord({ EVENT_NAME: "push", REF_NAME: "aot-claude-code-2.1.348-patch.1" }).exitCode).toBe(2)
     expect(
       evalCoord({
@@ -411,14 +411,14 @@ exit 0
     expect(Bun.spawnSync(["git", "push", "-q", "origin", "HEAD:refs/heads/main"], { cwd: workRepo }).exitCode).toBe(0)
     expect(Bun.spawnSync(["git", "checkout", "-q", commitA], { cwd: workRepo }).exitCode).toBe(0)
 
-    mkdirSync(join(workRepo, "dist/aot/package/2.1.347/linux-x64"), { recursive: true })
-    mkdirSync(join(workRepo, "dist/aot/package/2.1.347/darwin-arm64"), { recursive: true })
+    mkdirSync(join(workRepo, "dist/aot/package/2.1.358/linux-x64"), { recursive: true })
+    mkdirSync(join(workRepo, "dist/aot/package/2.1.358/darwin-arm64"), { recursive: true })
     writeFileSync(join(workRepo, "dist/aot-release-notes.md"), "# notes\n")
     for (const plat of ["linux-x64", "darwin-arm64"] as const) {
       for (const relId of ["patch.1", "patch.2"] as const) {
-        const base = `patched-claude-code-2.1.347-${plat}-${relId}`
+        const base = `patched-claude-code-2.1.358-${plat}-${relId}`
         for (const ext of [".tar.gz", ".manifest.json", ".tar.gz.sha256"] as const) {
-          writeFileSync(join(workRepo, `dist/aot/package/2.1.347/${plat}/${base}${ext}`), "stub\n")
+          writeFileSync(join(workRepo, `dist/aot/package/2.1.358/${plat}/${base}${ext}`), "stub\n")
         }
       }
     }
@@ -434,7 +434,7 @@ exit 0
           GH_MOCK_STATE: ghState,
           GH_TOKEN: "stub-token",
           GITHUB_REPOSITORY: "owner/repo",
-          VERSION: "2.1.347",
+          VERSION: "2.1.358",
           ...env,
         },
         stdout: "pipe",
@@ -449,17 +449,17 @@ exit 0
       RELEASE_ID: "patch.1",
       TARGET_SCOPE: "dual-platform",
       CHANNEL: "formal",
-      TAG: "aot-claude-code-2.1.347-patch.1",
+      TAG: "aot-claude-code-2.1.358-patch.1",
       HEAD_COMMIT: commitA,
     })
     expect(freshFormal.exitCode, freshFormal.stderr).toBe(0)
     expect(freshFormal.calls).toHaveLength(2)
-    expect(freshFormal.calls[0]).toContain("release view aot-claude-code-2.1.347-patch.1")
-    expect(freshFormal.calls[1]).toContain("release create aot-claude-code-2.1.347-patch.1")
+    expect(freshFormal.calls[0]).toContain("release view aot-claude-code-2.1.358-patch.1")
+    expect(freshFormal.calls[1]).toContain("release create aot-claude-code-2.1.358-patch.1")
     expect(freshFormal.calls[1]).toContain("--verify-tag")
     expect(freshFormal.calls[1]).toContain("--latest")
     const remoteTagSha = Bun.spawnSync(
-      ["git", "--git-dir", bareOrigin, "rev-parse", "refs/tags/aot-claude-code-2.1.347-patch.1^{commit}"],
+      ["git", "--git-dir", bareOrigin, "rev-parse", "refs/tags/aot-claude-code-2.1.358-patch.1^{commit}"],
       { stdout: "pipe" },
     )
       .stdout.toString("utf8")
@@ -471,28 +471,28 @@ exit 0
       ghState,
       JSON.stringify({
         isDraft: false,
-        assets: [{ name: "stale-extra.tar.gz" }, { name: "patched-claude-code-2.1.347-linux-x64-patch.1.tar.gz" }],
+        assets: [{ name: "stale-extra.tar.gz" }, { name: "patched-claude-code-2.1.358-linux-x64-patch.1.tar.gz" }],
       }),
     )
     const rerunFormal = runPublish({
       RELEASE_ID: "patch.1",
       TARGET_SCOPE: "dual-platform",
       CHANNEL: "formal",
-      TAG: "aot-claude-code-2.1.347-patch.1",
+      TAG: "aot-claude-code-2.1.358-patch.1",
       HEAD_COMMIT: commitA,
     })
     expect(rerunFormal.exitCode, rerunFormal.stderr).toBe(0)
     expect(rerunFormal.calls.map((c) => c.split(" ").slice(0, 3).join(" "))).toEqual([
-      "release view aot-claude-code-2.1.347-patch.1",
-      "release upload aot-claude-code-2.1.347-patch.1",
-      "release delete-asset aot-claude-code-2.1.347-patch.1",
-      "release edit aot-claude-code-2.1.347-patch.1",
+      "release view aot-claude-code-2.1.358-patch.1",
+      "release upload aot-claude-code-2.1.358-patch.1",
+      "release delete-asset aot-claude-code-2.1.358-patch.1",
+      "release edit aot-claude-code-2.1.358-patch.1",
     ])
 
     // (c) Tag moved/created at commitB between coordinates and publish fails closed BEFORE any gh release call!
     expect(
       Bun.spawnSync(
-        ["git", "--git-dir", bareOrigin, "update-ref", "refs/tags/aot-claude-code-2.1.347-patch.2", commitB],
+        ["git", "--git-dir", bareOrigin, "update-ref", "refs/tags/aot-claude-code-2.1.358-patch.2", commitB],
         { env: gitEnv },
       ).exitCode,
     ).toBe(0)
@@ -500,11 +500,11 @@ exit 0
       RELEASE_ID: "patch.2",
       TARGET_SCOPE: "dual-platform",
       CHANNEL: "formal",
-      TAG: "aot-claude-code-2.1.347-patch.2",
+      TAG: "aot-claude-code-2.1.358-patch.2",
       HEAD_COMMIT: commitA,
     })
     expect(movedTag.exitCode).toBe(1)
-    expect(movedTag.stderr).toContain(`remote tag aot-claude-code-2.1.347-patch.2 points to ${commitB}`)
+    expect(movedTag.stderr).toContain(`remote tag aot-claude-code-2.1.358-patch.2 points to ${commitB}`)
     expect(movedTag.calls).toEqual([])
   } finally {
     rmSync(tmpPub, { recursive: true, force: true })
@@ -520,6 +520,6 @@ test("just aot-test includes workflow contract checks and the lockfile test in B
   expect(recipe).toContain("tools/test/aot-workflows.test.ts")
   expect(recipe).toContain("tools/test/aot-target-lockfile.test.ts")
   expect(recipe).toContain(
-    "bun test tools/test/aot-image.test.ts tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts",
+    "bun test ./tools/test/aot-image.test.ts ./tools/test/aot-seam-finder.test.ts ./tools/test/aot-bump-preflight.test.ts",
   )
 })

@@ -19,57 +19,57 @@ import { observeSymbolArgs, sym, whex } from "./aot/target-symbols"
 import { recordOracleCheck } from "./helpers/oracle-evidence"
 
 const root = resolve(import.meta.dir, "../..")
-const lockfilePath = resolve(root, "aot/targets/2.1.347/linux-x64.json")
-const darwinLockfilePath = resolve(root, "aot/targets/2.1.347/darwin-arm64.json")
+const lockfilePath = resolve(root, "aot/targets/2.1.358/linux-x64.json")
+const darwinLockfilePath = resolve(root, "aot/targets/2.1.358/darwin-arm64.json")
 
 function cloneTarget(): AotTargetLockfile {
   return structuredClone(loadTargetLockfile(lockfilePath))
 }
 
 describe("AOT target lockfile", () => {
-  test("2.1.347 linux-x64 lockfile validates cleanly and preserves back-compat exports", () => {
+  test("2.1.358 linux-x64 lockfile validates cleanly and preserves back-compat exports", () => {
     expect(targetPath).toBe(lockfilePath)
     expect(target.schema).toBe(1)
-    expect(target.version).toBe("2.1.347")
+    expect(target.version).toBe("2.1.358")
     expect(target.platform).toBe("linux-x64")
     expect(target.os).toBe("linux")
     expect(target.arch).toBe("x64")
     expect(target.format).toBe("elf64-x86_64")
-    expect(stock).toBe("staging/2.1.347/platform-merge/linux-x64/claude")
-    expect(directory).toBe("dist/aot/2.1.347/linux-x64")
-    expect(inputHash).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+    expect(stock).toBe("staging/2.1.358/platform-merge/linux-x64/claude")
+    expect(directory).toBe("dist/aot/2.1.358/linux-x64")
+    expect(inputHash).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
     expect(target.aot.magic).toBe("BUNAOT01")
-    expect(target.aot.fileOffset).toBe(0x51ca000)
+    expect(target.aot.fileOffset).toBe(0x51e0000)
 
     expect(target.editGroups).toHaveLength(14)
     const probeEdits = selectTargetEdits(target, true)
     expect(probeEdits.map((e) => e.name)).toEqual(["no_compile_function_source", "compile_inspector"])
 
     const fullEdits = selectTargetEdits(target, false)
-    expect(fullEdits).toHaveLength(223)
+    expect(fullEdits).toHaveLength(234)
     expect(fullEdits[0]).toEqual({
       name: "no_compile_function_source",
-      fileOffset: 0x51ca059,
+      fileOffset: 0x51e0059,
       original: "01",
       patched: "00",
     })
-    expect(fullEdits[fullEdits.length - 1]?.name).toBe("tier1.error.log_error_dispatcher.fn4471")
+    expect(fullEdits[fullEdits.length - 1]?.name).toBe("tier1.error.log_error_dispatcher.fn4645")
     expect(getContainerBackend(target.format).format).toBe("elf64-x86_64")
   })
 
-  test("2.1.347 darwin-arm64 lockfile validates cleanly and resolves macho64-arm64 backend", () => {
+  test("2.1.358 darwin-arm64 lockfile validates cleanly and resolves macho64-arm64 backend", () => {
     expect(darwinTargetPath).toBe(darwinLockfilePath)
     expect(darwinTarget.schema).toBe(1)
-    expect(darwinTarget.version).toBe("2.1.347")
+    expect(darwinTarget.version).toBe("2.1.358")
     expect(darwinTarget.platform).toBe("darwin-arm64")
     expect(darwinTarget.os).toBe("darwin")
     expect(darwinTarget.arch).toBe("arm64")
     expect(darwinTarget.format).toBe("macho64-arm64")
-    expect(darwinStock).toBe("staging/2.1.347/platform-merge/darwin-arm64/claude")
-    expect(darwinDirectory).toBe("dist/aot/2.1.347/darwin-arm64")
-    expect(darwinInputHash).toBe("5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57")
+    expect(darwinStock).toBe("staging/2.1.358/platform-merge/darwin-arm64/claude")
+    expect(darwinDirectory).toBe("dist/aot/2.1.358/darwin-arm64")
+    expect(darwinInputHash).toBe("82c0947e258f28cc8531d6d37fb367f06f2731c9bc06368a54038250c34b8d89")
     expect(darwinTarget.aot.magic).toBe("BUNAOT01")
-    expect(darwinTarget.aot.fileOffset).toBe(0x3eac000)
+    expect(darwinTarget.aot.fileOffset).toBe(0x3e54000)
     expect(darwinTarget.preload.appendSourceFiles).toEqual(["macos-keychain.js"])
     expect(darwinTarget.editGroups.map((g) => g.id)).toEqual([
       ...target.editGroups.map((g) => g.id),
@@ -100,9 +100,9 @@ describe("AOT target lockfile", () => {
     expect(getContainerBackend(darwinTarget.format).format).toBe("macho64-arm64")
   })
 
-  test("2.1.347 linux-x64 static realizations map every static ported obligation to verified lockfile edits and manifest registrations", async () => {
+  test("2.1.358 linux-x64 static realizations map every static ported obligation to verified lockfile edits and manifest registrations", async () => {
     const registry = loadPatchObligationRegistry(root)
-    const ledger = loadPatchObligationLedger(root, "2.1.347")
+    const ledger = loadPatchObligationLedger(root, "2.1.358")
     const manifestText = readFileSync(resolve(root, "runtime/aot/manifest.toml"), "utf8")
     const knownObligationIds = new Set(registry.obligations.map(obligationKey))
     const { patches } = packageSources(manifestText, { repoRoot: root, knownObligationIds })
@@ -144,7 +144,7 @@ describe("AOT target lockfile", () => {
       platform: "linux-x64",
       evidenceClass: "static",
       check:
-        "aot-target-lockfile.test.ts: verified 223-edit linux-x64 ELF lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 234-edit linux-x64 ELF lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
       outcome: "passed",
     })
   })
@@ -154,15 +154,28 @@ describe("AOT target lockfile", () => {
     expect(existsSync(linuxStockFullPath)).toBe(true)
     const linuxStockBytes = readFileSync(linuxStockFullPath)
     const linuxJumpReport = verifyTargetMidFunctionJumpSafety(linuxStockBytes, target)
-    expect(linuxJumpReport.checkedBodies).toBe(184)
-    expect(linuxJumpReport.checkedForwardJumps).toBeGreaterThanOrEqual(59)
+    expect(linuxJumpReport.checkedBodies).toBe(195)
+    expect(linuxJumpReport.checkedForwardJumps).toBeGreaterThanOrEqual(65)
     expect(linuxJumpReport.violations).toEqual([])
+
+    // Rejoin the stock no-span path before both live register reloads.
+    const bashSpan = selectTargetEdits(target, false).find(
+      (edit) => edit.name === "tier1.otel.span.bash_subprocess.fn514996",
+    )
+    if (!bashSpan) throw new Error("missing Bash span edit")
+    const jump = Buffer.from(bashSpan.patched, "hex")
+    expect(jump[0]).toBe(0xe9)
+    const resume = bashSpan.fileOffset + 5 + jump.readInt32LE(1)
+    const stockBranch = 0x96c2dbb
+    expect(linuxStockBytes.readUInt16BE(stockBranch)).toBe(0x0f84)
+    expect(resume).toBe(stockBranch + 6 + linuxStockBytes.readInt32LE(stockBranch + 2))
+    expect(linuxStockBytes.toString("hex", resume, resume + 14)).toBe("488bb560ffffff4c8bbd68ffffff")
 
     const unfixedPluginLoaded = cloneTarget()
     for (const group of unfixedPluginLoaded.editGroups) {
       for (const edit of group.edits) {
         if (edit.name === "plugin_loaded") {
-          edit.original = "bf34064301"
+          edit.original = "bf86606001"
           edit.patched = "e924010000"
         }
       }
@@ -174,40 +187,40 @@ describe("AOT target lockfile", () => {
     const unfixedLinuxCompaction = cloneTarget()
     for (const group of unfixedLinuxCompaction.editGroups) {
       for (const edit of group.edits) {
-        if (edit.name === "tier1.otel.span.compaction.fn483156") {
+        if (edit.name === "tier1.otel.span.compaction.fn511739") {
           edit.patched = "e9880000009090909090909090909090"
         }
       }
     }
     expect(() => verifyTargetMidFunctionJumpSafety(linuxStockBytes, unfixedLinuxCompaction)).toThrow(
-      /tier1\.otel\.span\.compaction\.fn483156 .* skips write to \[rbp-0xc0\]/,
+      /tier1\.otel\.span\.compaction\.fn511739 .* skips write to \[rbp-0xc0\]/,
     )
 
     const darwinStockFullPath = resolve(root, darwinStock)
     if (existsSync(darwinStockFullPath)) {
       const darwinStockBytes = readFileSync(darwinStockFullPath)
       const darwinJumpReport = verifyTargetMidFunctionJumpSafety(darwinStockBytes, darwinTarget)
-      expect(darwinJumpReport.checkedBodies).toBe(207)
+      expect(darwinJumpReport.checkedBodies).toBe(208)
       expect(darwinJumpReport.checkedForwardJumps).toBeGreaterThanOrEqual(69)
       expect(darwinJumpReport.violations).toEqual([])
 
       const unfixedDarwinCompaction = structuredClone(darwinTarget)
       for (const group of unfixedDarwinCompaction.editGroups) {
         for (const edit of group.edits) {
-          if (edit.name === "tier1.otel.span.compaction.fn485278") {
+          if (edit.name === "tier1.otel.span.compaction.fn513949") {
             edit.patched = "1f2003d51f2003d521000014"
           }
         }
       }
       expect(() => verifyTargetMidFunctionJumpSafety(darwinStockBytes, unfixedDarwinCompaction)).toThrow(
-        /tier1\.otel\.span\.compaction\.fn485278 .* skips write to \[sp\+0xd8\]/,
+        /tier1\.otel\.span\.compaction\.fn513949 .* skips write to \[sp\+0xd8\]/,
       )
     }
   })
 
-  test("2.1.347 darwin-arm64 static realizations map every static ported obligation to verified lockfile edits and manifest registrations", async () => {
+  test("2.1.358 darwin-arm64 static realizations map every static ported obligation to verified lockfile edits and manifest registrations", async () => {
     const registry = loadPatchObligationRegistry(root)
-    const ledger = loadPatchObligationLedger(root, "2.1.347")
+    const ledger = loadPatchObligationLedger(root, "2.1.358")
     const manifestText = readFileSync(resolve(root, "runtime/aot/manifest.toml"), "utf8")
     const knownObligationIds = new Set(registry.obligations.map(obligationKey))
     const { patches } = packageSources(manifestText, { repoRoot: root, knownObligationIds })

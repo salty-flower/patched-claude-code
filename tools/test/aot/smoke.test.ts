@@ -14,7 +14,7 @@ test("stock and packaged CLI agree on version with no preload diagnostics", () =
     copyFileSync(resolve(root, stock), control)
     chmodSync(control, 0o700)
     expect(new Bun.CryptoHasher("sha256").update(readFileSync(control)).digest("hex")).toBe(
-      "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9",
+      "b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5",
     )
     for (const binary of [control, resolve(root, directory, "claude")]) {
       const result = Bun.spawnSync([binary, "--version"], {
@@ -24,7 +24,7 @@ test("stock and packaged CLI agree on version with no preload diagnostics", () =
       })
       expect(result.stderr.toString()).toBe("")
       expect(result.exitCode).toBe(0)
-      expect(result.stdout.toString()).toBe("2.1.347 (Claude Code)\n")
+      expect(result.stdout.toString()).toBe("2.1.358 (Claude Code)\n")
     }
   } finally {
     rmSync(home, { recursive: true, force: true })
@@ -82,13 +82,13 @@ test("clean offline build matches the package and verification rejects producer 
     const bytes = readFileSync(binary)
     const { aotEdits, releaseEligible } = await Bun.file(receipt).json()
     expect(releaseEligible).toBe(liveReport.releaseEligible)
-    expect(aotEdits).toHaveLength(223)
+    expect(aotEdits).toHaveLength(234)
     expect(
       aotEdits.find((edit: { name: string }) => edit.name === "subagent_preserve_tool_results.enable_all_subagents"),
     ).toEqual({
       name: "subagent_preserve_tool_results.enable_all_subagents",
       fileOffset: editOffset("subagent_preserve_tool_results.enable_all_subagents"),
-      original: "488b9568feffff",
+      original: "488b9560feffff",
       patched: "418d5607909090",
     })
     expect(
@@ -96,46 +96,44 @@ test("clean offline build matches the package and verification rejects producer 
     ).toEqual({
       name: "transcript_preserve_repl_history.skip_external_rewrite",
       fileOffset: editOffset("transcript_preserve_repl_history.skip_external_rewrite"),
-      original: "e8787292ff",
+      original: "e85c8f82ff",
       patched: "eb23909090",
     })
     expect(
-      aotEdits.find((edit: { name: string }) => edit.name === "tier1.otel.init.initialize_telemetry_async.fn485035"),
+      aotEdits.find((edit: { name: string }) => edit.name === "tier1.otel.init.initialize_telemetry_async.fn513683"),
     ).toEqual({
-      name: "tier1.otel.init.initialize_telemetry_async.fn485035",
-      fileOffset: editOffset("tier1.otel.init.initialize_telemetry_async.fn485035"),
-      original: "b814510000e89d16bbfe4889c7",
-      patched: "4889ce418d5602e9dca9c9fe90",
+      name: "tier1.otel.init.initialize_telemetry_async.fn513683",
+      fileOffset: editOffset("tier1.otel.init.initialize_telemetry_async.fn513683"),
+      original: "b862550000e822ada0fe4889c7",
+      patched: "4889ce418d5602e91749affe90",
     })
     expect(
-      aotEdits.find((edit: { name: string }) => edit.name === "tier1.profiler.frame_timing_log_env.fn242316"),
+      aotEdits.find((edit: { name: string }) => edit.name === "tier1.profiler.frame_timing_log_env.fn256667"),
     ).toEqual({
-      name: "tier1.profiler.frame_timing_log_env.fn242316",
-      fileOffset: editOffset("tier1.profiler.frame_timing_log_env.fn242316"),
-      original: "498b952013d3ffbf4c974301e8276883fe",
+      name: "tier1.profiler.frame_timing_log_env.fn256667",
+      fileOffset: editOffset("tier1.profiler.frame_timing_log_env.fn256667"),
+      original: "498b95e813d2ffbf36036101e8b78d70fe",
       patched: "418d460a90909090909090909090909090",
     })
     expect(
-      aotEdits.find((edit: { name: string }) => edit.name === "tier1.trace.get_current_traceparent.fn71583"),
+      aotEdits.find((edit: { name: string }) => edit.name === "tier1.trace.get_current_traceparent.fn77458"),
     ).toEqual({
-      name: "tier1.trace.get_current_traceparent.fn71583",
-      fileOffset: editOffset("tier1.trace.get_current_traceparent.fn71583"),
+      name: "tier1.trace.get_current_traceparent.fn77458",
+      fileOffset: editOffset("tier1.trace.get_current_traceparent.fn77458"),
       original: "534883ec10",
       patched: "418d460ac3",
     })
     expect(
-      aotEdits.find(
-        (edit: { name: string }) => edit.name === "tier1.spool.write_failed_events_to_spool_async.fn475738",
-      ),
+      aotEdits.find((edit: { name: string }) => edit.name === "tier1.spool.queue_failed_events_1p_async.fn503766"),
     ).toEqual({
-      name: "tier1.spool.write_failed_events_to_spool_async.fn475738",
-      fileOffset: editOffset("tier1.spool.write_failed_events_to_spool_async.fn475738"),
-      original: "4889d841bab29d4901",
-      patched: "e9a407000090909090",
+      name: "tier1.spool.queue_failed_events_1p_async.fn503766",
+      fileOffset: editOffset("tier1.spool.queue_failed_events_1p_async.fn503766"),
+      original: "4889d841ba26806701",
+      patched: "e90401000090909090",
     })
-    expect(aotEdits.find((edit: { name: string }) => edit.name === "tier1.error.log_error_dispatcher.fn4471")).toEqual({
-      name: "tier1.error.log_error_dispatcher.fn4471",
-      fileOffset: editOffset("tier1.error.log_error_dispatcher.fn4471"),
+    expect(aotEdits.find((edit: { name: string }) => edit.name === "tier1.error.log_error_dispatcher.fn4645")).toEqual({
+      name: "tier1.error.log_error_dispatcher.fn4645",
+      fileOffset: editOffset("tier1.error.log_error_dispatcher.fn4645"),
       original: "554889e548",
       patched: "418d460ac3",
     })
@@ -178,8 +176,8 @@ test("clean offline build matches the package and verification rejects producer 
       "auth_transition",
       "beta_tracing_gate",
       "system_prompt_and_tools",
-      "otel-recorder-body-fn100642-cf4330a",
-      "otel-trace-header-helper-fn100442-9fe2e4c",
+      "otel-recorder-body-fn107918-d7b1bb4",
+      "otel-trace-header-helper-fn107701-a4ccde0",
     ]) {
       expect(byName.has(name)).toBe(true)
     }

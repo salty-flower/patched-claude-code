@@ -23,18 +23,18 @@ on:
         default: false
   push:
     tags:
-      - "aot-claude-code-2.1.347-patch.*"
-      - "aot-claude-code-2.1.347-linux-x64-patch.*"
-      - "aot-claude-code-2.1.347-darwin-arm64-patch.*"
+      - "aot-claude-code-2.1.358-patch.*"
+      - "aot-claude-code-2.1.358-linux-x64-patch.*"
+      - "aot-claude-code-2.1.358-darwin-arm64-patch.*"
 
 permissions:
   contents: read
 
 env:
-  AOT_VERSION: "2.1.347"
+  AOT_VERSION: "2.1.358"
 
 concurrency:
-  group: aot-release-2.1.347
+  group: aot-release-2.1.358
   cancel-in-progress: false
 
 jobs:
@@ -256,7 +256,7 @@ jobs:
           verify_dir="$(mktemp -d)"
           trap 'rm -rf "$verify_dir"' EXIT
           tar -xzf "$archive" -C "$verify_dir"
-          "$verify_dir/$base/claude" --version | rg -qx '2\.1\.347 \(Claude Code\)'
+          "$verify_dir/$base/claude" --version | rg -qx '2\.1\.358 \(Claude Code\)'
           jq -r '.hashes | to_entries[] | "\(.value)  \(.key)"' "$verify_dir/$base/manifest.json" |
             (cd "$verify_dir/$base" && sha256sum -c -)
 
@@ -364,7 +364,7 @@ jobs:
           trap 'rm -rf "$verify_dir"' EXIT
           tar -xzf "$archive" -C "$verify_dir"
           /usr/bin/codesign --verify --strict "$verify_dir/$base/claude"
-          "$verify_dir/$base/claude" --version | rg -qx '2\.1\.347 \(Claude Code\)'
+          "$verify_dir/$base/claude" --version | rg -qx '2\.1\.358 \(Claude Code\)'
           jq -r '.hashes | to_entries[] | "\(.value)  \(.key)"' "$verify_dir/$base/manifest.json" |
             (cd "$verify_dir/$base" && shasum -a 256 -c -)
 

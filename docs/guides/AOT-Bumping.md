@@ -4,7 +4,7 @@ This guide is the repeatable preflight and anchoring workflow for a new upstream
 Linux x64 `BUNAOT01` Claude Code release.
 It automates seam rediscovery and prior-edit triage; it does not auto-admit a
 release or replace the reviewed byte edits in
-[`aot/targets/2.1.347/linux-x64.json`](../../aot/targets/2.1.347/linux-x64.json).
+[`aot/targets/2.1.358/linux-x64.json`](../../aot/targets/2.1.358/linux-x64.json).
 
 The [AOT Linux guide](AOT-Linux.md) covers candidate builds and the privacy
 matrix.
@@ -21,10 +21,10 @@ admission.
   validates a new stock SHA-256, runs the seam locator, compares a prior
   saved baseline, inventories the prior `aotEdits` families from a receipt, and
   writes a deterministic bump report.
-- [`docs/records/2026-12-20-aot-seam-baseline-2.1.347.json`](../records/2026-12-20-aot-seam-baseline-2.1.347.json)
-  is the compact baseline for the first Linux x64 `2.1.347` target.
-- [`docs/records/2026-12-23-aot-seam-baseline-2.1.347-darwin-arm64.json`](../records/2026-12-23-aot-seam-baseline-2.1.347-darwin-arm64.json)
-  is the compact baseline for the Darwin arm64 `2.1.347` Mach-O target.
+- [`docs/records/2026-12-26-aot-seam-baseline-2.1.358-linux-x64.json`](../records/2026-12-26-aot-seam-baseline-2.1.358-linux-x64.json)
+  is the compact baseline for the Linux x64 `2.1.358` target.
+- [`docs/records/2026-12-26-aot-seam-baseline-2.1.358-darwin-arm64.json`](../records/2026-12-26-aot-seam-baseline-2.1.358-darwin-arm64.json)
+  is the compact baseline for the Darwin arm64 `2.1.358` Mach-O target.
 
 Both scripts are read-only with respect to their input ELF and require an
 explicit SHA-256 pin or oracle check where applicable.
@@ -52,8 +52,8 @@ bun tools/debug/aot-bump-preflight.ts \
   --version <version> \
   --stock staging/<version>/platform-merge/linux-x64/claude \
   --expected-sha256 <new-sha256> \
-  --baseline docs/records/2026-12-20-aot-seam-baseline-2.1.347.json \
-  --receipt dist/aot/2.1.347/linux-x64/receipt.json \
+  --baseline docs/records/2026-12-26-aot-seam-baseline-2.1.358-linux-x64.json \
+  --receipt dist/aot/2.1.358/linux-x64/receipt.json \
   --output staging/<version>/aot-bump-preflight.json \
   --summary
 ```

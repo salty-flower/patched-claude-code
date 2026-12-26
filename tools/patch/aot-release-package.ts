@@ -167,7 +167,7 @@ export type ArtifactHash = {
 
 export function parseArgs(argv: string[]): Args {
   const program = createCommand("aot-release-package")
-    .argument("[version]", "target version (only 2.1.347 is supported)")
+    .argument("[version]", "target version (only 2.1.358 is supported)")
     .argument("[release-id]", "patch release id")
     .option("--version <ver>", "target version")
     .option("--platform <platform>", "target platform (linux-x64 or darwin-arm64)", AOT_PLATFORM)

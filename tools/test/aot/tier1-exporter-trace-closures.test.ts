@@ -41,15 +41,15 @@ const closureBreakpoints: readonly [number, string][] = [
   [sym("bq.post_metrics_call"), "bq.post_metrics_call"],
   [sym("bq.force_flush_entry"), "bq.force_flush_entry"],
   [sym("bq.shutdown_entry"), "bq.shutdown_entry"],
-  // Target 3: First-party traceparent emission & fn#71582 -> 0x9dcd5ab -> 0xb62e492
+  // Target 3: First-party traceparent emission & trace-header injection
   [sym("trace.should_propagate"), "tr.should_propagate_body"],
   [sym("trace_mcp_caller"), "tr.mcp_propagate"],
   [sym("trace.get_active_traceparent"), "tr.get_active_tp_body"],
-  [sym("trace_active_traceparent_calls_get_trace_headers"), "tr.71611_calls_71582"],
+  [sym("trace_active_traceparent_calls_get_trace_headers"), "tr.active_calls_trace_headers"],
   [sym("trace_api_is_1p_branch"), "tr.api_is_1p_branch"],
-  [sym("trace_api_propagate_calls_trace_headers"), "tr.api_calls_71582"],
-  [sym("trace.get_trace_headers"), "tr.71582_body"],
-  [sym("trace_get_trace_headers_calls_inject"), "tr.71582_calls_b62e492"],
+  [sym("trace_api_propagate_calls_trace_headers"), "tr.api_calls_trace_headers"],
+  [sym("trace.get_trace_headers"), "tr.trace_headers_body"],
+  [sym("trace_get_trace_headers_calls_inject"), "tr.trace_headers_calls_inject"],
   [sym("trace.w3c_inject"), "tr.w3c_inject_body"],
   [sym("tr.record_llm_attempt_body"), "tr.record_llm_attempt_body"],
   [sym("trace.get_current_traceparent"), "tr.get_current_tp_body"],
@@ -267,7 +267,7 @@ beforeAll(async () => {
   copyFileSync(resolve(root, stockPath), stock)
   const hash = new Bun.CryptoHasher("sha256")
   for await (const chunk of Bun.file(stock).stream()) hash.update(chunk)
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(stock, 0o700)
 
   const caKeyPath = resolve(suite, "local-ca.key")
@@ -490,7 +490,7 @@ test("paired BigQuery downstream metrics_enabled check and /api/claude_code/metr
             PATH: process.env.PATH,
             SHELL: "/bin/bash",
             // Keep ANTHROPIC_BASE_URL unset so stock treats api.anthropic.com as the matching
-            // credential host (fn#28359) while HTTPS_PROXY + local CA keep all traffic loopback-only.
+            // credential host while HTTPS_PROXY + local CA keep all traffic loopback-only.
             ANTHROPIC_API_KEY: apiKey,
             HTTP_PROXY: proxy.url,
             HTTPS_PROXY: proxy.url,
@@ -558,7 +558,7 @@ test("paired BigQuery downstream metrics_enabled check and /api/claude_code/metr
           metrics?: { name: string }[]
         }
         expect(payload.resource_attributes?.["service.name"]).toBe("claude-code")
-        expect(payload.resource_attributes?.["service.version"]).toBe("2.1.347")
+        expect(payload.resource_attributes?.["service.version"]).toBe("2.1.358")
         const metricNames = (payload.metrics ?? []).map((m) => m.name)
         expect(metricNames).toContain("claude_code.session.count")
         expect(metricNames).toContain("claude_code.token.usage")
@@ -579,7 +579,7 @@ test("paired BigQuery downstream metrics_enabled check and /api/claude_code/metr
   }
 }, 90000)
 
-test("paired first-party tengu_trace_lantern traceparent synthesis via fn#71582->0xb62e492 emits on API and HTTP MCP in stock and stays zero in patched", async () => {
+test("paired first-party tengu_trace_lantern traceparent synthesis via trace-header injection emits on API and HTTP MCP in stock and stays zero in patched", async () => {
   const mcpToolId = "toolu_tier1_1p_mcp_ping"
   const mcpToolName = "mcp__tplocal__ping"
   const mcpRequests: {
@@ -719,11 +719,11 @@ test("paired first-party tengu_trace_lantern traceparent synthesis via fn#71582-
           "T1C tr.should_propagate_body",
           "T1C tr.mcp_propagate",
           "T1C tr.get_active_tp_body",
-          "T1C tr.71611_calls_71582",
+          "T1C tr.active_calls_trace_headers",
           "T1C tr.api_is_1p_branch",
-          "T1C tr.api_calls_71582",
-          "T1C tr.71582_body",
-          "T1C tr.71582_calls_b62e492",
+          "T1C tr.api_calls_trace_headers",
+          "T1C tr.trace_headers_body",
+          "T1C tr.trace_headers_calls_inject",
           "T1C tr.w3c_inject_body",
           "T1C tr.record_llm_attempt_body",
         ]) {

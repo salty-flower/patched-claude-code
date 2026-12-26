@@ -38,7 +38,7 @@ beforeAll(() => {
   copyFileSync(resolve(root, stockPath), control)
   const hash = new Bun.CryptoHasher("sha256")
   hash.update(new Uint8Array(readFileSync(control)))
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(control, 0o700)
 })
 
@@ -51,7 +51,7 @@ function makeHome(settings: Record<string, unknown> = {}) {
     JSON.stringify({
       hasCompletedOnboarding: true,
       hasSeenAutoModeEntryWarning: true,
-      lastOnboardingVersion: "2.1.347",
+      lastOnboardingVersion: "2.1.358",
       customApiKeyResponses: { approved: [apiKey], rejected: [] },
       projects: { [home]: { hasTrustDialogAccepted: true } },
       theme: "dark",
@@ -706,19 +706,19 @@ test("receipt records all seven additive thinking_display edits and releaseEligi
     {
       name: "thinking_display.render_expanded_trim_guard",
       fileOffset: editOffset("thinking_display.render_expanded_trim_guard"),
-      original: "4d8b8550eed6ff4c89442448498bbde0f2d6ff48897c2440",
-      patched: "493b45f80f8473ffffffbffb5a0000e9b700000090909090",
+      original: "4d8b85c006d6ff4c89442448498bbd6009d6ff48897c2440",
+      patched: "493b45f80f8473ffffffbf0e5f0000e9b700000090909090",
     },
     {
       name: "thinking_display.render_expanded_trim_jump",
       fileOffset: editOffset("thinking_display.render_expanded_trim_jump"),
-      original: "bffb5a0000",
+      original: "bf0e5f0000",
       patched: "e935ffffff",
     },
     {
       name: "thinking_display.preserve_summary_boundaries",
       fileOffset: editOffset("thinking_display.preserve_summary_boundaries"),
-      original: "488b5010bfe4f44301",
+      original: "488b5010bf56676101",
       patched: "e9c000000090909090",
     },
     {

@@ -189,47 +189,50 @@ alignment-report version=target:
 typecheck:
   bun run --cwd tools typecheck
 
-aot-probe input="staging/2.1.347/platform-merge/linux-x64/claude":
+aot-probe input="staging/2.1.358/platform-merge/linux-x64/claude":
   bun tools/patch/aot-linux.ts probe {{quote(input)}}
 
-aot-build input="staging/2.1.347/platform-merge/linux-x64/claude":
+aot-build input="staging/2.1.358/platform-merge/linux-x64/claude":
   bun tools/patch/aot-linux.ts build {{quote(input)}}
 
-aot-verify input="staging/2.1.347/platform-merge/linux-x64/claude":
+aot-verify input="staging/2.1.358/platform-merge/linux-x64/claude":
   bun tools/patch/aot-linux.ts verify {{quote(input)}}
 
-aot-darwin-probe input="staging/2.1.347/platform-merge/darwin-arm64/claude":
+aot-darwin-probe input="staging/2.1.358/platform-merge/darwin-arm64/claude":
   bun tools/patch/aot-darwin.ts probe {{quote(input)}}
 
-aot-darwin-build input="staging/2.1.347/platform-merge/darwin-arm64/claude":
+aot-darwin-build input="staging/2.1.358/platform-merge/darwin-arm64/claude":
   bun tools/patch/aot-darwin.ts build {{quote(input)}}
 
-aot-darwin-verify input="staging/2.1.347/platform-merge/darwin-arm64/claude":
+aot-darwin-verify input="staging/2.1.358/platform-merge/darwin-arm64/claude":
   bun tools/patch/aot-darwin.ts verify {{quote(input)}}
 
 aot-darwin-functional-test: aot-darwin-verify
-  bun test tools/test/aot-darwin-functional.test.ts
+  bun test ./tools/test/aot-darwin-functional.test.ts
 
 aot-darwin-keychain-test: aot-darwin-verify
-  bun test tools/test/aot-darwin-keychain.test.ts
+  bun test ./tools/test/aot-darwin-keychain.test.ts
 
 aot-darwin-test: aot-darwin-probe aot-darwin-build aot-darwin-verify
-  bun test tools/test/aot-darwin-privacy.test.ts tools/test/aot-darwin-functional.test.ts tools/test/aot-darwin-keychain.test.ts
+  bun test ./tools/test/aot-darwin-privacy.test.ts ./tools/test/aot-darwin-functional.test.ts ./tools/test/aot-darwin-keychain.test.ts
 
-aot-darwin-obligation-evidence output="dist/patch-obligation-evidence/2.1.347/darwin-arm64-aot.json":
+aot-darwin-obligation-evidence output="dist/patch-obligation-evidence/2.1.358/darwin-arm64-aot.json":
   bun tools/patch/aot-darwin-admission-proposal.ts evidence --output {{quote(output)}}
 
 aot-darwin-admission-proposal *args:
-  bun tools/patch/aot-darwin-admission-proposal.ts propose {{args}}
+  bun tools/patch/aot-admission.ts --receipt dist/aot/2.1.358/darwin-arm64/receipt.json --propose --report-only {{args}}
 
-aot-linux-obligation-evidence output="dist/patch-obligation-evidence/2.1.347/linux-x64-aot.json":
+aot-linux-admission-proposal *args:
+  bun tools/patch/aot-admission.ts --receipt dist/aot/2.1.358/linux-x64/receipt.json --propose --report-only {{args}}
+
+aot-linux-obligation-evidence output="dist/patch-obligation-evidence/2.1.358/linux-x64-aot.json":
   bun tools/patch/aot-linux-admission-proposal.ts evidence --output {{quote(output)}}
 
 aot-bump-preflight *args:
   bun tools/debug/aot-bump-preflight.ts {{args}}
 
 aot-darwin-admission *args:
-  bun tools/patch/aot-admission.ts --receipt dist/aot/2.1.347/darwin-arm64/receipt.json {{args}}
+  bun tools/patch/aot-admission.ts --receipt dist/aot/2.1.358/darwin-arm64/receipt.json {{args}}
 
 aot-darwin-package *args:
   bun tools/patch/aot-release-package.ts --platform darwin-arm64 {{args}}
@@ -241,19 +244,19 @@ aot-package *args:
   bun tools/patch/aot-release-package.ts {{args}}
 
 aot-package-test: aot-verify
-  bun test tools/test/aot/package.test.ts
+  bun test ./tools/test/aot/package.test.ts
 
 aot-smoke: aot-verify
-  bun test tools/test/aot/smoke.test.ts
+  bun test ./tools/test/aot/smoke.test.ts
 
 aot-test: aot-probe aot-build aot-smoke
-  AOT_REQUIRE_PRODUCER_SILENCE=1 bun test tools/test/aot-workflows.test.ts tools/test/aot-obligations.test.ts tools/test/aot-target-lockfile.test.ts tools/test/aot/privacy.test.ts tools/test/aot/mods.test.ts tools/test/aot/routing-context.test.ts tools/test/aot/native-tools.test.ts tools/test/aot/native-agent-history.test.ts tools/test/aot/native-picker-effort.test.ts tools/test/aot/native-statusline.test.ts tools/test/aot/native-thinking.test.ts
-  bun test tools/test/aot/replay.test.ts tools/test/aot/telemetry-lifecycle.test.ts tools/test/aot/tier1-surfaces.test.ts tools/test/aot/worker-entrypoints.test.ts
-  bun test tools/test/aot/tier1-recorder-closures.test.ts tools/test/aot/tier1-exporter-trace-closures.test.ts tools/test/aot/tier1-survey-closures.test.ts
-  bun test tools/test/aot/package.test.ts
-  bun test tools/test/aot-image.test.ts tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts tools/test/aot-macho.test.ts tools/test/aot-darwin-privacy.test.ts tools/test/aot-darwin-functional.test.ts tools/test/aot-darwin-keychain.test.ts
+  AOT_REQUIRE_PRODUCER_SILENCE=1 bun test ./tools/test/aot-workflows.test.ts ./tools/test/aot-obligations.test.ts ./tools/test/aot-target-lockfile.test.ts ./tools/test/aot/privacy.test.ts ./tools/test/aot/mods.test.ts ./tools/test/aot/routing-context.test.ts ./tools/test/aot/native-tools.test.ts ./tools/test/aot/native-agent-history.test.ts ./tools/test/aot/native-picker-effort.test.ts ./tools/test/aot/native-statusline.test.ts ./tools/test/aot/native-thinking.test.ts
+  bun test ./tools/test/aot/replay.test.ts ./tools/test/aot/telemetry-lifecycle.test.ts ./tools/test/aot/tier1-surfaces.test.ts ./tools/test/aot/worker-entrypoints.test.ts
+  bun test ./tools/test/aot/tier1-recorder-closures.test.ts ./tools/test/aot/tier1-exporter-trace-closures.test.ts ./tools/test/aot/tier1-survey-closures.test.ts
+  bun test ./tools/test/aot/package.test.ts
+  bun test ./tools/test/aot-image.test.ts ./tools/test/aot-seam-finder.test.ts ./tools/test/aot-bump-preflight.test.ts ./tools/test/aot-macho.test.ts ./tools/test/aot-darwin-privacy.test.ts ./tools/test/aot-darwin-functional.test.ts ./tools/test/aot-darwin-keychain.test.ts
   tools/node_modules/.bin/biome check tools/patch/aot-*.ts tools/patch/aot tools/debug/aot tools/debug/aot-*.ts runtime/aot tools/test/aot tools/test/helpers/darwin-isolated-env.ts tools/test/helpers/oracle-evidence.ts tools/test/aot-obligations.test.ts tools/test/aot-target-lockfile.test.ts tools/test/aot-workflows.test.ts tools/test/aot-macho.test.ts tools/test/aot-seam-finder.test.ts tools/test/aot-bump-preflight.test.ts tools/test/aot-darwin-privacy.test.ts tools/test/aot-darwin-functional.test.ts tools/test/aot-darwin-keychain.test.ts tools/debug/check-aot-survey.ts tools/test/background-agent-interrupt-pty.ts
 
 # Run the paired privacy gate alone against the verified package.
 aot-producer-check: aot-verify
-  AOT_REQUIRE_PRODUCER_SILENCE=1 bun test tools/test/aot/privacy.test.ts
+  AOT_REQUIRE_PRODUCER_SILENCE=1 bun test ./tools/test/aot/privacy.test.ts

@@ -66,17 +66,17 @@ test("admission fails closed unless releaseEligible is true or experimental is e
   expect(() => assertAotPackagingAdmission({ releaseEligible: "true" }, true)).toThrow(/not a boolean/)
   expect(() => validateCoordinates("2.1.348", "patch.1")).toThrow(/unsupported AOT target version/)
   expect(() => validateCoordinates(AOT_VERSION, "../escape")).toThrow(/invalid release id/)
-  expect(artifactBaseName(AOT_VERSION, "patch.1", false)).toBe("patched-claude-code-2.1.347-linux-x64-patch.1")
+  expect(artifactBaseName(AOT_VERSION, "patch.1", false)).toBe("patched-claude-code-2.1.358-linux-x64-patch.1")
   expect(artifactBaseName(AOT_VERSION, "patch.1", true)).toBe(
-    "patched-claude-code-2.1.347-linux-x64-patch.1-experimental",
+    "patched-claude-code-2.1.358-linux-x64-patch.1-experimental",
   )
   const sourceCommit = "0123456789abcdef0123456789abcdef01234567"
   const releaseTag = singlePlatformReleaseTag(AOT_VERSION, "linux-x64", "patch.1")
   const darwinSingleTag = singlePlatformReleaseTag(AOT_VERSION, "darwin-arm64", "patch.1")
   const formalDualTag = dualPlatformReleaseTag(AOT_VERSION, "patch.1")
-  expect(releaseTag).toBe("aot-claude-code-2.1.347-linux-x64-patch.1")
-  expect(darwinSingleTag).toBe("aot-claude-code-2.1.347-darwin-arm64-patch.1")
-  expect(formalDualTag).toBe("aot-claude-code-2.1.347-patch.1")
+  expect(releaseTag).toBe("aot-claude-code-2.1.358-linux-x64-patch.1")
+  expect(darwinSingleTag).toBe("aot-claude-code-2.1.358-darwin-arm64-patch.1")
+  expect(formalDualTag).toBe("aot-claude-code-2.1.358-patch.1")
   expect(isFormalDualPlatformReleaseTag(AOT_VERSION, "patch.1", formalDualTag)).toBe(true)
   expect(isFormalDualPlatformReleaseTag(AOT_VERSION, "patch.1", releaseTag)).toBe(false)
   expect(isFormalDualPlatformReleaseTag(AOT_VERSION, "darwin-arm64-patch.1", darwinSingleTag)).toBe(false)
@@ -136,11 +136,11 @@ test("admission fails closed unless releaseEligible is true or experimental is e
     validateReleaseMetadata({
       ...metadata,
       releaseId: "patch.test",
-      releaseTag: "aot-claude-code-2.1.347-linux-x64-patch.test",
+      releaseTag: "aot-claude-code-2.1.358-linux-x64-patch.test",
     }),
   ).toThrow(/requires release id matching patch\.<n>/)
   expect(() => validateReleaseMetadata({ ...metadata, releaseTag: null })).toThrow(/provided together/)
-  expect(() => validateReleaseMetadata({ ...metadata, releaseTag: "claude-code-2.1.347-patch.1" })).toThrow(
+  expect(() => validateReleaseMetadata({ ...metadata, releaseTag: "claude-code-2.1.358-patch.1" })).toThrow(
     /release tag must match/,
   )
   expect(() => validateReleaseMetadata({ ...metadata, sourceCommit: "not-a-sha" })).toThrow(/invalid source commit SHA/)
@@ -154,14 +154,14 @@ test("admission fails closed unless releaseEligible is true or experimental is e
   cpSync(join(root, "reference/v2.1.88/sources"), join(incompleteRoot, "reference/v2.1.88/sources"), {
     recursive: true,
   })
-  const strippedLedger = JSON.parse(readFileSync(join(root, "patch-obligations/versions/2.1.347.json"), "utf8")) as {
+  const strippedLedger = JSON.parse(readFileSync(join(root, "patch-obligations/versions/2.1.358.json"), "utf8")) as {
     aotAdmissionRecords?: Record<string, unknown>
   }
-  if (strippedLedger.aotAdmissionRecords) {
-    delete strippedLedger.aotAdmissionRecords["darwin-arm64"]
+  strippedLedger.aotAdmissionRecords = {
+    "linux-x64": { path: "docs/records/2026-12-26-aot-linux-x64-release-admission.json", sha256: "a".repeat(64) },
   }
   writeFileSync(
-    join(incompleteRoot, "patch-obligations/versions/2.1.347.json"),
+    join(incompleteRoot, "patch-obligations/versions/2.1.358.json"),
     `${JSON.stringify(strippedLedger, null, 2)}\n`,
   )
   expect(() =>
@@ -180,7 +180,7 @@ test("experimental packaging writes verifiable manifests and identical bytes on 
   expect(first.exitCode, first.stderr.toString()).toBe(0)
   expect(first.stderr.toString()).not.toContain("warning")
 
-  const base = "patched-claude-code-2.1.347-linux-x64-patch.test-experimental"
+  const base = "patched-claude-code-2.1.358-linux-x64-patch.test-experimental"
   const archivePath = join(outDir, `${base}.tar.gz`)
   const manifestPath = join(outDir, `${base}.manifest.json`)
   const shaPath = join(outDir, `${base}.tar.gz.sha256`)
@@ -312,7 +312,7 @@ test("packaging writes the release-eligible artifact without the experimental fl
   const liveReport = deriveAotAdmissionFromReceipt(resolve(root, directory, "receipt.json"), { root })
   const outDir = join(suite, "release")
   const sourceCommit = resolveGitHeadCommit(root) ?? "0123456789abcdef0123456789abcdef01234567"
-  const releaseTag = "aot-claude-code-2.1.347-linux-x64-patch.999"
+  const releaseTag = "aot-claude-code-2.1.358-linux-x64-patch.999"
   const result = runPackager([
     AOT_VERSION,
     "patch.999",
@@ -331,7 +331,7 @@ test("packaging writes the release-eligible artifact without the experimental fl
     return
   }
   expect(result.exitCode, result.stderr.toString()).toBe(0)
-  const base = "patched-claude-code-2.1.347-linux-x64-patch.999"
+  const base = "patched-claude-code-2.1.358-linux-x64-patch.999"
   expect(existsSync(join(outDir, `${base}.tar.gz`))).toBe(true)
   const manifest = JSON.parse(readFileSync(join(outDir, `${base}.manifest.json`), "utf8"))
   expect(manifest.experimental).toBe(false)
@@ -353,7 +353,7 @@ test("packaging writes the release-eligible artifact without the experimental fl
 }, 180000)
 
 test("packaging rejects stock drift, unknown coordinates, and tampered existing builds", async () => {
-  const invalidVersion = runPackager([AOT_VERSION.replace("347", "348"), "patch.test", "--experimental"])
+  const invalidVersion = runPackager([AOT_VERSION.replace("358", "348"), "patch.test", "--experimental"])
   expect(invalidVersion.exitCode).not.toBe(0)
   expect(invalidVersion.stderr.toString()).toContain("unsupported AOT target version")
 

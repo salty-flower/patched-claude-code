@@ -614,7 +614,7 @@
     },
   }
 
-  const attachAotDispatcher = (bridge, legacyStorage) => {
+  const attachAotDispatcher = (bridge, legacyStorage, runner = bunSecurityRunner) => {
     const aotDispatch = (op, a, b, c) => {
       if (op === 1) {
         return bridge.secureStorage({
@@ -676,6 +676,61 @@
       }
       if (op === 9) {
         return fdIsolatedStorage
+      }
+      if (op === 10) {
+        const hasOpt = Boolean(a && typeof a === "object")
+        const pickEnv = (key) => (hasOpt && (a[key] !== undefined || Object.hasOwn(a, key)) ? a[key] : process.env[key])
+        const rawExplicitPath = pickEnv(CLAUDE_CODE_KEYCHAIN_PATH)
+        if (rawExplicitPath !== undefined) {
+          try {
+            const explicitPath = resolveExplicitKeychainPath({ [CLAUDE_CODE_KEYCHAIN_PATH]: rawExplicitPath })
+            if (explicitPath === null || runner.runSync(["show-keychain-info", explicitPath]).exitCode !== 0) {
+              throw new MacOsKeychainSelectionError(
+                `Unable to access the Keychain requested by ${CLAUDE_CODE_KEYCHAIN_PATH} (${JSON.stringify(rawExplicitPath)}). ` +
+                  `Ensure it exists and is unlocked, then retry. Unlock it with: security unlock-keychain ${shellQuote(rawExplicitPath)}`,
+              )
+            }
+            return { action: 1 }
+          } catch (error) {
+            return {
+              action: 3,
+              error: error instanceof Error ? error : createSafeError(Error, String(error)),
+            }
+          }
+        }
+        if (pickEnv("PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS") === "1") {
+          return { action: 2 }
+        }
+        if (
+          pickEnv("CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR") ||
+          pickEnv("CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR") ||
+          pickEnv("CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR")
+        ) {
+          return { action: 1 }
+        }
+        return { action: 0 }
+      }
+      if (op === 11) {
+        if (a && typeof a === "object") {
+          const tEnv = b && typeof b === "object" && b.options && typeof b.options === "object" ? b.options.env : null
+          const hasExplicitInTransport = Boolean(
+            tEnv &&
+              typeof tEnv === "object" &&
+              (tEnv[CLAUDE_CODE_KEYCHAIN_PATH] !== undefined || Object.hasOwn(tEnv, CLAUDE_CODE_KEYCHAIN_PATH)),
+          )
+          if (!hasExplicitInTransport && process.env[CLAUDE_CODE_KEYCHAIN_PATH] !== undefined) {
+            a[CLAUDE_CODE_KEYCHAIN_PATH] = process.env[CLAUDE_CODE_KEYCHAIN_PATH]
+          } else if (
+            !hasExplicitInTransport &&
+            tEnv &&
+            typeof tEnv === "object" &&
+            tEnv.PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS === undefined &&
+            process.env.PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS === "1"
+          ) {
+            a.PATCHED_CLAUDE_CODE_MATERIALIZED_CREDENTIALS = "1"
+          }
+        }
+        return a
       }
       throw new MacOsKeychainSelectionError(`Unknown AOT Keychain bridge operation: ${String(op)}`)
     }
@@ -763,7 +818,7 @@
       legacyApiKey: dynamicLegacy,
     }
 
-    return attachAotDispatcher(bridge, dynamicLegacy)
+    return attachAotDispatcher(bridge, dynamicLegacy, runner)
   }
 
   if (process.platform === "darwin") {

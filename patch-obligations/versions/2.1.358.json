@@ -1,0 +1,3321 @@
+{
+  "schema": 1,
+  "targetVersion": "2.1.358",
+  "targetKind": "aot",
+  "targetPlatforms": [
+    "darwin-arm64",
+    "linux-x64"
+  ],
+  "decisions": [
+    {
+      "familyId": "account-email-context",
+      "invariantId": "no-model-context-email",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "account-email-context",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "account-email-context",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "ADR-0014 host authority remains required; functional prompt.context and http.fetch Mod hooks do not enforce omission when Mods are absent or disabled.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "agents-md-native-hook-load",
+      "disposition": "upstream_equivalent"
+    },
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "agents-memory-additional-directories",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "agents-memory-ancestor-directories",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "agents-memory-file-detection",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "agents-memory-nested-directory",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "agent-memory-discovery",
+      "invariantId": "memory-file-realpath-overlap-dedup",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "disable-date-environment-fingerprint",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "disable-raw-api-body-otel",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-preload",
+          "feature": "anti-trace",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "no_compile_function_source",
+            "compile_inspector",
+            "otel.recorder_wrapper",
+            "otel.recorder_body",
+            "otel.blrp_ctor.exporting",
+            "otel.blrp_ctor.shutdown",
+            "otel.blrp_enqueue",
+            "api_request.merge",
+            "api_request.input",
+            "beta_tracing_gate",
+            "system_prompt_and_tools",
+            "otel-recorder-body-fn107918-d7b1bb4",
+            "otel-trace-header-helper-fn107701-a4ccde0",
+            "otel-trace-propagator-inject-fn18473-bc6e342",
+            "otel-trace-header-caller-fn510847-9bd3877",
+            "api_request.span_input",
+            "tier1.trace.w3c_propagator_extract.fn18474",
+            "tier1.trace.extract_env_context.fn41330",
+            "tier1.trace.should_propagate_traceparent.fn8190",
+            "tier1.trace.get_current_traceparent.fn77458",
+            "tier1.trace.get_active_traceparent.fn77484",
+            "tier1.trace.get_trace_headers_for_span.fn77456",
+            "tier1.trace.record_llm_attempt_trace_event.fn77491",
+            "tier1.trace.extract_span_context_from_traceparent.fn77487",
+            "tier1.trace.api_request_skip_propagate_branch.fn108734",
+            "tier1.trace.query_metadata_skip_traceparent.fn81719",
+            "tier1.exporter.bigquery_reader_builder.fn121467",
+            "tier1.exporter.wrap_console_exporter.fn121604",
+            "tier1.spool.is_1p_event_logging_disabled.fn30031",
+            "tier1.spool.initialize_1p_event_logging.fn29089",
+            "tier1.spool.flush_queued_1p_events.fn31230",
+            "tier1.spool.export_1p_events_sync.fn503763",
+            "tier1.spool.export_1p_events_async.fn503764",
+            "tier1.spool.schedule_1p_retry_sync.fn32075",
+            "tier1.spool.schedule_1p_retry_loop_async.fn503767",
+            "tier1.spool.force_flush_1p_async.fn503782",
+            "tier1.spool.shutdown_1p_async.fn503781",
+            "tier1.spool.signal_final_flush_1p_async.fn503780",
+            "tier1.spool.save_events_to_file_1p_async.fn503752",
+            "tier1.spool.append_events_to_file_1p_async.fn503753",
+            "tier1.spool.append_events_to_stream_1p_async.fn503757",
+            "tier1.spool.queue_failed_events_1p_async.fn503766",
+            "tier1.spool.replay_failed_events_from_spool_async.fn503758",
+            "tier1.spool.replay_failed_events_v5_async.fn503760",
+            "tier1.spool.migrate_legacy_flat_batches_async.fn503761",
+            "tier1.spool.do_retry_failed_events_async.fn503771",
+            "tier1.spool.send_1p_batch_async.fn503776",
+            "tier1.spool.direct_post_1p_async.fn503777",
+            "tier1.exporter.is_datadog_logs_enabled.fn98180",
+            "tier1.exporter.is_datadog_allowed_in_env.fn41130",
+            "tier1.exporter.datadog_flush_async.fn504791",
+            "tier1.exporter.datadog_send_async.fn504789"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-preload",
+          "feature": "anti-trace",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "no_compile_function_source",
+            "compile_inspector",
+            "otel.recorder_wrapper",
+            "otel.recorder_body",
+            "otel.blrp_ctor.exporting",
+            "otel.blrp_ctor.shutdown",
+            "otel.blrp_ctor.shutdown_slow_cbnz",
+            "otel.blrp_ctor.shutdown_slow_jmp",
+            "otel.blrp_enqueue",
+            "api_request.merge",
+            "api_request.input",
+            "api_request.span_input",
+            "beta_tracing_gate",
+            "system_prompt_and_tools",
+            "otel-recorder-body-fn109962-cacbd08",
+            "otel-trace-header-helper-fn109742-8d31178",
+            "otel-trace-header-caller-fn513059-967e2c0",
+            "otel-trace-propagator-inject-fn18463-a9546e4",
+            "tier1.trace.w3c_propagator_extract.fn18464",
+            "tier1.trace.extract_env_context.fn41362",
+            "tier1.trace.should_propagate_traceparent.fn8225",
+            "tier1.trace.get_current_traceparent.fn77515",
+            "tier1.trace.get_active_traceparent.fn77544",
+            "tier1.trace.get_trace_headers_for_span.fn77524",
+            "tier1.trace.record_llm_attempt_trace_event.fn77534",
+            "tier1.trace.extract_span_context_from_traceparent.fn77541",
+            "tier1.trace.api_request_skip_propagate_branch.fn110778",
+            "tier1.trace.query_metadata_skip_traceparent.fn81762",
+            "tier1.exporter.bigquery_reader_builder.fn123512",
+            "tier1.exporter.wrap_console_exporter.fn123647",
+            "tier1.spool.is_1p_event_logging_disabled.fn30092",
+            "tier1.spool.initialize_1p_event_logging.fn29130",
+            "tier1.spool.flush_queued_1p_events.fn31281",
+            "tier1.spool.export_1p_events_sync.fn505593",
+            "tier1.spool.export_1p_events_async.fn505594",
+            "tier1.spool.schedule_1p_retry_sync.fn32124",
+            "tier1.spool.schedule_1p_retry_loop_async.fn505597",
+            "tier1.spool.force_flush_1p_async.fn505612",
+            "tier1.spool.shutdown_1p_async.fn505611",
+            "tier1.spool.signal_final_flush_1p_async.fn505610",
+            "tier1.spool.save_events_to_file_1p_async.fn505582",
+            "tier1.spool.append_events_to_file_1p_async.fn505583",
+            "tier1.spool.append_events_to_stream_1p_async.fn505587",
+            "tier1.spool.queue_failed_events_1p_async.fn505596",
+            "tier1.spool.replay_failed_events_from_spool_async.fn505588",
+            "tier1.spool.replay_failed_events_v5_async.fn505590",
+            "tier1.spool.migrate_legacy_flat_batches_async.fn505591",
+            "tier1.spool.do_retry_failed_events_async.fn505601",
+            "tier1.spool.send_1p_batch_async.fn505606",
+            "tier1.spool.direct_post_1p_async.fn505607",
+            "tier1.exporter.is_datadog_logs_enabled.fn99252",
+            "tier1.exporter.is_datadog_allowed_in_env.fn41180",
+            "tier1.exporter.datadog_flush_async.fn506621",
+            "tier1.exporter.datadog_send_async.fn506619"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/privacy.test.ts",
+        "tools/test/aot/telemetry-lifecycle.test.ts",
+        "tools/test/aot/tier1-surfaces.test.ts",
+        "tools/test/aot/tier1-exporter-trace-closures.test.ts",
+        "docs/records/2026-12-17-aot-native-privacy.md",
+        "docs/records/2026-12-20-aot-tier1-surfaces.md",
+        "tools/test/aot-darwin-privacy.test.ts"
+      ],
+      "admissionRefs": [
+        "a1c",
+        "a2",
+        "a3"
+      ]
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "neutralize-project-thread-author-marker",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "anti_trace.project_thread_author"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "anti_trace.project_thread_author"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-21-aot-linux-prompt-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "require-explicit-assistant-response-otel",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-preload",
+          "feature": "anti-trace",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "otel.recorder_wrapper",
+            "otel.recorder_body",
+            "otel.blrp_ctor.exporting",
+            "otel.blrp_ctor.shutdown",
+            "otel.blrp_enqueue",
+            "analytics.inline.mcp_oauth_refresh_failure",
+            "mcp_server_connection",
+            "hook_registered",
+            "retention_sweep",
+            "internal_error",
+            "api_error",
+            "user_prompt",
+            "tool_decision",
+            "tool_result",
+            "plugin_loaded.helper",
+            "api_request",
+            "api_refusal",
+            "api_refusal.after_local_counter",
+            "api_refusal.non_streaming",
+            "auth_transition",
+            "otel-recorder-body-fn141846-a5274c4",
+            "otel-recorder-body-fn134525-a4f90a4",
+            "otel-recorder-body-fn62428-af9c86c",
+            "otel-recorder-body-fn41315-b3aa4aa",
+            "otel-recorder-body-fn41329-b3aa5aa",
+            "otel-recorder-body-fn41328-b491ebe",
+            "otel-recorder-body-fn137098-e1710e2",
+            "otel-recorder-body-fn141264-e342f3a",
+            "otel-recorder-body-fn268464-1122f666",
+            "otel-recorder-body-fn268465-1122f702",
+            "otel-recorder-body-fn268511-11237e66",
+            "otel-recorder-body-fn268514-11238bd8",
+            "otel-recorder-body-fn268515-11238c50",
+            "otel-recorder-body-fn268516-11238cda",
+            "otel-recorder-body-fn271788-113009ee",
+            "otel-recorder-body-fn271794-11301854",
+            "otel-recorder-body-fn271803-11302330",
+            "otel-recorder-body-fn271804-113025b6",
+            "otel-recorder-body-fn271805-1130286c",
+            "otel-recorder-body-fn274512-1136bd1a",
+            "refusal-nonstreaming-caller4-fn108996-d81fb7c",
+            "analytics.profiler.detailed",
+            "analytics.profiler.sample",
+            "managed_settings_resolved",
+            "otel-recorder-body-fn137098-alt-e171112",
+            "analytics.managed_settings_os_read",
+            "hook_execution_start",
+            "hook_execution_complete",
+            "subagent_completed",
+            "api_refusal.streaming",
+            "auth_transition.oauth_login",
+            "auth_transition.cli_logout",
+            "auth_transition.token_login",
+            "auth_transition.callback_login",
+            "auth_transition.slash_logout_alloc",
+            "otel-recorder-caller-fn162960-9a1ab64",
+            "otel-recorder-caller-fn515285-e11b5a6",
+            "otel-recorder-caller-fn139517-e28679b",
+            "otel-recorder-caller-fn162945-e7a36d4",
+            "otel-recorder-caller-fn271785-113001f0",
+            "otel-recorder-caller-fn271786-11300453",
+            "otel-recorder-caller-fn271795-arm1-113019e1",
+            "otel-recorder-caller-fn271795-arm2-11301b0e",
+            "otel-recorder-caller-fn281707-115444e6",
+            "otel-recorder-caller-fn281715-11544cc1",
+            "refusal-nonstreaming-caller1-a1b8db6",
+            "refusal-nonstreaming-caller3-d81e3ad",
+            "plugin_skipped",
+            "refusal-nonstreaming-caller2-a1bf62d",
+            "auth_transition.slash_logout_emit",
+            "plugin_loaded",
+            "assistant_response",
+            "tier1.otel.metrics.set_meter_arity_entry.fn3153",
+            "tier1.otel.metrics.set_meter_body_entry.fn3153",
+            "tier1.otel.span.bash_subprocess.fn514996",
+            "tier1.otel.span.compaction.fn511739",
+            "tier1.otel.span.interaction_nonrecording.fn77559",
+            "tier1.otel.span.llm_request_nonrecording.fn77477",
+            "tier1.otel.span.tool_blocked_on_user_nonrecording.fn77497",
+            "tier1.otel.span.tool_execution_nonrecording.fn77504",
+            "tier1.otel.span.tool_fast_gate_nonrecording.fn77457",
+            "tier1.otel.span.tool_body_gate_nonrecording.fn77457",
+            "tier1.otel.span.hook_nonrecording.fn77503",
+            "tier1.otel.gate.enhanced_telemetry_env.fn77474",
+            "tier1.otel.gate.enhanced_telemetry_enabled.fn77488",
+            "tier1.otel.span_end.hook.fn77485",
+            "tier1.otel.span_end.tool_blocked_on_user.fn77466",
+            "tier1.otel.span_end.tool.fn77475",
+            "tier1.otel.span_end.llm_request.fn77494",
+            "tier1.otel.gate.is_telemetry_enabled.fn121394",
+            "tier1.otel.gate.is_bigquery_metrics_enabled.fn121419",
+            "tier1.otel.init.configure_global_context.fn121389",
+            "tier1.otel.init.initialize_telemetry_async.fn513683",
+            "tier1.otel.init.initialize_beta_tracing.fn121450",
+            "tier1.otel.init.do_initialize_beta_tracing_async.fn513692",
+            "tier1.otel.readers.build_metric_readers_async.fn513693",
+            "tier1.otel.processors.build_span_processors_async.fn513694",
+            "tier1.otel.processors.build_3p_log_processors_async.fn513682",
+            "tier1.profiler.startup_report_flag.fn20452",
+            "tier1.profiler.startup_report_sample_skip.fn20452",
+            "tier1.profiler.startup_checkpoint.fn20455",
+            "tier1.profiler.startup_report_writer.fn20477",
+            "tier1.profiler.startup_report_getter.fn20476",
+            "tier1.profiler.perfetto_init.fn77482",
+            "tier1.profiler.perfetto_getter.fn77529",
+            "tier1.profiler.frame_timing_log_env.fn256667",
+            "tier1.profiler.frame_timing_sample_env.fn256667",
+            "tier1.profiler.startup_timing_gate.fn38291",
+            "tier1.profiler.startup_timing_record_arity.fn38172",
+            "tier1.profiler.startup_timing_record_entry.fn38172",
+            "tier1.profiler.startup_timing_emit_helper.fn38132",
+            "tier1.profiler.startup_timing_emit.fn38207",
+            "tier1.profiler.startup_timing_emit_method.fn38187",
+            "tier1.profiler.per_turn_timing_gate.fn29655",
+            "tier1.profiler.gc_timer_init.fn1075",
+            "tier1.profiler.gc_count_init.fn1092",
+            "tier1.profiler.thread_cpu_init.fn4676",
+            "tier1.profiler.diagnostics_file_path.fn7334",
+            "tier1.profiler.diagnostics_log_event.fn7325",
+            "tier1.profiler.resource_watchdog_telemetry_gate.fn62050",
+            "tier1.profiler.resource_watchdog_raw_gate.fn92466",
+            "tier1.error.is_error_reporting_disabled.fn35975",
+            "tier1.error.attach_error_log_sink.fn4640",
+            "tier1.error.log_error_dispatcher.fn4645"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-preload",
+          "feature": "anti-trace",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "otel.recorder_wrapper",
+            "otel.recorder_body",
+            "otel.blrp_ctor.exporting",
+            "otel.blrp_ctor.shutdown",
+            "otel.blrp_ctor.shutdown_slow_cbnz",
+            "otel.blrp_ctor.shutdown_slow_jmp",
+            "otel.blrp_enqueue",
+            "analytics.profiler.detailed",
+            "analytics.profiler.sample",
+            "analytics.managed_settings_os_read",
+            "analytics.inline.mcp_oauth_refresh_failure",
+            "managed_settings_resolved",
+            "mcp_server_connection",
+            "hook_execution_start",
+            "hook_execution_complete",
+            "hook_registered",
+            "retention_sweep",
+            "internal_error",
+            "api_error",
+            "user_prompt",
+            "tool_decision",
+            "tool_result",
+            "plugin_loaded",
+            "plugin_loaded.helper",
+            "api_request",
+            "assistant_response",
+            "subagent_completed",
+            "api_refusal",
+            "api_refusal.after_local_counter",
+            "api_refusal.non_streaming",
+            "api_refusal.streaming",
+            "plugin_skipped",
+            "auth_transition",
+            "auth_transition.oauth_login",
+            "auth_transition.cli_logout",
+            "auth_transition.token_login",
+            "auth_transition.callback_login",
+            "auth_transition.slash_logout_alloc",
+            "auth_transition.slash_logout_emit",
+            "otel-recorder-body-fn142973-8c76034",
+            "otel-recorder-body-fn134957-935a0fc",
+            "otel-recorder-body-fn62442-9ae7cd0",
+            "otel-recorder-body-fn41363-9ef5808",
+            "otel-recorder-body-fn41361-9ef578c",
+            "otel-recorder-body-fn41364-a0e7bc0",
+            "otel-recorder-body-fn136040-d58b90c",
+            "otel-recorder-body-fn142392-d861944",
+            "otel-recorder-body-fn269561-1121869c",
+            "otel-recorder-body-fn269562-1121879c",
+            "otel-recorder-body-fn269608-11222968",
+            "otel-recorder-body-fn269611-1122389c",
+            "otel-recorder-body-fn269612-1122397c",
+            "otel-recorder-body-fn269613-11223a70",
+            "otel-recorder-body-fn272885-11315384",
+            "otel-recorder-body-fn272891-1131659c",
+            "otel-recorder-body-fn272900-11317364",
+            "otel-recorder-body-fn272901-1131775c",
+            "otel-recorder-body-fn272902-11317b8c",
+            "otel-recorder-body-fn275609-1139abd4",
+            "otel-recorder-caller-fn164049-7e1b214",
+            "otel-recorder-caller-fn517416-d5dfd1c",
+            "otel-recorder-caller-fn140645-d77fc7c",
+            "otel-recorder-caller-fn164034-ddb0390",
+            "otel-recorder-caller-fn272882-11314944",
+            "otel-recorder-caller-fn272883-11314c40",
+            "otel-recorder-caller-fn272892-arm1-113167d4",
+            "otel-recorder-caller-fn272892-arm2-11316940",
+            "otel-recorder-caller-fn282804-115f0550",
+            "otel-recorder-caller-fn282812-115f0e9c",
+            "refusal-nonstreaming-caller1-86c71fc",
+            "refusal-nonstreaming-caller2-86d2cf4",
+            "refusal-nonstreaming-caller3-cb4a8fc",
+            "refusal-nonstreaming-caller4-fn111040-cb4c738",
+            "tier1.otel.metrics.set_meter_arity_entry.fn3150",
+            "tier1.otel.metrics.set_meter_body_entry.fn3150",
+            "tier1.otel.span.bash_subprocess.fn517121",
+            "tier1.otel.span.compaction.fn513949",
+            "tier1.otel.span.interaction_nonrecording.fn77601",
+            "tier1.otel.span.llm_request_nonrecording.fn77521",
+            "tier1.otel.span.tool_blocked_on_user_nonrecording.fn77539",
+            "tier1.otel.span.tool_execution_nonrecording.fn77546",
+            "tier1.otel.span.tool_fast_gate_nonrecording.fn77499",
+            "tier1.otel.span.tool_body_gate_nonrecording.fn77499",
+            "tier1.otel.span.hook_nonrecording.fn77514",
+            "tier1.otel.gate.enhanced_telemetry_env.fn77509",
+            "tier1.otel.gate.enhanced_telemetry_enabled.fn77542",
+            "tier1.otel.span_end.hook.fn77545",
+            "tier1.otel.span_end.tool_blocked_on_user.fn77519",
+            "tier1.otel.span_end.tool.fn77501",
+            "tier1.otel.span_end.llm_request.fn77536",
+            "tier1.otel.gate.is_telemetry_enabled.fn123439",
+            "tier1.otel.gate.is_bigquery_metrics_enabled.fn123464",
+            "tier1.otel.init.configure_global_context.fn123434",
+            "tier1.otel.init.initialize_telemetry_async.fn515895",
+            "tier1.otel.init.initialize_beta_tracing.fn123495",
+            "tier1.otel.init.do_initialize_beta_tracing_async.fn515904",
+            "tier1.otel.readers.build_metric_readers_async.fn515905",
+            "tier1.otel.processors.build_span_processors_async.fn515906",
+            "tier1.otel.processors.build_3p_log_processors_async.fn515894",
+            "tier1.profiler.startup_report_flag.fn20441",
+            "tier1.profiler.startup_report_sample_skip.fn20441",
+            "tier1.profiler.startup_checkpoint.fn20443",
+            "tier1.profiler.startup_report_writer.fn20466",
+            "tier1.profiler.startup_report_getter.fn20465",
+            "tier1.profiler.perfetto_init.fn77526",
+            "tier1.profiler.perfetto_getter.fn77571",
+            "tier1.profiler.frame_timing_log_env.fn257753",
+            "tier1.profiler.frame_timing_sample_env.fn257753",
+            "tier1.profiler.startup_timing_gate.fn38341",
+            "tier1.profiler.startup_timing_record_arity.fn38222",
+            "tier1.profiler.startup_timing_record_entry.fn38222",
+            "tier1.profiler.startup_timing_emit_helper.fn38182",
+            "tier1.profiler.startup_timing_emit.fn38257",
+            "tier1.profiler.startup_timing_emit_method.fn38237",
+            "tier1.profiler.per_turn_timing_gate.fn29702",
+            "tier1.profiler.gc_timer_init.fn1082",
+            "tier1.profiler.gc_count_init.fn1089",
+            "tier1.profiler.thread_cpu_init.fn4666",
+            "tier1.profiler.diagnostics_file_path.fn7334",
+            "tier1.profiler.diagnostics_log_event.fn7323",
+            "tier1.profiler.resource_watchdog_telemetry_gate.fn62093",
+            "tier1.profiler.resource_watchdog_raw_gate.fn92504",
+            "tier1.error.is_error_reporting_disabled.fn36025",
+            "tier1.error.attach_error_log_sink.fn4627",
+            "tier1.error.log_error_dispatcher.fn4635"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/privacy.test.ts",
+        "tools/test/aot/telemetry-lifecycle.test.ts",
+        "tools/test/aot/tier1-recorder-closures.test.ts",
+        "tools/test/aot/tier1-survey-closures.test.ts",
+        "tools/test/aot/tier1-surfaces.test.ts",
+        "docs/records/2026-12-17-aot-native-privacy.md",
+        "docs/records/2026-12-20-aot-local-tier1-recorders.md",
+        "docs/records/2026-12-20-aot-local-tier1-surveys.md",
+        "tools/test/aot-darwin-privacy.test.ts"
+      ],
+      "admissionRefs": [
+        "a1a",
+        "a1b",
+        "a1c",
+        "a2",
+        "a3"
+      ]
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "require-local-opt-in-for-served-tool-text",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "anti_trace.served_tool_text",
+            "anti_trace.served_tool_text_cave",
+            "custom_model_slots.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "anti_trace.served_tool_text",
+            "anti_trace.served_tool_text_cave",
+            "custom_model_slots.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-21-aot-linux-prompt-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "anti-trace",
+      "invariantId": "require-local-opt-in-for-served-tool-text-list",
+      "disposition": "upstream_equivalent"
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-extended-description",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.extended_description_length",
+            "ask_user_question_unlimited.extended_description_text"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.extended_description_length",
+            "ask_user_question_unlimited.extended_description_text"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-remove-extended-question-cap",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.extended_question_cap"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.extended_question_cap"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-remove-standard-question-cap",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.standard_question_cap"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.standard_question_cap"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-standard-host-description",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.host_description_length",
+            "ask_user_question_unlimited.host_description_text"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.host_description_length",
+            "ask_user_question_unlimited.host_description_text"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-standard-sdk-description",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.sdk_description_text"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.sdk_description_text"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-tool-description",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.tool_description_length",
+            "ask_user_question_unlimited.tool_description_text"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.tool_description_length",
+            "ask_user_question_unlimited.tool_description_text"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "ask-user-question-tool-prompt",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "ask-user-question-unlimited",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "ask-user-question-unlimited",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ask-user-question-unlimited",
+      "invariantId": "unbounded-coherent-question-batch",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.host_description_length",
+            "ask_user_question_unlimited.extended_description_length",
+            "ask_user_question_unlimited.tool_description_length",
+            "ask_user_question_unlimited.host_description_text",
+            "ask_user_question_unlimited.extended_description_text",
+            "ask_user_question_unlimited.sdk_description_text",
+            "ask_user_question_unlimited.tool_description_text",
+            "ask_user_question_unlimited.standard_question_cap",
+            "ask_user_question_unlimited.extended_question_cap"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "ask-user-question-unlimited",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ask_user_question_unlimited.host_description_length",
+            "ask_user_question_unlimited.extended_description_length",
+            "ask_user_question_unlimited.tool_description_length",
+            "ask_user_question_unlimited.host_description_text",
+            "ask_user_question_unlimited.extended_description_text",
+            "ask_user_question_unlimited.sdk_description_text",
+            "ask_user_question_unlimited.tool_description_text",
+            "ask_user_question_unlimited.standard_question_cap",
+            "ask_user_question_unlimited.extended_question_cap"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "ask-user-question-unlimited",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "auto-mode-local-classifier",
+      "invariantId": "per-call-classifier-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "channel-access",
+      "invariantId": "ask-user-question-channels-gate",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "channel-access",
+      "invariantId": "ask-user-question-channels-gate-askuser",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "channel-access",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "channel-access",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "channel-access",
+      "invariantId": "channels-feature-gate",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "channel_access.feature_predicate",
+            "channel_access.feature_js"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "channel_access.feature_predicate",
+            "channel_access.feature_js"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "channel-access",
+      "invariantId": "channels-provider-gate",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "channel_access.provider_gate"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "channel_access.provider_gate"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-tools.test.ts",
+        "docs/records/2026-12-17-aot-native-tools-policy.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "append-second-custom-model-option",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.picker_slot1_dedup",
+            "custom_model_slots.picker_append_slots",
+            "custom_model_slots.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.picker_slot1_dedup",
+            "custom_model_slots.picker_append_slots",
+            "custom_model_slots.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-applied-effort",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.resolve_effort_precedence",
+            "custom_model_slots.cave",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.resolve_effort_precedence",
+            "custom_model_slots.cave",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "Agent rejects direct configured IDs. With CLAUDE_CODE_EFFORT_LEVEL=high, Agent omits effort from its schema and child low yields slot medium. Teammate overrides remain unverified.",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-21-aot-linux-prompt-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-capabilities",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "model-effort-capabilities",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "model-effort-capabilities",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "requires packaged Mod loading, auto-negates effort capabilities only rather than non-effort thinking flags, and relies on native env parsing rather than replacing the native 3P override helper.",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-default-effort",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.default_effort_getter",
+            "custom_model_slots.resolve_effort_precedence",
+            "custom_model_slots.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.default_effort_getter",
+            "custom_model_slots.resolve_effort_precedence",
+            "custom_model_slots.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-picker-focus-effort",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-picker-hide-adjust-hint",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "custom-model-slot-picker-lock-effort",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "recognize-second-custom-model-option",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.recognize_is_known",
+            "custom_model_slots.recognize_env_array",
+            "custom_model_slots.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.recognize_is_known",
+            "custom_model_slots.recognize_env_array",
+            "custom_model_slots.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "custom-model-slots",
+      "invariantId": "validate-second-custom-model-option-without-probe",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.validate_async_skip_probe",
+            "custom_model_slots.validate_sync_prevalidate",
+            "custom_model_slots.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "custom_model_slots.validate_async_skip_probe",
+            "custom_model_slots.validate_sync_prevalidate",
+            "custom_model_slots.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "disable-background-agent-kill-on-global-interrupt",
+      "invariantId": "foreground-agent-handoff-before-cancel",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard",
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard_cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard",
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard_cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-agent-history.test.ts",
+        "docs/records/2026-12-17-aot-native-agent-history.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "disable-background-agent-kill-on-global-interrupt",
+      "invariantId": "global-interrupt-cancel-only",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard",
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard_cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard",
+            "disable-background-agent-kill-on-global-interrupt.ctrl_c_guard_cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-agent-history.test.ts",
+        "docs/records/2026-12-17-aot-native-agent-history.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-disable-default-prefetch",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.disable_default_prefetch",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-doctor-probe",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.doctor_probe",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-entrypoint-guard",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.entrypoint_guard",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-legacy-api-key-async-read",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.legacy_api_key_async_read",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-legacy-api-key-delete",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.legacy_api_key_delete",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-legacy-api-key-sync-read",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.legacy_api_key_sync_read",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-legacy-api-key-write",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.legacy_api_key_write",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-plugin-eval",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.plugin_eval_guard_1",
+            "explicit_macos_keychain.plugin_eval_guard_2",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-plugin-eval-child",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.plugin_eval_guard_1",
+            "explicit_macos_keychain.plugin_eval_guard_2",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-propagate-legacy-delete-failures",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.propagate_legacy_delete_failures",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-propagate-write-failures",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.propagate_write_failures",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-require-preload-at-entrypoint",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-session-store-resume",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.session_store_resume",
+            "explicit_macos_keychain.session_store_child_env",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts"
+      ]
+    },
+    {
+      "familyId": "explicit-macos-keychain",
+      "invariantId": "explicit-macos-keychain-storage-bridge",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "explicit_macos_keychain.storage_bridge",
+            "explicit_macos_keychain.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot-darwin-keychain.test.ts",
+        "docs/records/2026-12-24-aot-darwin-keychain.md"
+      ]
+    },
+    {
+      "familyId": "fable-model-picker",
+      "invariantId": "api-key-picker-shows-local-fable",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "fable-model-picker",
+      "invariantId": "oauth-primary-picker-shows-local-fable",
+      "disposition": "upstream_equivalent"
+    },
+    {
+      "familyId": "fable-model-picker",
+      "invariantId": "oauth-standard-picker-shows-local-fable",
+      "disposition": "upstream_equivalent"
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-context",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/mods.test.ts",
+        "docs/rules/AOT-Patches.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-image",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/mods.test.ts",
+        "docs/rules/AOT-Patches.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-notebook",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/mods.test.ts",
+        "docs/rules/AOT-Patches.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-parts",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/mods.test.ts",
+        "docs/rules/AOT-Patches.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-pdf",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/mods.test.ts",
+        "docs/rules/AOT-Patches.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-text",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "file-read-path-context",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "grouped compact rows keep the native Read count summary without per-result basenames.",
+      "evidenceRefs": [
+        "tools/test/aot/mods.test.ts",
+        "docs/rules/AOT-Patches.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "file-read-path-context",
+      "invariantId": "read-result-path-unchanged",
+      "disposition": "upstream_equivalent"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-exact-fire-time",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-fire-attachment-envelope",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-fire-forward-attachments",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-fire-task-attachments",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-import-scheduler-enable",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-import-session-scheduler",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-import-team-context",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-submit-hook",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "later-command",
+      "invariantId": "later-command-suggestion-metadata",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "later-command",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "later-command",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/mods.test.ts",
+        "docs/rules/AOT-Patches.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "local-prompt-ablation",
+      "invariantId": "local-source-admission",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "local-prompt-ablation",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "local-prompt-ablation",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "Native config and served-remote fixture remain host-owned under ADR-0014; functional Mod hook alone cannot satisfy mandatory host authority when Mods are absent or disabled.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "local-prompt-ablation",
+      "invariantId": "telemetry-unreachable",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-preload",
+          "feature": "anti-trace",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "analytics.pending_and_dispatch",
+            "analytics.pending_enqueue",
+            "analytics.attach_sink",
+            "analytics.async.pending_and_dispatch",
+            "analytics.feature_ok",
+            "analytics.feature_sad",
+            "analytics.feature_bad",
+            "analytics.managed_settings_os_read",
+            "analytics.inline.mcp_oauth_refresh_failure"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-preload",
+          "feature": "anti-trace",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "analytics.pending_and_dispatch",
+            "analytics.pending_enqueue",
+            "analytics.attach_sink",
+            "analytics.async.pending_and_dispatch",
+            "analytics.feature_ok",
+            "analytics.feature_sad",
+            "analytics.feature_bad",
+            "analytics.profiler.detailed",
+            "analytics.profiler.sample"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/privacy.test.ts",
+        "tools/test/aot/telemetry-lifecycle.test.ts",
+        "tools/test/aot/worker-entrypoints.test.ts",
+        "docs/decisions/0014-enforce-privacy-outside-functional-mods.md",
+        "docs/records/2026-12-17-aot-native-privacy.md",
+        "tools/test/aot-darwin-privacy.test.ts",
+        "tools/test/aot-darwin-functional.test.ts"
+      ],
+      "admissionRefs": [
+        "a1a",
+        "a1c",
+        "a2",
+        "a3"
+      ]
+    },
+    {
+      "familyId": "mcp-result-rendering",
+      "invariantId": "mcp-result-render-array-text-full",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "mcp-result-rendering",
+      "invariantId": "mcp-result-render-string-full",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "mcp-result-rendering",
+      "invariantId": "mcp-result-render-text-block-full",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "inline-echo",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.inline_echo",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.inline_echo",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "model-echo",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.model_echo",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.app_state_effort",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.model_echo",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.app_state_effort",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "live Up/Down row-hover preview still displays picker-local effort until confirmation or Left/Right adjustment, and Left/Right preview is not visually disabled under --effort (though confirmation mutation is blocked and echoes the CLI-pinned effort).",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "model-effort-current",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.effort_current_report",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.effort_current_report",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "model-import",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.app_state_effort",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.inline_echo",
+            "model_effort_ui.model_echo",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.app_state_effort",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.inline_echo",
+            "model_effort_ui.model_echo",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "slider-guard",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.slider_guard",
+            "model_effort_ui.command_cli_pin_guard",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.slider_guard",
+            "model_effort_ui.command_cli_pin_guard",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "slider-import",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.slider_guard",
+            "model_effort_ui.slider_initial",
+            "model_effort_ui.slider_scope_footer_a",
+            "model_effort_ui.slider_scope_footer_b",
+            "model_effort_ui.command_cli_pin_guard",
+            "model_effort_ui.effort_current_report",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.slider_guard",
+            "model_effort_ui.slider_initial",
+            "model_effort_ui.slider_scope_footer_a",
+            "model_effort_ui.slider_scope_footer_b",
+            "model_effort_ui.command_cli_pin_guard",
+            "model_effort_ui.effort_current_report",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "slider-initial",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.slider_initial",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.slider_initial",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "slider-scope",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.slider_scope_footer_a",
+            "model_effort_ui.slider_scope_footer_b",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "model_effort_ui.slider_scope_footer_a",
+            "model_effort_ui.slider_scope_footer_b",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "pressing Enter on a non-max level in the slider still displays upstream post-submit copy (saved as your default for new sessions) even though disk persistence is suppressed and scope remains session-local to the active model.",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "model-effort-ui",
+      "invariantId": "slider-workflow",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "per-model-context-window",
+      "invariantId": "resolve-model-specific-context-window",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-context-window",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-context-window",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "known model catalog/1m policy still wins over the global fallback (claude-sonnet-4-6 stayed 200k); native resolver not edited.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "per-model-endpoint",
+      "invariantId": "disable-default-base-url-guard",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "native buildURL guard and SDK client construction remain unchanged; nonbeta branches share the rewritten path without a separate CLI trigger.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "per-model-endpoint",
+      "invariantId": "inject-per-model-into-beta-count-tokens",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "per-model-endpoint",
+      "invariantId": "inject-per-model-into-beta-create",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "per-model-endpoint",
+      "invariantId": "inject-per-model-into-nonbeta-count-tokens",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "nonbeta count_tokens lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "per-model-endpoint",
+      "invariantId": "inject-per-model-into-nonbeta-create",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "per-model-endpoint",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "nonbeta create lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "resume-1m-model-defaults",
+      "invariantId": "dedupe-opus-alias-1m-suffix",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "resume-1m-model-defaults",
+      "invariantId": "resume-allows-same-family-anthropic-model-default",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "resume-1m-model-defaults",
+      "invariantId": "resume-detects-1m-after-alias-resolution",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "resume-1m-model-defaults",
+      "invariantId": "resume-detects-default-1m-after-alias-resolution",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "resume-1m-model-defaults",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "resume-1m-model-defaults",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "native restore state is computed before the hook; hook enforces outbound header only.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "resume-1m-model-defaults",
+      "invariantId": "resume-imports-resolved-default-model",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "signature-block-custom-endpoint",
+      "invariantId": "strip-signatures-for-custom-base-url",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "signature-block-custom-endpoint",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "signature-block-custom-endpoint",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "rewrite happens after native history conversion/provider signing; signed transports may see rewritten body and stored transcript is unchanged.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-cli-global",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-cli-option",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-cli-settings",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-clipboard-image-hint",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-clipboard-image-hint-context",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-command-length-mount",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "statusline_footer_control.command_length_mount",
+            "statusline_footer_control.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "statusline_footer_control.command_length_mount",
+            "statusline_footer_control.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-statusline.test.ts",
+        "docs/records/2026-12-19-aot-native-statusline.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-command-length-update",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "statusline_footer_control.command_length_update",
+            "statusline_footer_control.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "statusline_footer_control.command_length_update",
+            "statusline_footer_control.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-statusline.test.ts",
+        "docs/records/2026-12-19-aot-native-statusline.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-effort-level",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-effort-notification",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-mode-hint",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-mode-hint-narrow",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-mode-hint-state",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-rate-limit-warning",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-rate-limit-warning-deps",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-render",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-render-output",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-render-state",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-schema",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-teammate-spinner-gap",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-footer-control-terminal-columns",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-json-clipboard-image-refresh",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-json-clipboard-image-refresh-effect",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-json-clipboard-image-refresh-selector",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-json-effort-level",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "statusline_footer_control.json_effort_level_unsupported_1",
+            "statusline_footer_control.json_effort_level_unsupported_2",
+            "statusline_footer_control.json_effort_level_set",
+            "statusline_footer_control.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "statusline_footer_control.json_effort_level_unsupported_1",
+            "statusline_footer_control.json_effort_level_unsupported_2",
+            "statusline_footer_control.json_effort_level_set",
+            "statusline_footer_control.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-statusline.test.ts",
+        "docs/records/2026-12-19-aot-native-statusline.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "statusline-footer-control",
+      "invariantId": "statusline-json-permission-mode",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "statusline_footer_control.json_permission_mode_save",
+            "statusline_footer_control.json_permission_mode_pass",
+            "statusline_footer_control.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "statusline_footer_control.json_permission_mode_save",
+            "statusline_footer_control.json_permission_mode_pass",
+            "statusline_footer_control.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-statusline.test.ts",
+        "docs/records/2026-12-19-aot-native-statusline.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "subagent-preserve-tool-results",
+      "invariantId": "subagent-preserve-tool-results",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "subagent_preserve_tool_results.enable_all_subagents"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "subagent_preserve_tool_results.enable_all_subagents"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-agent-history.test.ts",
+        "docs/records/2026-12-17-aot-native-agent-history.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "suppress-npm-native-installer-warning",
+      "invariantId": "suppress-npm-native-installer-warning-compute",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "suppress-npm-native-installer-warning",
+      "invariantId": "suppress-npm-native-installer-warning-setup-card",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "system-prompt-section-overrides",
+      "invariantId": "system-prompt-section-override-bridge",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "system-prompt-section-overrides",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "system-prompt-section-overrides",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "compose errors can fall through without a separate startup guard.",
+      "evidenceRefs": [
+        "tools/test/aot/mods.test.ts",
+        "docs/rules/AOT-Patches.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-clear-live-on-interrupt",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-clear-live-on-next-block",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-display-interactive-default",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.interactive_default"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.interactive_default"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-thinking.test.ts",
+        "docs/records/2026-12-19-aot-native-thinking.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-preserve-summary-boundaries",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.preserve_summary_boundaries"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.preserve_summary_boundaries"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-thinking.test.ts",
+        "docs/records/2026-12-19-aot-native-thinking.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-blocks",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.render_blocks"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.render_blocks"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-thinking.test.ts",
+        "docs/records/2026-12-19-aot-native-thinking.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-expanded",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.render_expanded_force",
+            "thinking_display.render_expanded_trim_guard",
+            "thinking_display.render_expanded_trim_jump"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.render_expanded_force",
+            "thinking_display.render_expanded_trim_guard",
+            "thinking_display.render_expanded_trim_jump"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-thinking.test.ts",
+        "docs/records/2026-12-19-aot-native-thinking.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-brief",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-complete",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.render_live_complete"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "thinking_display.render_live_complete"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-thinking.test.ts",
+        "docs/records/2026-12-19-aot-native-thinking.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-delta",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-main",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-output",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-row",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-row-input",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-row-output",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-state",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "thinking-display",
+      "invariantId": "thinking-render-live-stream",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "transcript-preserve-repl-history",
+      "invariantId": "transcript-preserve-repl-history",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "transcript_preserve_repl_history.skip_external_rewrite"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "transcript_preserve_repl_history.skip_external_rewrite"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-agent-history.test.ts",
+        "docs/records/2026-12-17-aot-native-agent-history.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-capability-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-effort-command-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-effort-notification-max-fallback",
+      "disposition": "upstream_equivalent"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-flag-settings-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-help-label-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-help-menu-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-help-text-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-model-picker-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave",
+            "model_effort_ui.app_state_effort",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave",
+            "model_effort_ui.app_state_effort",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "per-model session effort isolation across model switches remains native-required under model-effort-ui.",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-model-picker-persist-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave",
+            "model_effort_ui.persist_effort_session_only",
+            "model_effort_ui.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "Enter-key global effort persistence for non-max levels remains native-required under model-effort-ui.",
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-settings-report-max-fallback",
+      "disposition": "upstream_equivalent"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-slider-confirm-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-slider-dialog-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-slider-dialog-secondary-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-slider-dialog-tertiary-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-slider-menu-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-startup-settings-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-thin-client-usage-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-typed-arg-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-usage-hint-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "ultracode-valid-options-max-fallback",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "ultracode_opus46_max.capability_fallback",
+            "ultracode_opus46_max.capability_fallback_cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "evidenceRefs": [
+        "tools/test/aot/native-picker-effort.test.ts",
+        "docs/records/2026-12-19-aot-native-picker-effort.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "xhigh-applied-effort-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "ultracode-opus46-max",
+      "invariantId": "xhigh-settings-opus-max-fallback",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "web-search-model",
+      "invariantId": "independent-search-model",
+      "disposition": "ported",
+      "realizations": [
+        {
+          "kind": "aot-mod",
+          "feature": "web-search-model",
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-mod",
+          "feature": "web-search-model",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        }
+      ],
+      "knownLoss": "hook-local alias subset replaces native parser/user-type remap and dispatch-time selection remains host-owned.",
+      "evidenceRefs": [
+        "tools/test/aot/routing-context.test.ts",
+        "docs/records/2026-12-17-aot-routing-context-family-map.md",
+        "tools/test/aot-darwin-functional.test.ts"
+      ]
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "advisory-preflight",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "assignment-provenance",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "bounded-human-history",
+      "disposition": "retired"
+    },
+    {
+      "familyId": "workflow-history",
+      "invariantId": "classifier-answer-provenance",
+      "disposition": "retired"
+    }
+  ],
+  "retirementProposal": {
+    "reason": "Review the retired invariants from the 2.1.347 ledger for both 2.1.358 targets. No prior platform or batch acknowledgement applies to this proposal.",
+    "evidenceRefs": [
+      "patch-obligations/versions/2.1.347.json",
+      "docs/records/2026-09-24-2.1.281-obligation-decisions.md",
+      "docs/records/2026-09-09-2.1.266-target-bump.md",
+      "patch-obligations/versions/2.1.273.json",
+      "docs/records/2026-09-30-2.1.285-ultracode-decisions.md",
+      "patch-obligations/versions/2.1.282.json",
+      "patch-obligations/versions/2.1.301.json"
+    ]
+  }
+}

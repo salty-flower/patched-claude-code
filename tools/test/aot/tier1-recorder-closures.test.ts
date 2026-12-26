@@ -25,7 +25,7 @@ const suite = mkdtempSync(resolve(root, "staging/aot-tier1-recorders-"))
 const stock = resolve(suite, "claude-stock")
 const patched = resolve(root, directory, "claude")
 const gdbScript = resolve(suite, "tier1-recorders.gdb")
-const pinnedStockSha256 = "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9"
+const pinnedStockSha256 = "b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5"
 const apiKey = "sk-ant-dummy-local-recorders-key"
 
 // Post-edit witness breakpoints for every Tier-1 recorder/span target in this file.
@@ -35,27 +35,16 @@ const siteBreakpoints: readonly [number, string][] = [
   [sym("otel_blrp_ctor"), "ctor.BatchProcessor"],
   [sym("ctor.LoggerProvider"), "ctor.LoggerProvider"],
   [sym("ctor.BasicTracerProvider"), "ctor.BasicTracerProvider"],
-  // Target 1: skill_activated (fn#64359, edit at 0xa9d2512)
   [sym("site.skill_activated"), "site.skill_activated"],
-  // Target 2a: compaction recorder (fn#39259, edit at 0xaebc5a6)
   [sym("site.compaction"), "site.compaction"],
-  // Target 2b: claude_code.compaction span setup (fn#483156, edit at 0xcf33888 skips to 0xcf33915)
   [sym("site.compaction_span"), "site.compaction_span"],
-  // Target 3: plugin_installed (fn#486247, edit at 0xd7bf4f5 skips [d7bf4f5, d7bf63d))
   [sym("site.plugin_installed"), "site.plugin_installed"],
-  // Target 4: hook_plugin_metrics (fn#134260, dual-entry edits at 0xdafb5a8 and 0xdafb5d8)
   [sym("site.hook_plugin_metrics"), "site.hook_plugin_metrics"],
-  // Target 5: managed_settings_resolved (fn#152265, edit at 0xde46b46)
   [sym("site.managed_settings_resolved"), "site.managed_settings_resolved"],
-  // Target 6: assistant_response missing site for SendUserMessage/--brief (fn#132447, edit at 0x9f107fe)
   [sym("site.assistant_response_brief"), "site.assistant_response_brief"],
-  // Target 7: tool_decision missing site for interactive approval (fn#126163, edit at 0xa6dc280)
   [sym("site.tool_decision_interactive"), "site.tool_decision_interactive"],
-  // Target 8: safety_event (fn#131880, edit at 0xda0de7a)
   [sym("site.safety_event"), "site.safety_event"],
-  // Target 9a: side-query plugin-hook api_request/api_error recorder (fn#130488, edit at 0xd9746af)
   [sym("site.side_query_plugin_hook"), "site.side_query_plugin_hook"],
-  // Target 9b: host OTLP event router via ccd_session log_otel_event (fn#265404, edit at 0x109bc96c)
   [sym("site.host_otel_router"), "site.host_otel_router"],
 ]
 
@@ -413,7 +402,7 @@ async function runGdbCommand(
   return { exit, out, err }
 }
 
-test("Target 1: skill_activated recorder (0xa9d27f1) fires on stock and stays unreached on patched", async () => {
+test("Target 1: skill_activated recorder fires on stock and stays unreached on patched", async () => {
   const toolId = "toolu_local_skill_1"
   const stub = await startClaudeApiStub({
     responder(req) {
@@ -476,7 +465,7 @@ test("Target 1: skill_activated recorder (0xa9d27f1) fires on stock and stays un
   }
 }, 60_000)
 
-test("Target 2: compaction recorder (0xaebc83d) and claude_code.compaction span (fn#483156 @ 0xcf33888) fire on stock and stay suppressed on patched", async () => {
+test("Target 2: compaction recorder and claude_code.compaction span fire on stock and stay suppressed on patched", async () => {
   let compactedDone = false
   const stub = await startClaudeApiStub({
     responder(req) {
@@ -512,7 +501,7 @@ test("Target 2: compaction recorder (0xaebc83d) and claude_code.compaction span 
         resolve(home, ".claude.json"),
         JSON.stringify({
           hasCompletedOnboarding: true,
-          lastOnboardingVersion: "2.1.347",
+          lastOnboardingVersion: "2.1.358",
           cachedGrowthBookFeatures: {
             tengu_reactive_compact_remote: false,
             tengu_trace_lantern: true,
@@ -565,7 +554,7 @@ test("Target 2: compaction recorder (0xaebc83d) and claude_code.compaction span 
   }
 }, 60_000)
 
-test("Target 3: plugin_installed recorder (0xd7bf638) fires on stock and stays unreached on patched", async () => {
+test("Target 3: plugin_installed recorder fires on stock and stays unreached on patched", async () => {
   const stub = await startClaudeApiStub({ text: "UNUSED" })
   const sinks = createLocalSinks()
   try {
@@ -626,7 +615,7 @@ test("Target 3: plugin_installed recorder (0xd7bf638) fires on stock and stays u
   }
 }, 60_000)
 
-test("Target 4: hook_plugin_metrics recorder (0xdafb77a) fires on stock and stays unreached on patched", async () => {
+test("Target 4: hook_plugin_metrics recorder fires on stock and stays unreached on patched", async () => {
   const stub = await startClaudeApiStub({
     responder(req) {
       const body = requestBody(req)
@@ -698,7 +687,7 @@ test("Target 4: hook_plugin_metrics recorder (0xdafb77a) fires on stock and stay
       expect(Bun.spawnSync([binary, "plugin", "marketplace", "add", mkt], { cwd, env }).exitCode).toBe(0)
       expect(Bun.spawnSync([binary, "plugin", "install", "hook-demo@local-test-mkt"], { cwd, env }).exitCode).toBe(0)
 
-      // Re-key the installed local plugin under the official marketplace id so fn#62889 admits hook_plugin_metrics.
+      // Re-key the installed local plugin under the official marketplace id so the marketplace check admits hook_plugin_metrics.
       const pluginsDir = resolve(home, ".claude/plugins")
       const kmPath = resolve(pluginsDir, "known_marketplaces.json")
       const km = JSON.parse(readFileSync(kmPath, "utf8")) as Record<string, { installLocation: string }>
@@ -790,7 +779,7 @@ test("Target 4: hook_plugin_metrics recorder (0xdafb77a) fires on stock and stay
   }
 }, 60_000)
 
-test("Target 5 (stock witness): managed_settings_resolved recorder (0xde46ba2) fires on stock with clean exit 1", async () => {
+test("Target 5 (stock witness): managed_settings_resolved recorder fires on stock with clean exit 1", async () => {
   const stub = await startClaudeApiStub({ text: "SHOULD_NOT_REACH_MODEL" })
   const sinks = createLocalSinks()
   try {
@@ -823,7 +812,7 @@ test("Target 5 (stock witness): managed_settings_resolved recorder (0xde46ba2) f
   }
 }, 60_000)
 
-test("Target 5 (patched): managed_settings_resolved (0xde46ba2) exits 1 cleanly without SIGSEGV or telemetry", async () => {
+test("Target 5 (patched): managed_settings_resolved exits 1 cleanly without SIGSEGV or telemetry", async () => {
   const stub = await startClaudeApiStub({ text: "SHOULD_NOT_REACH_MODEL" })
   const sinks = createLocalSinks()
   try {
@@ -857,7 +846,7 @@ test("Target 5 (patched): managed_settings_resolved (0xde46ba2) exits 1 cleanly 
   }
 }, 60_000)
 
-test("Target 6: assistant_response SendUserMessage/--brief site (0x9f10982) fires on stock and stays unreached on patched", async () => {
+test("Target 6: assistant_response SendUserMessage/--brief site fires on stock and stays unreached on patched", async () => {
   const toolId = "toolu_local_brief_1"
   let sawToolResult = false
   const stub = await startClaudeApiStub({
@@ -937,7 +926,7 @@ test("Target 6: assistant_response SendUserMessage/--brief site (0x9f10982) fire
   }
 }, 60_000)
 
-test("Target 7: tool_decision interactive approval site (0xa6dca56) fires on stock and stays unreached on patched", async () => {
+test("Target 7: tool_decision interactive approval site fires on stock and stays unreached on patched", async () => {
   const toolId = "toolu_local_perm_1"
   const stub = await startClaudeApiStub({
     responder(req) {
@@ -962,7 +951,7 @@ test("Target 7: tool_decision interactive approval site (0xa6dca56) fires on sto
         JSON.stringify({
           hasCompletedOnboarding: true,
           hasSeenAutoModeEntryWarning: true,
-          lastOnboardingVersion: "2.1.347",
+          lastOnboardingVersion: "2.1.358",
           theme: "dark",
           customApiKeyResponses: { approved: [apiKey, apiKey.slice(-20)], rejected: [] },
           projects: { [home]: { hasTrustDialogAccepted: true } },
@@ -1054,7 +1043,7 @@ test("Target 7: tool_decision interactive approval site (0xa6dca56) fires on sto
   }
 }, 90_000)
 
-test("Target 8: safety_event recorder (0xda0e032) fires on stock and stays unreached on patched", async () => {
+test("Target 8: safety_event recorder fires on stock and stays unreached on patched", async () => {
   const toolId = "toolu_local_safety_1"
   const sinks = createLocalSinks()
   let currentMarker = ""
@@ -1134,7 +1123,7 @@ test("Target 8: safety_event recorder (0xda0e032) fires on stock and stays unrea
   }
 }, 60_000)
 
-test("Target 9a: side-query plugin-hook recorder (fn#130488 @ 0xd9746fa) fires on stock and stays unreached on patched", async () => {
+test("Target 9a: side-query plugin-hook recorder fires on stock and stays unreached on patched", async () => {
   let sideReqs = 0
   const stub = await startClaudeApiStub({
     responder(req) {
@@ -1242,7 +1231,7 @@ test("Target 9a: side-query plugin-hook recorder (fn#130488 @ 0xd9746fa) fires o
   }
 }, 60_000)
 
-test("Target 9b: host OTLP event router (fn#265404 @ 0x109bc9b4 via ccd_session log_otel_event) fires on stock and stays unreached on patched", async () => {
+test("Target 9b: host OTLP event router fires on stock and stays unreached on patched", async () => {
   const stub = await startClaudeApiStub({ text: "HOST_ROUTER_TURN_OK" })
   const sinks = createLocalSinks()
   try {

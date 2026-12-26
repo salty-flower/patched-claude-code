@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  AOT_VERSION: "2.1.347"
+  AOT_VERSION: "2.1.358"
   AOT_PLATFORM: "linux-x64"
 
 jobs:

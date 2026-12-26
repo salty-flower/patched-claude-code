@@ -1,7 +1,8 @@
 # Installing
 
 > This page documents the legacy JavaScript/Nix installation path and is retained for historical 2.1.337 consumers.
-> The legacy JS release path is retired; the active installation path is the Linux x64 Claude Code 2.1.347 AOT tarball described in [AOT-Linux-Artifact](AOT-Linux-Artifact.md).
+> For Claude Code 2.1.358 on Linux x64 and Darwin arm64, follow the [AOT artifact guide](AOT-Linux-Artifact.md).
+> Use experimental builds only for local verification until the maintainer admits the target platform.
 
 ## Pinning Model
 

@@ -14,7 +14,7 @@ function usage(): string {
     "Options:",
     "  --expected-sha256 <hex>   Require an exact 64-hex SHA-256 (for new target bumps; uses profile=any)",
     "  --allow-unpinned          Skip SHA-256 pin check (still validates ELF64 + .bun + BUNAOT01 format 6)",
-    "  --validate-oracle 2.1.347 Cross-check signature-discovered seams against the 2.1.347 oracle",
+    "  --validate-oracle <ver>   Cross-check signature-discovered seams against the 2.1.347 or 2.1.358 oracle",
     "  --output <path>           Write deterministic manifest JSON to <path> instead of stdout",
     "  --summary                 Print a compact human-readable table (to stderr when JSON goes to stdout)",
     "  --allow-unresolved        Exit 0 even if any seam is missing or ambiguous (default exits 2)",
@@ -52,7 +52,7 @@ export function parseCliArgs(argv: string[]) {
   let positionalSeen = false
   let expectedSha256: string | null | undefined
   let allowUnpinned = false
-  let validateOracle: "2.1.347" | undefined
+  let validateOracle: "2.1.347" | "2.1.358" | undefined
   let outputPath: string | undefined
   let summary = false
   let allowUnresolved = false
@@ -74,7 +74,9 @@ export function parseCliArgs(argv: string[]) {
       expectedSha256 = value
     } else if (arg === "--validate-oracle") {
       const value = argv[++i]
-      if (value !== "2.1.347") throw new Error(`unsupported oracle version: ${value ?? "<missing>"}`)
+      if (value !== "2.1.347" && value !== "2.1.358") {
+        throw new Error(`unsupported oracle version: ${value ?? "<missing>"}`)
+      }
       validateOracle = value
     } else if (arg === "--output") {
       const value = argv[++i]

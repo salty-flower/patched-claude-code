@@ -56,10 +56,6 @@ const tier1Breakpoints: readonly [number, string][] = [
   [sym("profiler.gc_count_init"), "profiler.gc_count_init"],
   [sym("profiler.thread_cpu_init"), "profiler.thread_cpu_init"],
   [sym("profiler.startup_timing_emit"), "profiler.startup_timing_emit"],
-  [sym("profiler.query_start"), "profiler.query_start"],
-  [sym("profiler.query_checkpoint"), "profiler.query_checkpoint"],
-  [sym("profiler.query_report_logger"), "profiler.query_report_logger"],
-  [sym("profiler.query_report_getter"), "profiler.query_report_getter"],
   // Surface 4: Outbound W3C/env/API/MCP/query/subprocess trace propagation
   [sym("trace.w3c_extract"), "trace.w3c_extract"],
   [sym("trace.w3c_inject"), "trace.w3c_inject"],
@@ -70,7 +66,7 @@ const tier1Breakpoints: readonly [number, string][] = [
   [sym("trace.get_trace_headers"), "trace.get_trace_headers"],
   [sym("trace.api_propagate_branch"), "trace.api_propagate_branch"],
   [sym("trace.query_metadata_traceparent"), "trace.query_metadata_traceparent"],
-  [sym("trace.subprocess_tracker"), "trace.subprocess_tracker"],
+  [sym("trace.subprocess_env"), "trace.subprocess_env"],
   [sym("trace_mcp_caller"), "trace.mcp_caller"],
   [sym("trace_mcp_helper"), "trace.mcp_helper"],
   // Surface 5: Exporters (Prometheus, console, BigQuery, Datadog), 1p_failed_events. spool/replay, error dispatchers
@@ -96,7 +92,7 @@ beforeAll(async () => {
   copyFileSync(resolve(root, stockPath), stock)
   const hash = new Bun.CryptoHasher("sha256")
   for await (const chunk of Bun.file(stock).stream()) hash.update(chunk)
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(stock, 0o700)
 
   const lines = [
@@ -120,12 +116,11 @@ beforeAll(async () => {
     'printf "T1 live\\n"',
     "continue",
     "end",
-    "if $force_query_profile",
-    `  tbreak *($base+${hx("profiler_query_fold_end")})`,
+    "if $observe_query",
+    `  break *($base+${hx("profiler.query_checkpoint")})`,
     "  commands",
     "  silent",
-    `  set *(long*)($r13-${hx("profiler_query_flag_disp")})=7`,
-    '  printf "T1 forced_query_profile\\n"',
+    '  printf "T1 query_noop %lx\\n", *(unsigned long*)$rsp-$base',
     "  continue",
     "  end",
     "end",
@@ -154,7 +149,7 @@ beforeAll(async () => {
 
 afterAll(() => rmSync(suite, { recursive: true, force: true }))
 
-function tier1GdbArgs(logPath: string, opts: { forceQueryProfile?: boolean; pty?: boolean } = {}): string[] {
+function tier1GdbArgs(logPath: string, opts: { observeQuery?: boolean; pty?: boolean } = {}): string[] {
   return [
     "gdb",
     "-nx",
@@ -163,7 +158,7 @@ function tier1GdbArgs(logPath: string, opts: { forceQueryProfile?: boolean; pty?
     "-iex",
     `set logging file ${logPath}`,
     "-iex",
-    `set $force_query_profile = ${opts.forceQueryProfile ? 1 : 0}`,
+    `set $observe_query = ${opts.observeQuery ? 1 : 0}`,
     "-iex",
     `set $pty = ${opts.pty ? 1 : 0}`,
     "-x",
@@ -313,9 +308,12 @@ function stageSpoolBatch(home: string, seed: string) {
 test("paired OTel claude_code.* metrics, spans, and provider/reader/processor constructors stay unconstructed in patched", async () => {
   const toolId = "toolu_tier1_otel_bash"
   const stockBytes = readFileSync(stock)
-  const bashFlagWord = stockBytes.readUInt32LE(sym("string_table_bash_flag_base") + 4 * 0x2a53)
+  const bashFlagWord = stockBytes.readUInt32LE(
+    sym("string_table_bash_flag_base") + 4 * sym("string_table_bash_flag_index"),
+  )
   const bashFlagOffset = sym("string_table_encoding_base") + (bashFlagWord >>> 7)
   const bashSubprocessFlag = stockBytes.toString("utf8", bashFlagOffset, bashFlagOffset + (bashFlagWord & 127))
+  expect(bashSubprocessFlag).toBe("claude_code.bash.subprocess")
   const stub = await startClaudeApiStub({
     responder(req) {
       if (!hasToolResult(req, toolId)) {
@@ -461,7 +459,7 @@ test("paired OTel claude_code.* metrics, spans, and provider/reader/processor co
   }
 }, 90000)
 
-test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-timing, and GDB-forced query profiler) stay inert in patched", async () => {
+test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-timing, and query checkpoints) stay inert in patched", async () => {
   const stub = await startClaudeApiStub({
     responder(req) {
       if (req.path.endsWith("/count_tokens")) return Response.json({ input_tokens: 1 })
@@ -554,7 +552,7 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
       const events = readTier1Events(logPath, 0)
       if (binary === stock) {
         expect(startupPerfFiles.length).toBeGreaterThan(0)
-        // External 2.1.347 dead-code-eliminates feature('PERFETTO_TRACING') file writes, leaving fn#71551's env read + debug log.
+        // External 2.1.358 dead-code-eliminates feature('PERFETTO_TRACING') file writes, leaving the environment read and debug log.
         expect(debugText).toContain(`[Perfetto] initializePerfettoTracing called, env value: ${perfettoPath}`)
         for (const witness of [
           "T1 profiler.startup_checkpoint",
@@ -584,7 +582,7 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
         JSON.stringify({
           hasCompletedOnboarding: true,
           hasSeenAutoModeEntryWarning: true,
-          lastOnboardingVersion: "2.1.347",
+          lastOnboardingVersion: "2.1.358",
           customApiKeyResponses: { approved: [apiKey], rejected: [] },
           projects: { [home]: { hasTrustDialogAccepted: true } },
           theme: "dark",
@@ -674,20 +672,27 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
       }
     }
 
-    // 3. CLAUDE_CODE_PROFILE_QUERY static constant-folding proof + paired GDB-forced interactive REPL turn control.
-    const stockBytes = readFileSync(stock)
-    // movq $0x6, -0x2a93e8(%r13) at 0x93b0d01..0x93b0d0c folds PROFILE_QUERY to false upstream.
-    expect(stockBytes.subarray(sym("profiler_query_fold_start"), sym("profiler_query_fold_end")).toString("hex")).toBe(
-      "49c785186cd5ff06000000",
-    )
+    // 2.1.358 removed the report builder and the writable profiling flag.
+    // Both callers must still run and enter the same immediate return-undefined stub.
+    const querySites = [sym("profiler.query_fn_entry"), sym("profiler.query_api_request_sent")]
     for (const binary of [stock, patched]) {
+      const bytes = readFileSync(binary)
+      const checkpoint = sym("profiler.query_checkpoint")
+      expect(bytes.toString("hex", checkpoint, checkpoint + 5)).toBe("418d460ac3")
+      for (const site of querySites) {
+        expect(bytes[site]).toBe(0xe8)
+        expect(site + 5 + bytes.readInt32LE(site + 1)).toBe(checkpoint)
+      }
+      for (const encoding of ["utf8", "utf16le"] as const) {
+        expect(bytes.includes(Buffer.from("QUERY PROFILING REPORT", encoding))).toBe(false)
+      }
       const home = mkdtempSync(resolve(suite, "query-profile-"))
       writeFileSync(
         resolve(home, ".claude.json"),
         JSON.stringify({
           hasCompletedOnboarding: true,
           hasSeenAutoModeEntryWarning: true,
-          lastOnboardingVersion: "2.1.347",
+          lastOnboardingVersion: "2.1.358",
           customApiKeyResponses: { approved: [apiKey], rejected: [] },
           projects: { [home]: { hasTrustDialogAccepted: true } },
           theme: "dark",
@@ -700,7 +705,7 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
       const { events: ptyEvents, pty, input, screen, line, terminal, submit } = ptyHarness()
       const child = Bun.spawn(
         [
-          ...tier1GdbArgs(logPath, { forceQueryProfile: true, pty: true }),
+          ...tier1GdbArgs(logPath, { observeQuery: true, pty: true }),
           binary,
           "--debug-file",
           debugPath,
@@ -759,16 +764,11 @@ test("paired local profilers (startup, Perfetto, diagnostics, GC/CPU, PTY frame-
       }
 
       const events = readTier1Events(logPath, 0)
-      const uniqueEvents = [...new Set(events)]
-      expect(uniqueEvents).toContain("T1 forced_query_profile")
-      const debugText = existsSync(debugPath) ? readFileSync(debugPath, "utf8") : ""
-      if (binary === stock) {
-        expect(uniqueEvents).toContain("T1 profiler.query_checkpoint")
-        expect(uniqueEvents).toContain("T1 profiler.query_report_getter")
-        expect(debugText).toContain("QUERY PROFILING REPORT")
-      } else {
-        expect(events).toEqual(["T1 live", "T1 forced_query_profile", "T1 exit 0"])
-        expect(debugText).not.toContain("QUERY PROFILING REPORT")
+      for (const site of querySites) expect(events).toContain(`T1 query_noop ${(site + 5).toString(16)}`)
+      const debugText = readFileSync(debugPath, "utf8")
+      expect(debugText).not.toContain("QUERY PROFILING REPORT")
+      if (binary === patched) {
+        expect(events.filter((line) => !line.startsWith("T1 query_noop "))).toEqual(["T1 live", "T1 exit 0"])
       }
     }
   } finally {

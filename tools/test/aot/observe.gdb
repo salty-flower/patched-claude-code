@@ -1,4 +1,4 @@
-# Linux x64 2.1.347 only. Keep CLI stdout and stderr separate from debugger output.
+# Linux x64 2.1.358 only. Keep CLI stdout and stderr separate from debugger output.
 # Probe addresses resolve through $SYM_<id> variables injected from
 # aot/targets/<version>/<platform>.gdb-symbols.json by native-observer.ts.
 # Under amended ADR-0014 (Two-Tier AOT Privacy Contract):
@@ -193,7 +193,14 @@ argument $SYM_profiler_headless_builder
 
 # Tier-1 direct OTel recorder builders, refusal, beta-tracing, and auth call sites.
 argument $SYM_refusal_nonstreaming_builder
-argument $SYM_refusal_nonstreaming_fallback_call
+argument $SYM_refusal_nonstreaming_payload_store
+# Reuse the original call and return PC solely for local cost accounting.
+break *($base+$SYM_refusal_nonstreaming_fallback_call)
+commands
+silent
+printf "local refusal counter fallback\n"
+continue
+end
 argument $SYM_refusal_streaming_site
 argument $SYM_hook_registered_second_site
 argument $SYM_plugin_skipped_builder

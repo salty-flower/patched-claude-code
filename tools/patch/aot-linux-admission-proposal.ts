@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
-// Execute Linux x64 2.1.347 AOT oracle suites into a callback-backed schema-2 PatchEvidenceReceipt,
+// Execute Linux x64 2.1.358 AOT oracle suites into a callback-backed schema-2 PatchEvidenceReceipt,
 // and (only when explicitly invoked after sole-maintainer sign-off under ADR-0007) materialize
-// the 3 Commit-B Linux admission files (patch-obligations/versions/2.1.347.json,
+// the 3 Commit-B Linux admission files (patch-obligations/versions/2.1.358.json,
 // docs/records/<date>-aot-linux-x64-release-admission.json, and docs/records/<date>-aot-linux-x64-oracle-receipt.json).
 
 import { strict as assert } from "node:assert"
@@ -58,10 +58,10 @@ import { packageSources } from "./aot-package"
 
 const DEFAULT_ROOT = process.env.PATCHED_CC_ROOT ?? resolve(import.meta.dir, "../..")
 
-export const LINUX_21347_VERSION = "2.1.347"
-export const LINUX_21347_PLATFORM = "linux-x64" as const
+export const LINUX_VERSION = "2.1.358"
+export const LINUX_PLATFORM = "linux-x64" as const
 
-export const LINUX_21347_ORACLE_SUITES = [
+export const LINUX_ORACLE_SUITES = [
   "tools/test/aot-target-lockfile.test.ts",
   "tools/test/aot/privacy.test.ts",
   "tools/test/aot/routing-context.test.ts",
@@ -118,13 +118,13 @@ function validateLinuxDedicatedOutputPath(
   )
   if (kind === "admission-record") {
     assert(
-      isDedicatedAotAdmissionRecordRelPath(LINUX_21347_PLATFORM, relPath),
-      `${flag}: "${relPath}" must match ${expectedDedicatedAotAdmissionRecordPattern(LINUX_21347_PLATFORM)}`,
+      isDedicatedAotAdmissionRecordRelPath(LINUX_PLATFORM, relPath),
+      `${flag}: "${relPath}" must match ${expectedDedicatedAotAdmissionRecordPattern(LINUX_PLATFORM)}`,
     )
   } else {
     assert(
-      isDedicatedAotOracleReceiptRelPath(LINUX_21347_PLATFORM, relPath),
-      `${flag}: "${relPath}" must match ${expectedDedicatedAotOracleReceiptPattern(LINUX_21347_PLATFORM)}`,
+      isDedicatedAotOracleReceiptRelPath(LINUX_PLATFORM, relPath),
+      `${flag}: "${relPath}" must match ${expectedDedicatedAotOracleReceiptPattern(LINUX_PLATFORM)}`,
     )
   }
   const canonicalRoot = realpathSync(root)
@@ -137,7 +137,7 @@ function validateLinuxDedicatedOutputPath(
   }
 }
 
-export function assembleLinux21347OracleReceiptFromChecks(options: {
+export function assembleLinuxOracleReceiptFromChecks(options: {
   root?: string
   sourceCommit: string
   sourceTreeSha256?: string
@@ -151,18 +151,18 @@ export function assembleLinux21347OracleReceiptFromChecks(options: {
     options.sourceTreeSha256 ??
     computeNonAdmissionTrackedTreeSha256({
       root,
-      version: LINUX_21347_VERSION,
-      platform: LINUX_21347_PLATFORM,
+      version: LINUX_VERSION,
+      platform: LINUX_PLATFORM,
       treeRef: "HEAD",
     })
 
   const registry = loadPatchObligationRegistry(root)
-  const ledger = loadPatchObligationLedger(root, LINUX_21347_VERSION)
+  const ledger = loadPatchObligationLedger(root, LINUX_VERSION)
   const decisionByKey = new Map(ledger.decisions.map((d) => [obligationKey(d), d]))
 
   const requiredByOracle = new Map<string, "static" | "runtime" | "real-os-runtime">()
   for (const obligation of registry.obligations) {
-    if (!obligation.requiredPlatforms.includes(LINUX_21347_PLATFORM)) continue
+    if (!obligation.requiredPlatforms.includes(LINUX_PLATFORM)) continue
     const decision = decisionByKey.get(obligationKey(obligation))
     if (decision?.disposition !== "ported") continue
     for (const oracleId of obligation.oracleIds) {
@@ -172,7 +172,7 @@ export function assembleLinux21347OracleReceiptFromChecks(options: {
 
   const byOracle = new Map<string, { checks: string[]; maxClass: "static" | "runtime" | "real-os-runtime" }>()
   for (const obs of options.checks) {
-    assert(obs.platform === LINUX_21347_PLATFORM, `unexpected platform ${obs.platform} in Linux oracle checks`)
+    assert(obs.platform === LINUX_PLATFORM, `unexpected platform ${obs.platform} in Linux oracle checks`)
     assert(obs.outcome === "passed", `oracle check "${obs.check}" failed or was skipped (${obs.outcome})`)
     for (const oracleId of obs.oracleIds) {
       if (!requiredByOracle.has(oracleId)) continue
@@ -202,8 +202,8 @@ export function assembleLinux21347OracleReceiptFromChecks(options: {
   const { patches } = packageSources()
   return {
     schema: 2,
-    targetVersion: LINUX_21347_VERSION,
-    platform: LINUX_21347_PLATFORM,
+    targetVersion: LINUX_VERSION,
+    platform: LINUX_PLATFORM,
     sourceCommit: options.sourceCommit,
     sourceTreeSha256,
     upstreamEntrypointSha256: linuxInputHash,
@@ -217,13 +217,15 @@ export function assembleLinux21347OracleReceiptFromChecks(options: {
   }
 }
 
-export function runLinux21347OracleEvidence(options: {
+export function runLinuxOracleEvidence(options: {
   root?: string
   outputPath?: string
   sourceCommit?: string
 }): PatchEvidenceReceipt {
   const root = options.root ?? DEFAULT_ROOT
   const sourceCommit = requireCleanTrackedGitHead(root, options.sourceCommit)
+  assert.equal(linuxTarget.version, LINUX_VERSION, "Linux target version drift")
+  assert(process.platform === "linux" && process.arch === "x64", "Linux AOT evidence requires Linux x64")
   const stockFull = join(root, linuxStock)
   assert(existsSync(stockFull), `missing staged Linux stock binary: ${stockFull}`)
 
@@ -242,7 +244,7 @@ export function runLinux21347OracleEvidence(options: {
   const checksFile = join(runDir, "oracle-checks.jsonl")
   writeFileSync(checksFile, "")
   try {
-    for (const suiteRel of LINUX_21347_ORACLE_SUITES) {
+    for (const suiteRel of LINUX_ORACLE_SUITES) {
       const res = Bun.spawnSync([process.execPath, "test", join(root, suiteRel)], {
         cwd: root,
         stdout: "inherit",
@@ -251,13 +253,19 @@ export function runLinux21347OracleEvidence(options: {
           ...process.env,
           AOT_REQUIRE_PRODUCER_SILENCE: "1",
           PCC_ORACLE_RESULTS_FILE: checksFile,
-          PCC_VERIFY_PLATFORM: LINUX_21347_PLATFORM,
+          PCC_VERIFY_PLATFORM: LINUX_PLATFORM,
         },
       })
       assert(res.exitCode === 0, `Linux AOT oracle suite failed: ${suiteRel} (exit ${res.exitCode})`)
     }
+    requireCleanTrackedGitHead(root, sourceCommit)
+    assert.equal(
+      sha256Hex(readFileSync(builtBinary)),
+      executableSha256,
+      "Linux executable changed during evidence capture",
+    )
     const checks = readOracleChecks(checksFile)
-    const receipt = assembleLinux21347OracleReceiptFromChecks({
+    const receipt = assembleLinuxOracleReceiptFromChecks({
       root,
       sourceCommit,
       executableSha256,
@@ -274,7 +282,7 @@ export function runLinux21347OracleEvidence(options: {
   }
 }
 
-export function applyApprovedLinux21347Admission(options: {
+export function applyApprovedLinuxAdmission(options: {
   root?: string
   decidedBy: string
   date?: string
@@ -303,8 +311,8 @@ export function applyApprovedLinux21347Admission(options: {
   const gitHead = requireCleanTrackedGitHead(root, options.oracleReceipt.sourceCommit)
   const sourceTreeSha256 = computeNonAdmissionTrackedTreeSha256({
     root,
-    version: LINUX_21347_VERSION,
-    platform: LINUX_21347_PLATFORM,
+    version: LINUX_VERSION,
+    platform: LINUX_PLATFORM,
     recordRelPath: admissionRecordRelPath,
     oracleReceiptRelPath,
     treeRef: "HEAD",
@@ -323,9 +331,9 @@ export function applyApprovedLinux21347Admission(options: {
   )
 
   const registry = loadPatchObligationRegistry(root)
-  const ledger = loadPatchObligationLedger(root, LINUX_21347_VERSION)
+  const ledger = loadPatchObligationLedger(root, LINUX_VERSION)
   const priorLinuxBinding = ledger.aotAdmissionRecords?.["linux-x64"] ?? ledger.aotAdmissionRecord
-  assert(priorLinuxBinding, "missing prior linux-x64 admission record in 2.1.347 ledger")
+  assert(priorLinuxBinding, "missing prior linux-x64 admission record in 2.1.358 ledger")
   const priorLinux = loadAotMaintainerAdmissionRecord(root, priorLinuxBinding.path, priorLinuxBinding.sha256)
 
   const { files, patches } = packageSources()
@@ -335,8 +343,8 @@ export function applyApprovedLinux21347Admission(options: {
   }
   const aotEdits = selectTargetEdits(linuxTarget, false)
   const preReceiptSha256 = computeCanonicalPreAdmissionReceiptSha256({
-    version: LINUX_21347_VERSION,
-    platform: LINUX_21347_PLATFORM,
+    version: LINUX_VERSION,
+    platform: LINUX_PLATFORM,
     inputHash: linuxInputHash,
     aotEdits,
     hashes,
@@ -347,9 +355,9 @@ export function applyApprovedLinux21347Admission(options: {
   const oracleReceiptJson = `${JSON.stringify(options.oracleReceipt, null, 2)}\n`
   const oracleReceiptSha256 = sha256Hex(oracleReceiptJson)
 
-  const platformObligations = registry.obligations.filter((o) => o.requiredPlatforms.includes(LINUX_21347_PLATFORM))
+  const platformObligations = registry.obligations.filter((o) => o.requiredPlatforms.includes(LINUX_PLATFORM))
   const decisionByKey = new Map(ledger.decisions.map((d) => [obligationKey(d), d]))
-  const ackContext: DecisionDigestContext = { targetKind: "aot", targetVersion: LINUX_21347_VERSION }
+  const ackContext: DecisionDigestContext = { targetKind: "aot", targetVersion: LINUX_VERSION }
   const stubRecord: AotMaintainerAdmissionRecord = {
     schemaVersion: 1,
     kind: "aot-maintainer-admission-acknowledgement",
@@ -357,8 +365,8 @@ export function applyApprovedLinux21347Admission(options: {
     sourceCommit: gitHead,
     sourceTreeSha256,
     target: {
-      version: LINUX_21347_VERSION,
-      platform: LINUX_21347_PLATFORM,
+      version: LINUX_VERSION,
+      platform: LINUX_PLATFORM,
       stockSha256: linuxInputHash,
     },
     preAdmissionArtifact: {
@@ -375,7 +383,7 @@ export function applyApprovedLinux21347Admission(options: {
     evidenceRecords: priorLinux.record.evidenceRecords,
   }
   const requiredEvidence = collectRequiredAotPlatformEvidenceFiles({
-    platform: LINUX_21347_PLATFORM,
+    platform: LINUX_PLATFORM,
     ledger,
     record: stubRecord,
     platformObligations,
@@ -427,14 +435,14 @@ export function applyApprovedLinux21347Admission(options: {
     }
     writeFileSync(join(overlay, oracleReceiptRelPath), oracleReceiptJson)
     writeFileSync(join(overlay, admissionRecordRelPath), admissionRecordJson)
-    writeFileSync(join(overlay, "patch-obligations/versions/2.1.347.json"), ledgerJson)
+    writeFileSync(join(overlay, "patch-obligations/versions/2.1.358.json"), ledgerJson)
     mkdirSync(join(overlay, linuxDirectory), { recursive: true })
     writeFileSync(
       join(overlay, linuxDirectory, "receipt.json"),
       `${JSON.stringify(
         {
-          version: LINUX_21347_VERSION,
-          platform: LINUX_21347_PLATFORM,
+          version: LINUX_VERSION,
+          platform: LINUX_PLATFORM,
           releaseEligible: false,
           inputHash: linuxInputHash,
           aotEdits,
@@ -459,7 +467,7 @@ export function applyApprovedLinux21347Admission(options: {
 
   writeFileSync(join(root, oracleReceiptRelPath), oracleReceiptJson)
   writeFileSync(join(root, admissionRecordRelPath), admissionRecordJson)
-  writeFileSync(join(root, "patch-obligations/versions/2.1.347.json"), ledgerJson)
+  writeFileSync(join(root, "patch-obligations/versions/2.1.358.json"), ledgerJson)
   return {
     decidedBy,
     sourceCommit: gitHead,
@@ -470,14 +478,14 @@ export function applyApprovedLinux21347Admission(options: {
 }
 
 async function main(): Promise<number> {
-  const program = createCommand("Linux x64 2.1.347 ADR-0007 oracle evidence and Commit-B maintainer admission tool")
+  const program = createCommand("Linux x64 2.1.358 ADR-0007 oracle evidence and Commit-B maintainer admission tool")
   program
     .command("evidence")
     .description("Run the 6 Linux AOT oracle suites and write a callback-backed schema-2 PatchEvidenceReceipt")
-    .option("--output <path>", "output JSON path", "dist/patch-obligation-evidence/2.1.347/linux-x64-aot.json")
+    .option("--output <path>", "output JSON path", "dist/patch-obligation-evidence/2.1.358/linux-x64-aot.json")
     .option("--source-commit <sha>", "assert clean git HEAD matches expected 40-char commit SHA")
     .action((opts: { output: string; sourceCommit?: string }) => {
-      const receipt = runLinux21347OracleEvidence({
+      const receipt = runLinuxOracleEvidence({
         outputPath: opts.output,
         ...(opts.sourceCommit ? { sourceCommit: opts.sourceCommit } : {}),
       })
@@ -495,7 +503,7 @@ async function main(): Promise<number> {
     .option(
       "--oracle-receipt-in <path>",
       "verified Linux PatchEvidenceReceipt JSON",
-      "dist/patch-obligation-evidence/2.1.347/linux-x64-aot.json",
+      "dist/patch-obligation-evidence/2.1.358/linux-x64-aot.json",
     )
     .option("--date <yyyy-mm-dd>", "admission record date (YYYY-MM-DD)")
     .option("--admission-record-out <path>", "dedicated repo-relative admission record path")
@@ -510,7 +518,7 @@ async function main(): Promise<number> {
       }) => {
         const raw = JSON.parse(readFileSync(resolve(DEFAULT_ROOT, opts.oracleReceiptIn), "utf8")) as unknown
         const parsedReceipt = parsePatchEvidenceReceipt(raw, opts.oracleReceiptIn)
-        const applied = applyApprovedLinux21347Admission({
+        const applied = applyApprovedLinuxAdmission({
           decidedBy: opts.decidedBy,
           oracleReceipt: parsedReceipt,
           ...(opts.date ? { date: opts.date } : {}),

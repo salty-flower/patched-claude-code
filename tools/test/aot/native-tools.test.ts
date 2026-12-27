@@ -75,7 +75,7 @@ beforeAll(() => {
   copyFileSync(resolve(root, stockPath), control)
   const hash = new Bun.CryptoHasher("sha256")
   hash.update(new Uint8Array(readFileSync(control)))
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(control, 0o700)
   cpSync(resolve(root, directory, "mods"), plugin, { recursive: true })
 })
@@ -89,7 +89,7 @@ function makeHome() {
     JSON.stringify({
       hasCompletedOnboarding: true,
       hasSeenAutoModeEntryWarning: true,
-      lastOnboardingVersion: "2.1.347",
+      lastOnboardingVersion: "2.1.358",
       customApiKeyResponses: { approved: [apiKey], rejected: [] },
       projects: { [home]: { hasTrustDialogAccepted: true } },
       theme: "dark",
@@ -323,8 +323,8 @@ test("extended AskUserQuestion schema pairs capped stock with unbounded patched"
   const patchedTool = await captureTools(patched, env, true)
   const stockSchema = requireQuestionSchema(stockTool)
   const patchedSchema = requireQuestionSchema(patchedTool)
-  expect(stockSchema.maxItems).toBe(4)
-  expect(stockSchema.description).toContain("1-4, most important first")
+  expect(stockSchema.maxItems).toBe(8)
+  expect(stockSchema.description).toContain("1-8 questions and 2-4 options")
   expect(patchedSchema.maxItems).toBeUndefined()
   expect(patchedSchema.minItems).toBe(1)
   expect(patchedSchema.description).toBe(
@@ -581,7 +581,7 @@ test("WebSearch selects cached text only on exact local opt-in and keeps the loc
     const config = JSON.stringify({
       hasCompletedOnboarding: true,
       hasSeenAutoModeEntryWarning: true,
-      lastOnboardingVersion: "2.1.347",
+      lastOnboardingVersion: "2.1.358",
       oauthAccount: {
         accountUuid: "00000000-0000-4000-8000-000000000001",
         organizationUuid: "00000000-0000-4000-8000-000000000002",

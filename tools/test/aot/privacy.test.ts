@@ -23,7 +23,7 @@ beforeAll(async () => {
   copyFileSync(resolve(root, stockPath), stock)
   const hash = new Bun.CryptoHasher("sha256")
   for await (const chunk of Bun.file(stock).stream()) hash.update(chunk)
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(stock, 0o700)
   await Bun.write(
     resolve(plugin, ".claude-plugin/plugin.json"),
@@ -280,7 +280,7 @@ async function turn(binary: string, mode: Mode, observe: boolean, prior?: { home
 }
 
 for (const mode of modes) {
-  test(`2.1.347 OTel, raw capture and first-party spool with ${mode}`, async () => {
+  test(`2.1.358 OTel, raw capture and first-party spool with ${mode}`, async () => {
     for (const observe of [false, true]) {
       for (const binary of [stock, patched]) {
         const run = await turn(binary, mode, observe)

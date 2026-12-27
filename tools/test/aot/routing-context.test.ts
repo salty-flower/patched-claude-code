@@ -419,7 +419,7 @@ async function runWebSearch(binary: string, withPlugin: boolean, override: strin
     CLAUDE_CONFIG_DIR: configDir,
     ANTHROPIC_API_KEY: "stub-api-key",
     ANTHROPIC_BASE_URL: stub.baseUrl,
-    ANTHROPIC_SMALL_FAST_MODEL: "gpt-6-luna",
+    ANTHROPIC_SMALL_FAST_MODEL: "linux-small-fast-fixture",
     ANTHROPIC_DEFAULT_SONNET_MODEL: "gpt-6.1-sol",
     CLAUDE_CODE_MAX_CONTEXT_TOKENS: "200000",
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
@@ -450,7 +450,9 @@ async function runWebSearch(binary: string, withPlugin: boolean, override: strin
 }
 
 test("WebSearch uses the independent model only with the reviewed override", async () => {
-  expect(await runWebSearch(stock, false, "gpt-6-luna", "stock-explicit")).toBe(MAIN_MODEL)
+  expect(await runWebSearch(stock, false, undefined, "stock-unset")).toBe(MAIN_MODEL)
+  expect(await runWebSearch(stock, false, "gpt-6-luna", "stock-explicit")).toBe("gpt-6-luna")
+  expect(await runWebSearch(stock, false, "sonnet[1m]", "stock-alias")).toBe("gpt-6.1-sol")
   expect(await runWebSearch(patched, true, "gpt-6-luna", "patched-explicit")).toBe("gpt-6-luna")
   expect(await runWebSearch(patched, true, "sonnet[1m]", "patched-alias")).toBe("gpt-6.1-sol")
   expect(await runWebSearch(patched, true, undefined, "patched-unset")).toBe(MAIN_MODEL)

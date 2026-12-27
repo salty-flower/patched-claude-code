@@ -86,7 +86,7 @@ See [`docs/guides/Adding-Patches.md`](docs/guides/Adding-Patches.md).
 
 ### Build and release AOT packages
 
-Use [the Linux guide](docs/guides/AOT-Linux.md), [the artifact guide](docs/guides/AOT-Linux-Artifact.md), and [the AOT contract](docs/rules/AOT-Patches.md) for the pinned 2.1.347 `linux-x64` and `darwin-arm64` AOT packages.
+Use [the Linux guide](docs/guides/AOT-Linux.md), [the artifact guide](docs/guides/AOT-Linux-Artifact.md), and [the AOT contract](docs/rules/AOT-Patches.md) for the pinned 2.1.358 `linux-x64` and `darwin-arm64` AOT packages.
 The legacy JS bundle release path is retired; historical JS patch sources and tests remain in the repository for audit.
 
 ### Bump the target Claude Code version (the version we patch)

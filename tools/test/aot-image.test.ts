@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
+import historical from "../../aot/targets/2.1.347/linux-x64.json"
+import baseline from "../../docs/records/2026-12-26-aot-seam-baseline-2.1.358-linux-x64.json"
 import { parseHeader, parseImage } from "../debug/aot/image"
 import { report } from "../debug/aot-image"
-import { stock } from "../patch/aot-linux"
 
 const root = resolve(import.meta.dir, "../..")
-const fixture = Bun.file(resolve(root, stock))
+const fixture = Bun.file(resolve(root, "staging", baseline.version, "platform-merge", baseline.platform, "claude"))
 const canary = resolve(root, "staging/bun-loader/check/dec12-bun")
 const stockTest = test.skipIf(!(await fixture.exists()))
 
@@ -16,26 +17,26 @@ stockTest(
     const result = report(Buffer.from(await fixture.arrayBuffer()))
     expect(result.header).toMatchObject({
       formatVersion: 6,
-      base: 0x51ca000,
-      codeBase: 0x89d2000,
-      counts: { functions: 308127, maxRegExpOutputSize: 150 },
+      base: 0x51e0000,
+      codeBase: 0x8d94000,
+      counts: { functions: 326311, maxRegExpOutputSize: 150 },
       options: { omitsFunctionSource: 1 },
     })
     expect(Object.keys(result.header.sections)).toHaveLength(28)
-    expect(result.totals).toMatchObject({ markedSlots: 515, sites: 3648792, inlineFrames: 382881 })
+    expect(result.totals).toMatchObject({ markedSlots: 522, sites: 3863150, inlineFrames: 405596 })
     expect(result.related.map((b) => [b.index, b.functionId, b.start, b.end])).toEqual([
-      [15603, 39251, "0x9586390", "0x95863ba"],
-      [15604, 476744, "0x95863ba", "0x9586a70"],
+      [15275, 41323, "0x994b9a6", "0x994b9d0"],
+      [15276, 504811, "0x994b9d0", "0x994c07e"],
     ])
     expect(result.coverage).toEqual([
-      { target: "0x9586390", calls: 49, callers: 44, exact: 49, preceding: 0 },
-      { target: "0x95863ba", calls: 5, callers: 4, exact: 1, preceding: 4 },
+      { target: "0x994b9a6", calls: 49, callers: 45, exact: 49, preceding: 0 },
+      { target: "0x994b9d0", calls: 5, callers: 4, exact: 1, preceding: 4 },
     ])
     expect(result.calls.filter((c) => c.match === "preceding").map((c) => c.pc)).toEqual([
-      "0x95863a8",
-      "0x9e6822c",
-      "0x9e68f01",
-      "0xc71de3e",
+      "0x994b9be",
+      "0xa4430f5",
+      "0xa443dae",
+      "0xcf0ddbd",
     ])
     expect(result.closures).toEqual([])
     expect(result.methods).toEqual([])
@@ -47,8 +48,8 @@ stockTest(
   "reject damaged ELF, header, program directory, grouped starts and prefix streams",
   async () => {
     const file = Buffer.from(await fixture.arrayBuffer())
-    const { base, sections } = parseHeader(file)
-    expect(() => parseHeader(file.subarray(0, 0x120ea000))).toThrow()
+    const { base, sections, counts } = parseHeader(file)
+    expect(() => parseHeader(file.subarray(0, sections.SideTables.fileOffset))).toThrow()
     for (const [offset, error] of [
       [0, "magic"],
       [8, "stamp"],
@@ -68,7 +69,7 @@ stockTest(
     }
     for (const [offset, error] of [
       [sections.ProgramTables.fileOffset + 68, "types"],
-      [sections.FunctionStarts.fileOffset + 4 * Math.ceil(308128 / 2), "wide start"],
+      [sections.FunctionStarts.fileOffset + 4 * Math.ceil((counts.functions + 1) / 2), "wide start"],
       [sections.SideTables.fileOffset, "prefix directory"],
     ] as const) {
       const original = file.readUInt32LE(offset)
@@ -139,6 +140,36 @@ stockTest(
   "analytics sample and pending allocations agree with exact stock call sites",
   async () => {
     const result = report(Buffer.from(await fixture.arrayBuffer()), true)
+    expect(result.coverage).toEqual([
+      { target: "0x9129a4c", calls: 3620, callers: 2303, exact: 3620, preceding: 0 },
+      { target: "0x9129b24", calls: 176, callers: 107, exact: 176, preceding: 0 },
+    ])
+    const queue = result.calls.filter((c) => c.pending)
+    expect(queue.filter((c) => c.siteFunctionId === 6710 && c.pending?.flag === 6)).toHaveLength(175)
+    expect(queue.filter((c) => c.sites?.[0].inlineFrame === 0).map((c) => c.pc)).toEqual(["0x9129ade", "0x932d66f"])
+    expect(queue.find((c) => c.pending?.flag === 7)).toMatchObject({
+      functionId: 501319,
+      pc: "0x932d66f",
+      pending: { call: "0x932d653" },
+    })
+    // Keep a per-call regression fingerprint for the entire synchronous wrapper,
+    // including the owning inline frame and the physical caller bounds.
+    const rows = result.calls
+      .filter((c) => c.target === "0x9129a4c")
+      .map((c) => [c.pc, c.index, c.functionId, c.siteFunctionId, c.start, c.end])
+    expect(new Bun.CryptoHasher("sha256").update(JSON.stringify(rows)).digest("hex")).toBe(
+      "a9191e7fa4aa1a6bdb75b654180ca6f42d3c62edfa8a035410092a2e458a127c",
+    )
+    expect(rows[2400]).toEqual(["0xf0d3a58", 215311, 521629, 6727, "0xf0d258e", "0xf0d405c"])
+  },
+  30000,
+)
+
+const oldFixture = Bun.file(resolve(root, historical.stock.path))
+test.skipIf(!(await oldFixture.exists()))(
+  "2.1.347 archived analytics sample and pending allocations agree with exact stock call sites",
+  async () => {
+    const result = report(Buffer.from(await oldFixture.arrayBuffer()), true)
     expect(result.coverage).toEqual([
       { target: "0x8e68732", calls: 3580, callers: 2271, exact: 3580, preceding: 0 },
       { target: "0x8e6880a", calls: 181, callers: 104, exact: 181, preceding: 0 },

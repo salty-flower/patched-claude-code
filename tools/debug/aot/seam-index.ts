@@ -53,18 +53,79 @@ export type SeamIndex = {
 const ALLOCATOR_SIG = Buffer.from("4d8b8db8230000", "hex")
 const STRING_CELLS_SIG = Buffer.from("00000600", "hex")
 
-function createLiteralDecoder(file: Buffer, image: ParsedImage): (id: number) => string | null {
-  const { header, text, program } = image
+function createStringHeaderDecoder(file: Buffer, image: ParsedImage): (id: number) => string | null {
+  const { header } = image
   const vaDelta = header.address - header.base
-  const scOff = header.sections.StringConstants.fileOffset
   const shOff = header.sections.StringHeaders.fileOffset
+  const lsOff = header.sections.LongStrings.fileOffset
+  const lsLen = header.sections.LongStrings.size
+  const textSec = header.sections.Text
+  const stringHeaderCount = header.numbers.endOfStringHeaders
+  const imageForm = header.options.imageForm
+  const cache = new Map<number, string | null>()
+
+  return function decodeStringHeader(index: number): string | null {
+    if (index < 0 || index >= stringHeaderCount) return null
+    const cached = cache.get(index)
+    if (cached !== undefined) return cached
+    let res: string | null = null
+    if (imageForm === 1) {
+      const impl = shOff + 8 * index
+      const w0 = file.readUInt32LE(impl)
+      const w1 = file.readUInt32LE(impl + 4)
+      if (w1 !== 0) {
+        const wide = Boolean(w1 & 0x01000000)
+        let relOff = 0
+        let len = 0
+        if (w0 & 255) {
+          relOff = w0 >>> 8
+          len = w0 & 255
+        } else {
+          const lp = lsOff + 4 * (w0 >>> 8)
+          if (lp + 12 <= lsOff + lsLen && file.readUInt32LE(lp) === 0) {
+            relOff = file.readUInt32LE(lp + 4)
+            len = file.readUInt32LE(lp + 8)
+          }
+        }
+        const byteLen = len * (wide ? 2 : 1)
+        if (len > 0 && len <= 512 && relOff + byteLen <= textSec.size) {
+          res = file.toString(
+            wide ? "utf16le" : "latin1",
+            textSec.fileOffset + relOff,
+            textSec.fileOffset + relOff + byteLen,
+          )
+        }
+      }
+    } else {
+      const impl = shOff + 24 * index
+      const size = file.readUInt32LE(impl + 4)
+      if (size > 0 && size <= 512) {
+        const start = Number(file.readBigUInt64LE(impl + 8)) - vaDelta
+        const flags = file.readUInt32LE(impl + 16)
+        const wide = !(flags & 4)
+        const byteLen = size * (wide ? 2 : 1)
+        if (start >= textSec.fileOffset && start + byteLen <= textSec.fileOffset + textSec.size) {
+          res = file.toString(wide ? "utf16le" : "latin1", start, start + byteLen)
+        }
+      }
+    }
+    cache.set(index, res)
+    return res
+  }
+}
+
+function createLiteralDecoder(
+  file: Buffer,
+  image: ParsedImage,
+  decodeStringHeader: (id: number) => string | null,
+): (id: number) => string | null {
+  const { header, text, program } = image
+  const scOff = header.sections.StringConstants.fileOffset
   const lsOff = header.sections.LongStrings.fileOffset
   const lsLen = header.sections.LongStrings.size
   const textSec = header.sections.Text
   const placedCount = header.numbers.numberOfPlacedConstants
   const stringCellCount = program.numberOfStringCells
-  const stringHeaderCount = header.numbers.endOfStringHeaders
-  const imageForm = header.options.imageForm
   const litCache = new Map<number, string | null>()
 
   return function decodeLiteral(id: number): string | null {
@@ -100,47 +161,8 @@ function createLiteralDecoder(file: Buffer, image: ParsedImage): (id: number) =>
             )
           }
         }
-      } else if (index < stringHeaderCount) {
-        if (imageForm === 1) {
-          const impl = shOff + 8 * index
-          const w0 = file.readUInt32LE(impl)
-          const w1 = file.readUInt32LE(impl + 4)
-          if (w1 !== 0) {
-            const wide = Boolean(w1 & 0x01000000)
-            let relOff = 0
-            let len = 0
-            if (w0 & 255) {
-              relOff = w0 >>> 8
-              len = w0 & 255
-            } else {
-              const lp = lsOff + 4 * (w0 >>> 8)
-              if (lp + 12 <= lsOff + lsLen && file.readUInt32LE(lp) === 0) {
-                relOff = file.readUInt32LE(lp + 4)
-                len = file.readUInt32LE(lp + 8)
-              }
-            }
-            const byteLen = len * (wide ? 2 : 1)
-            if (len > 0 && len <= 512 && relOff + byteLen <= textSec.size) {
-              res = file.toString(
-                wide ? "utf16le" : "latin1",
-                textSec.fileOffset + relOff,
-                textSec.fileOffset + relOff + byteLen,
-              )
-            }
-          }
-        } else {
-          const impl = shOff + 24 * index
-          const size = file.readUInt32LE(impl + 4)
-          if (size > 0 && size <= 512) {
-            const start = Number(file.readBigUInt64LE(impl + 8)) - vaDelta
-            const flags = file.readUInt32LE(impl + 16)
-            const wide = !(flags & 4)
-            const byteLen = size * (wide ? 2 : 1)
-            if (start >= textSec.fileOffset && start + byteLen <= textSec.fileOffset + textSec.size) {
-              res = file.toString(wide ? "utf16le" : "latin1", start, start + byteLen)
-            }
-          }
-        }
+      } else {
+        res = decodeStringHeader(index)
       }
     }
     litCache.set(id, res)
@@ -196,8 +218,10 @@ function buildArm64SeamIndex(
     return false
   }
   const stringCellCount = program.numberOfStringCells
+  const stringHeaderCount = header.numbers.endOfStringHeaders
   const identCount = header.numbers.endOfIdentifiers
-  const decodeLiteral = createLiteralDecoder(file, image)
+  const decodeStringHeader = createStringHeaderDecoder(file, image)
+  const decodeLiteral = createLiteralDecoder(file, image, decodeStringHeader)
 
   // Pass 1: discover called shared stubs, per-register immediate spans, and direct user calls/tail-jumps.
   const calledStubs = new Set<number>()
@@ -359,15 +383,16 @@ function buildArm64SeamIndex(
     const info = inspectSharedStringResolver(stub)
     if (info !== null) {
       const byReg = stubRegImms.get(stub)
+      const maxIndex = info.kind === "literal_resolver" ? stringCellCount : stringHeaderCount
       if (info.reg >= 0) {
         const stats = byReg?.get(info.reg)
-        if (!stats || stats.max < stringCellCount) {
+        if (!stats || stats.max < maxIndex) {
           if (info.kind === "literal_resolver") stringResolvers.add(stub)
           stringResolverReg.set(stub, info)
         }
       } else if (byReg && byReg.size > 0) {
         const [domReg, domStats] = [...byReg.entries()].sort((a, b) => b[1].count - a[1].count)[0]
-        if (domStats.max < stringCellCount) {
+        if (domStats.max < maxIndex) {
           if (info.kind === "literal_resolver") stringResolvers.add(stub)
           stringResolverReg.set(stub, { reg: domReg, kind: info.kind })
         }
@@ -471,13 +496,15 @@ function buildArm64SeamIndex(
   const watchedLiterals = new Map<number, string>()
   for (let id = 0; id < stringCellCount; id++) {
     const s = decodeLiteral(id)
-    if (
-      s &&
-      (watchPredicate(s, "literal_resolver") ||
-        watchPredicate(s, "literal_cached_r13") ||
-        watchPredicate(s, "literal_inline_cell"))
-    ) {
+    if (s && (watchPredicate(s, "literal_resolver") || watchPredicate(s, "literal_cached_r13"))) {
       watchedLiterals.set(id, s)
+    }
+  }
+  const watchedStringHeaders = new Map<number, string>()
+  for (let id = 0; id < stringHeaderCount; id++) {
+    const s = decodeStringHeader(id)
+    if (s && watchPredicate(s, "literal_inline_cell")) {
+      watchedStringHeaders.set(id, s)
     }
   }
 
@@ -512,7 +539,14 @@ function buildArm64SeamIndex(
         const resolverInfo = stringResolverReg.get(dst)
         if (resolverInfo !== undefined && rPc[resolverInfo.reg] >= Math.max(b.start, pc - 24)) {
           const id = rVal[resolverInfo.reg]
-          const lit = filtered ? watchedLiterals.get(id) : decodeLiteral(id)
+          const lit =
+            resolverInfo.kind === "literal_inline_cell"
+              ? filtered
+                ? watchedStringHeaders.get(id)
+                : decodeStringHeader(id)
+              : filtered
+                ? watchedLiterals.get(id)
+                : decodeLiteral(id)
           if (lit && (!filtered || watchPredicate(lit, resolverInfo.kind))) {
             onRef(pc, resolverInfo.kind, lit)
           }
@@ -626,7 +660,7 @@ function buildArm64SeamIndex(
           rPc[rm] >= Math.max(b.start, pc - 24)
         ) {
           const id = rVal[rm]
-          const lit = filtered ? watchedLiterals.get(id) : decodeLiteral(id)
+          const lit = filtered ? watchedStringHeaders.get(id) : decodeStringHeader(id)
           if (lit && (!filtered || watchPredicate(lit, "literal_inline_cell"))) {
             onRef(pc, "literal_inline_cell", lit)
           }
@@ -756,7 +790,7 @@ export function buildSeamIndex(
   const isSharedPc = (pc: number): boolean => pc >= codeStart && pc < sharedEnd
   const stringCellCount = program.numberOfStringCells
   const identCount = header.numbers.endOfIdentifiers
-  const decodeLiteral = createLiteralDecoder(file, image)
+  const decodeLiteral = createLiteralDecoder(file, image, createStringHeaderDecoder(file, image))
 
   // Pass 1: discover called shared stubs, immediate ranges, and direct user calls/tail-jumps.
   const calledStubs = new Set<number>()

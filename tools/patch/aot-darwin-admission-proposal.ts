@@ -32,6 +32,7 @@ import {
   DARWIN_21347_PROPOSAL_DOC_PATH,
   DARWIN_21347_REQUIRED_ORACLE_CHECKS,
   DARWIN_21347_STOCK_SHA256,
+  DARWIN_21358_REQUIRED_ORACLE_CHECKS,
   type DecisionDigestContext,
   type Disposition,
   type EvidenceClass,
@@ -86,7 +87,7 @@ export const DARWIN_21347_KEYCHAIN_DOC_PATH = "docs/records/2026-12-24-aot-darwi
 export const DEFAULT_DARWIN_21347_ADMISSION_RECORD_PATH = "docs/records/2026-12-25-aot-darwin-release-admission.json"
 export const DEFAULT_DARWIN_21347_ORACLE_RECEIPT_PATH = "docs/records/2026-12-25-aot-darwin-oracle-receipt.json"
 
-export const DARWIN_21347_ORACLE_SUITES = [
+export const DARWIN_ORACLE_SUITES = [
   "tools/test/aot-macho.test.ts",
   "tools/test/aot-target-lockfile.test.ts",
   "tools/test/aot-obligations.test.ts",
@@ -315,7 +316,7 @@ function collectPortedDarwinOracles(
   return portedByOracle
 }
 
-export function assembleDarwin21347OracleReceiptFromChecks(options: {
+type DarwinChecks = {
   root?: string
   sourceCommit: string
   sourceTreeSha256?: string
@@ -324,7 +325,28 @@ export function assembleDarwin21347OracleReceiptFromChecks(options: {
   checks: readonly OracleCheck[]
   registry?: PatchObligationRegistry
   ledger?: Pick<PatchObligationLedger, "decisions">
-}): PatchEvidenceReceipt {
+}
+
+export function assembleDarwin21347OracleReceiptFromChecks(options: DarwinChecks): PatchEvidenceReceipt {
+  return assembleDarwinReceipt(
+    {
+      ...options,
+      admissionRecordPath: options.admissionRecordPath ?? DEFAULT_DARWIN_21347_ADMISSION_RECORD_PATH,
+      oracleReceiptPath: options.oracleReceiptPath ?? DEFAULT_DARWIN_21347_ORACLE_RECEIPT_PATH,
+    },
+    {
+      version: DARWIN_21347_VERSION,
+      stock: DARWIN_21347_STOCK_SHA256,
+      executable: DARWIN_21347_EXECUTABLE_SHA256,
+      roster: DARWIN_21347_REQUIRED_ORACLE_CHECKS,
+    },
+  )
+}
+
+function assembleDarwinReceipt(
+  options: DarwinChecks,
+  target: { version: string; stock: string; executable: string; roster: Readonly<Record<string, readonly string[]>> },
+): PatchEvidenceReceipt {
   const root = options.root ?? DEFAULT_ROOT
   assert(
     /^[0-9a-f]{40}$/.test(options.sourceCommit),
@@ -339,25 +361,25 @@ export function assembleDarwin21347OracleReceiptFromChecks(options: {
   } else if (existsSync(join(root, ".git"))) {
     sourceTreeSha256 = computeNonAdmissionTrackedTreeSha256({
       root,
-      version: DARWIN_21347_VERSION,
+      version: target.version,
       platform: DARWIN_21347_PLATFORM,
-      recordRelPath: options.admissionRecordPath ?? DEFAULT_DARWIN_21347_ADMISSION_RECORD_PATH,
-      oracleReceiptRelPath: options.oracleReceiptPath ?? DEFAULT_DARWIN_21347_ORACLE_RECEIPT_PATH,
+      recordRelPath: options.admissionRecordPath,
+      oracleReceiptRelPath: options.oracleReceiptPath,
       treeRef: options.sourceCommit,
     })
   } else {
-    throw new Error("assembleDarwin21347OracleReceiptFromChecks requires sourceTreeSha256 outside a git repository")
+    throw new Error("Darwin receipt assembly requires sourceTreeSha256 outside a git repository")
   }
   const registry = options.registry ?? loadPatchObligationRegistry(root)
-  const ledger = options.ledger ?? loadPatchObligationLedger(root, DARWIN_21347_VERSION)
+  const ledger = options.ledger ?? loadPatchObligationLedger(root, target.version)
   const portedByOracle = collectPortedDarwinOracles(registry, ledger)
 
-  const expectedOracleIds = Object.keys(DARWIN_21347_REQUIRED_ORACLE_CHECKS).sort()
+  const expectedOracleIds = Object.keys(target.roster).sort()
   const actualPortedOracleIds = [...portedByOracle.keys()].sort()
   assert.deepEqual(
     expectedOracleIds,
     actualPortedOracleIds,
-    "DARWIN_21347_REQUIRED_ORACLE_CHECKS roster drifted from ported Darwin obligations",
+    "Darwin oracle roster drifted from ported Darwin obligations",
   )
 
   if (options.checks.length === 0) {
@@ -373,7 +395,7 @@ export function assembleDarwin21347OracleReceiptFromChecks(options: {
       throw new Error(`Darwin oracle observation failed or was skipped (${obs.outcome}): ${obs.check}`)
     }
     for (const oracleId of obs.oracleIds) {
-      const requiredChecks = DARWIN_21347_REQUIRED_ORACLE_CHECKS[oracleId]
+      const requiredChecks = target.roster[oracleId]
       if (!requiredChecks || !portedByOracle.has(oracleId)) {
         throw new Error(`unexpected or non-ported Darwin oracle observation "${oracleId}" (${obs.check})`)
       }
@@ -396,7 +418,7 @@ export function assembleDarwin21347OracleReceiptFromChecks(options: {
   let receiptMaxClass: EvidenceClass = "static"
 
   for (const [oracleId, obligation] of portedByOracle) {
-    const requiredChecks = DARWIN_21347_REQUIRED_ORACLE_CHECKS[oracleId]
+    const requiredChecks = target.roster[oracleId]
     assert(requiredChecks && requiredChecks.length > 0, `missing required check roster for ${oracleId}`)
     const checkMap = observedByOracle.get(oracleId)
     if (!checkMap) {
@@ -428,12 +450,12 @@ export function assembleDarwin21347OracleReceiptFromChecks(options: {
 
   return {
     schema: 2,
-    targetVersion: DARWIN_21347_VERSION,
+    targetVersion: target.version,
     sourceCommit: options.sourceCommit,
     sourceTreeSha256,
     platform: DARWIN_21347_PLATFORM,
-    upstreamEntrypointSha256: DARWIN_21347_STOCK_SHA256,
-    patchedEntrypointSha256: DARWIN_21347_EXECUTABLE_SHA256,
+    upstreamEntrypointSha256: target.stock,
+    patchedEntrypointSha256: target.executable,
     selectedPatchEntries: [],
     executedOracleIds: oracleResults.map((result) => result.oracleId),
     evidenceClass: receiptMaxClass,
@@ -566,7 +588,7 @@ export function verifyDarwin21347PreAdmissionArtifact(root = DEFAULT_ROOT): void
   )
 }
 
-export function runDarwin21347OracleEvidence(options: { root?: string; sourceCommit?: string; outputPath?: string }): {
+export function runDarwinOracleEvidence(options: { root?: string; sourceCommit?: string; outputPath?: string }): {
   receipt: PatchEvidenceReceipt
   json: string
   sha256: string
@@ -585,8 +607,8 @@ export function runDarwin21347OracleEvidence(options: { root?: string; sourceCom
     rmSync(options.outputPath, { force: true })
   }
 
-  verifyDarwin21347PreAdmissionArtifact(root)
-
+  const target = loadTargetLockfile(join(root, "aot/targets/2.1.358/darwin-arm64.json"))
+  assert.equal(target.version, "2.1.358")
   const verifyBin = Bun.spawnSync([process.execPath, "tools/patch/aot-darwin.ts", "verify"], {
     cwd: root,
     stdout: "pipe",
@@ -597,20 +619,16 @@ export function runDarwin21347OracleEvidence(options: { root?: string; sourceCom
     throw new Error(`aot-darwin.ts verify failed:\n${verifyBin.stderr.toString("utf8")}`)
   }
 
-  const builtClaudePath = join(root, "dist/aot/2.1.347/darwin-arm64/claude")
-  const builtReceiptPath = join(root, "dist/aot/2.1.347/darwin-arm64/receipt.json")
-  assert(existsSync(builtClaudePath), "missing dist/aot/2.1.347/darwin-arm64/claude")
-  assert(existsSync(builtReceiptPath), "missing dist/aot/2.1.347/darwin-arm64/receipt.json")
-  assert.equal(sha256Hex(readFileSync(builtClaudePath)), DARWIN_21347_EXECUTABLE_SHA256)
-
+  const builtClaudePath = join(root, target.output.directory, target.output.binaryName)
+  const executable = sha256Hex(readFileSync(builtClaudePath))
   const runDir = mkdtempSync(join(tmpdir(), "pcc-darwin-oracle-"))
   const resultsFile = join(runDir, "oracle-checks.jsonl")
   writeFileSync(resultsFile, "", { mode: 0o600 })
 
   let receipt: PatchEvidenceReceipt
   try {
-    for (const suite of DARWIN_21347_ORACLE_SUITES) {
-      const run = Bun.spawnSync([process.execPath, "test", "--timeout", "0", suite], {
+    for (const suite of DARWIN_ORACLE_SUITES) {
+      const run = Bun.spawnSync([process.execPath, "test", "--timeout", "0", join(root, suite)], {
         cwd: root,
         stdout: "inherit",
         stderr: "inherit",
@@ -632,11 +650,15 @@ export function runDarwin21347OracleEvidence(options: { root?: string; sourceCom
     }
 
     const checks = readOracleChecks(resultsFile)
-    receipt = assembleDarwin21347OracleReceiptFromChecks({
-      root,
-      sourceCommit: preHead,
-      checks,
-    })
+    assert.equal(
+      sha256Hex(readFileSync(builtClaudePath)),
+      executable,
+      "Darwin executable changed during evidence capture",
+    )
+    receipt = assembleDarwinReceipt(
+      { root, sourceCommit: preHead, checks },
+      { version: target.version, stock: target.stock.sha256, executable, roster: DARWIN_21358_REQUIRED_ORACLE_CHECKS },
+    )
   } finally {
     rmSync(runDir, { recursive: true, force: true })
   }
@@ -1356,7 +1378,7 @@ function main(): number {
     .requiredOption("--output <path>", "output JSON path for the schema-2 Darwin PatchEvidenceReceipt")
     .option("--source-commit <sha>", "candidate git commit SHA (defaults to git HEAD)")
     .action((opts: { output: string; sourceCommit?: string }) => {
-      const result = runDarwin21347OracleEvidence({
+      const result = runDarwinOracleEvidence({
         root: DEFAULT_ROOT,
         outputPath: resolve(DEFAULT_ROOT, opts.output),
         ...(opts.sourceCommit ? { sourceCommit: opts.sourceCommit } : {}),

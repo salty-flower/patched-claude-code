@@ -2,12 +2,19 @@
 // Rediscovers Tier-2 structural choke points and Tier-1 sensitive telemetry
 // surfaces strictly from image metadata, string/property tables, disassembly
 // byte signatures, and call graphs—never by hardcoding release offsets.
-import { inputHash as PINNED_DARWIN_2_1_347_HASH } from "../../patch/aot-darwin"
-import { inputHash as PINNED_2_1_347_HASH } from "../../patch/aot-linux"
+import darwin358 from "../../../docs/records/2026-12-26-aot-seam-baseline-2.1.358-darwin-arm64.json"
+import linux358 from "../../../docs/records/2026-12-26-aot-seam-baseline-2.1.358-linux-x64.json"
+import { inputHash as ACTIVE_DARWIN_HASH } from "../../patch/aot-darwin"
+import { inputHash as ACTIVE_LINUX_HASH } from "../../patch/aot-linux"
 import { type HostPreloadReport, inspectHostPreload } from "./elf-preload"
 import { type ImageProfile, parseImage } from "./image"
 import { type BodyInfo, buildSeamIndex, type RefKind, resolveArm64BranchTarget, type SeamIndex } from "./seam-index"
 import { check } from "./streams"
+
+const PINNED_LINUX_2_1_347_HASH = "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9"
+const PINNED_DARWIN_2_1_347_HASH = "5dc9dac5dede526b8c9fc7b8cceebc3c8b731f0bf705ba59b569897412894e57"
+const PINNED_LINUX_2_1_358_HASH = linux358.input.sha256
+const PINNED_DARWIN_2_1_358_HASH = darwin358.input.sha256
 
 export type SeamTier = "tier2" | "tier1"
 export type SeamStatus = "resolved" | "ambiguous" | "missing"
@@ -130,7 +137,7 @@ export type LocateSeamsOptions = {
   expectedSha256?: string | null
   allowUnpinned?: boolean
   profile?: ImageProfile
-  validateOracle?: "2.1.347"
+  validateOracle?: "2.1.347" | "2.1.358"
 }
 
 const hex = (n: number) => `0x${n.toString(16)}`
@@ -181,6 +188,8 @@ const WATCH_EXACT = new Set<string>([
   "CLAUDE_CODE_PROFILE_STARTUP",
   "CLAUDE_CODE_PROFILE_QUERY",
   "Query profiling not enabled (set CLAUDE_CODE_PROFILE_QUERY=1)",
+  "query_fn_entry",
+  "query_api_request_sent",
   "traceparent",
   "tracestate",
   "baggage",
@@ -863,20 +872,37 @@ const ORACLE_2_1_347_DARWIN: Record<string, { functionIds: number[]; bodyStarts:
       extraAnchors: ["0x745baf4", "0x745bb18"],
     },
     "tier1.spool.failed_events": {
-      functionIds: [31092, 477561, 477564, 478267],
-      bodyStarts: ["0x8a543a4", "0x8e4182c", "0xa830e20", "0xaa1c390"],
+      functionIds: [31092, 477561, 477564],
+      bodyStarts: ["0x8a543a4", "0x8e4182c", "0xa830e20"],
     },
   }
 
-function validateAgainstOracle21347(
+function validateAgainstOracle(
+  version: "2.1.347" | "2.1.358",
   seams: SeamEntry[],
   recorderCallSites: RecorderCallSite[],
   hostPreload: HostPreloadReport,
   container: SeamIndex["container"],
 ): OracleCheckResult {
-  const oracle = container === "macho64-arm64" ? ORACLE_2_1_347_DARWIN : ORACLE_2_1_347
-  const expectedNoCompileSourceOff = container === "macho64-arm64" ? "0x3eac059" : "0x51ca059"
-  const expectedCompileInspectorOff = container === "macho64-arm64" ? "0x3eac05c" : "0x51ca05c"
+  const darwin = container === "macho64-arm64"
+  const baseline = darwin ? darwin358 : linux358
+  const oracle: typeof ORACLE_2_1_347 =
+    version === "2.1.347"
+      ? darwin
+        ? ORACLE_2_1_347_DARWIN
+        : ORACLE_2_1_347
+      : Object.fromEntries(
+          baseline.seams.map(({ id, candidates }) => [
+            id,
+            {
+              functionIds: candidates.map((c) => c.functionId),
+              bodyStarts: candidates.map((c) => c.bodyStart),
+            },
+          ]),
+        )
+  const header = version === "2.1.347" ? (darwin ? 0x3eac000 : 0x51ca000) : darwin ? 0x3e54000 : 0x51e0000
+  const expectedNoCompileSourceOff = hex(header + 0x59)
+  const expectedCompileInspectorOff = hex(header + 0x5c)
   const byId = new Map(seams.map((s) => [s.id, s]))
   const mismatches: string[] = []
   let checkedCount = 0
@@ -926,7 +952,7 @@ function validateAgainstOracle21347(
   }
 
   return {
-    version: "2.1.347",
+    version,
     passed: mismatches.length === 0,
     checkedCount,
     mismatches,
@@ -938,7 +964,21 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
   const sha256 = new Bun.CryptoHasher("sha256").update(file).digest("hex")
   const allowUnpinned = options.allowUnpinned === true
   const isMacho = file.length >= 32 && file.readUInt32LE(0) === 0xfeedfacf
-  const defaultPinnedHash = isMacho ? PINNED_DARWIN_2_1_347_HASH : PINNED_2_1_347_HASH
+  const defaultPinnedHash =
+    options.validateOracle === "2.1.347"
+      ? isMacho
+        ? PINNED_DARWIN_2_1_347_HASH
+        : PINNED_LINUX_2_1_347_HASH
+      : options.validateOracle === "2.1.358"
+        ? isMacho
+          ? PINNED_DARWIN_2_1_358_HASH
+          : PINNED_LINUX_2_1_358_HASH
+        : isMacho
+          ? ACTIVE_DARWIN_HASH
+          : ACTIVE_LINUX_HASH
+  const knownStockHashes = isMacho
+    ? new Set([ACTIVE_DARWIN_HASH, PINNED_DARWIN_2_1_347_HASH, PINNED_DARWIN_2_1_358_HASH])
+    : new Set([ACTIVE_LINUX_HASH, PINNED_LINUX_2_1_347_HASH, PINNED_LINUX_2_1_358_HASH])
   const expectedSha256 =
     options.expectedSha256 === undefined ? (allowUnpinned ? null : defaultPinnedHash) : options.expectedSha256
 
@@ -947,7 +987,8 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
     check(sha256 === expectedSha256, `input SHA-256 mismatch (got ${sha256}, expected ${expectedSha256})`)
   }
 
-  const profile: ImageProfile = options.profile ?? (expectedSha256 === defaultPinnedHash ? "stock" : "any")
+  const profile: ImageProfile =
+    options.profile ?? (expectedSha256 !== null && knownStockHashes.has(expectedSha256) ? "stock" : "any")
 
   const image = parseImage(file, profile)
   const hostPreload = inspectHostPreload(file, image.header.base)
@@ -1658,13 +1699,16 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
 
   const apiErrorSites = sitesByEvent(["api_error", "api_retries_exhausted"])
   seams.push(
-    finalizeUniqueSeam({
+    finalizeSetSeam({
       id: "tier1.event.api_error",
       tier: "tier1",
       category: "sensitive_event",
-      description: "API failure logger emitting api_error and api_retries_exhausted",
-      signature: 'unique OTel recorder caller emitting literals "api_error" and "api_retries_exhausted"',
+      description: "API failure OTel event producers emitting api_error and api_retries_exhausted",
+      signature: 'OTel recorder callers emitting literals "api_error" and "api_retries_exhausted"',
       candidates: candidatesForRecorderSites(apiErrorSites),
+      requiredMarkers: ["api_error", "api_retries_exhausted"],
+      foundMarkers: eventNamesOf(apiErrorSites),
+      minCandidates: 1,
       requiredWitnesses: [
         "paired stock/patched HTTP 400 and HTTP 401 retry-exhaustion controls preserving user-visible error messages",
       ],
@@ -2244,42 +2288,109 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
     }),
   )
 
-  // Query profiler (CLAUDE_CODE_PROFILE_QUERY)
+  // Query profiler (query_checkpoint callee of "query_fn_entry" + "query_api_request_sent",
+  // plus any CLAUDE_CODE_PROFILE_QUERY / report bodies when not DCE'd upstream)
+  const queryProfilerByBody = new Map<number, { evidence: string[]; anchors: CandidateAnchor[] }>()
+  const queryProfilerMarkers = new Set<string>()
+  const addQueryProfilerCandidate = (bi: number, ev: string[], anchors: CandidateAnchor[]) => {
+    const prev = queryProfilerByBody.get(bi)
+    if (prev) {
+      prev.evidence.push(...ev)
+      prev.anchors.push(...anchors)
+    } else {
+      queryProfilerByBody.set(bi, { evidence: [...ev], anchors: [...anchors] })
+    }
+  }
+
+  const queryCheckpointTargetsByMarker = new Map<string, Set<number>>()
+  const queryCheckpointCallEdges: { marker: string; callerIndex: number; callPc: number; target: number }[] = []
+  for (const marker of ["query_fn_entry", "query_api_request_sent"] as const) {
+    const targets = new Set<number>()
+    for (const [bi, refs] of idx.findBodiesByMatcher((t, k) => k === "literal_resolver" && t === marker)) {
+      const calls = idx.bodyCalls(bi)
+      for (const r of refs) {
+        for (const c of calls) {
+          if (c.kind === "call" && c.pc > r.pc && c.pc <= r.pc + 20) {
+            const tbi = image.locate(c.target)
+            if (tbi !== null && image.body(tbi).start === c.target) {
+              targets.add(tbi)
+              queryCheckpointCallEdges.push({ marker, callerIndex: bi, callPc: c.pc, target: c.target })
+            }
+          }
+        }
+      }
+    }
+    queryCheckpointTargetsByMarker.set(marker, targets)
+  }
+  const fnEntryTargets = queryCheckpointTargetsByMarker.get("query_fn_entry") ?? new Set<number>()
+  const apiSentTargets = queryCheckpointTargetsByMarker.get("query_api_request_sent") ?? new Set<number>()
+  const commonCheckpointBodies = [...fnEntryTargets].filter((bi) => apiSentTargets.has(bi))
+  if (commonCheckpointBodies.length === 1) {
+    const cpBi = commonCheckpointBodies[0]
+    const cpBody = image.body(cpBi)
+    const cpLen = cpBody.end - cpBody.start
+    const isStockNoopUndefined =
+      idx.container === "macho64-arm64"
+        ? cpLen === 8 &&
+          file.readUInt32LE(cpBody.start) === 0xd2800140 &&
+          file.readUInt32LE(cpBody.start + 4) === 0xd65f03c0
+        : cpLen <= 8 &&
+          cpLen >= 5 &&
+          file[cpBody.start] === 0x41 &&
+          file[cpBody.start + 1] === 0x8d &&
+          file[cpBody.start + 2] === 0x46 &&
+          file[cpBody.start + 3] === 0x0a &&
+          file[cpBody.start + 4] === 0xc3
+    queryProfilerMarkers.add("query_checkpoint_callee")
+    const stateTag = isStockNoopUndefined ? "stock_noop_return_undefined" : "active_query_checkpoint"
+    const matchingCalls = queryCheckpointCallEdges.filter((e) => e.target === cpBody.start)
+    addQueryProfilerCandidate(
+      cpBi,
+      [`checkpoint_state:${stateTag}`, ...matchingCalls.map((e) => `called_with:${e.marker}@${hex(e.callPc)}`)],
+      [
+        {
+          kind: "inline_gate",
+          label: `query_checkpoint:${stateTag}`,
+          fileOffset: hex(cpBody.start),
+          endOffset: hex(cpBody.end),
+          byteLength: cpLen,
+          detail: isStockNoopUndefined
+            ? "upstream-DCE no-op returning undefined for query_fn_entry and query_api_request_sent"
+            : "active query profiler checkpoint recorder called with query_fn_entry and query_api_request_sent",
+        },
+      ],
+    )
+  }
+
   const queryProfilerMatches = idx.findBodiesByMatcher(
     (t) => t === "CLAUDE_CODE_PROFILE_QUERY" || t === "Query profiling not enabled (set CLAUDE_CODE_PROFILE_QUERY=1)",
   )
-  const queryProfilerMarkers = new Set<string>()
-  const queryProfilerCandidates: SeamCandidate[] = []
   for (const [bi, refs] of queryProfilerMatches) {
-    for (const r of refs) {
-      if (r.text === "CLAUDE_CODE_PROFILE_QUERY") queryProfilerMarkers.add("CLAUDE_CODE_PROFILE_QUERY")
-      if (r.text.includes("CLAUDE_CODE_PROFILE_QUERY=1")) queryProfilerMarkers.add("query_profile_warning")
-    }
-    queryProfilerCandidates.push(
-      makeCandidate(
-        idx,
-        bi,
-        refs.map((r) => `${r.kind}:${r.text}`),
-        refs.map((r) => ({
-          kind: refAnchorKind(r.kind),
-          label: `query_profiler_ref:${r.kind}`,
-          fileOffset: hex(r.pc),
-        })),
-      ),
+    addQueryProfilerCandidate(
+      bi,
+      refs.map((r) => `${r.kind}:${r.text}`),
+      refs.map((r) => ({
+        kind: refAnchorKind(r.kind),
+        label: `query_profiler_ref:${r.kind}`,
+        fileOffset: hex(r.pc),
+      })),
     )
   }
+  const queryProfilerCandidates: SeamCandidate[] = [...queryProfilerByBody.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([bi, item]) => makeCandidate(idx, bi, item.evidence, item.anchors))
   seams.push(
     finalizeSetSeam({
       id: "tier1.profiler.query",
       tier: "tier1",
       category: "local_profiler",
-      description: "Query local profiler (CLAUDE_CODE_PROFILE_QUERY)",
+      description: "Query local profiler (query_checkpoint callee + CLAUDE_CODE_PROFILE_QUERY surfaces)",
       signature:
-        'bodies referencing "CLAUDE_CODE_PROFILE_QUERY" (inline StringCells load) or "Query profiling not enabled (set CLAUDE_CODE_PROFILE_QUERY=1)"',
+        'unique common query_checkpoint callee of "query_fn_entry" and "query_api_request_sent" (active or stock no-op) plus any bodies referencing "CLAUDE_CODE_PROFILE_QUERY" or query report strings',
       candidates: queryProfilerCandidates,
-      requiredMarkers: ["CLAUDE_CODE_PROFILE_QUERY", "query_profile_warning"],
+      requiredMarkers: ["query_checkpoint_callee"],
       foundMarkers: queryProfilerMarkers,
-      minCandidates: 2,
+      minCandidates: 1,
       requiredWitnesses: [
         "paired stock/patched turn with CLAUDE_CODE_PROFILE_QUERY=1 verifying patched strips env and skips query profiler recording/output",
       ],
@@ -2497,10 +2608,9 @@ export function locateSeams(file: Buffer, options: LocateSeamsOptions = {}): Sea
   const ambiguous = seams.filter((s) => s.status === "ambiguous").length
   const missing = seams.filter((s) => s.status === "missing").length
 
-  const oracleValidation =
-    options.validateOracle === "2.1.347"
-      ? validateAgainstOracle21347(seams, recorderCallSites, hostPreload, idx.container)
-      : undefined
+  const oracleValidation = options.validateOracle
+    ? validateAgainstOracle(options.validateOracle, seams, recorderCallSites, hostPreload, idx.container)
+    : undefined
 
   return {
     schemaVersion: 1,

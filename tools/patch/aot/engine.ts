@@ -60,6 +60,17 @@ export type RunAotResult = {
   probeOutput?: string
 }
 
+export async function stageAotStock(target: AotTargetLockfile): Promise<void> {
+  if (!(await Bun.file(target.stock.path).exists())) {
+    const response = await fetch(directNativeBinaryUrl(target.version, target.platform, target.stock.binaryName))
+    check(response.ok, `stock download failed: ${response.status}`)
+    const bytes = Buffer.from(await response.arrayBuffer())
+    check(sha256(bytes) === target.stock.sha256, "download SHA-256 mismatch")
+    mkdirSync(dirname(target.stock.path), { recursive: true })
+    writeFileSync(target.stock.path, bytes, { flag: "wx" })
+  }
+}
+
 export async function runAotTarget(options: {
   target: AotTargetLockfile
   mode: AotMode
@@ -76,14 +87,7 @@ export async function runAotTarget(options: {
   const output = resolve(target.output.directory, probe ? target.output.probeBinaryName : target.output.binaryName)
   check(resolve(input) !== output, "input must differ from output")
 
-  if (input === target.stock.path && !(await Bun.file(target.stock.path).exists()) && mode !== "verify") {
-    const response = await fetch(directNativeBinaryUrl(target.version, target.platform, target.stock.binaryName))
-    check(response.ok, `stock download failed: ${response.status}`)
-    const bytes = Buffer.from(await response.arrayBuffer())
-    check(sha256(bytes) === target.stock.sha256, "download SHA-256 mismatch")
-    mkdirSync(dirname(target.stock.path), { recursive: true })
-    writeFileSync(target.stock.path, bytes, { flag: "wx" })
-  }
+  if (input === target.stock.path && mode !== "verify") await stageAotStock(target)
 
   const original = readFileSync(input)
   check(sha256(original) === target.stock.sha256, "stock SHA-256 mismatch")

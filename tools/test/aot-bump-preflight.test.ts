@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import linuxBaseline from "../../docs/records/2026-12-26-aot-seam-baseline-2.1.358-linux-x64.json"
 import {
   type BumpPreflightReport,
   buildEditInventory,
@@ -13,10 +14,11 @@ import {
   validateBaseline,
 } from "../debug/aot/bump"
 import { parseBumpCliArgs, runBumpPreflightCli } from "../debug/aot-bump-preflight"
-import { inputHash, stock } from "../patch/aot-linux"
+
+const inputHash = linuxBaseline.input.sha256
 
 const root = resolve(import.meta.dir, "../..")
-const stockPath = resolve(root, stock)
+const stockPath = resolve(root, "staging", linuxBaseline.version, "platform-merge", linuxBaseline.platform, "claude")
 const hasStock = await Bun.file(stockPath).exists()
 const stockTest = test.skipIf(!hasStock)
 
@@ -183,7 +185,7 @@ test("validateBaseline rejects malformed baseline manifests", () => {
   })
   const committedDarwinBaseline = validateBaseline(
     JSON.parse(
-      readFileSync(resolve(root, "docs/records/2026-12-23-aot-seam-baseline-2.1.347-darwin-arm64.json"), "utf8"),
+      readFileSync(resolve(root, "docs/records/2026-12-26-aot-seam-baseline-2.1.358-darwin-arm64.json"), "utf8"),
     ),
   )
   expect(committedDarwinBaseline.platform).toBe("darwin-arm64")
@@ -255,7 +257,7 @@ stockTest(
       const outputPath = join(dir, "report.json")
       const result = runBumpPreflightCli({
         help: false,
-        version: "2.1.347",
+        version: "2.1.358",
         stockPath,
         expectedSha256: inputHash,
         receiptPath,
@@ -279,7 +281,8 @@ stockTest(
       expect(result.report.baselineComparison).toBeNull()
       expect(JSON.parse(readFileSync(outputPath, "utf8"))).toEqual(result.report)
       const baseline = validateBaseline(JSON.parse(readFileSync(baselinePath, "utf8")))
-      expect(baseline.version).toBe("2.1.347")
+      expect(baseline).toEqual(validateBaseline(linuxBaseline))
+      expect(baseline.version).toBe("2.1.358")
       expect(baseline.seams).toHaveLength(42)
       expect(baseline.input.sha256).toBe(inputHash)
       const comparison = compareToBaseline(result.report.seamManifest.seams, baseline)
@@ -287,7 +290,7 @@ stockTest(
       expect(comparison.statusChanges).toEqual([])
       expect(comparison.unchangedCount).toBe(42)
       const summary = formatPreflightSummary(result.report)
-      expect(summary).toContain("aot-bump-preflight v1 | 2.1.347 linux-x64")
+      expect(summary).toContain("aot-bump-preflight v1 | 2.1.358 linux-x64")
       expect(summary).toContain("seams: 42/42 resolved")
       expect(summary).toContain("edits: 3 from")
       expect(summary).toContain("status: READY-FOR-REVIEW")
@@ -305,7 +308,7 @@ stockTest(
     expect(() =>
       runBumpPreflightCli({
         help: false,
-        version: "2.1.347",
+        version: "2.1.358",
         stockPath,
         expectedSha256: "0".repeat(64),
         summary: false,

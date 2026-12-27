@@ -55,7 +55,7 @@ beforeAll(() => {
   copyFileSync(resolve(root, stock), control)
   const hash = new Bun.CryptoHasher("sha256")
   hash.update(new Uint8Array(readFileSync(control)))
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(control, 0o700)
   cpSync(resolve(root, directory, "mods"), plugin, { recursive: true })
 })
@@ -68,7 +68,7 @@ function makeHome(prefix: string, settings: Record<string, unknown> = {}) {
   writeFileSync(resolve(configDir, "settings.json"), JSON.stringify(settings))
   const claudeJson = JSON.stringify({
     hasCompletedOnboarding: true,
-    lastOnboardingVersion: "2.1.347",
+    lastOnboardingVersion: "2.1.358",
     bypassPermissionsModeAccepted: true,
     theme: "dark",
     customApiKeyResponses: { approved: [apiKey], rejected: [] },
@@ -369,7 +369,7 @@ async function runPtyWorkflowWorkerAndHistoryCheck(binary: string, withPlugin: b
 
 async function runPtyReplForkSession(binary: string, withPlugin: boolean) {
   const home = makeHome("repl-fork-")
-  const projectDir = resolve(home, ".claude/projects", home.replaceAll("/", "-"))
+  const projectDir = resolve(home, ".claude/projects", home.replace(/[^a-zA-Z0-9]/g, "-"))
   mkdirSync(projectDir, { recursive: true })
   const seedSessionId = "11111111-2222-4333-8444-555555555555"
   const baseRow = {
@@ -378,7 +378,7 @@ async function runPtyReplForkSession(binary: string, withPlugin: boolean) {
     entrypoint: "cli",
     cwd: home,
     sessionId: seedSessionId,
-    version: "2.1.347",
+    version: "2.1.358",
     timestamp: "2026-12-19T00:00:00.000Z",
   }
   const seededRows = [

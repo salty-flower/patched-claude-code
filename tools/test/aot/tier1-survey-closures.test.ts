@@ -29,138 +29,138 @@ type SurveySiteSpec = {
 const allSurveySites: readonly SurveySiteSpec[] = [
   {
     site: sym("survey_feedback_body_1"),
-    label: "survey.106c1c8c",
-    editName: "otel-recorder-body-fn252388-106c1c02",
-    editOffset: editOffset("otel-recorder-body-fn252388-106c1c02"),
+    label: "survey.1122f6f0",
+    editName: "otel-recorder-body-fn268464-1122f666",
+    editOffset: editOffset("otel-recorder-body-fn268464-1122f666"),
     original: "4157535648",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_feedback_body_2"),
-    label: "survey.106c1d3e",
-    editName: "otel-recorder-body-fn252389-106c1c9e",
-    editOffset: editOffset("otel-recorder-body-fn252389-106c1c9e"),
+    label: "survey.1122f7a2",
+    editName: "otel-recorder-body-fn268465-1122f702",
+    editOffset: editOffset("otel-recorder-body-fn268465-1122f702"),
     original: "4157534883",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_feedback_body_3"),
-    label: "survey.106ca72a",
-    editName: "otel-recorder-body-fn252435-106ca426",
-    editOffset: editOffset("otel-recorder-body-fn252435-106ca426"),
+    label: "survey.1123816f",
+    editName: "otel-recorder-body-fn268511-11237e66",
+    editOffset: editOffset("otel-recorder-body-fn268511-11237e66"),
     original: "4157535756",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_feedback_body_4"),
-    label: "survey.106cb228",
-    editName: "otel-recorder-body-fn252438-106cb1c0",
-    editOffset: editOffset("otel-recorder-body-fn252438-106cb1c0"),
+    label: "survey.11238c40",
+    editName: "otel-recorder-body-fn268514-11238bd8",
+    editOffset: editOffset("otel-recorder-body-fn268514-11238bd8"),
     original: "4157535548",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_feedback_body_5"),
-    label: "survey.106cb2b2",
-    editName: "otel-recorder-body-fn252439-106cb238",
-    editOffset: editOffset("otel-recorder-body-fn252439-106cb238"),
+    label: "survey.11238cca",
+    editName: "otel-recorder-body-fn268515-11238c50",
+    editOffset: editOffset("otel-recorder-body-fn268515-11238c50"),
     original: "4157535548",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_feedback_body_6"),
-    label: "survey.106cb32a",
-    editName: "otel-recorder-body-fn252440-106cb2c2",
-    editOffset: editOffset("otel-recorder-body-fn252440-106cb2c2"),
+    label: "survey.11238d42",
+    editName: "otel-recorder-body-fn268516-11238cda",
+    editOffset: editOffset("otel-recorder-body-fn268516-11238cda"),
     original: "4157535548",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_caller_1"),
-    label: "survey.107901fc",
-    editName: "otel-recorder-caller-fn255756-10790008",
-    editOffset: editOffset("otel-recorder-caller-fn255756-10790008"),
+    label: "survey.113003e4",
+    editName: "otel-recorder-caller-fn271785-113001f0",
+    editOffset: editOffset("otel-recorder-caller-fn271785-113001f0"),
     original: "488b442420",
     patched: "e9f4010000",
   },
   {
     site: sym("survey_caller_2"),
-    label: "survey.1079048a",
-    editName: "otel-recorder-caller-fn255757-1079026b",
-    editOffset: editOffset("otel-recorder-caller-fn255757-1079026b"),
+    label: "survey.11300672",
+    editName: "otel-recorder-caller-fn271786-11300453",
+    editOffset: editOffset("otel-recorder-caller-fn271786-11300453"),
     original: "488b542410",
     patched: "e91f020000",
   },
   {
     site: sym("survey_transcript_prompt_body"),
-    label: "survey.10790983",
-    editName: "otel-recorder-body-fn255759-10790806",
-    editOffset: editOffset("otel-recorder-body-fn255759-10790806"),
+    label: "survey.11300b6b",
+    editName: "otel-recorder-body-fn271788-113009ee",
+    editOffset: editOffset("otel-recorder-body-fn271788-113009ee"),
     original: "498b701049",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_caller_3"),
-    label: "survey.107917a6",
-    editName: "otel-recorder-body-fn255765-1079166c",
-    editOffset: editOffset("otel-recorder-body-fn255765-1079166c"),
+    label: "survey.1130198e",
+    editName: "otel-recorder-body-fn271794-11301854",
+    editOffset: editOffset("otel-recorder-body-fn271794-11301854"),
     original: "498b501049",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_caller_arm1"),
-    label: "survey.10791906",
-    editName: "otel-recorder-caller-fn255766-arm1-107917f9",
-    editOffset: editOffset("otel-recorder-caller-fn255766-arm1-107917f9"),
+    label: "survey.11301aee",
+    editName: "otel-recorder-caller-fn271795-arm1-113019e1",
+    editOffset: editOffset("otel-recorder-caller-fn271795-arm1-113019e1"),
     original: "488b442418",
     patched: "e90d010000",
   },
   {
     site: sym("survey_caller_arm2"),
-    label: "survey.10791ac7",
-    editName: "otel-recorder-caller-fn255766-arm2-10791926",
-    editOffset: editOffset("otel-recorder-caller-fn255766-arm2-10791926"),
+    label: "survey.11301caf",
+    editName: "otel-recorder-caller-fn271795-arm2-11301b0e",
+    editOffset: editOffset("otel-recorder-caller-fn271795-arm2-11301b0e"),
     original: "488b442418",
     patched: "e9a1010000",
   },
   {
     site: sym("survey_body_7"),
-    label: "survey.107923bc",
-    editName: "otel-recorder-body-fn255774-10792148",
-    editOffset: editOffset("otel-recorder-body-fn255774-10792148"),
+    label: "survey.113025a4",
+    editName: "otel-recorder-body-fn271803-11302330",
+    editOffset: editOffset("otel-recorder-body-fn271803-11302330"),
     original: "498b701041",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_body_8"),
-    label: "survey.10792672",
-    editName: "otel-recorder-body-fn255775-107923ce",
-    editOffset: editOffset("otel-recorder-body-fn255775-107923ce"),
+    label: "survey.1130285a",
+    editName: "otel-recorder-body-fn271804-113025b6",
+    editOffset: editOffset("otel-recorder-body-fn271804-113025b6"),
     original: "498b501041",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_body_9"),
-    label: "survey.107928f8",
-    editName: "otel-recorder-body-fn255776-10792684",
-    editOffset: editOffset("otel-recorder-body-fn255776-10792684"),
+    label: "survey.11302ae0",
+    editName: "otel-recorder-body-fn271805-1130286c",
+    editOffset: editOffset("otel-recorder-body-fn271805-1130286c"),
     original: "498b701041",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_pty_main_prompt"),
-    label: "survey.107f69c7",
-    editName: "otel-recorder-body-fn258423-107f6954",
-    editOffset: editOffset("otel-recorder-body-fn258423-107f6954"),
+    label: "survey.1136bd8d",
+    editName: "otel-recorder-body-fn274512-1136bd1a",
+    editOffset: editOffset("otel-recorder-body-fn274512-1136bd1a"),
     original: "498b781049",
     patched: "418d460ac3",
   },
   {
     site: sym("survey_claude_vscode_notification"),
-    label: "survey.109bd1d7",
-    editName: "otel-recorder-caller-fn265412-109bd137",
-    editOffset: editOffset("otel-recorder-caller-fn265412-109bd137"),
-    original: "498b952013d3ff",
+    label: "survey.11544d61",
+    editName: "otel-recorder-caller-fn281715-11544cc1",
+    editOffset: editOffset("otel-recorder-caller-fn281715-11544cc1"),
+    original: "498b95e813d2ff",
     patched: "e9a00000009090",
   },
 ]
@@ -421,7 +421,7 @@ function stageMockOAuthHome(home: string, extraConfig: Record<string, unknown> =
     JSON.stringify({
       hasCompletedOnboarding: true,
       hasSeenAutoModeEntryWarning: true,
-      lastOnboardingVersion: "2.1.347",
+      lastOnboardingVersion: "2.1.358",
       oauthAccount: {
         accountUuid: "00000000-0000-4000-8000-000000000001",
         organizationUuid: "00000000-0000-4000-8000-000000000002",
@@ -476,7 +476,7 @@ test("all 17 feedback_survey recorder sites, pre-construction edits, offline gat
   expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
 
   for (const spec of allSurveySites) {
-    // Every target site in stock is a 5-byte E8 call to OTelRecorderWrapper 0x9586390.
+    // Every target site in stock is a 5-byte E8 call to OTelRecorderWrapper.
     expect(stockBytes[spec.site]).toBe(0xe8)
     const target = spec.site + 5 + stockBytes.readInt32LE(spec.site + 1)
     expect(target).toBe(sym("otel_recorder_wrapper"))
@@ -493,19 +493,19 @@ test("all 17 feedback_survey recorder sites, pre-construction edits, offline gat
   }
 
   // Binary proofs for offline-blocked gates documented in 2026-12-20-aot-local-tier1-surveys.md:
-  // 1. fn#252387 (memory survey shouldShowTranscriptPrompt at 0x106c1be0) folds "external" !== "ant" to `return false`.
+  // 1. The memory survey shouldShowTranscriptPrompt function folds "external" !== "ant" to `return false`.
   expect(stockBytes.subarray(sym("survey_memory_fold_site"), sym("survey_memory_fold_site") + 5).toString("hex")).toBe(
     "418d4606c3",
   )
-  // 2. DEFAULT_PLUGIN_FEEDBACK_SURVEY_CONFIG (0xa33f365) initializes probability (+0x18) to tagged int 0 (0x60(%r13)).
+  // 2. DEFAULT_PLUGIN_FEEDBACK_SURVEY_CONFIG initializes probability (+0x18) to tagged int 0 (0x60(%r13)).
   expect(
     stockBytes.subarray(sym("survey_feedback_config_site"), sym("survey_feedback_config_site") + 8).toString("hex"),
   ).toBe("498b7d6048897e18")
-  // 3. useLongContextSurvey (0xa560d1c) exits immediately when offline GrowthBook leaves probability === undefined ($0xa).
+  // 3. useLongContextSurvey exits immediately when offline GrowthBook leaves probability === undefined ($0xa).
   expect(
     stockBytes.subarray(sym("survey_long_context_site"), sym("survey_long_context_site") + 6).toString("hex"),
   ).toBe("4883fb0a7409")
-  // 4. claude-vscode log_event registration (0x109be02a) and mcp_message dispatch (0x10a62ef7) both gate on 0x8d5a0b8
+  // 4. claude-vscode log_event registration and mcp_message dispatch share the same gate
   // (CLAUDE_CODE_ENTRYPOINT === "claude-vscode" && !CLAUDE_CODE_CHILD_SESSION && !CLAUDECODE).
   expect(
     sym("survey_vscode_registration_site") + 5 + stockBytes.readInt32LE(sym("survey_vscode_registration_site") + 1),
@@ -515,7 +515,7 @@ test("all 17 feedback_survey recorder sites, pre-construction edits, offline gat
   )
 })
 
-test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 naturally", async () => {
+test("paired SDK claude-vscode host-proxied survey notification closes 11544d61 naturally", async () => {
   const stub = await startClaudeApiStub({ text: answer })
   const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
   const collected: { path: string; body: string }[] = []
@@ -683,7 +683,7 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
 
       const events = readSurveyEvents(logPath, 0)
       if (binary === stock) {
-        expect(events).toContain("S1 survey.109bd1d7")
+        expect(events).toContain("S1 survey.11544d61")
         expect(events).toContain("S1 otel.recorder_wrapper")
         expect(events).toContain("S1 otel.wrapper_to_body")
         expect(events).toContain("S1 ctor.BatchProcessor")
@@ -706,7 +706,7 @@ test("paired SDK claude-vscode host-proxied survey notification closes 109bd1d7 
   }
 }, 90000)
 
-test("paired interactive PTY main survey closes 107f69c7, 107901fc, 1079048a, 107917a6, 10791906, and 10791ac7 naturally", async () => {
+test("paired interactive PTY main survey closes 1136bd8d, 113003e4, 11300672, 1130198e, 11301aee, and 11301caf naturally", async () => {
   const stub = await startClaudeApiStub({ text: answer })
   const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
   const collected: { path: string; body: string }[] = []
@@ -719,8 +719,8 @@ test("paired interactive PTY main survey closes 107f69c7, 107901fc, 1079048a, 10
     },
   })
   try {
-    // 1. Natural paired controls for followup_submitted (107f69c7, 107901fc, 107917a6, 10791ac7),
-    // followup_skipped (10791906), and abandoned (1079048a).
+    // 1. Natural paired controls for followup_submitted (1136bd8d, 113003e4, 1130198e, 11301caf),
+    // followup_skipped (11301aee), and abandoned (11300672).
     for (const mode of ["followup_submit", "followup_skip", "abandon"] as const) {
       for (const binary of [stock, patched]) {
         collected.length = 0
@@ -813,20 +813,20 @@ test("paired interactive PTY main survey closes 107f69c7, 107901fc, 1079048a, 10
             .filter((r) => r.path === "/v1/logs")
             .map((r) => r.body)
             .join("\n")
-          expect(events).toContain("S1 survey.107f69c7")
+          expect(events).toContain("S1 survey.1136bd8d")
           expect(logBodies).toContain("feedback_survey")
           if (mode === "followup_submit") {
-            expect(events).toContain("S1 survey.107901fc")
-            expect(events).toContain("S1 survey.107917a6")
-            expect(events).toContain("S1 survey.10791ac7")
+            expect(events).toContain("S1 survey.113003e4")
+            expect(events).toContain("S1 survey.1130198e")
+            expect(events).toContain("S1 survey.11301caf")
             expect(logBodies).toContain("followup_submitted")
           } else if (mode === "followup_skip") {
-            expect(events).toContain("S1 survey.107901fc")
-            expect(events).toContain("S1 survey.107917a6")
-            expect(events).toContain("S1 survey.10791906")
+            expect(events).toContain("S1 survey.113003e4")
+            expect(events).toContain("S1 survey.1130198e")
+            expect(events).toContain("S1 survey.11301aee")
             expect(logBodies).toContain("followup_skipped")
           } else {
-            expect(events).toContain("S1 survey.1079048a")
+            expect(events).toContain("S1 survey.11300672")
             expect(logBodies).toContain("abandoned")
           }
         } else {
@@ -842,7 +842,7 @@ test("paired interactive PTY main survey closes 107f69c7, 107901fc, 1079048a, 10
   }
 }, 180000)
 
-test("paired interactive PTY main survey transcript prompt closes 10790983 under GDB-forced shouldShowTranscriptPrompt", async () => {
+test("paired interactive PTY main survey transcript prompt closes 11300b6b under GDB-forced shouldShowTranscriptPrompt", async () => {
   const stub = await startClaudeApiStub({ text: answer })
   const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
   const collected: { path: string; body: string }[] = []
@@ -927,9 +927,9 @@ test("paired interactive PTY main survey transcript prompt closes 10790983 under
       const uniqueEvents = [...new Set(events)]
       if (binary === stock) {
         expect(uniqueEvents).toContain("S1 forced_transcript_ask")
-        expect(uniqueEvents).toContain("S1 survey.107f69c7")
-        expect(uniqueEvents).toContain("S1 survey.107901fc")
-        expect(uniqueEvents).toContain("S1 survey.10790983")
+        expect(uniqueEvents).toContain("S1 survey.1136bd8d")
+        expect(uniqueEvents).toContain("S1 survey.113003e4")
+        expect(uniqueEvents).toContain("S1 survey.11300b6b")
         const logBodies = collected
           .filter((r) => r.path === "/v1/logs")
           .map((r) => r.body)
@@ -947,7 +947,7 @@ test("paired interactive PTY main survey transcript prompt closes 10790983 under
   }
 }, 120000)
 
-test("paired interactive PTY post-compact survey closes 106cb228, 106cb2b2, and 106cb32a", async () => {
+test("paired interactive PTY post-compact survey closes 11238c40, 11238cca, and 11238d42", async () => {
   const stub = await startClaudeApiStub({ text: answer })
   const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) })
   const collected: { path: string; body: string }[] = []
@@ -1037,13 +1037,13 @@ test("paired interactive PTY post-compact survey closes 106cb228, 106cb2b2, and 
             .filter((r) => r.path === "/v1/logs")
             .map((r) => r.body)
             .join("\n")
-          expect(events).toContain("S1 survey.106cb228")
+          expect(events).toContain("S1 survey.11238c40")
           expect(logBodies).toContain("post_compact")
           if (mode === "respond") {
-            expect(events).toContain("S1 survey.106cb2b2")
+            expect(events).toContain("S1 survey.11238cca")
             expect(logBodies).toContain("responded")
           } else {
-            expect(events).toContain("S1 survey.106cb32a")
+            expect(events).toContain("S1 survey.11238d42")
             expect(logBodies).toContain("abandoned")
           }
         } else {

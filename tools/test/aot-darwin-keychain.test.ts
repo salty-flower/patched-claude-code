@@ -242,7 +242,7 @@ function prepareProfile(home: string): string {
   const state = {
     hasCompletedOnboarding: true,
     hasSeenAutoModeEntryWarning: true,
-    lastOnboardingVersion: "2.1.347",
+    lastOnboardingVersion: "2.1.358",
     oauthAccount: {
       accountUuid: "00000000-0000-4000-8000-000000000001",
       organizationUuid: "00000000-0000-4000-8000-000000000002",
@@ -362,24 +362,24 @@ function buildCustomMachoBinary(
 }
 
 /**
- * Assemble a tiny test-only RX cave at 0x11742000 (VA 0x11662e000) in a test copy of the binary
- * that hooks `claude auth logout` (0x11161855c) when `globalThis.__pcc_kc_test_driver` is installed,
+ * Assemble a tiny test-only RX cave at 0x123de000 (VA 0x117306000) in a test copy of the binary
+ * that hooks `claude auth logout` (0x111f39920) when `globalThis.__pcc_kc_test_driver` is installed,
  * exposing a JS-callable dispatcher `(kind, arg0)` that invokes the real compiled AArch64 functions:
- *   kind 0: getSecureStorage()          (0x10f3e2b20)
- *   kind 1: legacyApiKeySyncRead()      (0x10cbf86cc)
- *   kind 2: legacyApiKeyAsyncRead()     (0x10f6f8cc0)
- *   kind 3: legacyApiKeyWrite(apiKey)   (0x10f6a1a70)
- *   kind 4: legacyApiKeyDelete()        (0x10f6a61e4)
- *   kind 5: legacyDeleteOuter()         (0x10f6f53a4 wrapped in 0x114172a28 JSPromise)
- *   kind 6: oauthSaver(tokensObj)       (0x10f6762a0)
- *   kind 7: doctorProbe()               (0x11130aa58 wrapped in 0x114172a28 JSPromise)
- *   kind 8: legacyReadSyncPublic()      (0x10cbf8464)
- *   kind 9: legacyReadAsyncPublic()     (0x10f6a8cfc)
- *   kind 10: install native invoke closure & call driver("direct", invokeFn) for synchronous try/catch tests!
+ *   kind 0: getSecureStorage()          (0x10f91d5e0)
+ *   kind 1: legacyApiKeySyncRead()      (0x10cf7fe18)
+ *   kind 2: legacyApiKeyAsyncRead()     (0x10fc4dacc)
+ *   kind 3: legacyApiKeyWrite(apiKey)   (0x10fbbf264)
+ *   kind 4: legacyApiKeyDelete()        (0x10fbcb85c)
+ *   kind 5: legacyDeleteOuter()         (0x10fc49c2c wrapped in 0x1144d43f4 JSPromise)
+ *   kind 6: oauthSaver(tokensObj)       (0x10fbf9dc8)
+ *   kind 7: doctorProbe()               (0x111cf3a64 wrapped in 0x1144d43f4 JSPromise)
+ *   kind 8: legacyReadSyncPublic()      (0x10cf7f6e8)
+ *   kind 9: legacyReadAsyncPublic()     (0x10fbd4720)
+ *   kind 10: install native invoke closure & call driver("direct", invokeFn) for synchronous try/catch & Agent SDK tests!
  */
 function buildNativeHarnessEdits(stockBytes: Buffer) {
-  const VA_SLIDE = 0x104eec000
-  const HARNESS_CAVE_FILE = 0x11742000
+  const VA_SLIDE = 0x104f28000
+  const HARNESS_CAVE_FILE = 0x123de000
   const caveBaseVa = HARNESS_CAVE_FILE + VA_SLIDE
   const words: number[] = []
   const labels = new Map<string, number>()
@@ -460,7 +460,7 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encLdur64(2, 26, 0x58))
   emit(encLdr64Lsl3(12, 2, 1))
   emit(encMov64(11, 20))
-  fixup((pc) => encBl(pc, 0x114167d4c))
+  fixup((pc) => encBl(pc, 0x1144c95a0))
   emit(encMov64(20, 0))
   emit(encAddImm(19, 19, 1))
   fixup((pc) => encB(pc, res("h_cstr_loop")))
@@ -470,14 +470,14 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encLdpPost(29, 30, 16))
   emit(encRet())
 
-  // Entry from 0x11161855c (body#148124): use registered BUNAOT01 call-site ReturnPC 0x111618678 (site #4, Plain)!
+  // Entry from 0x111f39920 (body#158076): use registered BUNAOT01 call-site ReturnPC 0x111f39a70 (site #5, Plain)!
   label("h_entry")
   emit(encSubImm(31, 31, 0x30))
-  fixup((pc) => encAdrp(17, pc, 0x111618678))
-  emit(encAddImm(17, 17, 0x678))
+  fixup((pc) => encAdrp(17, pc, 0x111f39a70))
+  emit(encAddImm(17, 17, 0xa70))
   emit(encStpUoff(29, 17, 0x00))
   emit(encLdr64Uoff(16, 26, 0x2350))
-  emit(encLdr64Uoff(16, 16, 0x798))
+  emit(encLdr64Uoff(16, 16, 0x7b0))
   fixup((pc) => encCbnz64(16, pc, res("h_have_callee")))
   emit(encLdur64(16, 26, 0x70))
   label("h_have_callee")
@@ -493,60 +493,48 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(1, 0))
   emit(encLdur64(0, 26, 0x70))
-  fixup((pc) => encBl(pc, 0x114146dc8))
+  fixup((pc) => encBl(pc, 0x1144a84f4))
   emit(encMov64(19, 0))
-  fixup((pc) => encBl(pc, 0x1140727e0))
+  fixup((pc) => encBl(pc, 0x1143d36c0))
   fixup((pc) => encBCond(0, pc, res("h_resume_stock")))
 
-  // Multi-step loop: keep polling `driver("poll")` until it returns falsy/null, catching any synchronous
-  // JS exceptions thrown by `kc_sb_throw` / `kc_lsr_throw` if we wrap or let outer try/catch catch!
-  // Wait: to test REAL JSC C++ unwind() across `kc_sb_throw` and `kc_lsr_throw` into an outer JS `try { ... } catch (e)` frame:
-  // Remember `h_entry` itself was called from `claude auth logout` (`0x11161855c`), which is inside an async AOT function
-  // with a catch handler or top-level CLI promise rejection handler — AND even better, if `driver("call_sync", cb)` invokes
-  // a JS wrapper `() => { try { ... } catch (e) { ... } }`, wait: how can JS call back into `0x10f3e2b20` / `0x10cbf86cc` inside `try { ... } catch (e)`?
-  // By hooking `Date.now` or a unused builtin? NO, even cleaner: in `claude.no-kc-bridge`, real `claude auth status --json`
-  // ALREADY calls `legacyReadSyncPublic()` (`0x10cbf8464 -> 0x10cbf86cc -> kc_lsr_throw`) AND `getSecureStorage()` (`0x10f3e2b20 -> kc_sb_throw`)
-  // inside Claude Code's own JS/AOT frames when `CLAUDE_CODE_KEYCHAIN_PATH` is set AFTER `entrypoint_guard`!
-  // Let's check: when `HARNESS_DRIVER_JS` sets `CLAUDE_CODE_KEYCHAIN_PATH` inside `poll` and returns `{ kind: -1 }` (`h_resume_stock`!),
-  // execution resumes real `claude auth status --json` / `claude auth logout` AFTER `entrypoint_guard`, which calls BOTH
-  // `getSecureStorage()` and `legacyReadSyncPublic()` inside Claude Code's real AOT call stack (including `try/catch` blocks)!
   fixup((pc) => encAdr(0, pc, res("h_str_poll")))
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(10, 19))
-  fixup((pc) => encBl(pc, 0x1140d6cdc))
+  fixup((pc) => encBl(pc, 0x114437e00))
   emit(encMov64(20, 0))
-  fixup((pc) => encBl(pc, 0x1140727e0))
+  fixup((pc) => encBl(pc, 0x1143d36c0))
   fixup((pc) => encBCond(0, pc, res("h_resume_stock"))) // null/false from poll -> resume stock CLI command!
   fixup((pc) => encAdr(0, pc, res("h_str_kind")))
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(1, 0))
   emit(encMov64(0, 20))
-  fixup((pc) => encBl(pc, 0x114146dc8))
+  fixup((pc) => encBl(pc, 0x1144a84f4))
   emit(encMov64(21, 0))
   fixup((pc) => encAdr(0, pc, res("h_str_arg0")))
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(1, 0))
   emit(encMov64(0, 20))
-  fixup((pc) => encBl(pc, 0x114146dc8))
+  fixup((pc) => encBl(pc, 0x1144a84f4))
   emit(encMov64(22, 0))
 
-  // Dispatch on w21 (0..9), and catch synchronous exceptions via body#148124's outer promise handler or JSC catch!
+  // Dispatch on w21 (0..12), and catch synchronous exceptions via body#158076's outer promise handler or JSC catch!
   emit(encCmpImm32(21, 0))
   fixup((pc) => encBCond(1, pc, res("h_k1")))
-  callFar(0x10f3e2b20)
+  callFar(0x10f91d5e0)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k1")
   emit(encCmpImm32(21, 1))
   fixup((pc) => encBCond(1, pc, res("h_k2")))
-  callFar(0x10cbf86cc)
+  callFar(0x10cf7fe18)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k2")
   emit(encCmpImm32(21, 2))
   fixup((pc) => encBCond(1, pc, res("h_k3")))
   emit(encMovz(0, 0xa))
-  callFar(0x10f6f8cc0)
+  callFar(0x10fc4dacc)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k3")
@@ -556,23 +544,23 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encMovz(1, 0xa))
   emit(encMovz(2, 0xa))
   emit(encMovz(8, 0xa))
-  callFar(0x10f6a1a70)
+  callFar(0x10fbbf264)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k4")
   emit(encCmpImm32(21, 4))
   fixup((pc) => encBCond(1, pc, res("h_k5")))
   emit(encMovz(8, 0xa))
-  callFar(0x10f6a61e4)
+  callFar(0x10fbcb85c)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k5")
   emit(encCmpImm32(21, 5))
   fixup((pc) => encBCond(1, pc, res("h_k6")))
-  fixup((pc) => encBl(pc, 0x114172a28))
+  fixup((pc) => encBl(pc, 0x1144d43f4))
   emit(encMov64(1, 0))
   emit(encMovz(0, 0xa))
-  callFar(0x10f6f53a4)
+  callFar(0x10fc49c2c)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k6")
@@ -583,57 +571,57 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encMovz(2, 0xa))
   emit(encMovz(3, 0xa))
   emit(encMovz(8, 0xa))
-  callFar(0x10f6762a0)
+  callFar(0x10fbf9dc8)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k7")
   emit(encCmpImm32(21, 7))
   fixup((pc) => encBCond(1, pc, res("h_k8")))
-  fixup((pc) => encBl(pc, 0x114172a28))
+  fixup((pc) => encBl(pc, 0x1144d43f4))
   emit(encMov64(1, 0))
   emit(encMovz(0, 0xa))
-  callFar(0x11130aa58)
+  callFar(0x111cf3a64)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k8")
   emit(encCmpImm32(21, 8))
   fixup((pc) => encBCond(1, pc, res("h_k9")))
-  callFar(0x10cbf8464)
+  callFar(0x10cf7f6e8)
   fixup((pc) => encB(pc, res("h_deliver")))
 
   label("h_k9")
   emit(encCmpImm32(21, 9))
   fixup((pc) => encBCond(1, pc, res("h_k10")))
-  callFar(0x10f6a8cfc)
+  callFar(0x10fbd4720)
   fixup((pc) => encB(pc, res("h_deliver")))
 
-  // kind 10: allocate synchronous 1-capture closure 0x2e3c (0x10f3ebf98) tagged with SMI 0x7777 so JS can
+  // kind 10: allocate synchronous 1-capture closure 0x2f96 (0x10f91b7c4) tagged with SMI 0x7777 so JS can
   // invoke `val.call(0)` or `val.call(1)` synchronously inside `try { ... } catch (e) { Bun.gc(true) }`!
   label("h_k10")
   emit(encCmpImm32(21, 10))
   fixup((pc) => encBCond(1, pc, res("h_k11")))
   emit(encMovz(2, 0x7777))
   emit(encOrrReg(2, 2, 27))
-  emit(encMovz(9, 0x2e3c))
-  callFar(0x11406b380)
+  emit(encMovz(9, 0x2f96))
+  callFar(0x1143cc260)
   fixup((pc) => encB(pc, res("h_deliver")))
 
-  // kind 11: invoke body#290617 (0x115d4ff18) directly to exercise plugin_eval_guard_1!
+  // kind 11: invoke body#308538 (0x116a12c54) directly to exercise plugin_eval_guard_1!
   label("h_k11")
   emit(encCmpImm32(21, 11))
   fixup((pc) => encBCond(1, pc, res("h_k12")))
-  fixup((pc) => encBl(pc, 0x114172a28))
+  fixup((pc) => encBl(pc, 0x1144d43f4))
   emit(encMov64(4, 0))
   emit(encMovz(0, 0xa))
   emit(encMovz(1, 0xa))
   emit(encMovz(2, 0xa))
   emit(encMovz(3, 0xa))
-  callFar(0x115d4ff18)
+  callFar(0x116a12c54)
   fixup((pc) => encB(pc, res("h_deliver")))
 
-  // kind 12: enter body#290617 frame layout and jump to 0x115d50138 (Z=0/NE) to exercise plugin_eval_guard_2!
+  // kind 12: enter body#308538 frame layout and jump to 0x116a12e74 (Z=0/NE) to exercise plugin_eval_guard_2!
   label("h_k12")
-  fixup((pc) => encBl(pc, 0x114172a28))
+  fixup((pc) => encBl(pc, 0x1144d43f4))
   emit(encMov64(4, 0))
   emit(encMovz(2, 0xa))
   emit(encMovz(3, 0xa))
@@ -645,14 +633,14 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(1, 20))
   emit(encMov64(10, 19))
-  fixup((pc) => encBl(pc, 0x1140d70ac))
+  fixup((pc) => encBl(pc, 0x1144381d0))
   emit(encLdpPost(21, 22, 16))
   emit(encLdpPost(19, 20, 16))
   emit(encLdr64Uoff(29, 31, 0x00))
   emit(encAddImm(31, 31, 0x30))
-  emit(encLdr64Uoff(1, 31, 0x40))
+  emit(encLdr64Uoff(1, 31, 0x30))
   emit(encMov64(2, 0))
-  jumpFar(0x11161972c)
+  jumpFar(0x111f3aef0)
 
   label("h_pe2_entry")
   emit(encStpPre(29, 30, -16))
@@ -665,7 +653,7 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encMov64(22, 3))
   emit(encStpUoff(21, 22, 0x30))
   emit(encCmpReg(4, 31))
-  jumpFar(0x115d50138)
+  jumpFar(0x116a12e74)
 
   label("h_resume_stock")
   emit(encMov64(1, 21))
@@ -673,24 +661,24 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encLdpPost(19, 20, 16))
   emit(encLdr64Uoff(29, 31, 0x00))
   emit(encAddImm(31, 31, 0x30))
-  emit(0x38448020)
-  jumpFar(0x111618560)
+  emit(0x38450020)
+  jumpFar(0x111f39924)
 
-  // Synchronous JS-callable trampoline hooked at 0x10f3ebfa4 (inside body#71698, closure 0x2e3c):
-  // At 0x10f3ebfa4, x0 = capture [x10, #0x10] and x8 = JS `this` receiver (`val.call(0)` or `val.call(1)`).
-  // When capture x0 == SMI 0x7777, push a 48-byte Native CallFrame with ReturnPC = 0x10f3ebfb0
-  // (body#71698 registered Plain call site #1, returnOffset 6) and call getSecureStorage (w8 == 0) or legacySyncRead (w8 != 0)!
+  // Synchronous JS-callable trampoline hooked at 0x10f91b7d0 (inside body#74686, closure 0x2f96):
+  // At 0x10f91b7d0, x0 = capture [x10, #0x10] and x8 = JS `this` receiver (`val.call(0)` or `val.call(1)`).
+  // When capture x0 == SMI 0x7777, push a 48-byte Native CallFrame with ReturnPC = 0x10f91b7dc
+  // (body#74686 registered Plain call site #1, returnOffset 6) and call getSecureStorage (w8 == 0) or legacySyncRead (w8 != 0)!
   label("h_sync_trampoline")
   emit(encMovz(16, 0x7777))
   emit(encOrrReg(16, 16, 27))
   emit(encCmpReg(0, 16))
   fixup((pc) => encBCond(1, pc, res("h_sync_stock")))
   emit(encSubImm(31, 31, 0x30))
-  fixup((pc) => encAdrp(17, pc, 0x10f3ebfb0))
-  emit(encAddImm(17, 17, 0xfb0))
+  fixup((pc) => encAdrp(17, pc, 0x10f91b7dc))
+  emit(encAddImm(17, 17, 0x7dc))
   emit(encStpUoff(29, 17, 0x00))
   emit(encLdr64Uoff(16, 26, 0x2350))
-  emit(encLdr64Uoff(16, 16, 0x798))
+  emit(encLdr64Uoff(16, 16, 0x7b0))
   fixup((pc) => encCbnz64(16, pc, res("h_sync_callee")))
   emit(encLdur64(16, 26, 0x70))
   label("h_sync_callee")
@@ -700,22 +688,22 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   emit(encStpUoff(14, 15, 0x20))
   emit(encMov64(29, 31))
   // When `this` (x8) is a JSCell* (`tst x8, x28` == EQ), dispatch `{ options, prompt }` to compiled
-  // 2.1.347 Agent SDK `query(options, prompt)` (`body#228040` at 0x113d2383c)!
-  // Restore x19/x20 and sp == x29 BEFORE `callFar(0x113d2383c)` so JSC C++ `unwind()` works cleanly on throws.
+  // 2.1.358 Agent SDK `query(options, prompt)` (`body#246932` at 0x114d23a58)!
+  // Restore x19/x20 and sp == x29 BEFORE `callFar(0x114d23a58)` so JSC C++ `unwind()` works cleanly on throws.
   emit(encTstReg(8, 28))
   fixup((pc) => encBCond(0, pc, res("h_sync_sdk_query")))
   emit(encCmpImm32(8, 0))
   fixup((pc) => encBCond(1, pc, res("h_sync_not0")))
-  callFar(0x10f3e2b20)
+  callFar(0x10f91d5e0)
   fixup((pc) => encB(pc, res("h_sync_ret")))
   label("h_sync_not0")
   emit(encCmpImm32(8, 1))
   fixup((pc) => encBCond(1, pc, res("h_sync_sdk_init")))
-  callFar(0x10cbf86cc)
+  callFar(0x10cf7fe18)
   fixup((pc) => encB(pc, res("h_sync_ret")))
   label("h_sync_sdk_init")
-  callFar(0x10df30c38)
-  callFar(0x113d2303c)
+  callFar(0x10e305b94)
+  callFar(0x114d231c0)
   fixup((pc) => encB(pc, res("h_sync_ret")))
   label("h_sync_sdk_query")
   emit(encStpPre(19, 20, -16))
@@ -724,25 +712,25 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(1, 0))
   emit(encMov64(0, 19))
-  fixup((pc) => encBl(pc, 0x114146dc8))
+  fixup((pc) => encBl(pc, 0x1144a84f4))
   emit(encMov64(20, 0))
   fixup((pc) => encAdr(0, pc, res("h_str_prompt")))
   fixup((pc) => encBl(pc, res("h_cstr")))
   emit(encMov64(1, 0))
   emit(encMov64(0, 19))
-  fixup((pc) => encBl(pc, 0x114146dc8))
+  fixup((pc) => encBl(pc, 0x1144a84f4))
   emit(encMov64(1, 0))
   emit(encMov64(0, 20))
   emit(encLdpPost(19, 20, 16))
-  callFar(0x113d2383c)
+  callFar(0x114d23a58)
   label("h_sync_ret")
   emit(encLdr64Uoff(29, 31, 0x00))
   emit(encAddImm(31, 31, 0x30))
   emit(encLdpPost(29, 30, 16))
   emit(encRet())
   label("h_sync_stock")
-  emit(encMovz(9, 0x9a3e))
-  jumpFar(0x10f3ebfa8)
+  emit(encMovz(9, 0xae38))
+  jumpFar(0x10f91b7d4)
 
   const rawBytes: number[] = []
   for (let i = 0; i < words.length; i++) {
@@ -768,13 +756,13 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
     caveBuf.writeUInt32LE(f.fn(caveBaseVa + f.idx * 4) >>> 0, f.idx * 4)
   }
 
-  const hookVa = 0x11161855c
+  const hookVa = 0x111f39920
   const hookFile = hookVa - VA_SLIDE
   const entryVa = res("h_entry")
   const hookBuf = Buffer.alloc(4)
   hookBuf.writeUInt32LE(encB(hookVa, entryVa), 0)
 
-  const syncHookVa = 0x10f3ebfa4
+  const syncHookVa = 0x10f91b7d0
   const syncHookFile = syncHookVa - VA_SLIDE
   const syncHookBuf = Buffer.alloc(4)
   syncHookBuf.writeUInt32LE(encB(syncHookVa, res("h_sync_trampoline")), 0)
@@ -973,7 +961,7 @@ const HARNESS_DRIVER_JS = `
       return (async () => {
         try {
           if (action === "sdk-session-store") {
-            // Initialize compiled 2.1.347 Agent SDK ESM module (body#228038 at 0x113d2303c) once!
+            // Initialize compiled 2.1.358 Agent SDK ESM module (body#246930 at 0x114d231c0) once!
             val.call(2);
             const invokeSdkQuery = (options, prompt) => val.call({ options, prompt });
             const storeFile = assertContainedHarnessPath(process.env.PCC_KC_SDK_STORE_FILE ?? "", false);
@@ -986,6 +974,7 @@ const HARNESS_DRIVER_JS = `
             const mode = process.env.PCC_KC_SDK_MODE ?? "turn1";
             const prompt = process.env.PCC_KC_SDK_PROMPT ?? "Hello";
             const requestedResumeId = process.env.PCC_KC_SDK_RESUME_ID ?? "";
+            const omitChildKeychainPath = process.env.PCC_KC_SDK_OMIT_CHILD_KC === "1";
 
             const loadBackingState = () => {
               if (!fsSync.existsSync(storeFile)) {
@@ -1077,9 +1066,17 @@ const HARNESS_DRIVER_JS = `
             }
             childEnv.CLAUDE_CONFIG_DIR = ephemeralCfg;
             childEnv.CLAUDE_SECURESTORAGE_CONFIG_DIR = secureCfg;
-            childEnv.CLAUDE_CODE_KEYCHAIN_PATH = kcPath;
+            if (omitChildKeychainPath) {
+              delete childEnv.CLAUDE_CODE_KEYCHAIN_PATH;
+            } else {
+              childEnv.CLAUDE_CODE_KEYCHAIN_PATH = kcPath;
+            }
 
-            const useSessionStore = mode === "turn1" || mode === "dce-probe";
+            const useSessionStore =
+              mode === "turn1" ||
+              mode === "hydrated-resume" ||
+              mode === "hydrated-continue" ||
+              mode === "hydrated-parent-env";
             const sdkOptions = {
               pathToClaudeCodeExecutable: execPath,
               cwd: projectCwd,
@@ -1087,8 +1084,10 @@ const HARNESS_DRIVER_JS = `
               env: childEnv,
               plugins: [{ type: "local", path: modPluginDir }],
               settingSources: ["user"],
-              ...(mode === "dce-probe" || mode === "local-resume" ? { resume: requestedResumeId } : {}),
-              ...(mode === "local-continue" ? { continue: true } : {}),
+              ...(mode === "hydrated-resume" || mode === "local-resume" ? { resume: requestedResumeId } : {}),
+              ...(mode === "hydrated-continue" || mode === "hydrated-parent-env" || mode === "local-continue"
+                ? { continue: true }
+                : {}),
             };
 
             const q = invokeSdkQuery(sdkOptions, prompt);
@@ -1219,11 +1218,11 @@ function ensureDarwinDistSynchronized(): void {
 }
 
 describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge unit invariants", () => {
-  test("binds all 13 explicit-macos-keychain native edits and keeps Darwin releaseEligible fail-closed under ADR-0007", () => {
+  test("binds all 15 explicit-macos-keychain native edits and keeps Darwin releaseEligible fail-closed under ADR-0007", () => {
     const kcGroup = darwinTarget.editGroups.find((g) => g.id === "explicit-macos-keychain")
     expect(kcGroup).toBeDefined()
     expect(kcGroup?.applyInProbe).toBe(false)
-    expect(kcGroup?.edits).toHaveLength(13)
+    expect(kcGroup?.edits).toHaveLength(15)
     expect(darwinTarget.preload.appendSourceFiles).toEqual(["macos-keychain.js"])
 
     ensureDarwinDistSynchronized()
@@ -2303,7 +2302,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     const apiProfileState = {
       hasCompletedOnboarding: true,
       hasSeenAutoModeEntryWarning: true,
-      lastOnboardingVersion: "2.1.347",
+      lastOnboardingVersion: "2.1.358",
       projects: { [home]: { hasTrustDialogAccepted: true } },
       theme: "dark",
     }
@@ -2955,7 +2954,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     const nonExpArgs = [
       process.execPath,
       packager,
-      "2.1.347",
+      "2.1.358",
       "patch.kctest",
       "--platform",
       "darwin-arm64",
@@ -2970,7 +2969,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       expect(nonExpFirst.stderr.toString()).toContain("receipt.releaseEligible is false")
     } else {
       expect(nonExpFirst.exitCode, nonExpFirst.stderr.toString()).toBe(0)
-      const relBase = "patched-claude-code-2.1.347-darwin-arm64-patch.kctest"
+      const relBase = "patched-claude-code-2.1.358-darwin-arm64-patch.kctest"
       const relArchive = join(nonExpOutDir, `${relBase}.tar.gz`)
       const relManifestPath = join(nonExpOutDir, `${relBase}.manifest.json`)
       expect(existsSync(relArchive)).toBe(true)
@@ -2998,17 +2997,17 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       expect(nonExpSecond.exitCode, nonExpSecond.stderr.toString()).toBe(0)
       expect(sha256(readFileSync(relArchive))).toBe(relSha1)
 
-      // Also verify formal dual-platform release-tag stamping (`aot-claude-code-2.1.347-patch.999`) when HEAD is Git-clean and dual-platform eligible.
+      // Also verify formal dual-platform release-tag stamping (`aot-claude-code-2.1.358-patch.999`) when HEAD is Git-clean and dual-platform eligible.
       const gitHead = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: root }).stdout.toString("utf8").trim()
       if (/^[0-9a-f]{40}$/.test(gitHead)) {
         const dualOutDir = join(suite, "pkg-formal-dual")
-        const dualTag = "aot-claude-code-2.1.347-patch.999"
-        const dualBase = "patched-claude-code-2.1.347-darwin-arm64-patch.999"
+        const dualTag = "aot-claude-code-2.1.358-patch.999"
+        const dualBase = "patched-claude-code-2.1.358-darwin-arm64-patch.999"
         const dualPkg = Bun.spawnSync({
           cmd: [
             process.execPath,
             packager,
-            "2.1.347",
+            "2.1.358",
             "patch.999",
             "--platform",
             "darwin-arm64",
@@ -3039,7 +3038,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     const expArgs = [
       process.execPath,
       packager,
-      "2.1.347",
+      "2.1.358",
       "patch.kctest",
       "--platform",
       "darwin-arm64",
@@ -3052,7 +3051,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     const first = Bun.spawnSync({ cmd: expArgs, cwd: root, stdout: "pipe", stderr: "pipe", timeout: 120_000 })
     expect(first.exitCode, first.stderr.toString()).toBe(0)
 
-    const base = "patched-claude-code-2.1.347-darwin-arm64-patch.kctest-experimental"
+    const base = "patched-claude-code-2.1.358-darwin-arm64-patch.kctest-experimental"
     const archivePath = join(outDir, `${base}.tar.gz`)
     const manifestPath = join(outDir, `${base}.manifest.json`)
     expect(existsSync(archivePath)).toBe(true)
@@ -3077,7 +3076,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     expect(sha256(readFileSync(archivePath))).toBe(firstSha)
   }, 180_000)
 
-  test("compiled 2.1.347 Agent SDK query() mirrors transcripts, confirms temp-dir copier DCE, and executes native resume/continue plus split-config ephemeral CLAUDE_SECURESTORAGE_CONFIG_DIR turns using only selected Keychain", async () => {
+  test("compiled 2.1.358 Agent SDK query() mirrors transcripts and executes zero-harness SessionStore.load()/listSessions() hydration against empty ephemeral config dirs using only selected Keychain", async () => {
     const home = makeHome("sdk-session-store-")
     const origConfigDir = prepareProfile(home)
     const projectDir = join(home, "sdk-workspace")
@@ -3219,7 +3218,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         PCC_KC_SDK_PLUGIN_DIR: pluginDir,
       }
 
-      // 0. Verify genuine compiled 2.1.347 body#228040 -> body#228072 synchronous option validation + C++ unwind() + GC!
+      // 0. Verify genuine compiled 2.1.358 body#246932 -> body#246988 synchronous option validation + C++ unwind() + GC!
       const valCfg = makeEphemeralConfigDir("validation")
       try {
         const valRes = runCli(harnessBin, home, ["auth", "logout"], {
@@ -3241,15 +3240,15 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         destroyEphemeralConfigDir(valCfg)
       }
 
-      // 1. Turn 1 in localSessionCfg: mirrors transcript via stdout `transcript_mirror` frames -> SessionStore.append()
-      //    while writing local session JSONL for zero-hydration native SDK `resume` and `continue: true` turns!
-      const localSessionCfg = makeEphemeralConfigDir("local-sdk-session")
+      // 1. Turn 1 in turn1Cfg: mirrors transcript via stdout `transcript_mirror` frames -> SessionStore.append(),
+      //    then DESTROYS turn1Cfg completely so zero local session JSONL files remain on disk!
+      const turn1Cfg = makeEphemeralConfigDir("turn1-ephemeral")
       let sessionId = ""
       try {
         const t1 = await runCliAsync(harnessBin, home, ["auth", "logout"], {
           ...baseSdkEnv,
-          CLAUDE_CONFIG_DIR: localSessionCfg,
-          PCC_KC_SDK_EPHEMERAL_CFG: localSessionCfg,
+          CLAUDE_CONFIG_DIR: turn1Cfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: turn1Cfg,
           PCC_KC_SDK_MODE: "turn1",
           PCC_KC_SDK_PROMPT: "Remember codeword ORCHID_742 and reply.",
         })
@@ -3264,63 +3263,43 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         expect(out1.resultText).toContain("SDK_STORE_TURN_1_OK")
         expect(out1.resultSessionId.length).toBeGreaterThan(0)
         sessionId = out1.resultSessionId
-        // Verify origConfigDir (CLAUDE_SECURESTORAGE_CONFIG_DIR) never received a local `projects/` copy!
         expect(existsSync(join(origConfigDir, "projects"))).toBe(false)
+      } finally {
+        destroyEphemeralConfigDir(turn1Cfg)
+      }
+      expect(existsSync(turn1Cfg)).toBe(false)
 
-        const storeAfterT1 = JSON.parse(readFileSync(storeFile, "utf8")) as {
-          sessions: Record<string, { projectKey: string; sessionId: string; entries: unknown[] }>
-          appendCalls: Array<{ key: { projectKey: string; sessionId: string }; entryCount: number }>
-          loadCalls: unknown[]
-          listSessionsCalls: string[]
-        }
-        expect(storeAfterT1.appendCalls.length).toBeGreaterThan(0)
-        expect(storeAfterT1.loadCalls).toEqual([])
-        expect(storeAfterT1.listSessionsCalls).toEqual([])
-        const rawStoreT1 = readFileSync(storeFile, "utf8")
-        expect(rawStoreT1).toContain("ORCHID_742")
-        expect(rawStoreT1).toContain("SDK_STORE_TURN_1_OK")
-        expect(rawStoreT1).not.toContain(selectedAccess)
-        expect(rawStoreT1).not.toContain(selectedRefresh)
-        expect(rawStoreT1).not.toContain(origPlaintextDecoy)
-        expect(rawStoreT1).not.toContain(ephemeralPlaintextDecoy)
-        expect(rawStoreT1).not.toContain(bareSentinelDecoy)
+      const storeAfterT1 = JSON.parse(readFileSync(storeFile, "utf8")) as {
+        sessions: Record<string, { projectKey: string; sessionId: string; entries: unknown[] }>
+        appendCalls: Array<{ key: { projectKey: string; sessionId: string }; entryCount: number }>
+        loadCalls: unknown[]
+        listSessionsCalls: string[]
+      }
+      expect(storeAfterT1.appendCalls.length).toBeGreaterThan(0)
+      expect(storeAfterT1.loadCalls).toEqual([])
+      expect(storeAfterT1.listSessionsCalls).toEqual([])
+      const rawStoreT1 = readFileSync(storeFile, "utf8")
+      expect(rawStoreT1).toContain("ORCHID_742")
+      expect(rawStoreT1).toContain("SDK_STORE_TURN_1_OK")
+      expect(rawStoreT1).not.toContain(selectedAccess)
+      expect(rawStoreT1).not.toContain(selectedRefresh)
+      expect(rawStoreT1).not.toContain(origPlaintextDecoy)
+      expect(rawStoreT1).not.toContain(ephemeralPlaintextDecoy)
+      expect(rawStoreT1).not.toContain(bareSentinelDecoy)
 
-        // 2. Runtime DCE proof on compiled `2.1.347` `body#228040` (`0x113d2383c..0x113d238dc`):
-        //    Because `body#228595` (`scheduledTasks`) is the sole internal caller of `body#228040` in the standalone
-        //    `claude` AOT binary, Bun AOT dead-code-eliminated `2.1.337`'s `mr()`/`ar()` `SessionStore.load()` +
-        //    temp-dir `.credentials.json` copier completely! Calling `body#228040` with `{ sessionStore, resume }`
-        //    against an empty config directory makes ZERO `store.load()` or `store.listSessions()` calls!
-        const emptyDceCfg = makeEphemeralConfigDir("empty-dce-probe")
-        try {
-          expect(existsSync(join(emptyDceCfg, "projects"))).toBe(false)
-          const dceRes = await runCliAsync(harnessBin, home, ["auth", "logout"], {
-            ...baseSdkEnv,
-            CLAUDE_CONFIG_DIR: emptyDceCfg,
-            PCC_KC_SDK_EPHEMERAL_CFG: emptyDceCfg,
-            PCC_KC_SDK_MODE: "dce-probe",
-            PCC_KC_SDK_RESUME_ID: sessionId,
-            PCC_KC_SDK_PROMPT: "DCE probe against empty config dir.",
-          })
-          // Subprocess exits non-zero / returns isError because no hidden Hydration/Copier exists in standalone `claude`!
-          const storeAfterDce = JSON.parse(readFileSync(storeFile, "utf8")) as {
-            loadCalls: unknown[]
-            listSessionsCalls: string[]
-          }
-          expect(storeAfterDce.loadCalls).toEqual([])
-          expect(storeAfterDce.listSessionsCalls).toEqual([])
-          expect(`${dceRes.stdout}\n${dceRes.stderr}`).toContain("No conversation found with session ID")
-        } finally {
-          destroyEphemeralConfigDir(emptyDceCfg)
-        }
-
-        // 3. Turn 2 (`resume: sessionId`, ZERO harness hydration) through compiled `body#228040 -> body#228072 -> body#228129`
-        //    (`--resume=<id>` transport path): returns exact `sessionId`, sends Turn-1 history to API stub, and authenticates
-        //    strictly from `CLAUDE_SECURESTORAGE_CONFIG_DIR` + `CLAUDE_CODE_KEYCHAIN_PATH`!
+      // 2. Turn 2 (`{ sessionStore, resume: sessionId }`, ZERO harness hydration) against a brand-new EMPTY `emptyResumeCfg`:
+      //    Compiled `body#246932 -> body#246993 -> body#246979` (`explicit_macos_keychain.session_store_resume`) invokes
+      //    `sessionStore.load()` directly, skips `origConfigDir/.credentials.json` (`0o000` poisoned decoy) and skips
+      //    `body#246976` bare `security`, writes ZERO `.credentials.json` into `/tmp`, and authenticates strictly via
+      //    `CLAUDE_SECURESTORAGE_CONFIG_DIR` + `CLAUDE_CODE_KEYCHAIN_PATH`!
+      const emptyResumeCfg = makeEphemeralConfigDir("empty-hydrated-resume")
+      try {
+        expect(existsSync(join(emptyResumeCfg, "projects"))).toBe(false)
         const t2 = await runCliAsync(harnessBin, home, ["auth", "logout"], {
           ...baseSdkEnv,
-          CLAUDE_CONFIG_DIR: localSessionCfg,
-          PCC_KC_SDK_EPHEMERAL_CFG: localSessionCfg,
-          PCC_KC_SDK_MODE: "local-resume",
+          CLAUDE_CONFIG_DIR: emptyResumeCfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: emptyResumeCfg,
+          PCC_KC_SDK_MODE: "hydrated-resume",
           PCC_KC_SDK_RESUME_ID: sessionId,
           PCC_KC_SDK_PROMPT: "Resume turn 2: confirm codeword.",
         })
@@ -3334,14 +3313,29 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         expect(out2.resultSessionId).toBe(sessionId)
         expect(out2.resultText).toContain("SDK_STORE_TURN_2_OK")
 
-        // 4. Turn 3 (`continue: true`, no `resume`, ZERO harness hydration) through compiled `body#228040 -> body#228072 -> body#228129`
-        //    (distinct `--continue` transport path): discovers & continues exact `sessionId`, sends Turn 1 + Turn 2 history
-        //    to API stub, and authenticates strictly from `CLAUDE_SECURESTORAGE_CONFIG_DIR` + `CLAUDE_CODE_KEYCHAIN_PATH`!
+        const storeAfterT2 = JSON.parse(readFileSync(storeFile, "utf8")) as {
+          loadCalls: Array<{ projectKey: string; sessionId: string }>
+          listSessionsCalls: string[]
+        }
+        expect(storeAfterT2.loadCalls.length).toBeGreaterThanOrEqual(1)
+        expect(storeAfterT2.loadCalls[0]?.sessionId).toBe(sessionId)
+        expect(storeAfterT2.listSessionsCalls).toEqual([])
+      } finally {
+        destroyEphemeralConfigDir(emptyResumeCfg)
+      }
+
+      // 3. Turn 3 (`{ sessionStore, continue: true }`, no `resume`, ZERO harness hydration) against a brand-new EMPTY `emptyContinueCfg`:
+      //    Compiled `body#246932 -> body#246993 -> body#247344 -> body#246979` invokes `sessionStore.listSessions()` +
+      //    `sessionStore.load()`, discovers `sessionId`, hydrates Turn 1 + Turn 2 history, and authenticates strictly
+      //    from the selected Keychain!
+      const emptyContinueCfg = makeEphemeralConfigDir("empty-hydrated-continue")
+      try {
+        expect(existsSync(join(emptyContinueCfg, "projects"))).toBe(false)
         const t3 = await runCliAsync(harnessBin, home, ["auth", "logout"], {
           ...baseSdkEnv,
-          CLAUDE_CONFIG_DIR: localSessionCfg,
-          PCC_KC_SDK_EPHEMERAL_CFG: localSessionCfg,
-          PCC_KC_SDK_MODE: "local-continue",
+          CLAUDE_CONFIG_DIR: emptyContinueCfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: emptyContinueCfg,
+          PCC_KC_SDK_MODE: "hydrated-continue",
           PCC_KC_SDK_PROMPT: "Continue turn 3: confirm full history.",
         })
         expect(t3.exitCode, `${t3.stdout}\n${t3.stderr}`).toBe(0)
@@ -3354,32 +3348,129 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         expect(out3.resultSessionId).toBe(sessionId)
         expect(out3.resultText).toContain("SDK_STORE_TURN_3_OK")
 
-        // 5. Split-config `CLAUDE_SECURESTORAGE_CONFIG_DIR` ephemeral subprocess `--resume` AND `--continue`:
-        //    Copy ONLY `localSessionCfg/projects` (transcripts only, zero credentials, poisoned `0o000` `.credentials.json` decoys)
-        //    into two fresh ephemeral `CLAUDE_CONFIG_DIR`s, delete `localSessionCfg` completely, and exercise both
-        //    `--resume <sessionId>` and `--continue` over `--input-format stream-json --output-format stream-json --session-mirror`!
+        const storeAfterT3 = JSON.parse(readFileSync(storeFile, "utf8")) as {
+          loadCalls: Array<{ projectKey: string; sessionId: string }>
+          listSessionsCalls: string[]
+        }
+        expect(storeAfterT3.listSessionsCalls.length).toBeGreaterThanOrEqual(1)
+        expect(storeAfterT3.loadCalls.length).toBeGreaterThanOrEqual(2)
+      } finally {
+        destroyEphemeralConfigDir(emptyContinueCfg)
+      }
+
+      // 4. Turn 4 (`explicit_macos_keychain.session_store_child_env`, `op === 11`):
+      //    Parent `process.env.CLAUDE_CODE_KEYCHAIN_PATH` is set while `options.env` OMITS `CLAUDE_CODE_KEYCHAIN_PATH`
+      //    against a brand-new EMPTY `emptyInheritCfg` -> `op === 11` propagates `CLAUDE_CODE_KEYCHAIN_PATH` to the
+      //    hydrated child without touching `.credentials.json` or bare `security`!
+      const emptyInheritCfg = makeEphemeralConfigDir("empty-hydrated-parent-env")
+      try {
+        expect(existsSync(join(emptyInheritCfg, "projects"))).toBe(false)
+        const t4 = await runCliAsync(harnessBin, home, ["auth", "logout"], {
+          ...baseSdkEnv,
+          CLAUDE_CONFIG_DIR: emptyInheritCfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: emptyInheritCfg,
+          PCC_KC_SDK_MODE: "hydrated-parent-env",
+          PCC_KC_SDK_OMIT_CHILD_KC: "1",
+          PCC_KC_SDK_PROMPT: "Split ephemeral resume turn 4.",
+        })
+        expect(t4.exitCode, `${t4.stdout}\n${t4.stderr}`).toBe(0)
+        const out4 = JSON.parse(t4.stdout) as {
+          resultSessionId: string
+          resultText: string
+          isError: boolean
+        }
+        expect(out4.isError).toBe(false)
+        expect(out4.resultSessionId).toBe(sessionId)
+        expect(out4.resultText).toContain("SDK_STORE_TURN_4_OK")
+      } finally {
+        destroyEphemeralConfigDir(emptyInheritCfg)
+      }
+
+      // 5. Negative fail-closed controls on `session_store_resume`:
+      //    5a. Missing/inaccessible Keychain in `options.env` fails closed before child spawns.
+      //    5b. Missing preload bridge (`unpreloadedHarnessBin` + deferred `CLAUDE_CODE_KEYCHAIN_PATH`) fails closed via `kc_ssr_no_bridge`.
+      const negHydrateCfg = makeEphemeralConfigDir("neg-hydrated-resume")
+      try {
+        const beforeNeg = stub.requests.length
+        const missingKcHydrate = await runCliAsync(harnessBin, home, ["auth", "logout"], {
+          ...baseSdkEnv,
+          CLAUDE_CODE_KEYCHAIN_PATH: undefined,
+          [MATERIALIZED_ENV]: "1",
+          CLAUDE_CONFIG_DIR: negHydrateCfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: negHydrateCfg,
+          PCC_KC_SDK_KEYCHAIN_PATH: join(home, "missing-sdk-hydrate.keychain-db"),
+          PCC_KC_SDK_MODE: "hydrated-resume",
+          PCC_KC_SDK_RESUME_ID: sessionId,
+          PCC_KC_SDK_PROMPT: "Must never reach API stub.",
+        })
+        expect(missingKcHydrate.exitCode).not.toBe(0)
+        expect(`${missingKcHydrate.stdout}\n${missingKcHydrate.stderr}`).toContain(
+          "Unable to access the Keychain requested by CLAUDE_CODE_KEYCHAIN_PATH",
+        )
+
+        const mode3Hydrate = await runCliAsync(unpreloadedHarnessBin, home, ["auth", "logout"], {
+          ...baseSdkEnv,
+          CLAUDE_CODE_KEYCHAIN_PATH: undefined,
+          [MATERIALIZED_ENV]: "1",
+          PCC_KC_DEFERRED_KEYCHAIN_PATH: kcPath,
+          CLAUDE_CONFIG_DIR: negHydrateCfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: negHydrateCfg,
+          PCC_KC_SDK_KEYCHAIN_PATH: kcPath,
+          PCC_KC_SDK_MODE: "hydrated-resume",
+          PCC_KC_SDK_RESUME_ID: sessionId,
+          PCC_KC_SDK_PROMPT: "Mode-3 missing bridge must never reach API stub.",
+        })
+        expect(mode3Hydrate.exitCode).not.toBe(0)
+        expect(`${mode3Hydrate.stdout}\n${mode3Hydrate.stderr}`).toContain(
+          "requires the packaged claude-patched launcher",
+        )
+        expect(stub.requests.slice(beforeNeg)).toEqual([])
+      } finally {
+        destroyEphemeralConfigDir(negHydrateCfg)
+      }
+
+      // SDK continue must hydrate a second time from a clean, isolated config directory.
+      const ephContinueCfg = makeEphemeralConfigDir("split-eph-continue")
+      try {
+        expect(existsSync(join(ephContinueCfg, "projects"))).toBe(false)
+        const t5 = await runCliAsync(harnessBin, home, ["auth", "logout"], {
+          ...baseSdkEnv,
+          CLAUDE_CONFIG_DIR: ephContinueCfg,
+          PCC_KC_SDK_EPHEMERAL_CFG: ephContinueCfg,
+          PCC_KC_SDK_MODE: "hydrated-continue",
+          PCC_KC_SDK_PROMPT: "Split ephemeral continue turn 5.",
+        })
+        expect(t5.exitCode, `${t5.stdout}\n${t5.stderr}`).toBe(0)
+        const out5 = JSON.parse(t5.stdout) as {
+          resultSessionId: string
+          resultText: string
+          isError: boolean
+        }
+        expect(out5.isError).toBe(false)
+        expect(out5.resultSessionId).toBe(sessionId)
+        expect(out5.resultText).toContain("SDK_STORE_TURN_5_OK")
+        // SDK hydration leaves no local project. Seed an independent CLI session and transfer only its transcript.
+        const seedCfg = makeEphemeralConfigDir("split-cli-seed")
+        const cliSessionId = crypto.randomUUID()
         const ephResumeCfg = makeEphemeralConfigDir("split-eph-resume")
-        const ephContinueCfg = makeEphemeralConfigDir("split-eph-continue")
-        cpSync(join(localSessionCfg, "projects"), join(ephResumeCfg, "projects"), { recursive: true })
-        cpSync(join(localSessionCfg, "projects"), join(ephContinueCfg, "projects"), { recursive: true })
-        destroyEphemeralConfigDir(localSessionCfg)
-        expect(existsSync(localSessionCfg)).toBe(false)
+        const splitContinueCfg = makeEphemeralConfigDir("split-cli-continue")
 
         try {
           for (const [splitLabel, splitCfg, splitArgs, splitPrompt, expectedTurnReply] of [
+            ["seed", seedCfg, ["--session-id", cliSessionId], "CLI_SPLIT_MARKER", "SDK_STORE_TURN_6_OK"],
             [
               "split-resume",
               ephResumeCfg,
-              ["--resume", sessionId],
-              "Split ephemeral resume turn 4.",
-              "SDK_STORE_TURN_4_OK",
+              ["--resume", cliSessionId],
+              "Split ephemeral resume turn 7.",
+              "SDK_STORE_TURN_7_OK",
             ],
             [
               "split-continue",
-              ephContinueCfg,
+              splitContinueCfg,
               ["--continue"],
-              "Split ephemeral continue turn 5.",
-              "SDK_STORE_TURN_5_OK",
+              "Split ephemeral continue turn 8.",
+              "SDK_STORE_TURN_8_OK",
             ],
           ] as const) {
             const frame = `${JSON.stringify({
@@ -3395,7 +3486,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
                 "stream-json",
                 "--output-format",
                 "stream-json",
-                "--session-mirror",
+                ...(splitLabel === "seed" ? [] : ["--session-mirror"]),
                 ...splitArgs,
                 "--plugin-dir",
                 pluginDir,
@@ -3422,23 +3513,29 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
             ])
             expect(splitExit, `${splitLabel}: ${splitErr}`).toBe(0)
             expect(splitOut).toContain(expectedTurnReply)
-            expect(splitOut).toContain(`"session_id":"${sessionId}"`)
-            expect(splitOut).toContain('"type":"transcript_mirror"')
+            expect(splitOut).toContain(`"session_id":"${cliSessionId}"`)
+            if (splitLabel === "seed") {
+              for (const cfg of [ephResumeCfg, splitContinueCfg])
+                cpSync(join(seedCfg, "projects"), join(cfg, "projects"), { recursive: true })
+              destroyEphemeralConfigDir(seedCfg)
+              expect(existsSync(seedCfg)).toBe(false)
+            } else expect(splitOut).toContain('"type":"transcript_mirror"')
             expect(splitOut).not.toContain(selectedAccess)
             expect(splitOut).not.toContain(selectedRefresh)
           }
         } finally {
+          if (existsSync(seedCfg)) destroyEphemeralConfigDir(seedCfg)
           destroyEphemeralConfigDir(ephResumeCfg)
-          destroyEphemeralConfigDir(ephContinueCfg)
+          destroyEphemeralConfigDir(splitContinueCfg)
         }
       } finally {
-        if (existsSync(localSessionCfg)) destroyEphemeralConfigDir(localSessionCfg)
+        destroyEphemeralConfigDir(ephContinueCfg)
       }
 
-      // Verify API requests across all 5 turns carried prior-turn conversation history
+      // Verify API requests across all 8 turns carried prior-turn conversation history
       // AND authenticated strictly with Bearer selectedAccess from the selected Keychain!
       const msgReqs = stub.requests.filter((r) => r.path.endsWith("/messages"))
-      expect(msgReqs.length).toBeGreaterThanOrEqual(5)
+      expect(msgReqs.length).toBeGreaterThanOrEqual(8)
       for (const req of msgReqs) {
         expect(req.headers.authorization).toBe(`Bearer ${selectedAccess}`)
         expect(req.headers["x-api-key"]).toBeUndefined()
@@ -3464,7 +3561,13 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       expect(turn5Bodies[0]?.rawBody).toContain("ORCHID_742")
       expect(turn5Bodies[0]?.rawBody).toContain("Continue turn 3: confirm full history.")
 
-      // Verify SessionStore recorded SDK-originated append() calls with zero harness load/listSessions calls and zero leaked credentials!
+      for (const prompt of ["Split ephemeral resume turn 7.", "Split ephemeral continue turn 8."]) {
+        const request = msgReqs.find((r) => r.rawBody.includes(prompt))
+        expect(request?.rawBody).toContain("CLI_SPLIT_MARKER")
+        expect(request?.rawBody).toContain("SDK_STORE_TURN_6_OK")
+      }
+
+      // Verify SessionStore recorded SDK-originated append(), load(), and listSessions() calls with zero leaked credentials!
       const finalStoreText = readFileSync(storeFile, "utf8")
       const finalStore = JSON.parse(finalStoreText) as {
         appendCalls: unknown[]
@@ -3472,8 +3575,8 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
         listSessionsCalls: string[]
       }
       expect(finalStore.appendCalls.length).toBeGreaterThan(0)
-      expect(finalStore.loadCalls).toEqual([])
-      expect(finalStore.listSessionsCalls).toEqual([])
+      expect(finalStore.loadCalls.length).toBeGreaterThanOrEqual(4)
+      expect(finalStore.listSessionsCalls.length).toBeGreaterThanOrEqual(3)
       expect(finalStoreText).not.toContain(selectedAccess)
       expect(finalStoreText).not.toContain(selectedRefresh)
       expect(finalStoreText).not.toContain(origPlaintextDecoy)
@@ -3482,6 +3585,14 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
 
       // Zero bare `security` calls across every parent SDK host and spawned child process!
       expect(readBareSecurityCalls(bareSecurityLog)).toEqual([])
+      recordOracleCheck({
+        oracleIds: ["explicit-macos-keychain/explicit-macos-keychain-session-store-resume"],
+        platform: "darwin-arm64",
+        evidenceClass: "real-os-runtime",
+        check:
+          "aot-darwin-keychain.test.ts: compiled 2.1.358 Agent SDK query() SessionStore.load()/listSessions() hydration against empty ephemeral config dirs isolates selected Keychain with zero plaintext materialization or bare security calls",
+        outcome: "passed",
+      })
     } finally {
       try {
         chmodSync(origCredFile, 0o600)

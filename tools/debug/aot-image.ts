@@ -3,7 +3,21 @@ import { stock } from "../patch/aot-linux"
 import { parseImage } from "./aot/image"
 import { check, flags } from "./aot/streams"
 
-const recorder = [0x9586390, 0x95863ba]
+const profiles = {
+  "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9": {
+    recorder: [0x9586390, 0x95863ba],
+    analytics: [0x8e68732, 0x8e6880a],
+    pendingAllocation: Buffer.from("bfb9070000e8", "hex"),
+    allocators: [0x89e4184, 0x89dce72],
+  },
+  b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5: {
+    recorder: [0x994b9a6, 0x994b9d0],
+    analytics: [0x9129a4c, 0x9129b24],
+    pendingAllocation: Buffer.from("bfba070000e8", "hex"),
+    allocators: [0x8da61c3, 0x8d9eeb1],
+  },
+}
+type Profile = (typeof profiles)[keyof typeof profiles]
 const hex = (pc: number) => `0x${pc.toString(16)}`
 type Image = ReturnType<typeof parseImage>
 type Body = ReturnType<Image["body"]>
@@ -32,12 +46,12 @@ function attribution(b: Body, pc: number) {
 
 // The pending record has name, metadata and a tagged boolean at +0x28.
 // Check the allocation and final field store independently of frame attribution.
-function pendingRecord(file: Buffer, pc: number) {
-  const offset = file.subarray(pc - 68, pc).lastIndexOf(Buffer.from("bfb9070000e8", "hex"))
+function pendingRecord(file: Buffer, pc: number, profile: Profile) {
+  const offset = file.subarray(pc - 68, pc).lastIndexOf(profile.pendingAllocation)
   check(offset >= 0, "pending record allocation")
   const call = pc - 68 + offset + 5
   const allocator = call + 5 + file.readInt32LE(call + 1)
-  check(allocator === 0x89e4184 || allocator === 0x89dce72, "pending allocator")
+  check(profile.allocators.includes(allocator), "pending allocator")
   check(file.toString("hex", pc - 11, pc - 7) === "48c74628", "pending flag store")
   const flag = file.readUInt32LE(pc - 7)
   check(flag === 6 || flag === 7, "pending flag")
@@ -45,9 +59,10 @@ function pendingRecord(file: Buffer, pc: number) {
 }
 
 export function report(file: Buffer, analytics = false) {
-  const targets = analytics ? [0x8e68732, 0x8e6880a] : recorder
   const sha256 = new Bun.CryptoHasher("sha256").update(file).digest("hex")
-  check(sha256 === "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9", "stock SHA-256")
+  const profile = profiles[sha256 as keyof typeof profiles]
+  check(profile, "stock SHA-256")
+  const targets = analytics ? profile.analytics : profile.recorder
   const image = parseImage(file)
   const { header, program, text } = image
   const targetBodies = targets.map((pc) => {
@@ -141,7 +156,7 @@ export function report(file: Buffer, analytics = false) {
       ...bounds(b),
       ...site,
       siteFunctionId: frame === undefined ? undefined : frame ? b.inline[frame - 1].functionId : b.functionId,
-      pending: target === 0x8e6880a ? pendingRecord(file, pc) : undefined,
+      pending: target === profile.analytics[1] ? pendingRecord(file, pc, profile) : undefined,
     })
   }
   const coverage = targets.map((t) => {

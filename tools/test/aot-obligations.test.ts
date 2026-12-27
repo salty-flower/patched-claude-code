@@ -11,6 +11,7 @@ import {
   computeNonAdmissionTrackedTreeSha256,
   DARWIN_21347_PROPOSAL_DOC_PATH,
   DARWIN_21347_REQUIRED_ORACLE_CHECKS,
+  DARWIN_21358_REQUIRED_ORACLE_CHECKS,
   decisionSha256,
   isDedicatedAotAdmissionRecordRelPath,
   isDedicatedAotOracleReceiptRelPath,
@@ -35,6 +36,7 @@ import {
   deriveAotAdmissionFromReceipt,
   isAotReleaseEligible,
   loadAotMaintainerAdmissionRecord,
+  unsignedAotAdmissionProposal,
 } from "../patch/aot-admission"
 import {
   applyApprovedDarwin21347Admission,
@@ -42,8 +44,9 @@ import {
   buildDarwin21347AdmissionProposal,
   DARWIN_21347_EXECUTABLE_SHA256,
   DARWIN_21347_PRE_ADMISSION_RECEIPT_SHA256,
+  DARWIN_21347_PRELOAD_SHA256,
   renderDarwin21347AdmissionProposalMarkdown,
-  runDarwin21347OracleEvidence,
+  runDarwinOracleEvidence,
   validateCanonicalAdmissionRecordOutputPath,
 } from "../patch/aot-darwin-admission-proposal"
 import {
@@ -431,6 +434,18 @@ function extractLinuxAotEdits(): AotEditRecord[] {
   return selectTargetEdits(target, false)
 }
 
+function admissionCommit(testRoot: string, bindingPath: string): string {
+  const logRes = Bun.spawnSync(["git", "log", "-n", "1", "--format=%H", "--", bindingPath], {
+    cwd: testRoot,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  expect(logRes.exitCode, logRes.stderr.toString()).toBe(0)
+  const admittedCommit = logRes.stdout.toString("utf8").trim()
+  expect(admittedCommit).toMatch(/^[0-9a-f]{40}$/)
+  return admittedCommit
+}
+
 function extractAdmittedLinuxLockfile(
   testRoot: string,
   linuxBindingPath: string,
@@ -439,14 +454,7 @@ function extractAdmittedLinuxLockfile(
   edits: AotEditRecord[]
   admittedCommit: string
 } {
-  const logRes = Bun.spawnSync(["git", "log", "-n", "1", "--format=%H", "--", linuxBindingPath], {
-    cwd: testRoot,
-    stdout: "pipe",
-    stderr: "pipe",
-  })
-  expect(logRes.exitCode, logRes.stderr.toString()).toBe(0)
-  const admittedCommit = logRes.stdout.toString("utf8").trim()
-  expect(admittedCommit).toMatch(/^[0-9a-f]{40}$/)
+  const admittedCommit = admissionCommit(testRoot, linuxBindingPath)
   const showRes = Bun.spawnSync(["git", "show", `${admittedCommit}:aot/targets/2.1.347/linux-x64.json`], {
     cwd: testRoot,
     stdout: "pipe",
@@ -556,12 +564,11 @@ test("2.1.347 AOT ledger accounts for all 169 obligations across Linux and Darwi
   const darwinTarget = loadTargetLockfile(resolve(root, "aot/targets/2.1.347/darwin-arm64.json"))
   const darwinEdits = extractDarwinAotEdits()
   expect(darwinEdits).toHaveLength(250)
-  const darwinPreload = composeTargetPreloadSource(files, darwinTarget.preload, { repoRoot: root })
-  if (!darwinPreload) throw new Error("missing composed Darwin preload source")
+  // The historical ledger pins its own composed preload, independently of the active target.
   const darwinHashes: Record<string, string> = {
     ...hashes,
     claude: "71795ae40e99e5784dc61cd1414112461e5246e45e704a83b5f701976f1afd9a",
-    "anti-trace.js": createHash("sha256").update(darwinPreload).digest("hex"),
+    "anti-trace.js": DARWIN_21347_PRELOAD_SHA256,
   }
 
   const darwinReport = deriveAotAdmission({
@@ -2015,7 +2022,18 @@ test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-cl
   // so Darwin proposal & Commit-B/C lifecycle checks remain deterministic even after Linux re-admissions on main.
   const tmp = mkdtempSync(join(tmpdir(), "pcc-darwin-21347-prop-"))
   try {
-    for (const topDir of ["runtime", "reference", "tools", "patches"] as const) {
+    const historicalBinding = checkedInLedger.aotAdmissionRecords?.["darwin-arm64"]
+    if (!historicalBinding) throw new Error("missing historical Darwin binding")
+    // Squash merges can leave the pre-admission source commit unreachable in a clean clone.
+    const historicalCommit = admissionCommit(root, historicalBinding.path)
+    const bridge = Bun.spawnSync(["git", "show", `${historicalCommit}:runtime/aot/macos-keychain.js`], {
+      cwd: root,
+    })
+    expect(bridge.exitCode, bridge.stderr.toString()).toBe(0)
+    const { cpSync } = require("node:fs") as typeof import("node:fs")
+    cpSync(join(root, "runtime/aot"), join(tmp, "runtime/aot"), { recursive: true })
+    writeFileSync(join(tmp, "runtime/aot/macos-keychain.js"), bridge.stdout)
+    for (const topDir of ["reference", "tools", "patches"] as const) {
       symlinkSync(resolve(root, topDir), join(tmp, topDir))
     }
     mkdirSync(join(tmp, "aot/targets/2.1.347"), { recursive: true })
@@ -2173,7 +2191,7 @@ test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-cl
       linuxHashes[fKey] = createHash("sha256").update(fBytes).digest("hex")
     }
     const darwinTarget = loadTargetLockfile(resolve(root, "aot/targets/2.1.347/darwin-arm64.json"))
-    const darwinPreload = composeTargetPreloadSource(files, darwinTarget.preload, { repoRoot: root })
+    const darwinPreload = composeTargetPreloadSource(files, darwinTarget.preload, { repoRoot: tmp })
     if (!darwinPreload) throw new Error("missing composed Darwin preload")
     const darwinHashes: Record<string, string> = {
       claude: DARWIN_21347_EXECUTABLE_SHA256,
@@ -2610,7 +2628,7 @@ test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-cl
 
     // Evidence preflight rejects mismatched --source-commit on clean HEAD!
     expect(() =>
-      runDarwin21347OracleEvidence({
+      runDarwinOracleEvidence({
         root: tmp,
         sourceCommit: "0".repeat(40),
       }),
@@ -2634,7 +2652,7 @@ test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-cl
     // Dirty tracked working tree rejected by BOTH evidence AND apply-approved!
     writeFileSync(join(tmp, DARWIN_21347_PROPOSAL_DOC_PATH), `${proposalDocOnDisk}\n<!-- dirty -->\n`)
     expect(() =>
-      runDarwin21347OracleEvidence({
+      runDarwinOracleEvidence({
         root: tmp,
       }),
     ).toThrow(/tracked git working tree must be clean/)
@@ -2963,3 +2981,48 @@ test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-cl
     rmSync(tmp, { recursive: true, force: true })
   }
 }, 120_000)
+
+test("2.1.358 accounts for every platform edit and the native SessionStore oracle without inheriting 2.1.347 approval", () => {
+  const registry = loadPatchObligationRegistry(root)
+  const ledger = loadPatchObligationLedger(root, "2.1.358")
+  expect(ledger.targetPlatforms).toEqual(["darwin-arm64", "linux-x64"])
+  expect(ledger.decisions.map(obligationKey).sort()).toEqual(registry.obligations.map(obligationKey).sort())
+  const ported = new Set(ledger.decisions.filter((d) => d.disposition === "ported").map(obligationKey))
+  const darwinOracles = registry.obligations
+    .filter((o) => o.requiredPlatforms.includes("darwin-arm64") && ported.has(obligationKey(o)))
+    .flatMap((o) => o.oracleIds)
+  expect(Object.keys(DARWIN_21358_REQUIRED_ORACLE_CHECKS).sort()).toEqual([...new Set(darwinOracles)].sort())
+  expect(darwinOracles).toContain("explicit-macos-keychain/explicit-macos-keychain-session-store-resume")
+  for (const platform of ledger.targetPlatforms ?? []) {
+    const target = loadTargetLockfile(resolve(root, "aot/targets/2.1.358", `${platform}.json`))
+    const aotEdits = selectTargetEdits(target, false)
+    const nativeNames = ledger.decisions
+      .flatMap((d) => d.realizations ?? [])
+      .flatMap((r) => (r.kind === "aot-native" && r.platforms.includes(platform) ? r.edits : []))
+    expect([...new Set(nativeNames)].sort()).toEqual(aotEdits.map((e) => e.name).sort())
+    const { files, patches } = packageSources()
+    const executableSha256 = "1".repeat(64)
+    const hashes: Record<string, string> = { claude: executableSha256 }
+    for (const [name, bytes] of files) hashes[name] = createHash("sha256").update(bytes).digest("hex")
+    const report = deriveAotAdmission({
+      root,
+      version: target.version,
+      platform,
+      inputHash: target.stock.sha256,
+      executableSha256,
+      aotEdits,
+      hashes,
+      patches,
+      ledger,
+      registry,
+      admissionRecord: null,
+    })
+    expect(report.releaseEligible).toBe(false)
+    expect(report.blockerCategories.missingDisposition).toEqual([])
+    expect(report.blockerCategories.missingRealizationOrEdit).toEqual([])
+    const proposal = unsignedAotAdmissionProposal(root, report)
+    expect(proposal.rows.length).toBe(report.platformRequiredObligations)
+    expect(proposal.kind).toBe("unsigned-aot-admission-proposal")
+    expect(proposal.rows.every((r) => r.realizations?.every((a) => a.platforms.includes(platform)) ?? true)).toBe(true)
+  }
+})

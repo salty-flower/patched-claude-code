@@ -283,10 +283,56 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
     const cs = Bun.spawnSync(["/usr/bin/codesign", "--verify", "--strict", patched], { timeout: 30000 })
     expect(cs.exitCode, cs.stderr.toString()).toBe(0)
 
-    // Confirm Bun AOT ProgramTables Statics layout leaves the [x26 - 0x2d2800 .. x26 - 0x2d2000)
-    // zero-filled mmap alignment padding below Statics[0] (x26 - 0x2d1d00) free for model_effort_ui.
-    const parsedImage = parseImage(readFileSync(control))
-    expect(parsedImage.program.sizeOfStatics).toBe(0x1c5140)
+    // The effort table and permission slot share alignment padding between __bss and __common.
+    const stockBytes = readFileSync(control)
+    const parsedImage = parseImage(stockBytes)
+    expect(parsedImage.program.sizeOfStatics).toBe(0x1e04a8)
+    const segments = macho64Arm64Backend.parse(stockBytes).segments
+    const data = segments.find((s) => s.name === "__DATA")
+    const code = segments.find((s) => s.name === "__BUN_CODE")
+    if (!data || !code) throw new Error("Missing Mach-O data or code segment")
+    const table = 0x108c7a500
+    const end = table + 16 * 128 + 8
+    expect(Number(data.initprot) & 3).toBe(3)
+    expect(table).toBeGreaterThanOrEqual(Number(data.vmaddr) + Number(data.filesize))
+    expect(end).toBeLessThanOrEqual(Number(data.vmaddr) + Number(data.vmsize))
+    for (const section of data.sections) {
+      expect(
+        Number(section.addr) + Number(section.size) <= table || Number(section.addr) >= end,
+        section.sectname,
+      ).toBe(true)
+    }
+    for (const [name, offsets] of [
+      [
+        "model_effort_ui.cave",
+        [
+          [764, 0],
+          [988, 0],
+          [1048, 15 * 128],
+        ],
+      ],
+      [
+        "statusline_footer_control.cave",
+        [
+          [108, 16 * 128],
+          [132, 16 * 128],
+        ],
+      ],
+    ] as const) {
+      const edit = darwinTarget.editGroups.flatMap((g) => g.edits).find((e) => e.name === name)
+      if (!edit) throw new Error(name)
+      const bytes = Buffer.from(edit.patched, "hex")
+      for (const [offset, delta] of offsets) {
+        const pc = Number(code.vmaddr) - Number(code.fileoff) + edit.fileOffset + offset
+        const adrp = bytes.readUInt32LE(offset)
+        const add = bytes.readUInt32LE(offset + 4)
+        expect((adrp & 0x9f000000) >>> 0).toBe(0x90000000)
+        expect((add & 0xffc00000) >>> 0).toBe(0x91000000)
+        expect((add >>> 5) & 31).toBe(adrp & 31)
+        const pages = (((((adrp >>> 5) & 0x7ffff) << 2) | ((adrp >>> 29) & 3)) << 11) >> 11
+        expect((Math.floor(pc / 4096) + pages) * 4096 + ((add >>> 10) & 4095)).toBe(table + delta)
+      }
+    }
 
     // Confirm receipt invariants and packaged Mods.
     const receiptPath = resolve(root, darwinDirectory, "receipt.json")
@@ -307,7 +353,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
       expect(receipt.patches.some((p) => p.name === modName)).toBe(true)
     }
 
-    // Confirm project_thread_author native edit resolves literal 0xef98 ("the user") in patched Mach-O.
+    // Confirm project_thread_author native edit resolves literal 0x11638 ("the user") in patched Mach-O.
     const authorEdit = receipt.aotEdits.find((e) => e.name === "anti_trace.project_thread_author")
     expect(authorEdit).toBeDefined()
     if (authorEdit) {
@@ -315,8 +361,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
       expect(
         patchedBytes.toString("hex", authorEdit.fileOffset, authorEdit.fileOffset + authorEdit.patched.length / 2),
       ).toBe(authorEdit.patched)
-      // First word of patched sequence is movz x0, #0xef98 -> 0xd29df300 (little-endian 00f39dd2).
-      expect(authorEdit.patched.slice(0, 8)).toBe("00f39dd2")
+      expect(authorEdit.patched.slice(0, 16)).toBe("00c782d22000a0f2")
     }
 
     plugin = resolve(suite, "mods")
@@ -364,7 +409,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
       hasCompletedOnboarding: true,
       hasSeenAutoModeEntryWarning: true,
       bypassPermissionsModeAccepted: true,
-      lastOnboardingVersion: "2.1.347",
+      lastOnboardingVersion: "2.1.358",
       theme: "dark",
       customApiKeyResponses: { approved: [apiKey], rejected: [] },
       projects: { [home]: { hasTrustDialogAccepted: true } },
@@ -880,8 +925,8 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
     const stockExt = requireQuestionSchema(await captureToolSchema(control, extEnv))
     const patchedExtTool = await captureToolSchema(patched, extEnv, true)
     const patchedExt = requireQuestionSchema(patchedExtTool)
-    expect(stockExt.maxItems).toBe(4)
-    expect(stockExt.description).toContain("1-4, most important first")
+    expect(stockExt.maxItems).toBe(8)
+    expect(stockExt.description).toContain("1-8 questions and 2-4 options")
     expect(patchedExt.maxItems).toBeUndefined()
     expect(patchedExt.minItems).toBe(1)
     expect(patchedExt.description).toBe(
@@ -1174,7 +1219,7 @@ process.stdin.on("data", (chunk) => {
       const cfg = JSON.stringify({
         hasCompletedOnboarding: true,
         hasSeenAutoModeEntryWarning: true,
-        lastOnboardingVersion: "2.1.347",
+        lastOnboardingVersion: "2.1.358",
         oauthAccount: {
           accountUuid: "00000000-0000-4000-8000-000000000001",
           organizationUuid: "00000000-0000-4000-8000-000000000002",
@@ -1546,10 +1591,10 @@ process.stdin.on("data", (chunk) => {
           "opus session max",
         )
 
-        // Switch to Sonnet 5.5: inline echo, isolated medium default, slider initial index at medium (Left -> low)
+        // Switch to Sonnet 5.6: inline echo, isolated medium default, slider initial index at medium (Left -> low)
         await submit("/model sonnet")
         await waitFor(
-          () => viewport().includes("Current model runs with medium effort (model default for claude-sonnet-5-5)"),
+          () => viewport().includes("Current model runs with medium effort (model default for claude-sonnet-5-6)"),
           "inline-echo reports sonnet default",
         )
 
@@ -1561,7 +1606,7 @@ process.stdin.on("data", (chunk) => {
         await waitFor(() => !viewport().includes("apply (this model, this session)"), "sonnet slider apply")
         await submit("/effort current")
         await waitFor(
-          () => viewport().includes("Current effort level: low (this session for claude-sonnet-5-5)"),
+          () => viewport().includes("Current effort level: low (this session for claude-sonnet-5-6)"),
           "sonnet slider initialized at medium so Left->low",
         )
 
@@ -1574,7 +1619,7 @@ process.stdin.on("data", (chunk) => {
         await waitFor(
           () =>
             !viewport().includes("Select model") &&
-            viewport().includes("with medium effort (model default for claude-sonnet-5-5)"),
+            viewport().includes("with medium effort (model default for claude-sonnet-5-6)"),
           "picker model-echo reports resolved effort, source, and slug",
         )
         const afterPicker = JSON.parse(readFileSync(resolve(home, ".claude/settings.json"), "utf8")) as Record<
@@ -2033,7 +2078,7 @@ process.stdin.on("data", (chunk) => {
     // 3. Interactive PTY --resume --fork-session REPL & virtual rows preservation
     async function runReplForkSession(binary: string, withPlugin: boolean) {
       const { home, configDir } = setupHome("repl-fork-")
-      const projectDir = resolve(home, ".claude/projects", home.replaceAll("/", "-"))
+      const projectDir = resolve(home, ".claude/projects", home.replace(/[^a-zA-Z0-9]/g, "-"))
       mkdirSync(projectDir, { recursive: true })
       const seedSessionId = "11111111-2222-4333-8444-555555555555"
       const baseRow = {
@@ -2042,7 +2087,7 @@ process.stdin.on("data", (chunk) => {
         entrypoint: "cli",
         cwd: home,
         sessionId: seedSessionId,
-        version: "2.1.347",
+        version: "2.1.358",
         timestamp: "2026-12-23T00:00:00.000Z",
       }
       const seededRows = [
@@ -2719,6 +2764,7 @@ process.stdin.on("data", (chunk) => {
         claudeJson: { cachedGrowthBookFeatures: { tengu_plum_vx3: false } },
       })
       const searches: ReturnType<typeof requestBody>[] = []
+      const searchBetas: string[] = []
       const mains: ReturnType<typeof requestBody>[] = []
       const stub = await startClaudeApiStub({
         responder(request) {
@@ -2729,6 +2775,7 @@ process.stdin.on("data", (chunk) => {
             Array.isArray(body.tools) &&
             (body.tools as Record<string, unknown>[]).some((tool) => tool.type === "web_search_20250305")
           ) {
+            searchBetas.push(...String(request.headers["anthropic-beta"] ?? "").split(","))
             searches.push(body)
             return searchReply(request, [
               {
@@ -2788,7 +2835,7 @@ process.stdin.on("data", (chunk) => {
         HTTP_PROXY: stub.baseUrl,
         HTTPS_PROXY: stub.baseUrl,
         NO_PROXY: "127.0.0.1,localhost",
-        ANTHROPIC_SMALL_FAST_MODEL: "gpt-6-luna",
+        ANTHROPIC_SMALL_FAST_MODEL: "darwin-small-fast-fixture",
         ANTHROPIC_DEFAULT_SONNET_MODEL: "gpt-6.1-sol",
         CLAUDE_CODE_MAX_CONTEXT_TOKENS: "200000",
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
@@ -2818,6 +2865,9 @@ process.stdin.on("data", (chunk) => {
         expect(res.code, res.err).toBe(0)
         expect(res.out).toContain(searchDone)
         expect(searches).toHaveLength(1)
+        expect(searchBetas.filter((beta) => beta.trim() === "context-1m-2025-08-07")).toHaveLength(
+          override?.endsWith("[1m]") ? 1 : 0,
+        )
         expect(mains).toHaveLength(2)
         for (const body of mains) expect(body.model).toBe(mainModel)
         return searches[0]?.model
@@ -2827,7 +2877,9 @@ process.stdin.on("data", (chunk) => {
       }
     }
 
-    expect(await runWebSearchOverride(control, false, "gpt-6-luna", "stock-explicit")).toBe(mainModel)
+    expect(await runWebSearchOverride(control, false, undefined, "stock-unset")).toBe(mainModel)
+    expect(await runWebSearchOverride(control, false, "gpt-6-luna", "stock-explicit")).toBe("gpt-6-luna")
+    expect(await runWebSearchOverride(control, false, "sonnet[1m]", "stock-alias")).toBe("gpt-6.1-sol")
     expect(await runWebSearchOverride(patched, true, "gpt-6-luna", "patched-explicit")).toBe("gpt-6-luna")
     expect(await runWebSearchOverride(patched, true, "sonnet[1m]", "patched-alias")).toBe("gpt-6.1-sol")
     expect(await runWebSearchOverride(patched, true, undefined, "patched-unset")).toBe(mainModel)
@@ -3317,7 +3369,7 @@ process.stdin.on("data", (chunk) => {
       const agentsProfile = JSON.stringify({
         hasCompletedOnboarding: true,
         bypassPermissionsModeAccepted: true,
-        lastOnboardingVersion: "2.1.347",
+        lastOnboardingVersion: "2.1.358",
         theme: "dark",
         customApiKeyResponses: { approved: [apiKey], rejected: [] },
         projects: { [agentsHome]: { hasTrustDialogAccepted: true } },

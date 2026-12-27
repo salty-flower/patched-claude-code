@@ -14,6 +14,7 @@ import {
 import { resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
 import { parseImage } from "../debug/aot/image"
+import { decodeArm64Insn } from "../debug/aot/jump-safety"
 import { buildPatchedBlob } from "../patch/aot/blob"
 import { sha256 } from "../patch/aot/bytes"
 import { macho64Arm64Backend } from "../patch/aot/macho"
@@ -42,22 +43,23 @@ const STRING_TABLE_EDIT_RE = /^ask_user_question_unlimited\..*_(length|text)$/
 // Zero-debugger AArch64 post-guard hardware-counter observer for Darwin Mach-O:
 // Hooks 3-instruction (12-byte) non-PC-relative windows strictly AFTER our Tier-2 and Tier-1
 // entry/branch guards (zero byte overlap with all 250 darwinTarget edits) and records per-slot
-// uint32 hit counts in unused Statics mmap padding [x26 - 0x2d2600 .. x26 - 0x2d25d0), flushing
+// uint32 hit counts in zero-filled __DATA alignment padding after __common, flushing
 // via Darwin arm64 SYS_pwrite(9, buf, 48, 0) without touching Apple-reserved register x18.
-const OBSERVER_CAVE_FILE_OFF = 0x11742000
+const OBSERVER_CAVE_FILE_OFF = 0x123dd000
 const OBSERVER_CAVE_MAX_BYTES = 0x1000
+const OBSERVER_COUNTERS_VA = 0x108d77c00n
 const OBSERVER_SLOTS = [
-  { index: 0, name: "live_cli_entry", fileOffset: 0x73dd288 },
-  { index: 1, name: "tier2_api_success_caller", fileOffset: 0x867d3d4 },
-  { index: 2, name: "post_pending_enqueue", fileOffset: 0x760ae50 },
-  { index: 3, name: "post_sync_wrapper", fileOffset: 0x760ad2c },
-  { index: 4, name: "post_attach_sink", fileOffset: 0x76fcb98 },
-  { index: 5, name: "post_async_wrapper", fileOffset: 0x89233f0 },
-  { index: 6, name: "post_otel_recorder_body", fileOffset: 0x7a1e4c8 },
-  { index: 7, name: "post_otel_blrp_enqueue", fileOffset: 0x8a529f8 },
-  { index: 8, name: "post_user_prompt", fileOffset: 0x82bb894 },
-  { index: 9, name: "post_assistant_response", fileOffset: 0x867f834 },
-  { index: 10, name: "post_raw_api_bodies", fileOffset: 0xc205e1c },
+  { index: 0, name: "live_cli_entry", fileOffset: 0x7715288 },
+  { index: 1, name: "tier2_api_success_caller", fileOffset: 0x8b13d9c },
+  { index: 2, name: "post_pending_enqueue", fileOffset: 0x796247c },
+  { index: 3, name: "post_sync_wrapper", fileOffset: 0x7962358 },
+  { index: 4, name: "post_attach_sink", fileOffset: 0x7a51c20 },
+  { index: 5, name: "post_async_wrapper", fileOffset: 0x8dc452c },
+  { index: 6, name: "post_otel_recorder_body", fileOffset: 0x7d78eec },
+  { index: 7, name: "post_otel_blrp_enqueue", fileOffset: 0x8fed3d0 },
+  { index: 8, name: "post_user_prompt", fileOffset: 0x85ac3bc },
+  { index: 9, name: "post_assistant_response", fileOffset: 0x8b16120 },
+  { index: 10, name: "post_raw_api_bodies", fileOffset: 0xcacbd10 },
 ] as const
 
 type ObserverSlotName = (typeof OBSERVER_SLOTS)[number]["name"]
@@ -120,8 +122,8 @@ function buildDarwinPrivacyObserverEdits(originalBytes: Buffer, fileOffToVa: (fi
   words.push(encodeStpSpOffset(17, 19, 128)) // stp x17, x19, [sp, #128]
   words.push(0xd53b4213) // mrs x19, nzcv
   words.push((0xf9000000 | (18 << 10) | (31 << 5) | 19) >>> 0) // str x19, [sp, #144]
-  words.push((0xd1400000 | (0x2d2 << 10) | (26 << 5) | 1) >>> 0) // sub x1, x26, #0x2d2, lsl #12
-  words.push((0xd1000000 | (0x600 << 10) | (1 << 5) | 1) >>> 0) // sub x1, x1, #0x600
+  words.push(encodeAdrp(1, curCaveVa(), OBSERVER_COUNTERS_VA))
+  words.push(encodeAddImm12(1, 1, Number(OBSERVER_COUNTERS_VA & 0xfffn)))
   words.push((0x8b000800 | (16 << 16) | (1 << 5) | 2) >>> 0) // add x2, x1, x16, lsl #2
   words.push(0xb9400043) // ldr w3, [x2]
   words.push(0x11000463) // add w3, w3, #1
@@ -313,10 +315,18 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       expect(buildRes.exitCode, buildRes.stderr.toString()).toBe(0)
     }
 
-    // Build a synthetic binary with a no-op preload + all 237 binary edits so Tier-2 + Tier-1
+    // Build a synthetic binary with a no-op preload + all native edits so Tier-2 + Tier-1
     // machine-code patches are also tested directly without anti-trace.js scrubbing process.env.
     const originalBytes = readFileSync(stock)
     const parsedMacho = macho64Arm64Backend.parse(originalBytes)
+    const data = parsedMacho.segments.find((segment) => segment.name === "__DATA")
+    if (!data) throw new Error("Missing Mach-O __DATA segment")
+    expect(data.initprot & 3).toBe(3)
+    expect(OBSERVER_COUNTERS_VA).toBeGreaterThanOrEqual(BigInt(data.vmaddr + data.filesize))
+    expect(OBSERVER_COUNTERS_VA + 48n).toBeLessThanOrEqual(BigInt(data.vmaddr + data.vmsize))
+    for (const section of data.sections) {
+      expect(OBSERVER_COUNTERS_VA, section.sectname).toBeGreaterThanOrEqual(BigInt(section.addr + section.size))
+    }
     const bunSection = macho64Arm64Backend.findBunSection(parsedMacho)
     const pristineBlob = macho64Arm64Backend.extractBlob(originalBytes, bunSection)
     const noopSource = Buffer.from("// no-op preload for native machine-code privacy test\n", "utf8")
@@ -333,7 +343,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     nativeOnly = resolve(suite, "claude-native-only")
     writeFileSync(nativeOnly, rewritten.out, { mode: 0o755 })
 
-    // Verify observer cave lies outside all 309,100 compiled bodies and build paired
+    // Verify observer cave lies outside all compiled bodies and build paired
     // zero-debugger post-guard hardware-counter Mach-O binaries for stock, patched, and nativeOnly.
     const parsedImg = parseImage(originalBytes)
     expect(parsedImg.locate(OBSERVER_CAVE_FILE_OFF)).toBeNull()
@@ -416,7 +426,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       [stock, ""],
       [patched, ""],
       [nativeOnly, ""],
-      [probe, "__FLASH_347_PRELOAD_OK__\n"],
+      [probe, `${darwinTarget.probe.marker}\n`],
     ] as const) {
       const res = Bun.spawnSync([bin, "--version"], {
         cwd: home,
@@ -429,7 +439,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       })
       expect(res.exitCode, res.stderr.toString()).toBe(0)
       expect(res.stderr.toString()).toBe(expectedErr)
-      expect(res.stdout.toString()).toBe("2.1.347 (Claude Code)\n")
+      expect(res.stdout.toString()).toBe(`${darwinTarget.version} (Claude Code)\n`)
     }
 
     for (const signedBin of [patched, probe, nativeOnly, stockObserved, patchedObserved, nativeOnlyObserved]) {
@@ -470,7 +480,35 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
 
     const rebuiltBin = resolve(rebuildCwd, darwinDirectory, "claude")
     const goodBytes = readFileSync(rebuiltBin)
-    for (const editName of ["otel.recorder_wrapper", "tier1.otel.init.initialize_telemetry_async.fn487158"]) {
+    // The official and default-bundle paths converge on payload construction without
+    // entering the lowercasing branch. All three paths must bypass the recorder.
+    const bodyStart = 0x852aabc
+    const bodyEnd = 0x852bc34
+    function reachable(body: Buffer) {
+      const seen = new Set<number>()
+      const pending = [bodyStart]
+      while (pending.length) {
+        const pc = pending.pop()
+        if (pc === undefined || seen.has(pc) || pc < bodyStart || pc >= bodyEnd) continue
+        seen.add(pc)
+        const insn = decodeArm64Insn(body, pc - bodyStart, pc)
+        pending.push(...insn.targets)
+        if (insn.fallsThrough) pending.push(pc + 4)
+      }
+      return seen
+    }
+    const skipped = receiptJson.aotEdits.find((e) => e.name === "plugin_skipped")
+    if (!skipped) throw new Error("Missing plugin_skipped edit")
+    const body = Buffer.from(goodBytes.subarray(bodyStart, bodyEnd))
+    const patchedPaths = reachable(body)
+    Buffer.from(skipped.original, "hex").copy(body, skipped.fileOffset - bodyStart)
+    const originalPaths = reachable(body)
+    for (const site of [0x852b384, 0x852b9b4, 0x852b588, 0x852b624, 0x852b83c]) {
+      expect(originalPaths.has(site)).toBe(true)
+      expect(patchedPaths.has(site)).toBe(false)
+    }
+    expect(patchedPaths.has(0x852b854)).toBe(true)
+    for (const editName of ["otel.recorder_wrapper", "tier1.otel.init.initialize_telemetry_async.fn515895"]) {
       const targetEdit = receiptJson.aotEdits.find((e) => e.name === editName)
       expect(targetEdit).toBeDefined()
       if (!targetEdit) continue
@@ -484,6 +522,95 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       expect(verifyDrift.exitCode).not.toBe(0)
     }
   }, 120_000)
+
+  for (const mode of ["streaming", "non-streaming fallback"] as const) {
+    test(`${mode} refusal preserves the local safety counter without constructing the event payload`, async () => {
+      const refusal = selectTargetEdits(darwinTarget, false).find((edit) => edit.name === "api_refusal.streaming")
+      if (!refusal) throw new Error("Missing streaming refusal edit")
+      // The original store at 0x86da278 and its write barrier must execute before telemetry is bypassed.
+      expect(refusal.fileOffset).toBe(0x86da290)
+      expect(decodeArm64Insn(Buffer.from(refusal.patched, "hex"), 0, refusal.fileOffset)).toMatchObject({
+        isUnconditionalJump: true,
+        targets: [0x86da5c4],
+      })
+      // Only enter the cost-ledger block, returning before the event object is built.
+      const edits = selectTargetEdits(darwinTarget, false)
+      for (const [name, offset, destination] of [
+        ["api_refusal", 0xcae7250, 0xcae72c4],
+        ["api_refusal.after_local_counter", 0xcae7364, 0xcae76c0],
+        ["api_refusal.non_streaming", 0xcb4c3dc, 0xcae7228],
+        ["refusal-nonstreaming-caller1-86c71fc", 0x86c71fc, 0x86c7250],
+        ["refusal-nonstreaming-caller2-86d2cf4", 0x86d2cf4, 0x86d2d30],
+        ["refusal-nonstreaming-caller3-cb4a8fc", 0xcb4a8fc, 0xcb4a964],
+        ["refusal-nonstreaming-caller4-fn111040-cb4c738", 0xcb4c738, 0xcae7228],
+      ] as const) {
+        const edit = edits.find((e) => e.name === name)
+        if (!edit) throw new Error(`Missing refusal edit: ${name}`)
+        expect(decodeArm64Insn(Buffer.from(edit.patched, "hex"), offset - edit.fileOffset, offset)).toMatchObject({
+          isUnconditionalJump: true,
+          targets: [destination],
+        })
+      }
+      const stub = await startClaudeApiStub({
+        async responder(request) {
+          if (request.path.endsWith("/count_tokens")) return Response.json({ input_tokens: 1 })
+          if (mode === "non-streaming fallback" && JSON.parse(request.rawBody).stream) {
+            return new Response("", { headers: { "content-type": "text/event-stream", "request-id": "req_empty_sse" } })
+          }
+          const response = respond(request, [], "refusal")
+          const data = await response.text()
+          return new Response(
+            data.replace('"stop_reason":"refusal"', '"stop_reason":"refusal","stop_details":{"category":"safety"}'),
+            { headers: response.headers },
+          )
+        },
+      })
+      try {
+        for (const binary of [stock, patched]) {
+          const prior = stub.requests.length
+          const home = mkdtempSync(resolve(suite, "refusal-"))
+          const proc = Bun.spawn([binary, "-p", "--output-format", "json", "local refusal fixture"], {
+            cwd: home,
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: 25000,
+            env: isolatedPrivacyEnv({
+              HOME: home,
+              SHELL: "/bin/bash",
+              ANTHROPIC_BASE_URL: stub.baseUrl,
+              ANTHROPIC_API_KEY: "sk-ant-local-dummy",
+              HTTP_PROXY: stub.baseUrl,
+              HTTPS_PROXY: stub.baseUrl,
+              NO_PROXY: "127.0.0.1,localhost",
+              CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+              DISABLE_AUTOUPDATER: "1",
+            }),
+          })
+          const [exit, out, err] = await Promise.all([
+            proc.exited,
+            new Response(proc.stdout).text(),
+            new Response(proc.stderr).text(),
+          ])
+          expect(exit, err).toBe(1)
+          const streams = stub.requests
+            .slice(prior)
+            .filter((r) => r.path.endsWith("/messages"))
+            .map((r) => Boolean(JSON.parse(r.rawBody).stream))
+          expect(streams).toContain(true)
+          expect(streams.includes(false)).toBe(mode === "non-streaming fallback")
+          expect(JSON.parse(out).safety_stops).toBe(2)
+          expect(JSON.parse(out)).toMatchObject({
+            stop_reason: "refusal",
+            is_error: true,
+            terminal_reason: "api_error",
+          })
+        }
+      } finally {
+        stub.stop()
+      }
+    }, 60000)
+  }
 
   async function runPrivacyTurn(
     binary: string,
@@ -1122,7 +1249,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       JSON.stringify({
         hasCompletedOnboarding: true,
         hasSeenAutoModeEntryWarning: true,
-        lastOnboardingVersion: "2.1.347",
+        lastOnboardingVersion: "2.1.358",
         customApiKeyResponses: { approved: [apiKey], rejected: [] },
         projects: { [home]: { hasTrustDialogAccepted: true } },
         theme: "dark",

@@ -17,7 +17,7 @@ import { EventConditions } from "../helpers/event-conditions"
 import { shellQuote } from "../helpers/pty"
 import { emptyPrompt, submitPtyText } from "../helpers/pty-input"
 import { respond } from "../helpers/workflow-history-stub"
-import { hx } from "./target-symbols"
+import { hx, whex } from "./target-symbols"
 
 type StatusLinePayload = {
   permission_mode?: unknown
@@ -37,7 +37,7 @@ beforeAll(() => {
   copyFileSync(resolve(root, stockPath), control)
   const hash = new Bun.CryptoHasher("sha256")
   hash.update(new Uint8Array(readFileSync(control)))
-  expect(hash.digest("hex")).toBe("4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9")
+  expect(hash.digest("hex")).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
   chmodSync(control, 0o700)
 
   writeFileSync(
@@ -123,7 +123,7 @@ function makeHome(settings: Record<string, unknown>) {
     JSON.stringify({
       hasCompletedOnboarding: true,
       hasSeenAutoModeEntryWarning: true,
-      lastOnboardingVersion: "2.1.347",
+      lastOnboardingVersion: "2.1.358",
       customApiKeyResponses: { approved: [apiKey], rejected: [] },
       projects: { [home]: { hasTrustDialogAccepted: true } },
       theme: "dark",
@@ -434,7 +434,12 @@ async function runGdbCommandLengthProbe(binary: string, injectTarget: "mount" | 
       if (allowRenderError && injectTarget === "update") {
         const deadline = Date.now() + 15000
         while (Date.now() < deadline) {
-          if (existsSync(gdbLogPath) && readFileSync(gdbLogPath, "utf8").includes("SL_GDB length_slowpath b1a00cb")) {
+          if (
+            existsSync(gdbLogPath) &&
+            readFileSync(gdbLogPath, "utf8").includes(
+              `SL_GDB length_slowpath ${whex("statusline_update_guard_return")}`,
+            )
+          ) {
             break
           }
           await Bun.sleep(50)
@@ -471,7 +476,7 @@ async function runGdbCommandLengthProbe(binary: string, injectTarget: "mount" | 
 test("mount and update command.length guards return 0 on nullish command in patched while stock faults into the command-length guard site", async () => {
   const stockMount = await runGdbCommandLengthProbe(control, "mount", true)
   expect(stockMount.gdbEvents).toContain("SL_GDB mount_injected")
-  expect(stockMount.gdbEvents).toContain("SL_GDB length_slowpath b19bbdd")
+  expect(stockMount.gdbEvents).toContain(`SL_GDB length_slowpath ${whex("statusline_mount_guard_patched")}`)
   expect(stockMount.gdbEvents.some((entry) => entry.startsWith("SL_GDB mount_after "))).toBe(false)
 
   const patchedMount = await runGdbCommandLengthProbe(patched, "mount", false)
@@ -484,7 +489,7 @@ test("mount and update command.length guards return 0 on nullish command in patc
   const stockUpdate = await runGdbCommandLengthProbe(control, "update", true)
   expect(stockUpdate.gdbEvents).toContain(`SL_GDB mount_after ${stockUpdate.commandLengthHex}`)
   expect(stockUpdate.gdbEvents).toContain("SL_GDB update_injected")
-  expect(stockUpdate.gdbEvents).toContain("SL_GDB length_slowpath b1a00cb")
+  expect(stockUpdate.gdbEvents).toContain(`SL_GDB length_slowpath ${whex("statusline_update_guard_return")}`)
   expect(stockUpdate.gdbEvents.some((entry) => entry.startsWith("SL_GDB update_after "))).toBe(false)
   expect(stockUpdate.renderedScreen.includes("SL mode=")).toBe(false)
 

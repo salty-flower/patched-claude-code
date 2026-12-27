@@ -320,6 +320,7 @@ jobs:
 
       - name: Run full Darwin arm64 AOT suite
         run: |
+          bun -e 'import { target } from "./tools/patch/aot-linux"; import { stageAotStock } from "./tools/patch/aot/engine"; await stageAotStock(target)'
           just aot-darwin-test
           bun test tools/test/aot-macho.test.ts tools/test/aot-target-lockfile.test.ts tools/test/aot-obligations.test.ts tools/test/aot-workflows.test.ts
 

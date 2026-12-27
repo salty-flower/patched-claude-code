@@ -261,6 +261,7 @@ test("aot-release orchestrates dual-platform formal releases and isolated single
   const darwinJob = workflowJob(RELEASE, "release-darwin-arm64")
   expect(darwinJob).toContain("runs-on: macos-15")
   expect(darwinJob).toContain('test "$(uname -sm)" = "Darwin arm64"')
+  expect(darwinJob).toMatch(/aot-linux[\s\S]*await stageAotStock\(target\)[\s\S]*aot-target-lockfile\.test\.ts/)
   expect(darwinJob).toContain("just aot-darwin-test")
   expect(darwinJob).toContain("run: just aot-darwin-admission")
   expect(darwinJob).toContain(

@@ -32,12 +32,56 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: ADR-0014 host authority remains required; functional prompt.context and http.fetch Mod hooks do not enforce omission when Mods are absent or disabled.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "29434f90377737d0a7988996382b9e08adcc42da55053c6d8cee515f4935e19c"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: ADR-0014 host authority remains required; functional prompt.context and http.fetch Mod hooks do not enforce omission when Mods are absent or disabled.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "74904dfb5bb33d47261e8e2195d416bc5eb5c0b286e229666077e7b9076fc96c"
+        }
+      }
     },
     {
       "familyId": "agent-memory-discovery",
       "invariantId": "agents-md-native-hook-load",
-      "disposition": "upstream_equivalent"
+      "disposition": "upstream_equivalent",
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for linux-x64 on 2.1.358. Built-in AGENTS.md discovery covers the native hook.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts"
+          ],
+          "decisionSha256": "4ba2d7236dd47a53aa7a19e692c27b18c8767ef55cf9f3a3f59065815cdd68da"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for darwin-arm64 on 2.1.358. Built-in AGENTS.md discovery covers the native hook.",
+          "evidenceRefs": [
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "4d5e3a8fa2e2ff4d4f02ff79ba29676cd6b0da42601550eac50efbb040d25a36"
+        }
+      }
     },
     {
       "familyId": "agent-memory-discovery",
@@ -597,7 +641,29 @@
     {
       "familyId": "anti-trace",
       "invariantId": "require-local-opt-in-for-served-tool-text-list",
-      "disposition": "upstream_equivalent"
+      "disposition": "upstream_equivalent",
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for linux-x64 on 2.1.358. The former served Agent-list configuration path is absent. The served description guard remains separately ported.",
+          "evidenceRefs": [
+            "tools/test/aot/native-tools.test.ts",
+            "docs/records/2026-10-24-2.1.310-target-bump.md"
+          ],
+          "decisionSha256": "267c22d3da7190dab3a461b378a1a4275ee5bd7bff3ed96c956f36049115ecde"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for darwin-arm64 on 2.1.358. The former served Agent-list configuration path is absent. The served description guard remains separately ported.",
+          "evidenceRefs": [
+            "tools/test/aot-darwin-functional.test.ts",
+            "docs/records/2026-10-24-2.1.310-target-bump.md"
+          ],
+          "decisionSha256": "5e71019a22989d33e6e44f90f6ff26dc8b1f94c00f0c5326abd8f7f689479b81"
+        }
+      }
     },
     {
       "familyId": "ask-user-question-unlimited",
@@ -1036,7 +1102,31 @@
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-21-aot-linux-prompt-effort.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: Agent rejects direct configured IDs. With CLAUDE_CODE_EFFORT_LEVEL=high, Agent omits effort from its schema and child low yields slot medium. Teammate overrides remain unverified.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-21-aot-linux-prompt-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "98f8040018882e193a727d0463277939f91d6f0f1d56b48b0f4857725ebcc9c6"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: Agent rejects direct configured IDs. With CLAUDE_CODE_EFFORT_LEVEL=high, Agent omits effort from its schema and child low yields slot medium. Teammate overrides remain unverified.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-21-aot-linux-prompt-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "dfb5feef0603da5d574f0910c9fd7f8c0f040fde5dcc5d4a7b90fc011548cdd9"
+        }
+      }
     },
     {
       "familyId": "custom-model-slots",
@@ -1063,7 +1153,31 @@
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-19-aot-native-picker-effort.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: requires packaged Mod loading, auto-negates effort capabilities only rather than non-effort thinking flags, and relies on native env parsing rather than replacing the native 3P override helper.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "20a00ab00ae11578d86ba8fddadaf1a6a1feb0d920196def1aee6e9b502d318e"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: requires packaged Mod loading, auto-negates effort capabilities only rather than non-effort thinking flags, and relies on native env parsing rather than replacing the native 3P override helper.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "43deae6b85aa187bb8e83e7d461f2f102309d5174169ad4d2a1a6a43d95b31d8"
+        }
+      }
     },
     {
       "familyId": "custom-model-slots",
@@ -1534,12 +1648,52 @@
     {
       "familyId": "fable-model-picker",
       "invariantId": "oauth-primary-picker-shows-local-fable",
-      "disposition": "upstream_equivalent"
+      "disposition": "upstream_equivalent",
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for linux-x64 on 2.1.358. The native primary OAuth picker provides the local Fable entry.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts"
+          ],
+          "decisionSha256": "24b2594e68d140bcf62b158ca01e6b5733becd041abb76d8dae87c07bac4218c"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for darwin-arm64 on 2.1.358. The native primary OAuth picker provides the local Fable entry.",
+          "evidenceRefs": [
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "2a7660b9bb168a13e6196d37daabc6b65e5e08eb518913fc387b611079102738"
+        }
+      }
     },
     {
       "familyId": "fable-model-picker",
       "invariantId": "oauth-standard-picker-shows-local-fable",
-      "disposition": "upstream_equivalent"
+      "disposition": "upstream_equivalent",
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for linux-x64 on 2.1.358. The native standard OAuth picker provides the local Fable entry.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts"
+          ],
+          "decisionSha256": "14625a93ee4050d99003f01ed435e9aeb6176ea4a5e018ad10555970195b0126"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for darwin-arm64 on 2.1.358. The native standard OAuth picker provides the local Fable entry.",
+          "evidenceRefs": [
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "3a6aa19d25a2a6abee3ed49c86f52eb8c12eb902e4f4fde3eb3f906499198b75"
+        }
+      }
     },
     {
       "familyId": "file-read-path-context",
@@ -1696,12 +1850,56 @@
         "tools/test/aot/mods.test.ts",
         "docs/rules/AOT-Patches.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: grouped compact rows keep the native Read count summary without per-result basenames.",
+          "evidenceRefs": [
+            "tools/test/aot/mods.test.ts",
+            "docs/rules/AOT-Patches.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "93e9cb184ddc05cf51bdb3a8b0647f374bd01b551d5979781f95a5ceb6560049"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: grouped compact rows keep the native Read count summary without per-result basenames.",
+          "evidenceRefs": [
+            "tools/test/aot/mods.test.ts",
+            "docs/rules/AOT-Patches.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "3c233279783942374ddb323f72d976c63bb1f8df5f14cdac60e18f61c8830844"
+        }
+      }
     },
     {
       "familyId": "file-read-path-context",
       "invariantId": "read-result-path-unchanged",
-      "disposition": "upstream_equivalent"
+      "disposition": "upstream_equivalent",
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for linux-x64 on 2.1.358. The upstream file_unchanged producer and renderer have been removed.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts"
+          ],
+          "decisionSha256": "15d87a141c70501aa909e8e136ea634d11d264591bc9acc987859bf10d14c034"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for darwin-arm64 on 2.1.358. The upstream file_unchanged producer and renderer have been removed.",
+          "evidenceRefs": [
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "9b9d0b7a46e7aeb2afc2cba8b9c59da58e76187238678bb665c5198a1ce24bee"
+        }
+      }
     },
     {
       "familyId": "later-command",
@@ -1794,7 +1992,31 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: Native config and served-remote fixture remain host-owned under ADR-0014; functional Mod hook alone cannot satisfy mandatory host authority when Mods are absent or disabled.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "b74df6d287f33fbfad726f368315cc53560860e6c92a4f647bf50d9ff7edf1f6"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: Native config and served-remote fixture remain host-owned under ADR-0014; functional Mod hook alone cannot satisfy mandatory host authority when Mods are absent or disabled.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "3e314cd8078e21c667799873954447b278014459b2d0a1491ea51d31fef52d8a"
+        }
+      }
     },
     {
       "familyId": "local-prompt-ablation",
@@ -1948,7 +2170,31 @@
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-19-aot-native-picker-effort.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: live Up/Down row-hover preview still displays picker-local effort until confirmation or Left/Right adjustment, and Left/Right preview is not visually disabled under --effort (though confirmation mutation is blocked and echoes the CLI-pinned effort).",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "c12f550cb0f868a871c883a9e48b676683ea017d2c81d22ff5110d0797f56c0c"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: live Up/Down row-hover preview still displays picker-local effort until confirmation or Left/Right adjustment, and Left/Right preview is not visually disabled under --effort (though confirmation mutation is blocked and echoes the CLI-pinned effort).",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "446bca6fd84acf95b0b7aafffab9ca82a5da3e0936c6d45c7f438111c9546ad2"
+        }
+      }
     },
     {
       "familyId": "model-effort-ui",
@@ -2163,7 +2409,31 @@
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-19-aot-native-picker-effort.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: pressing Enter on a non-max level in the slider still displays upstream post-submit copy (saved as your default for new sessions) even though disk persistence is suppressed and scope remains session-local to the active model.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "3bdc6d4326dfd4ebc60734d6c8e97be79d25925871a06c6440673ce90404ebf0"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: pressing Enter on a non-max level in the slider still displays upstream post-submit copy (saved as your default for new sessions) even though disk persistence is suppressed and scope remains session-local to the active model.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "1d8afe4c7661566b075bb44b5cfa8e3ce28ec3a5c13bb354ba3671924d74c256"
+        }
+      }
     },
     {
       "familyId": "model-effort-ui",
@@ -2195,7 +2465,31 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: known model catalog/1m policy still wins over the global fallback (claude-sonnet-4-6 stayed 200k); native resolver not edited.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "0683ef95a8bbd1f29fd06459a91f5808ceceebcbbf7d290997744dc9e832efe1"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: known model catalog/1m policy still wins over the global fallback (claude-sonnet-4-6 stayed 200k); native resolver not edited.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "780a66e8e2a29c816d47ddbaf535f175bc3f2655746d952fadf9edf7c921bf0e"
+        }
+      }
     },
     {
       "familyId": "per-model-endpoint",
@@ -2222,7 +2516,31 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: native buildURL guard and SDK client construction remain unchanged; nonbeta branches share the rewritten path without a separate CLI trigger.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "ee1438aae828639c1b5833d26a1907da455dc8337c0e665392cbd0bdbcdafdfc"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: native buildURL guard and SDK client construction remain unchanged; nonbeta branches share the rewritten path without a separate CLI trigger.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "c1470db9ddb0ad31e2cdb019ce74bc69e0ddbd98ebf1ba4e9e96d0c9cea292cc"
+        }
+      }
     },
     {
       "familyId": "per-model-endpoint",
@@ -2301,7 +2619,31 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: nonbeta count_tokens lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "55703b6eb5dd0b137082e2e7c74dec93dc2dbfe8ecdf19def60518de56814c1d"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: nonbeta count_tokens lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "c20e33569e1cd70c6784e436a3b180b8bc8c97f83168dd5a31fb06b3b241544b"
+        }
+      }
     },
     {
       "familyId": "per-model-endpoint",
@@ -2328,7 +2670,31 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: nonbeta create lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "8234f2e4a6700ed0bb60f86749e4c8d760aa27176eda01a22c6572efa543f667"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: nonbeta create lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "41da7716ac4697c2f6684d20cb7b59152987d7450566ca7d7b84bd1ebae51572"
+        }
+      }
     },
     {
       "familyId": "resume-1m-model-defaults",
@@ -2370,7 +2736,31 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: native restore state is computed before the hook; hook enforces outbound header only.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "31a2aa55c9f30c42c88f4411035b71151ac2ef4ab6408d4e45564f2cceb20de5"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: native restore state is computed before the hook; hook enforces outbound header only.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "098e93f02f7ddb985fdf3f5c3de0c745add122f27cab5eac1db4ca86dff6319b"
+        }
+      }
     },
     {
       "familyId": "resume-1m-model-defaults",
@@ -2402,7 +2792,31 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: rewrite happens after native history conversion/provider signing; signed transports may see rewritten body and stored transcript is unchanged.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "4599163d2b681765a9a227c86921e3f51598280ffe32419c80c70ca53fe69e33"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: rewrite happens after native history conversion/provider signing; signed transports may see rewritten body and stored transcript is unchanged.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "9075495d6b34330aafcf065f51fe839f0cf19a4f3c49b0727c65c2f15283227a"
+        }
+      }
     },
     {
       "familyId": "statusline-footer-control",
@@ -2708,7 +3122,31 @@
         "tools/test/aot/mods.test.ts",
         "docs/rules/AOT-Patches.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: compose errors can fall through without a separate startup guard.",
+          "evidenceRefs": [
+            "tools/test/aot/mods.test.ts",
+            "docs/rules/AOT-Patches.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "5389063b223a53d9d65ee360a63edfbefcddcf393d21a007c9286296395b5611"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: compose errors can fall through without a separate startup guard.",
+          "evidenceRefs": [
+            "tools/test/aot/mods.test.ts",
+            "docs/rules/AOT-Patches.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "eca15397010186d069e47d9e71a8aa5544457d02925e7b7315e183592bbfca60"
+        }
+      }
     },
     {
       "familyId": "thinking-display",
@@ -2989,7 +3427,27 @@
     {
       "familyId": "ultracode-opus46-max",
       "invariantId": "ultracode-effort-notification-max-fallback",
-      "disposition": "upstream_equivalent"
+      "disposition": "upstream_equivalent",
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for linux-x64 on 2.1.358. The native effort notification reports Ultracode separately from the active effort.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts"
+          ],
+          "decisionSha256": "aa6190ac34344b861478576dc27b0724b0a29ab7c7f52a4f4ffd5958f5df8fa8"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for darwin-arm64 on 2.1.358. The native effort notification reports Ultracode separately from the active effort.",
+          "evidenceRefs": [
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "842bea30f3edf7eae5c08b7128c893693cea0a23813a52127f4a1bbbec63330e"
+        }
+      }
     },
     {
       "familyId": "ultracode-opus46-max",
@@ -3073,7 +3531,31 @@
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-19-aot-native-picker-effort.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: per-model session effort isolation across model switches remains native-required under model-effort-ui.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "9ff016f537478de8e04e1c6ce589cc818d764566b111a9a1bf9941b1cdc0171e"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: per-model session effort isolation across model switches remains native-required under model-effort-ui.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "d7c5f08c17acea950f4fa04c4f99c86826749009b865a9f400020f5fb621ffaa"
+        }
+      }
     },
     {
       "familyId": "ultracode-opus46-max",
@@ -3110,12 +3592,56 @@
         "tools/test/aot/native-picker-effort.test.ts",
         "docs/records/2026-12-19-aot-native-picker-effort.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: Enter-key global effort persistence for non-max levels remains native-required under model-effort-ui.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "6be682440801606a7df6bfc31c39f693c602adf7e3b70058e9da5c61c9f09bc1"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: Enter-key global effort persistence for non-max levels remains native-required under model-effort-ui.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts",
+            "docs/records/2026-12-19-aot-native-picker-effort.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "a30865bac6eef074cdc2dc7b273486627338a5a29e79de9915bc723069d95ea7"
+        }
+      }
     },
     {
       "familyId": "ultracode-opus46-max",
       "invariantId": "ultracode-settings-report-max-fallback",
-      "disposition": "upstream_equivalent"
+      "disposition": "upstream_equivalent",
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for linux-x64 on 2.1.358. The native settings report distinguishes Ultracode from the active effort.",
+          "evidenceRefs": [
+            "tools/test/aot/native-picker-effort.test.ts"
+          ],
+          "decisionSha256": "9af0eed37d324dcff7a28250da66697b23da460f09c005b9dfc47c3e4b158cd6"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 upstream-equivalence decision for darwin-arm64 on 2.1.358. The native settings report distinguishes Ultracode from the active effort.",
+          "evidenceRefs": [
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "42493eefbd0379020403a675dfb2f07f7ab3d32a50a915207c8c6e1105ac86c4"
+        }
+      }
     },
     {
       "familyId": "ultracode-opus46-max",
@@ -3283,7 +3809,31 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ]
+      ],
+      "platformAcknowledgements": {
+        "linux-x64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: hook-local alias subset replaces native parser/user-type remap and dispatch-time selection remains host-owned.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "75fdf6112e8d969fe29e1130e4d99a5d7d784604c383fae92554eaf0412b1365"
+        },
+        "darwin-arm64": {
+          "decidedBy": "salty-flower",
+          "decidedAt": "2026-12-27",
+          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: hook-local alias subset replaces native parser/user-type remap and dispatch-time selection remains host-owned.",
+          "evidenceRefs": [
+            "tools/test/aot/routing-context.test.ts",
+            "docs/records/2026-12-17-aot-routing-context-family-map.md",
+            "tools/test/aot-darwin-functional.test.ts"
+          ],
+          "decisionSha256": "79ffa317734d5cd2849f1a69fa25880fa3a20f1a3226cd86ef62ab35645f2c0f"
+        }
+      }
     },
     {
       "familyId": "workflow-history",
@@ -3317,5 +3867,20 @@
       "patch-obligations/versions/2.1.282.json",
       "patch-obligations/versions/2.1.301.json"
     ]
+  },
+  "retirementAcknowledgement": {
+    "approvedBy": "salty-flower",
+    "approvedAt": "2026-12-27",
+    "proposalSha256": "8d3b837ecb4dadd8f3f364aa7a20b3ac3173e3685183093f836270acf5f64ba5"
+  },
+  "aotAdmissionRecords": {
+    "linux-x64": {
+      "path": "docs/records/2026-12-27-aot-linux-x64-release-admission.json",
+      "sha256": "33ff3a7f54f5b0bd1114e5d6030a3e30754d7d28959e79268a5620eb254ac13d"
+    },
+    "darwin-arm64": {
+      "path": "docs/records/2026-12-27-aot-darwin-release-admission.json",
+      "sha256": "bd9d26f195fb6733e62d97d9edef9af9b7660be3c926ca15884308a9b8905d52"
+    }
   }
 }

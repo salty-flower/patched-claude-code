@@ -25,6 +25,8 @@ admission.
   is the compact baseline for the Linux x64 `2.1.358` target.
 - [`docs/records/2026-12-26-aot-seam-baseline-2.1.358-darwin-arm64.json`](../records/2026-12-26-aot-seam-baseline-2.1.358-darwin-arm64.json)
   is the compact baseline for the Darwin arm64 `2.1.358` Mach-O target.
+- [`tools/debug/aot-egress-gate.ts`](../../tools/debug/aot-egress-gate.ts)
+  runs a zero-MITM BoringSSL (`SSL_write` + `SSL_set_tlsext_host_name`) egress gate against an ephemeral local HTTPS stub and diffs observed SNIs, endpoints, headers, `/v1/messages` schema keys (`metadata`, `diagnostics`, `x-anthropic-billing-header`, core context sections), and secondary BoringSSL copies against [`docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json`](../records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json).
 
 Both scripts are read-only with respect to their input ELF and require an
 explicit SHA-256 pin or oracle check where applicable.
@@ -164,3 +166,14 @@ evidence and defer any equivalence or retirement decision to the maintainer
 under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md).
 Keep `releaseEligible: false` until the accepted evidence gates are satisfied;
 preflight success is a planning checkpoint, not release admission.
+
+### 6. Run the BoringSSL TLS egress gate (Darwin arm64)
+
+After building the patched Darwin arm64 candidate, run the zero-MITM BoringSSL egress gate against the previous version's baseline:
+
+```sh
+just aot-egress-gate --binary dist/aot/<version>/darwin-arm64/claude --version <version>
+```
+
+The gate exits `2` on any unexpected external SNI, new endpoint, new HTTP header, new `/v1/messages` body/metadata/diagnostics/billing-header key, new injected core context section, account email sentinel leak, newly embedded secondary BoringSSL copy, or newly embedded `$bunfs` native module (`.node`/`.dylib`/`.so`/`.wasm`).
+After reviewing and accepting any intentional upstream additions, refresh the tracked baseline with `--write-baseline docs/records/<date>-aot-egress-baseline-<version>-darwin-arm64.json`.

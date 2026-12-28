@@ -1,0 +1,425 @@
+{
+  "schema": 1,
+  "version": "2.1.358",
+  "platform": "macho64-arm64",
+  "secondaryBoringSsls": [
+    "upstream/boringssl-0.20260929.0/ssl/ssl_lib.cc"
+  ],
+  "embeddedNativeModules": [
+    {
+      "name": "/$bunfs/root/audio-capture.node",
+      "size": 438064,
+      "sha256": "18c68f81c53733acc30fadbfb537489bb799308db37b26b1dea6d915cac81e41"
+    },
+    {
+      "name": "/$bunfs/root/computer-use-input.node",
+      "size": 3213856,
+      "sha256": "9763875ea72da0ef7dbd505bd013305f92b8d193ddeec1ef912aa390d2519269"
+    },
+    {
+      "name": "/$bunfs/root/computer-use-swift.node",
+      "size": 4562856,
+      "sha256": "67d7c59ecce49bc66f9dd2ced35e52a29cd1c8c38db134d465e27f9270e452d0"
+    },
+    {
+      "name": "/$bunfs/root/voice-call.node",
+      "size": 2181792,
+      "sha256": "223627fee5ee70f5f89e3ce7eb4483b8e9af5dac5dca1d35ab6455e07b7b9a7f"
+    }
+  ],
+  "scenarios": {
+    "api-key": {
+      "snis": [
+        "<local-stub>"
+      ],
+      "connectionsWithoutSni": 0,
+      "protocols": [
+        "http/1.x"
+      ],
+      "endpoints": [
+        "POST /v1/messages?beta"
+      ],
+      "requestHeaders": {
+        "POST /v1/messages?beta": [
+          "accept",
+          "accept-encoding",
+          "anthropic-beta",
+          "anthropic-dangerous-direct-browser-access",
+          "anthropic-version",
+          "connection",
+          "content-length",
+          "content-type",
+          "host",
+          "user-agent",
+          "x-api-key",
+          "x-app",
+          "x-claude-code-session-id",
+          "x-stainless-arch",
+          "x-stainless-lang",
+          "x-stainless-os",
+          "x-stainless-package-version",
+          "x-stainless-retry-count",
+          "x-stainless-runtime",
+          "x-stainless-runtime-version",
+          "x-stainless-timeout"
+        ]
+      },
+      "anthropicBetaFlags": [
+        "advanced-tool-use-2025-11-20",
+        "claude-code-20250219",
+        "context-management-2025-06-27",
+        "effort-2025-11-24",
+        "interleaved-thinking-2025-05-14",
+        "mid-conversation-tool-changes-2026-07-01",
+        "per-turn-control-2026-07-01",
+        "thinking-token-count-2026-05-13"
+      ],
+      "httpParseErrors": [],
+      "unconsumedTlsBytes": 0,
+      "messagesBody": {
+        "requestCount": 1,
+        "unparsedCount": 0,
+        "malformedUserIdCount": 0,
+        "topLevelKeys": [
+          "context_management",
+          "max_tokens",
+          "messages",
+          "metadata",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking",
+          "tools"
+        ],
+        "metadataKeys": [
+          "user_id"
+        ],
+        "metadataUserIdKeys": [
+          "account_uuid",
+          "cc_entrypoint",
+          "device_id",
+          "session_id"
+        ],
+        "metadataUserIdPopulatedKeys": [
+          "cc_entrypoint",
+          "device_id",
+          "session_id"
+        ],
+        "diagnosticsKeys": [],
+        "billingHeaderKeys": [
+          "cc_entrypoint",
+          "cc_version"
+        ],
+        "contextSections": [
+          "gitStatus"
+        ]
+      }
+    },
+    "api-key-tool": {
+      "snis": [
+        "<local-stub>"
+      ],
+      "connectionsWithoutSni": 0,
+      "protocols": [
+        "http/1.x"
+      ],
+      "endpoints": [
+        "POST /v1/messages?beta"
+      ],
+      "requestHeaders": {
+        "POST /v1/messages?beta": [
+          "accept",
+          "accept-encoding",
+          "anthropic-beta",
+          "anthropic-dangerous-direct-browser-access",
+          "anthropic-version",
+          "connection",
+          "content-length",
+          "content-type",
+          "host",
+          "user-agent",
+          "x-api-key",
+          "x-app",
+          "x-claude-code-session-id",
+          "x-stainless-arch",
+          "x-stainless-lang",
+          "x-stainless-os",
+          "x-stainless-package-version",
+          "x-stainless-retry-count",
+          "x-stainless-runtime",
+          "x-stainless-runtime-version",
+          "x-stainless-timeout"
+        ]
+      },
+      "anthropicBetaFlags": [
+        "advanced-tool-use-2025-11-20",
+        "claude-code-20250219",
+        "context-management-2025-06-27",
+        "effort-2025-11-24",
+        "interleaved-thinking-2025-05-14",
+        "mid-conversation-tool-changes-2026-07-01",
+        "per-turn-control-2026-07-01",
+        "thinking-token-count-2026-05-13"
+      ],
+      "httpParseErrors": [],
+      "unconsumedTlsBytes": 0,
+      "messagesBody": {
+        "requestCount": 2,
+        "unparsedCount": 0,
+        "malformedUserIdCount": 0,
+        "topLevelKeys": [
+          "context_management",
+          "max_tokens",
+          "messages",
+          "metadata",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking",
+          "tools"
+        ],
+        "metadataKeys": [
+          "user_id"
+        ],
+        "metadataUserIdKeys": [
+          "account_uuid",
+          "cc_entrypoint",
+          "device_id",
+          "session_id"
+        ],
+        "metadataUserIdPopulatedKeys": [
+          "cc_entrypoint",
+          "device_id",
+          "session_id"
+        ],
+        "diagnosticsKeys": [],
+        "billingHeaderKeys": [
+          "cc_entrypoint",
+          "cc_version"
+        ],
+        "contextSections": [
+          "gitStatus"
+        ]
+      }
+    },
+    "oauth": {
+      "snis": [
+        "<local-stub>"
+      ],
+      "connectionsWithoutSni": 0,
+      "protocols": [
+        "http/1.x"
+      ],
+      "endpoints": [
+        "POST /v1/messages?beta"
+      ],
+      "requestHeaders": {
+        "POST /v1/messages?beta": [
+          "accept",
+          "accept-encoding",
+          "anthropic-beta",
+          "anthropic-dangerous-direct-browser-access",
+          "anthropic-version",
+          "authorization",
+          "connection",
+          "content-length",
+          "content-type",
+          "host",
+          "user-agent",
+          "x-app",
+          "x-claude-1p-request-class",
+          "x-claude-code-prompt-id",
+          "x-claude-code-request-class",
+          "x-claude-code-sandy-plover",
+          "x-claude-code-session-id",
+          "x-client-request-id",
+          "x-stainless-arch",
+          "x-stainless-lang",
+          "x-stainless-os",
+          "x-stainless-package-version",
+          "x-stainless-retry-count",
+          "x-stainless-runtime",
+          "x-stainless-runtime-version",
+          "x-stainless-timeout"
+        ]
+      },
+      "anthropicBetaFlags": [
+        "advanced-tool-use-2025-11-20",
+        "cache-diagnosis-2026-04-07",
+        "claude-code-20250219",
+        "context-management-2025-06-27",
+        "effort-2025-11-24",
+        "extended-cache-ttl-2025-04-11",
+        "interleaved-thinking-2025-05-14",
+        "mid-conversation-tool-changes-2026-07-01",
+        "oauth-2025-04-20",
+        "per-turn-control-2026-07-01",
+        "prompt-caching-scope-2026-01-05",
+        "thinking-binding-controls-2026-08-01",
+        "thinking-token-count-2026-05-13",
+        "tool-provenance-2026-10-26"
+      ],
+      "httpParseErrors": [],
+      "unconsumedTlsBytes": 0,
+      "messagesBody": {
+        "requestCount": 1,
+        "unparsedCount": 0,
+        "malformedUserIdCount": 0,
+        "topLevelKeys": [
+          "context_management",
+          "diagnostics",
+          "max_tokens",
+          "messages",
+          "metadata",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking",
+          "tools"
+        ],
+        "metadataKeys": [
+          "user_id"
+        ],
+        "metadataUserIdKeys": [
+          "account_uuid",
+          "cc_entrypoint",
+          "device_id",
+          "session_id"
+        ],
+        "metadataUserIdPopulatedKeys": [
+          "account_uuid",
+          "cc_entrypoint",
+          "device_id",
+          "session_id"
+        ],
+        "diagnosticsKeys": [
+          "previous_message_id"
+        ],
+        "billingHeaderKeys": [
+          "cc_entrypoint",
+          "cc_prompt_id",
+          "cc_prompt_index",
+          "cc_turn_index",
+          "cc_turn_origin",
+          "cc_version",
+          "cch"
+        ],
+        "contextSections": [
+          "gitStatus"
+        ]
+      }
+    },
+    "oauth-tool": {
+      "snis": [
+        "<local-stub>"
+      ],
+      "connectionsWithoutSni": 0,
+      "protocols": [
+        "http/1.x"
+      ],
+      "endpoints": [
+        "POST /v1/messages?beta"
+      ],
+      "requestHeaders": {
+        "POST /v1/messages?beta": [
+          "accept",
+          "accept-encoding",
+          "anthropic-beta",
+          "anthropic-dangerous-direct-browser-access",
+          "anthropic-version",
+          "authorization",
+          "connection",
+          "content-length",
+          "content-type",
+          "host",
+          "user-agent",
+          "x-app",
+          "x-claude-1p-request-class",
+          "x-claude-code-prev-tool-durations",
+          "x-claude-code-prompt-id",
+          "x-claude-code-request-class",
+          "x-claude-code-sandy-plover",
+          "x-claude-code-session-id",
+          "x-client-request-id",
+          "x-stainless-arch",
+          "x-stainless-lang",
+          "x-stainless-os",
+          "x-stainless-package-version",
+          "x-stainless-retry-count",
+          "x-stainless-runtime",
+          "x-stainless-runtime-version",
+          "x-stainless-timeout"
+        ]
+      },
+      "anthropicBetaFlags": [
+        "advanced-tool-use-2025-11-20",
+        "cache-diagnosis-2026-04-07",
+        "claude-code-20250219",
+        "context-management-2025-06-27",
+        "effort-2025-11-24",
+        "extended-cache-ttl-2025-04-11",
+        "interleaved-thinking-2025-05-14",
+        "mid-conversation-tool-changes-2026-07-01",
+        "oauth-2025-04-20",
+        "per-turn-control-2026-07-01",
+        "prompt-caching-scope-2026-01-05",
+        "thinking-binding-controls-2026-08-01",
+        "thinking-token-count-2026-05-13",
+        "tool-provenance-2026-10-26"
+      ],
+      "httpParseErrors": [],
+      "unconsumedTlsBytes": 0,
+      "messagesBody": {
+        "requestCount": 2,
+        "unparsedCount": 0,
+        "malformedUserIdCount": 0,
+        "topLevelKeys": [
+          "context_management",
+          "diagnostics",
+          "max_tokens",
+          "messages",
+          "metadata",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking",
+          "tools"
+        ],
+        "metadataKeys": [
+          "user_id"
+        ],
+        "metadataUserIdKeys": [
+          "account_uuid",
+          "cc_entrypoint",
+          "device_id",
+          "session_id"
+        ],
+        "metadataUserIdPopulatedKeys": [
+          "account_uuid",
+          "cc_entrypoint",
+          "device_id",
+          "session_id"
+        ],
+        "diagnosticsKeys": [
+          "previous_message_id"
+        ],
+        "billingHeaderKeys": [
+          "cc_entrypoint",
+          "cc_prompt_id",
+          "cc_prompt_index",
+          "cc_turn_index",
+          "cc_turn_origin",
+          "cc_version",
+          "cch"
+        ],
+        "contextSections": [
+          "gitStatus"
+        ]
+      }
+    }
+  }
+}

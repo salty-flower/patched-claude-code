@@ -2,22 +2,22 @@
   "schemaVersion": 1,
   "kind": "aot-maintainer-admission-acknowledgement",
   "date": "2026-12-29",
-  "sourceCommit": "c72838ff423ee1746c6fedd83ba219078cd8a2a7",
-  "sourceTreeSha256": "1e4815290982f3681122c4f02f013ae81f9bcd96f33f6919d86f670819c113c0",
+  "sourceCommit": "d590c5675c52f90577c25f303f9662277b98fffc",
+  "sourceTreeSha256": "8a94c095f8edb2278b7b79fa0d924e310b96efeaf430c9c465bbde6c86c9e2a5",
   "target": {
     "version": "2.1.358",
     "platform": "linux-x64",
     "stockSha256": "b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5"
   },
   "preAdmissionArtifact": {
-    "executableSha256": "1efbbb60f5f12c376520df23bafa9ac692ba80754cc04a068ff4a4f499185c5f",
-    "receiptSha256": "240b231676869ca8299dce9bef11c0fb3ef89de04354a03e1814665e329dac5d"
+    "executableSha256": "b0d080086bb63107a9129910b92106d0a3ab9661fddb8d8be40ebd2832bbf084",
+    "receiptSha256": "9d79b1a1a2045a64ca4039ca694f4d7376a517292e1c073e32d32ed2a9b843cc"
   },
   "oracleReceipt": {
     "path": "docs/records/2026-12-29-aot-linux-x64-oracle-receipt.json",
-    "sha256": "4bb6ff8dc44d844a9a1d31ed1ec768f507778bfab9fa7b6e8607cd43bbaf1147"
+    "sha256": "7cd45b20506eda99f626fdd281e646e1a3921eac3948572dcc11cd1c09250406"
   },
-  "aotEdits": 236,
+  "aotEdits": 239,
   "patches": 14,
   "acknowledgements": [
     {
@@ -62,7 +62,7 @@
     "tools/test/aot/tier1-exporter-trace-closures.test.ts"
   ],
   "evidenceDigests": {
-    "aot/targets/2.1.358/linux-x64.json": "98ee112f234bbbbbba82b04f411500b679a9345b60e0057d3163b888f432e60d",
+    "aot/targets/2.1.358/linux-x64.json": "c69dfa3603790bbf7c3cc2fe45051fb4b84bdbf5f2f2640bb62e34f8c203542e",
     "docs/decisions/0014-enforce-privacy-outside-functional-mods.md": "0bc3a7b81f9ab3318e9a8d631d032d80ea85bd9dfab52fbaaeba4a683808a65c",
     "docs/records/2026-09-09-2.1.266-target-bump.md": "cb5a6f8ed8e77f0dd475ef66f5e47281be4a68352aed2e87c37e8c02f4c0ba3c",
     "docs/records/2026-09-24-2.1.281-obligation-decisions.md": "5b7c59fad84005f80988975530e8e4c51cf9d5c1af800d160d250d17141e4ee8",
@@ -80,13 +80,13 @@
     "docs/records/2026-12-20-aot-tier1-surfaces.md": "ff7c637d151537a49fe58bfb3169652125f74da1bfaaaccec7cdc1b60ad9e3de",
     "docs/records/2026-12-21-aot-linux-prompt-effort.md": "6a325314fd17adbe8b3ad8b8a91689bdbe0273787e7221f2a0c54a90b22809a7",
     "docs/records/2026-12-26-aot-seam-baseline-2.1.358-linux-x64.json": "530ba57ac3fbd8cf9519bd6d3aa5ee7286684ee5b0689b55dc8c37de172d7260",
-    "docs/rules/AOT-Patches.md": "a96c97a88b497aabfeca64d1ef8a4cd87e53f029b51b3a8d31a1af65f041c175",
+    "docs/rules/AOT-Patches.md": "2d7df14e361cae76b17214af97b6af326e79b1e66d96d9f66141296aa7d40540",
     "patch-obligations/versions/2.1.273.json": "8354149b1a2672e5d84f48e347b380438e72a643403c164b2a937053ef04efae",
     "patch-obligations/versions/2.1.282.json": "6a107a2729e784e77a7283dbd17f97ad6ff7aaa1e197d64db16f5286dad80628",
     "patch-obligations/versions/2.1.301.json": "be8187fdd168f3bc2891fc697ed209f39fdd3b623e61cbc627a3ad713dc6876c",
     "patch-obligations/versions/2.1.347.json": "a4286d5cab1cfd4a6f0e73f533207dcabedddf07b75e77ab23f4a83f54649087",
-    "tools/test/aot-darwin-functional.test.ts": "039ca04eee16146c9d10a8c19e01cae0bb497c02223e98f9d197e73f4effee4c",
-    "tools/test/aot-darwin-privacy.test.ts": "ab5dcfa9696d034ef0f0bcaa7fbf2d9183525ccde469c7f90b8143a0e86fcd4f",
+    "tools/test/aot-darwin-functional.test.ts": "86b61b42b4c3722c9319d3ca2b6f0515db31143a3917bddb356798c858e3cced",
+    "tools/test/aot-darwin-privacy.test.ts": "908dffffc241bc88a7e542d896e1a874bd846c21ed07b3db99a19c7122e87a96",
     "tools/test/aot/mods.test.ts": "c3fdfeed033b317c83768222f42fe062265b1e73102b6c94b41c2e5ef93931b4",
     "tools/test/aot/native-agent-history.test.ts": "dcf954f587d8b4d41112d30ca8294b71093394a2d3540a567f164e42e05cca84",
     "tools/test/aot/native-picker-effort.test.ts": "f4192af2483c9ae478161b85cd41cd31c63a4137cfde317913ad4eaa11896953",
@@ -94,7 +94,7 @@
     "tools/test/aot/native-thinking.test.ts": "f418a7a85a5bcb0c13468aae3931896ef6a44c178bf125b94c3a38475f8d797e",
     "tools/test/aot/native-tools.test.ts": "119cb0b99124b2a8d19c399707098b5783beea2be6d85a47db84d0b5ec1a3d1a",
     "tools/test/aot/privacy.test.ts": "3969a48c38e57e62fb599fbadeb7476d5ca2491af7d28fb01c2ef64f7aebcaa2",
-    "tools/test/aot/routing-context.test.ts": "b469c22b9e2787f29d69c25a9b530cfea46e43c4f146773da91b13f20f3cb7b7",
+    "tools/test/aot/routing-context.test.ts": "505046b541c8b0327e18327ad884a93cee5c1751a4d4fa25876869987db89d7e",
     "tools/test/aot/telemetry-lifecycle.test.ts": "cdb3ceaae819724b0ee40febeb462d059a2f2e8d3d5d3986455dbf4e972f0902",
     "tools/test/aot/tier1-exporter-trace-closures.test.ts": "b0438ff137482c8dedb21cb0d00203c417a4e7b7c1131c49cd8c7d19a59fa94a",
     "tools/test/aot/tier1-recorder-closures.test.ts": "fa9ab327cfbca6bf286e3d7c524906cfd8a494d20686cf1810b753f8b929c283",

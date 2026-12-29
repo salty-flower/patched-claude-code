@@ -6,6 +6,16 @@
     "darwin-arm64",
     "linux-x64"
   ],
+  "aotAdmissionRecords": {
+    "linux-x64": {
+      "path": "docs/records/2026-12-29-aot-linux-x64-release-admission.json",
+      "sha256": "01cdfcee363ce508e813c2d14332bfcf4d3e3a10e7ace6a174d4616c77f7ee5c"
+    },
+    "darwin-arm64": {
+      "path": "docs/records/2026-12-29-aot-darwin-release-admission.json",
+      "sha256": "0ccb28613940393a16858eecf7fda371ac9589befc8a6d6c3faabe8f0c4b6e08"
+    }
+  },
   "decisions": [
     {
       "familyId": "account-email-context",
@@ -3876,15 +3886,5 @@
     "approvedBy": "salty-flower",
     "approvedAt": "2026-12-27",
     "proposalSha256": "8d3b837ecb4dadd8f3f364aa7a20b3ac3173e3685183093f836270acf5f64ba5"
-  },
-  "aotAdmissionRecords": {
-    "linux-x64": {
-      "path": "docs/records/2026-12-27-aot-linux-x64-release-admission.json",
-      "sha256": "33ff3a7f54f5b0bd1114e5d6030a3e30754d7d28959e79268a5620eb254ac13d"
-    },
-    "darwin-arm64": {
-      "path": "docs/records/2026-12-27-aot-darwin-release-admission.json",
-      "sha256": "bd9d26f195fb6733e62d97d9edef9af9b7660be3c926ca15884308a9b8905d52"
-    }
   }
 }

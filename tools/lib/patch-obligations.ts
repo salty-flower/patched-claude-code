@@ -1232,7 +1232,7 @@ export function isDedicatedAotOracleReceiptRelPath(platform: ObligationPlatform,
 const DARWIN_STATIC_LOCKFILE_CHECK =
   "aot-target-lockfile.test.ts: verified 250-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
 const DARWIN_21358_STATIC_LOCKFILE_CHECK =
-  "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
+  "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
 const DARWIN_KC_ENTRYPOINT_CHECK =
   "aot-darwin-keychain.test.ts: entrypoint_guard, empty CLAUDE_CODE_KEYCHAIN_PATH, and missing-bridge mode-3 fail closed"
 const DARWIN_KC_PREFETCH_CHECK =

@@ -42,7 +42,7 @@ const STRING_TABLE_EDIT_RE = /^ask_user_question_unlimited\..*_(length|text)$/
 
 // Zero-debugger AArch64 post-guard hardware-counter observer for Darwin Mach-O:
 // Hooks 3-instruction (12-byte) non-PC-relative windows strictly AFTER our Tier-2 and Tier-1
-// entry/branch guards (zero byte overlap with all 255 darwinTarget edits) and records per-slot
+// entry/branch guards (zero byte overlap with all 257 darwinTarget edits) and records per-slot
 // uint32 hit counts in zero-filled __DATA alignment padding after __common, flushing
 // via Darwin arm64 SYS_pwrite(9, buf, 48, 0) without touching Apple-reserved register x18.
 const OBSERVER_CAVE_FILE_OFF = 0x123dd000
@@ -223,7 +223,7 @@ describe("Darwin arm64 AOT privacy lockfile invariants", () => {
       "explicit-macos-keychain",
     ])
     const fullEdits = selectTargetEdits(darwinTarget, false)
-    expect(fullEdits).toHaveLength(255)
+    expect(fullEdits).toHaveLength(257)
 
     for (const group of darwinTarget.editGroups) {
       if (group.id === "header") {
@@ -477,7 +477,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     }
     const liveReport = deriveAotAdmissionFromReceipt(distReceiptPath, { root })
     expect(receiptJson.releaseEligible).toBe(liveReport.releaseEligible)
-    expect(receiptJson.aotEdits).toHaveLength(255)
+    expect(receiptJson.aotEdits).toHaveLength(257)
 
     const rebuiltBin = resolve(rebuildCwd, darwinDirectory, "claude")
     const goodBytes = readFileSync(rebuiltBin)
@@ -1475,7 +1475,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     }
   }, 90_000)
 
-  test("paired OAuth tool turn blocks x-claude-code-wiggly-dove and x-claude-code-prev-tool-durations without Mods", async () => {
+  test("paired OAuth tool turn blocks x-claude-code-wiggly-dove, x-claude-code-prev-tool-durations, and x-claude-code-sandy-plover without Mods", async () => {
     const controlDir = mkdtempSync(resolve(suite, "wiggly-prev-"))
     const stockWigglyOn = resolve(controlDir, "claude-stock-wiggly-on")
     const gateEdit = selectTargetEdits(darwinTarget, false).find(
@@ -1494,11 +1494,14 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     })
     expect(signed.exitCode, signed.stderr.toString()).toBe(0)
 
+    const dummyOauthToken = "sk-ant-oat01-local-dummy-token-000000000000"
+    const readCanary = "DARWIN_OUTBOUND_HEADER_CANARY"
+
     for (const binary of [stockWigglyOn, patched]) {
       const isStockControl = binary === stockWigglyOn
       const home = mkdtempSync(resolve(controlDir, isStockControl ? "stock-" : "patched-"))
       const sampleFile = resolve(home, "sample.txt")
-      writeFileSync(sampleFile, "DARWIN_OUTBOUND_HEADER_CANARY\n")
+      writeFileSync(sampleFile, `${readCanary}\n`)
       writeFileSync(
         resolve(home, ".claude.json"),
         JSON.stringify({
@@ -1547,7 +1550,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
               CLAUDE_CONFIG_DIR: home,
               SHELL: "/bin/bash",
               ANTHROPIC_BASE_URL: stub.baseUrl,
-              CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-local-dummy-token-000000000000",
+              CLAUDE_CODE_OAUTH_TOKEN: dummyOauthToken,
               CLAUDE_CODE_OAUTH_SCOPES: "user:inference",
               CLAUDE_CODE_SUBSCRIPTION_TYPE: "max",
               _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
@@ -1569,11 +1572,41 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
 
         const messages = stub.requests.filter((r) => r.path.startsWith("/v1/messages"))
         expect(messages.length).toBeGreaterThanOrEqual(2)
+        for (const req of messages) {
+          expect(req.headers.authorization).toBe(`Bearer ${dummyOauthToken}`)
+        }
+        type ToolResultBlock = {
+          type?: unknown
+          tool_use_id?: unknown
+          is_error?: unknown
+          content?: unknown
+        }
+        const secondBody =
+          typeof messages[1]?.jsonBody === "object" && messages[1]?.jsonBody !== null
+            ? (messages[1].jsonBody as { messages?: Array<{ role?: unknown; content?: unknown }> })
+            : {}
+        const readToolResults: ToolResultBlock[] = (secondBody.messages ?? []).flatMap((msg) =>
+          Array.isArray(msg.content)
+            ? (msg.content as ToolResultBlock[]).filter(
+                (block) =>
+                  typeof block === "object" &&
+                  block !== null &&
+                  block.type === "tool_result" &&
+                  block.tool_use_id === "toolu_read_hdr",
+              )
+            : [],
+        )
+        expect(readToolResults).toHaveLength(1)
+        expect(readToolResults[0]?.is_error).not.toBe(true)
+        expect(JSON.stringify(readToolResults[0]?.content ?? null)).toContain(readCanary)
         const wigglyHeaders = messages
           .map((r) => r.headers["x-claude-code-wiggly-dove"])
           .filter((v): v is string => typeof v === "string" && v.length > 0)
         const durationHeaders = messages
           .map((r) => r.headers["x-claude-code-prev-tool-durations"])
+          .filter((v): v is string => typeof v === "string" && v.length > 0)
+        const sandyPloverHeaders = messages
+          .map((r) => r.headers["x-claude-code-sandy-plover"])
           .filter((v): v is string => typeof v === "string" && v.length > 0)
 
         if (isStockControl) {
@@ -1581,9 +1614,14 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
           expect(wigglyHeaders[0]).toMatch(/\b[a-z]{2}=/)
           expect(durationHeaders.length).toBeGreaterThan(0)
           expect(durationHeaders[0]).toContain("Read")
+          expect(sandyPloverHeaders.length).toBeGreaterThanOrEqual(2)
+          expect(JSON.parse(sandyPloverHeaders[0] ?? "null")).toEqual([])
+          expect(sandyPloverHeaders.some((v) => v.includes('"Read"'))).toBe(true)
         } else {
           expect(wigglyHeaders).toEqual([])
           expect(durationHeaders).toEqual([])
+          expect(sandyPloverHeaders).toEqual([])
+          expect(messages.every((r) => !("x-claude-code-sandy-plover" in r.headers))).toBe(true)
         }
       } finally {
         stub.stop()

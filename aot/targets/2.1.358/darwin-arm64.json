@@ -1318,7 +1318,7 @@
     },
     {
       "id": "tier1-trace-propagation",
-      "description": "Tier-1 strict pre-construction cuts for remaining W3C/env/API/MCP/query trace propagation surfaces and outbound /v1/messages telemetry headers (wiggly-dove and prev-tool-durations).",
+      "description": "Tier-1 strict pre-construction cuts for remaining W3C/env/API/MCP/query trace propagation surfaces and outbound /v1/messages telemetry headers (wiggly-dove, prev-tool-durations, and sandy-plover).",
       "applyInProbe": false,
       "edits": [
         {
@@ -1392,6 +1392,18 @@
           "fileOffset": 147946272,
           "original": "fd7bbfa9fd030091",
           "patched": "400180d2c0035fd6"
+        },
+        {
+          "name": "tier1.trace.sandy_plover_header.fn508647",
+          "fileOffset": 143622940,
+          "original": "a1000054",
+          "patched": "1f2003d5"
+        },
+        {
+          "name": "tier1.trace.sandy_plover_runner_proxy.fn534471",
+          "fileOffset": 300905756,
+          "original": "c1010054",
+          "patched": "0e000014"
         }
       ]
     },

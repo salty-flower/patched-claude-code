@@ -690,7 +690,7 @@ describe("AOT per-model prepareOptions preload bridge", () => {
   })
 
   test.skipIf(!existsSync(resolve(ROOT, linuxStock)))(
-    "rewrites and verifies the 239-edit linux-x64 ELF64 container with composed per-model preload offline",
+    "rewrites and verifies the 241-edit linux-x64 ELF64 container with composed per-model preload offline",
     () => {
       const original = readFileSync(resolve(ROOT, linuxStock))
       expect(sha256(original)).toBe(linuxTarget.stock.sha256)
@@ -704,7 +704,7 @@ describe("AOT per-model prepareOptions preload bridge", () => {
       expect(source.toString("utf8")).toContain("patched-claude-code.per-model-endpoint.v1")
 
       const edits = selectTargetEdits(linuxTarget, false)
-      expect(edits).toHaveLength(239)
+      expect(edits).toHaveLength(241)
       const linuxCave = edits.find((e) => e.name === "per_model_endpoint.cave")
       expect(linuxCave).toBeDefined()
       expect(linuxCave?.patched).toHaveLength(420 * 2)

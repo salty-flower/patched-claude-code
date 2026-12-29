@@ -82,7 +82,7 @@ test("clean offline build matches the package and verification rejects producer 
     const bytes = readFileSync(binary)
     const { aotEdits, releaseEligible } = await Bun.file(receipt).json()
     expect(releaseEligible).toBe(liveReport.releaseEligible)
-    expect(aotEdits).toHaveLength(239)
+    expect(aotEdits).toHaveLength(241)
     expect(
       aotEdits.find((edit: { name: string }) => edit.name === "subagent_preserve_tool_results.enable_all_subagents"),
     ).toEqual({
@@ -134,6 +134,22 @@ test("clean offline build matches the package and verification rejects producer 
       fileOffset: editOffset("tier1.trace.prev_tool_durations.fn50776"),
       original: "554889e548",
       patched: "418d460ac3",
+    })
+    expect(aotEdits.find((edit: { name: string }) => edit.name === "tier1.trace.sandy_plover_header.fn506827")).toEqual(
+      {
+        name: "tier1.trace.sandy_plover_header.fn506827",
+        fileOffset: editOffset("tier1.trace.sandy_plover_header.fn506827"),
+        original: "0f845f020000",
+        patched: "e96002000090",
+      },
+    )
+    expect(
+      aotEdits.find((edit: { name: string }) => edit.name === "tier1.trace.sandy_plover_runner_proxy.fn532357"),
+    ).toEqual({
+      name: "tier1.trace.sandy_plover_runner_proxy.fn532357",
+      fileOffset: editOffset("tier1.trace.sandy_plover_runner_proxy.fn532357"),
+      original: "7522",
+      patched: "eb22",
     })
     expect(
       aotEdits.find((edit: { name: string }) => edit.name === "tier1.spool.queue_failed_events_1p_async.fn503766"),

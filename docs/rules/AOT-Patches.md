@@ -91,7 +91,7 @@ By default packaging MUST fail closed unless `receipt.releaseEligible === true`;
 Experimental output MUST NOT be treated as a release tag, published as a release asset, or used to claim [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) admission.
 Packaging MUST NOT change `receipt.releaseEligible`, the AOT build, or any in-image edits.
 On a cache miss for the default stock path, the official 2.1.358 native binary for the selected `--platform` (`linux-x64` default, or `darwin-arm64`) MAY be downloaded and MUST be cached under gitignored `staging/` only after matching the pinned SHA-256; a supplied stock path MUST work offline.
-The 2.1.358 lockfiles contain 239 Linux x64 edits and 255 Darwin arm64 edits.
+The 2.1.358 lockfiles contain 241 Linux x64 edits and 257 Darwin arm64 edits.
 Each platform requires a new maintainer admission bound to the current source tree and artifact.
 The standalone [`.github/workflows/aot-release.yml`](../../.github/workflows/aot-release.yml) workflow is the only release publisher.
 It MUST publish formal GitHub releases (`--latest`) only for dual-platform `aot-claude-code-<version>-patch.<n>` tags after both `linux-x64` (`ubuntu-24.04`) and `darwin-arm64` (`macos-15`) pass full verification, admission, and non-experimental packaging with `--release-tag` and `--source-commit`.

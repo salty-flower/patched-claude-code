@@ -7,7 +7,7 @@ The legacy JS bundle release path is retired; historical JS patch sources and te
 Require SHA-256 `b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5` on Linux x64 and `82c0947e258f28cc8531d6d37fb367f06f2731c9bc06368a54038250c34b8d89` on Darwin arm64 from the [official manifest](https://downloads.claude.ai/claude-code-releases/2.1.358/manifest.json) before parsing or executing stock.
 Preserve its embedded runtime because the [public runtime comparison](../records/2026-12-16-bun-external-aot.md) does not establish compatibility.
 Keep [JS extraction](Native-Bundle-Extraction.md) separate.
-Darwin arm64 carries the Mach-O container backend, deterministic ad-hoc code signing, header preload edits, the AArch64 Tier-2 and Tier-1 privacy edit groups, the seven AArch64 functional native edit groups, and the `explicit-macos-keychain` preload bridge plus the 15 native Keychain edits in the [Darwin lockfile](../../aot/targets/2.1.358/darwin-arm64.json).
+Darwin arm64 carries the Mach-O container backend, deterministic ad-hoc code signing, header preload edits, the AArch64 Tier-2 and Tier-1 privacy edit groups, the eight AArch64 functional native edit groups, and the `explicit-macos-keychain` preload bridge plus the 15 native Keychain edits in the [Darwin lockfile](../../aot/targets/2.1.358/darwin-arm64.json).
 Both platforms derive `releaseEligible` under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md) from the target ledger, the platform oracle receipt and the maintainer admission bound to the tracked tree.
 Any un-admitted tree or missing acknowledgement drops Darwin `releaseEligible` back to `false` automatically, requiring `--platform darwin-arm64 --experimental` for local verification packages until re-admitted.
 
@@ -25,7 +25,7 @@ Reject any `rationale_ref` outside the read-only v2.1.88 corpus or beyond the ta
 | system-prompt-section-overrides | mod-hook | `prompt.compose` | One shared section with matching ID and digest changes once per request |
 | file-read-path-context | mod-hook | `ui.render` | One Read result row preserves the native summary and adds the basename for text, image, notebook, parts and PDF; grouped, narrow and expanded views match stock |
 | later-command | mod-hook | `session.start` | One `/later` command with the reviewed name and description registered through `$.command.register` and shown once in native suggestions |
-| per-model-endpoint | mod-hook | `http.fetch` | Model request URLs and credentials follow sanitized model env values before send; paired beta create and beta count_tokens move while the model body is preserved |
+| per-model-endpoint | mod-hook | `http.fetch` | Model request URLs and credentials resolve in `prepareOptions` before `validateHeaders()` (including logged-out sessions and custom global `ANTHROPIC_BASE_URL` overrides), while unrouted unauthenticated requests still fail locally in `validateHeaders()` |
 | local-prompt-ablation | mod-hook | `session.start`, `command.run`, `prompt.section` | One literal local admission write supplies an empty local list when local JSON is absent unless the exact served-text opt-in is 1 |
 | per-model-context-window | mod-hook | `session.start`, `command.run`, `prompt.compose`, `turn.step` | One model-specific token declaration updates the global fallback before measurement; known-model catalog policy remains host-owned |
 | resume-1m-model-defaults | mod-hook | `http.fetch` | A matching configured default alias adds the 1m beta unless disabled; paired resume keeps the model and disable policy |
@@ -91,7 +91,7 @@ By default packaging MUST fail closed unless `receipt.releaseEligible === true`;
 Experimental output MUST NOT be treated as a release tag, published as a release asset, or used to claim [ADR-0014](../decisions/0014-enforce-privacy-outside-functional-mods.md) admission.
 Packaging MUST NOT change `receipt.releaseEligible`, the AOT build, or any in-image edits.
 On a cache miss for the default stock path, the official 2.1.358 native binary for the selected `--platform` (`linux-x64` default, or `darwin-arm64`) MAY be downloaded and MUST be cached under gitignored `staging/` only after matching the pinned SHA-256; a supplied stock path MUST work offline.
-The 2.1.358 lockfiles contain 236 Linux x64 edits and 252 Darwin arm64 edits.
+The 2.1.358 lockfiles contain 239 Linux x64 edits and 255 Darwin arm64 edits.
 Each platform requires a new maintainer admission bound to the current source tree and artifact.
 The standalone [`.github/workflows/aot-release.yml`](../../.github/workflows/aot-release.yml) workflow is the only release publisher.
 It MUST publish formal GitHub releases (`--latest`) only for dual-platform `aot-claude-code-<version>-patch.<n>` tags after both `linux-x64` (`ubuntu-24.04`) and `darwin-arm64` (`macos-15`) pass full verification, admission, and non-experimental packaging with `--release-tag` and `--source-commit`.

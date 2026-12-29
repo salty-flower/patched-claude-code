@@ -1,7 +1,19 @@
 import { describe, expect, test } from "bun:test"
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import {
+  closeSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { gzipSync } from "node:zlib"
 import {
   compareEgressBaseline,
@@ -17,7 +29,13 @@ import {
   normalizeEndpoint,
   validateEgressBaseline,
 } from "../debug/aot/egress-gate"
-import { assertSafeAuditOutputPath, parseTlsProbeCapture, summarizeTlsCapture } from "../debug/aot/tls-probe"
+import {
+  assertSafeAuditOutputPath,
+  buildDarwinTlsProbeBinary,
+  DEFAULT_TLS_PROBE_FD,
+  parseTlsProbeCapture,
+  summarizeTlsCapture,
+} from "../debug/aot/tls-probe"
 import {
   assertValidEgressGateMode,
   parseEgressGateArgs,
@@ -28,6 +46,11 @@ import {
 } from "../debug/aot-egress-gate"
 import { stock as darwinStock } from "../patch/aot-darwin"
 import { stock as linuxStock } from "../patch/aot-linux"
+import {
+  installRefusingSecurityPathShim,
+  readRefusedBareSecurityCalls,
+  sanitizeDarwinInheritedEnv,
+} from "./helpers/darwin-isolated-env"
 
 const ROOT = resolve(import.meta.dir, "../..")
 const BASELINE_PATH = resolve(ROOT, "docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json")
@@ -601,6 +624,294 @@ describe.skipIf(!CAN_RUN_DARWIN)("Darwin arm64 live egress gate against tracked 
     const report = compareEgressBaseline(baseline, observed, { requireLocalStubOnly: true })
     expect(report.passed, formatEgressReportSummary(report)).toBe(true)
     expect(report.totalViolations).toBe(0)
+  }, 90000)
+
+  test("logged-out per-model routing emits zero BoringSSL SNI/SSL_write frames on unrouted Claude models and local-stub TLS only on routed models", async () => {
+    const workDir = mkdtempSync(join(tmpdir(), "aot-egress-logged-out-"))
+    const probeBin = join(workDir, "claude.logged-out-probe")
+    const keyPath = join(workDir, "server.key")
+    const certPath = join(workDir, "server.crt")
+    const bareSecurityLog = join(workDir, "bare-security.log")
+    const siblingMods = resolve(dirname(DARWIN_PATCHED_PATH), "mods")
+    const observedRequests: Array<{
+      method: string
+      pathname: string
+      search: string
+      authorization: string | null
+      apiKey: string | null
+      model: string | null
+    }> = []
+
+    const runProbeWithFd9 = (
+      args: string[],
+      opts: { cwd: string; env: Record<string, string>; capturePath: string; timeoutMs?: number },
+    ): Promise<{ exitCode: number | null; stdout: string; stderr: string }> =>
+      new Promise((resolveDone, rejectDone) => {
+        writeFileSync(opts.capturePath, Buffer.alloc(0))
+        const fd9 = openSync(opts.capturePath, "a")
+        const stdio: Array<"ignore" | "pipe" | number> = ["ignore", "pipe", "pipe"]
+        while (stdio.length < DEFAULT_TLS_PROBE_FD) stdio.push("ignore")
+        stdio.push(fd9)
+        const child = spawn(probeBin, args, { cwd: opts.cwd, env: opts.env, stdio })
+        let stdout = ""
+        let stderr = ""
+        child.stdout?.on("data", (chunk: Buffer) => {
+          stdout += chunk.toString("utf8")
+        })
+        child.stderr?.on("data", (chunk: Buffer) => {
+          stderr += chunk.toString("utf8")
+        })
+        const timer = setTimeout(() => {
+          child.kill("SIGTERM")
+        }, opts.timeoutMs ?? 30000)
+        child.on("error", (err) => {
+          clearTimeout(timer)
+          closeSync(fd9)
+          rejectDone(err)
+        })
+        child.on("close", (code) => {
+          clearTimeout(timer)
+          closeSync(fd9)
+          resolveDone({ exitCode: code, stdout, stderr })
+        })
+      })
+
+    let server: ReturnType<typeof Bun.serve> | null = null
+    try {
+      buildDarwinTlsProbeBinary(DARWIN_PATCHED_PATH, probeBin)
+      const gen = Bun.spawnSync([
+        "openssl",
+        "req",
+        "-x509",
+        "-newkey",
+        "ec",
+        "-pkeyopt",
+        "ec_paramgen_curve:prime256v1",
+        "-keyout",
+        keyPath,
+        "-out",
+        certPath,
+        "-days",
+        "1",
+        "-nodes",
+        "-subj",
+        "/CN=localhost",
+        "-addext",
+        "subjectAltName=DNS:localhost,IP:127.0.0.1",
+      ])
+      expect(gen.exitCode, gen.stderr.toString("utf8")).toBe(0)
+
+      server = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        tls: { key: readFileSync(keyPath), cert: readFileSync(certPath) },
+        async fetch(req) {
+          const url = new URL(req.url)
+          const rawBody = await req.text()
+          let model: string | null = null
+          try {
+            const parsed = JSON.parse(rawBody) as { model?: unknown }
+            if (typeof parsed.model === "string") model = parsed.model
+          } catch {}
+          observedRequests.push({
+            method: req.method,
+            pathname: url.pathname,
+            search: url.search,
+            authorization: req.headers.get("authorization"),
+            apiKey: req.headers.get("x-api-key"),
+            model,
+          })
+          if (url.pathname.endsWith("/messages/count_tokens")) {
+            return Response.json({ input_tokens: 12 })
+          }
+          if (url.pathname === "/v1/messages" || url.pathname === "/v1/messages/") {
+            const sse = [
+              'event: message_start\ndata: {"type":"message_start","message":{"id":"msg_pm_1","type":"message","role":"assistant","content":[],"model":"custom-routed","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":1}}}\n\n',
+              'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n',
+              'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"LOGGED_OUT_TLS_ROUTED_OK"}}\n\n',
+              'event: content_block_stop\ndata: {"type":"content_block_stop","index":0}\n\n',
+              'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":3}}\n\n',
+              'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+            ].join("")
+            return new Response(sse, { status: 200, headers: { "content-type": "text/event-stream" } })
+          }
+          return Response.json({ ok: true })
+        },
+      })
+
+      const baseInherited = sanitizeDarwinInheritedEnv(process.env)
+      const shim = installRefusingSecurityPathShim(workDir, baseInherited.PATH)
+      const homeDir = join(workDir, "home")
+      const cfgDir = join(workDir, "config")
+      const repoDir = join(workDir, "repo")
+      mkdirSync(homeDir, { recursive: true })
+      mkdirSync(cfgDir, { recursive: true })
+      mkdirSync(repoDir, { recursive: true })
+
+      // Strictly logged out: no OAuth, no Keychain path, no global ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN / ANTHROPIC_BASE_URL.
+      const loggedOutEnv: Record<string, string> = {
+        ...baseInherited,
+        PATH: shim.shimmedPath,
+        PCC_BARE_SECURITY_LOG: bareSecurityLog,
+        HOME: homeDir,
+        CLAUDE_CONFIG_DIR: cfgDir,
+        NODE_EXTRA_CA_CERTS: certPath,
+        ANTHROPIC_MODEL_BASE_URL_custom_routed: `https://localhost:${server.port}`,
+        ANTHROPIC_MODEL_AUTH_TOKEN_custom_routed: "routed-tls-bearer-token",
+        ANTHROPIC_MODEL_BASE_URL_key_routed: `https://localhost:${server.port}`,
+        ANTHROPIC_MODEL_API_KEY_key_routed: "routed-tls-api-key",
+        CLAUDE_CODE_SKIP_ONBOARDING: "1",
+        DISABLE_AUTOUPDATER: "1",
+        DISABLE_PROMPT_CACHING: "1",
+      }
+      const pluginArgs = existsSync(siblingMods) ? ["--plugin-dir", siblingMods] : []
+
+      // 1. Negative privacy invariant: unrouted first-party Claude model fails locally in validateHeaders()
+      // with ZERO BoringSSL SNI frames, ZERO SSL_write frames, ZERO stub hits, and ZERO bare security calls.
+      const unroutedCapturePath = join(workDir, "capture-unrouted.bin")
+      const unroutedRes = await runProbeWithFd9(
+        [
+          ...pluginArgs,
+          "--model",
+          "claude-sonnet-4-6",
+          "--print",
+          "--no-session-persistence",
+          "--setting-sources",
+          "user",
+          "--strict-mcp-config",
+          "--tools",
+          "",
+          "--output-format",
+          "text",
+          "hello",
+        ],
+        { cwd: repoDir, env: loggedOutEnv, capturePath: unroutedCapturePath },
+      )
+      expect(unroutedRes.exitCode).not.toBe(0)
+      expect(`${unroutedRes.stdout}\n${unroutedRes.stderr}`).toContain("Not logged in")
+      const unroutedBytes = readFileSync(unroutedCapturePath)
+      const unroutedRecords = parseTlsProbeCapture(unroutedBytes)
+      const unroutedSummary = summarizeTlsCapture(unroutedRecords)
+      const unroutedFp = extractScenarioFingerprint(unroutedSummary, { localStubHosts: ["localhost", "127.0.0.1"] })
+      expect(unroutedRecords).toHaveLength(0)
+      expect(unroutedSummary.sniRecords).toBe(0)
+      expect(unroutedSummary.writeRecords).toBe(0)
+      expect(unroutedFp.snis).toEqual([])
+      expect(unroutedFp.connectionsWithoutSni).toBe(0)
+      expect(observedRequests).toHaveLength(0)
+      const unroutedShimCalls = readRefusedBareSecurityCalls(bareSecurityLog)
+      expect(unroutedShimCalls.length).toBeGreaterThan(0)
+      expect(unroutedShimCalls.every((c) => c.startsWith("find-generic-password "))).toBe(true)
+
+      // 2. Positive BoringSSL TLS egress: routed AUTH_TOKEN ([1m] stripped) and API_KEY models succeed
+      // over HTTPS with only LOCAL_STUB_SNI_TOKEN and zero external SNIs.
+      const routedCapturePath = join(workDir, "capture-routed-create.bin")
+      const routedCreate = await runProbeWithFd9(
+        [
+          ...pluginArgs,
+          "--model",
+          "custom-routed[1m]",
+          "--print",
+          "--no-session-persistence",
+          "--setting-sources",
+          "user",
+          "--strict-mcp-config",
+          "--tools",
+          "",
+          "--output-format",
+          "text",
+          "Reply LOGGED_OUT_TLS_ROUTED_OK",
+        ],
+        { cwd: repoDir, env: loggedOutEnv, capturePath: routedCapturePath },
+      )
+      expect(routedCreate.exitCode, routedCreate.stderr).toBe(0)
+      expect(routedCreate.stdout.trim()).toBe("LOGGED_OUT_TLS_ROUTED_OK")
+
+      const routedCountCapturePath = join(workDir, "capture-routed-count.bin")
+      const routedCount = await runProbeWithFd9(
+        [
+          ...pluginArgs,
+          "--model",
+          "custom-routed[1m]",
+          "--print",
+          "--no-session-persistence",
+          "--setting-sources",
+          "user",
+          "--strict-mcp-config",
+          "--tools",
+          "",
+          "--output-format",
+          "text",
+          "/context",
+        ],
+        { cwd: repoDir, env: loggedOutEnv, capturePath: routedCountCapturePath },
+      )
+      expect(routedCount.exitCode, routedCount.stderr).toBe(0)
+
+      const keyCapturePath = join(workDir, "capture-key-create.bin")
+      const keyCreate = await runProbeWithFd9(
+        [
+          ...pluginArgs,
+          "--model",
+          "key-routed",
+          "--print",
+          "--no-session-persistence",
+          "--setting-sources",
+          "user",
+          "--strict-mcp-config",
+          "--tools",
+          "",
+          "--output-format",
+          "text",
+          "Reply LOGGED_OUT_TLS_ROUTED_OK",
+        ],
+        { cwd: repoDir, env: loggedOutEnv, capturePath: keyCapturePath },
+      )
+      expect(keyCreate.exitCode, keyCreate.stderr).toBe(0)
+      expect(keyCreate.stdout.trim()).toBe("LOGGED_OUT_TLS_ROUTED_OK")
+
+      for (const [capPath, expectedPathPrefix, expectedEndpointPrefix] of [
+        [routedCapturePath, "/v1/messages", "POST /v1/messages"] as const,
+        [routedCountCapturePath, "/v1/messages/count_tokens", "POST /v1/messages/count_tokens"] as const,
+        [keyCapturePath, "/v1/messages", "POST /v1/messages"] as const,
+      ]) {
+        const records = parseTlsProbeCapture(readFileSync(capPath))
+        const writeRecords = records.filter((r) => r.kind === "write")
+        expect(writeRecords.length).toBeGreaterThan(0)
+        const summary = summarizeTlsCapture(records)
+        expect(summary.writeRecords).toBe(writeRecords.length)
+        expect(summary.totalWriteBytes).toBeGreaterThan(0)
+        expect(
+          summary.connections.some((conn) =>
+            conn.requests.some((req) => req.method === "POST" && req.path.startsWith(expectedPathPrefix)),
+          ),
+        ).toBe(true)
+        const fp = extractScenarioFingerprint(summary, { localStubHosts: ["localhost", "127.0.0.1"] })
+        expect(fp.snis).toEqual([LOCAL_STUB_SNI_TOKEN])
+        expect(fp.connectionsWithoutSni).toBe(0)
+        expect(fp.endpoints.some((ep) => ep.startsWith(expectedEndpointPrefix))).toBe(true)
+      }
+
+      const tokenMsgReq = observedRequests.find((r) => r.pathname === "/v1/messages" && r.model === "custom-routed")
+      expect(tokenMsgReq).toBeDefined()
+      expect(tokenMsgReq?.search).toBe("?beta=true")
+      expect(tokenMsgReq?.authorization).toBe("Bearer routed-tls-bearer-token")
+      expect(tokenMsgReq?.apiKey).toBeNull()
+
+      const tokenCountReq = observedRequests.find((r) => r.pathname.endsWith("/messages/count_tokens"))
+      expect(tokenCountReq).toBeDefined()
+      expect(tokenCountReq?.authorization).toBe("Bearer routed-tls-bearer-token")
+
+      const keyMsgReq = observedRequests.find((r) => r.pathname === "/v1/messages" && r.model === "key-routed")
+      expect(keyMsgReq).toBeDefined()
+      expect(keyMsgReq?.apiKey).toBe("routed-tls-api-key")
+      expect(keyMsgReq?.authorization).toBeNull()
+      const allShimCalls = readRefusedBareSecurityCalls(bareSecurityLog)
+      expect(allShimCalls.every((c) => c.startsWith("find-generic-password "))).toBe(true)
+    } finally {
+      server?.stop(true)
+      rmSync(workDir, { recursive: true, force: true })
+    }
   }, 90000)
 })
 

@@ -301,11 +301,20 @@ function assertCommittedDarwinAdmissionLifecycle(options: {
       `admissionRecord: dirty tracked non-admission paths on candidate commit ${currentHead}: ${nonAdmissionDirty.join(", ")}`,
     )
   }
+  const hasRuntimeAotChanges = [...nonAdmissionChanged].some((p) => p.startsWith("runtime/aot/"))
   for (const changedPath of nonAdmissionChanged) {
     allowedCommitCErrors.add(`admissionRecord: evidenceDigest mismatch for ${changedPath}`)
   }
   for (const err of darwinReport.errors) {
-    expect(allowedCommitCErrors.has(err), `unexpected Darwin admission error on Commit C: ${err}`).toBe(true)
+    const isExpectedReceiptDrift =
+      hasRuntimeAotChanges &&
+      err.startsWith(
+        `admissionRecord: preAdmissionArtifact.receiptSha256 ${loadedDarwin.record.preAdmissionArtifact.receiptSha256} does not match canonical pre-admission receipt `,
+      )
+    expect(
+      allowedCommitCErrors.has(err) || isExpectedReceiptDrift,
+      `unexpected Darwin admission error on Commit C: ${err}`,
+    ).toBe(true)
   }
 
   const overlay = mkdtempSync(join(tmpdir(), "pcc-darwin-commit-c-verify-"))
@@ -339,11 +348,12 @@ function assertCommittedDarwinAdmissionLifecycle(options: {
   }
 
   try {
-    for (const topDir of ["aot", "runtime", "reference", "tools", "patches", "docs", "patch-obligations"] as const) {
+    for (const topDir of ["aot", "reference", "tools", "patches", "docs", "patch-obligations"] as const) {
       if (existsSync(join(testRoot, topDir))) {
         symlinkSync(join(testRoot, topDir), join(overlay, topDir))
       }
     }
+    materializeHistoricalRuntimeAot(testRoot, admittedCommit, overlay)
     const allChangedSinceDarwinAdmitted = new Set<string>([...committedSinceAdmitted, ...dirtyPaths])
     const evidencePathsToRestore = new Set<string>([
       ...Object.keys(loadedDarwin.record.evidenceDigests ?? {}),
@@ -362,6 +372,11 @@ function assertCommittedDarwinAdmissionLifecycle(options: {
       writeBreakingSymlinks(relPath, Buffer.from(show.stdout))
     }
 
+    const { files: overlayFiles, patches: overlayPatches } = packageSources(undefined, { repoRoot: overlay })
+    const overlayBaseHashes: Record<string, string> = {}
+    for (const [fKey, fBytes] of overlayFiles) {
+      overlayBaseHashes[fKey] = createHash("sha256").update(fBytes).digest("hex")
+    }
     const overlayLedger = loadPatchObligationLedger(overlay, "2.1.347")
     const linuxBinding = overlayLedger.aotAdmissionRecords?.["linux-x64"] ?? overlayLedger.aotAdmissionRecord
     if (!linuxBinding) throw new Error("missing linux-x64 binding")
@@ -371,8 +386,13 @@ function assertCommittedDarwinAdmissionLifecycle(options: {
       false,
     )
     const overlayLinuxHashes: Record<string, string> = {
-      ...options.linuxHashes,
+      ...overlayBaseHashes,
       claude: loadedLinux.record.preAdmissionArtifact.executableSha256,
+    }
+    const overlayDarwinHashes: Record<string, string> = {
+      ...overlayBaseHashes,
+      claude: options.darwinHashes.claude,
+      "anti-trace.js": DARWIN_21347_PRELOAD_SHA256,
     }
 
     writeBreakingSymlinks(
@@ -385,7 +405,7 @@ function assertCommittedDarwinAdmissionLifecycle(options: {
           inputHash: loadedLinux.record.target.stockSha256,
           aotEdits: overlayLinuxEdits,
           hashes: overlayLinuxHashes,
-          patches: options.patches,
+          patches: overlayPatches,
         },
         null,
         2,
@@ -400,8 +420,8 @@ function assertCommittedDarwinAdmissionLifecycle(options: {
           releaseEligible: false,
           inputHash: options.darwinInputHash,
           aotEdits: options.darwinEdits,
-          hashes: options.darwinHashes,
-          patches: options.patches,
+          hashes: overlayDarwinHashes,
+          patches: overlayPatches,
         },
         null,
         2,
@@ -469,6 +489,30 @@ function extractAdmittedLinuxLockfile(
 function extractDarwinAotEdits(): AotEditRecord[] {
   const target = loadTargetLockfile(resolve(root, "aot/targets/2.1.347/darwin-arm64.json"))
   return selectTargetEdits(target, false)
+}
+
+function materializeHistoricalRuntimeAot(sourceRoot: string, commitSha: string, destRoot: string): void {
+  const { mkdirSync, writeFileSync } = require("node:fs") as typeof import("node:fs")
+  const { dirname, join } = require("node:path") as typeof import("node:path")
+  const listRes = Bun.spawnSync(["git", "ls-tree", "-r", "--name-only", "-z", commitSha, "runtime/aot"], {
+    cwd: sourceRoot,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  expect(listRes.exitCode, listRes.stderr.toString()).toBe(0)
+  const relPaths = parseGitNulPaths(listRes.stdout)
+  expect(relPaths.length).toBeGreaterThan(0)
+  for (const relPath of relPaths) {
+    const showRes = Bun.spawnSync(["git", "show", `${commitSha}:${relPath}`], {
+      cwd: sourceRoot,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    expect(showRes.exitCode, showRes.stderr.toString()).toBe(0)
+    const dst = join(destRoot, relPath)
+    mkdirSync(dirname(dst), { recursive: true })
+    writeFileSync(dst, Buffer.from(showRes.stdout))
+  }
 }
 
 test("2.1.347 AOT ledger accounts for all 169 obligations across Linux and Darwin, keeps Linux release eligible, and fails closed on Darwin ADR-0007 gates", () => {
@@ -2026,13 +2070,7 @@ test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-cl
     if (!historicalBinding) throw new Error("missing historical Darwin binding")
     // Squash merges can leave the pre-admission source commit unreachable in a clean clone.
     const historicalCommit = admissionCommit(root, historicalBinding.path)
-    const bridge = Bun.spawnSync(["git", "show", `${historicalCommit}:runtime/aot/macos-keychain.js`], {
-      cwd: root,
-    })
-    expect(bridge.exitCode, bridge.stderr.toString()).toBe(0)
-    const { cpSync } = require("node:fs") as typeof import("node:fs")
-    cpSync(join(root, "runtime/aot"), join(tmp, "runtime/aot"), { recursive: true })
-    writeFileSync(join(tmp, "runtime/aot/macos-keychain.js"), bridge.stdout)
+    materializeHistoricalRuntimeAot(root, historicalCommit, tmp)
     for (const topDir of ["reference", "tools", "patches"] as const) {
       symlinkSync(resolve(root, topDir), join(tmp, topDir))
     }
@@ -2180,7 +2218,7 @@ test("Darwin 2.1.347 ADR-0007 admission proposal keeps checked-in ledger fail-cl
     }
 
     // Write canonical Darwin & Linux receipts into tmp/dist/aot/2.1.347/<platform>/receipt.json.
-    const { files, patches } = packageSources()
+    const { files, patches } = packageSources(undefined, { repoRoot: tmp })
     const linuxBinding = proposal.ledger.aotAdmissionRecords?.["linux-x64"]
     if (!linuxBinding) throw new Error("missing linux-x64 admission binding")
     const linuxLoaded = loadAotMaintainerAdmissionRecord(root, linuxBinding.path, linuxBinding.sha256)

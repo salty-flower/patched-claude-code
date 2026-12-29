@@ -182,6 +182,155 @@ test("per-model endpoint routes create and count_tokens with separate credential
   }
 }, 60000)
 
+test("logged-out per-model endpoint routes AUTH_TOKEN, API_KEY, and [1m] models while failing unrouted models locally with zero outbound traffic", async () => {
+  const { home, configDir } = setupHome("endpoint-logged-out-")
+  const tokenStub = await startClaudeApiStub({ text: "LOGGED_OUT_TOKEN_OK" })
+  const keyStub = await startClaudeApiStub({ text: "LOGGED_OUT_KEY_OK" })
+  const trapStub = await startClaudeApiStub({ text: "UNEXPECTED_TRAP_EGRESS" })
+
+  const baseLoggedOutEnv = cleanEnv({
+    HOME: home,
+    CLAUDE_CONFIG_DIR: configDir,
+    HTTP_PROXY: trapStub.baseUrl,
+    HTTPS_PROXY: trapStub.baseUrl,
+    NO_PROXY: "127.0.0.1,localhost",
+    ANTHROPIC_MODEL_BASE_URL_custom_routed: tokenStub.baseUrl,
+    ANTHROPIC_MODEL_AUTH_TOKEN_custom_routed: "logged-out-routed-token",
+    ANTHROPIC_MODEL_BASE_URL_key_routed: keyStub.baseUrl,
+    ANTHROPIC_MODEL_API_KEY_key_routed: "logged-out-routed-key",
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    CLAUDE_CODE_SKIP_ONBOARDING: "1",
+    DISABLE_PROMPT_CACHING: "1",
+  })
+
+  try {
+    // 1. Stock control fails locally before fetch when logged out
+    const stockRun = await runCli(
+      stock,
+      ["--model", "custom-routed[1m]", "--tools", "", "-p", "hello"],
+      baseLoggedOutEnv,
+      home,
+      false,
+    )
+    expect(stockRun.code).not.toBe(0)
+    expect(`${stockRun.out}\n${stockRun.err}`).toContain("Not logged in")
+    expect(tokenStub.requests).toHaveLength(0)
+
+    // 2. Patched routes logged-out AUTH_TOKEN model across create + count_tokens (including [1m] suffix stripping)
+    const tokenCreate = await runCli(
+      patched,
+      ["--model", "custom-routed[1m]", "--tools", "", "-p", "hello"],
+      baseLoggedOutEnv,
+      home,
+      true,
+    )
+    expect(tokenCreate.code, tokenCreate.err).toBe(0)
+    expect(tokenCreate.out.trim()).toBe("LOGGED_OUT_TOKEN_OK")
+    expect(tokenStub.requests).toHaveLength(1)
+    expect(`${tokenStub.requests[0].path}${tokenStub.requests[0].query}`).toBe("/v1/messages?beta=true")
+    expect(tokenStub.requests[0].headers.authorization).toBe("Bearer logged-out-routed-token")
+    expect(tokenStub.requests[0].headers["x-api-key"]).toBeUndefined()
+    expect(requestBody(tokenStub.requests[0]).model).toBe("custom-routed")
+
+    const tokenCount = await runCli(
+      patched,
+      ["--model", "custom-routed[1m]", "--tools", "", "-p", "/context"],
+      baseLoggedOutEnv,
+      home,
+      true,
+    )
+    expect(tokenCount.code, tokenCount.err).toBe(0)
+    const tokenCountReqs = tokenStub.requests.filter((r) => r.path.endsWith("/messages/count_tokens"))
+    expect(tokenCountReqs.length).toBeGreaterThan(0)
+    for (const req of tokenCountReqs) {
+      expect(req.headers.authorization).toBe("Bearer logged-out-routed-token")
+      expect(req.query).toBe("?beta=true")
+    }
+
+    // 3. Patched routes logged-out API_KEY model across create + count_tokens
+    const keyCreate = await runCli(
+      patched,
+      ["--model", "key-routed", "--tools", "", "-p", "hello"],
+      baseLoggedOutEnv,
+      home,
+      true,
+    )
+    expect(keyCreate.code, keyCreate.err).toBe(0)
+    expect(keyCreate.out.trim()).toBe("LOGGED_OUT_KEY_OK")
+    expect(keyStub.requests).toHaveLength(1)
+    expect(keyStub.requests[0].headers["x-api-key"]).toBe("logged-out-routed-key")
+    expect(keyStub.requests[0].headers.authorization).toBeUndefined()
+
+    const keyCount = await runCli(
+      patched,
+      ["--model", "key-routed", "--tools", "", "-p", "/context"],
+      baseLoggedOutEnv,
+      home,
+      true,
+    )
+    expect(keyCount.code, keyCount.err).toBe(0)
+    expect(keyStub.requests.some((r) => r.path.endsWith("/messages/count_tokens"))).toBe(true)
+    expect(trapStub.requests).toHaveLength(0)
+
+    // 4. Negative/privacy control: unrouted first-party Claude model still fails locally in validateHeaders() with 0 outbound requests
+    const tokenCountBefore = tokenStub.requests.length
+    const keyCountBefore = keyStub.requests.length
+    const unroutedEnv = {
+      ...baseLoggedOutEnv,
+      NO_PROXY: "",
+    }
+    const unroutedRun = await runCli(
+      patched,
+      ["--model", "claude-sonnet-4-6", "--tools", "", "-p", "hello"],
+      unroutedEnv,
+      home,
+      true,
+    )
+    expect(unroutedRun.code).not.toBe(0)
+    expect(`${unroutedRun.out}\n${unroutedRun.err}`).toContain("Not logged in")
+    expect(trapStub.requests).toHaveLength(0)
+    expect(tokenStub.requests).toHaveLength(tokenCountBefore)
+    expect(keyStub.requests).toHaveLength(keyCountBefore)
+
+    // 5. Cross-endpoint credential isolation: global API_KEY / AUTH_TOKEN must be tombstoned when per-model sets only the opposite credential
+    const mixedGlobalEnv = {
+      ...baseLoggedOutEnv,
+      ANTHROPIC_API_KEY: "global-first-party-key",
+      ANTHROPIC_AUTH_TOKEN: "global-first-party-bearer",
+      ANTHROPIC_BASE_URL: trapStub.baseUrl,
+    }
+    const bearerIsolated = await runCli(
+      patched,
+      ["--model", "custom-routed", "--tools", "", "-p", "hello"],
+      mixedGlobalEnv,
+      home,
+      true,
+    )
+    expect(bearerIsolated.code, bearerIsolated.err).toBe(0)
+    const bearerIsolatedReq = tokenStub.requests[tokenCountBefore]
+    expect(bearerIsolatedReq?.headers.authorization).toBe("Bearer logged-out-routed-token")
+    expect(bearerIsolatedReq?.headers["x-api-key"]).toBeUndefined()
+
+    const keyIsolated = await runCli(
+      patched,
+      ["--model", "key-routed", "--tools", "", "-p", "hello"],
+      mixedGlobalEnv,
+      home,
+      true,
+    )
+    expect(keyIsolated.code, keyIsolated.err).toBe(0)
+    const keyIsolatedReq = keyStub.requests[keyCountBefore]
+    expect(keyIsolatedReq?.headers["x-api-key"]).toBe("logged-out-routed-key")
+    expect(keyIsolatedReq?.headers.authorization).toBeUndefined()
+    expect(trapStub.requests).toHaveLength(0)
+  } finally {
+    tokenStub.stop()
+    keyStub.stop()
+    trapStub.stop()
+    rmSync(home, { recursive: true, force: true })
+  }
+}, 60000)
+
 test("per-model context window follows a custom model", async () => {
   for (const [label, binary, withPlugin, expected] of [
     ["stock", stock, false, "/ 1m "],

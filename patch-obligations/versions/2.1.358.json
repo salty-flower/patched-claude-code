@@ -2523,38 +2523,31 @@
           "platforms": [
             "darwin-arm64"
           ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.disable_default_base_url_guard"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.disable_default_base_url_guard"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
         }
       ],
-      "knownLoss": "native buildURL guard and SDK client construction remain unchanged; nonbeta branches share the rewritten path without a separate CLI trigger.",
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ],
-      "platformAcknowledgements": {
-        "linux-x64": {
-          "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
-          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: native buildURL guard and SDK client construction remain unchanged; nonbeta branches share the rewritten path without a separate CLI trigger.",
-          "evidenceRefs": [
-            "tools/test/aot/routing-context.test.ts",
-            "docs/records/2026-12-17-aot-routing-context-family-map.md",
-            "tools/test/aot-darwin-functional.test.ts"
-          ],
-          "decisionSha256": "ee1438aae828639c1b5833d26a1907da455dc8337c0e665392cbd0bdbcdafdfc"
-        },
-        "darwin-arm64": {
-          "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
-          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: native buildURL guard and SDK client construction remain unchanged; nonbeta branches share the rewritten path without a separate CLI trigger.",
-          "evidenceRefs": [
-            "tools/test/aot/routing-context.test.ts",
-            "docs/records/2026-12-17-aot-routing-context-family-map.md",
-            "tools/test/aot-darwin-functional.test.ts"
-          ],
-          "decisionSha256": "c1470db9ddb0ad31e2cdb019ce74bc69e0ddbd98ebf1ba4e9e96d0c9cea292cc"
-        }
-      }
+      ]
     },
     {
       "familyId": "per-model-endpoint",
@@ -2571,6 +2564,26 @@
         {
           "kind": "aot-mod",
           "feature": "per-model-endpoint",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
           "platforms": [
             "darwin-arm64"
           ]
@@ -2600,6 +2613,26 @@
           "platforms": [
             "darwin-arm64"
           ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
         }
       ],
       "evidenceRefs": [
@@ -2626,6 +2659,26 @@
           "platforms": [
             "darwin-arm64"
           ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
         }
       ],
       "knownLoss": "nonbeta count_tokens lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
@@ -2633,31 +2686,7 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ],
-      "platformAcknowledgements": {
-        "linux-x64": {
-          "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
-          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: nonbeta count_tokens lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
-          "evidenceRefs": [
-            "tools/test/aot/routing-context.test.ts",
-            "docs/records/2026-12-17-aot-routing-context-family-map.md",
-            "tools/test/aot-darwin-functional.test.ts"
-          ],
-          "decisionSha256": "55703b6eb5dd0b137082e2e7c74dec93dc2dbfe8ecdf19def60518de56814c1d"
-        },
-        "darwin-arm64": {
-          "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
-          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: nonbeta count_tokens lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
-          "evidenceRefs": [
-            "tools/test/aot/routing-context.test.ts",
-            "docs/records/2026-12-17-aot-routing-context-family-map.md",
-            "tools/test/aot-darwin-functional.test.ts"
-          ],
-          "decisionSha256": "c20e33569e1cd70c6784e436a3b180b8bc8c97f83168dd5a31fb06b3b241544b"
-        }
-      }
+      ]
     },
     {
       "familyId": "per-model-endpoint",
@@ -2677,6 +2706,26 @@
           "platforms": [
             "darwin-arm64"
           ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
         }
       ],
       "knownLoss": "nonbeta create lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
@@ -2684,31 +2733,7 @@
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ],
-      "platformAcknowledgements": {
-        "linux-x64": {
-          "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
-          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: nonbeta create lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
-          "evidenceRefs": [
-            "tools/test/aot/routing-context.test.ts",
-            "docs/records/2026-12-17-aot-routing-context-family-map.md",
-            "tools/test/aot-darwin-functional.test.ts"
-          ],
-          "decisionSha256": "8234f2e4a6700ed0bb60f86749e4c8d760aa27176eda01a22c6572efa543f667"
-        },
-        "darwin-arm64": {
-          "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
-          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: nonbeta create lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
-          "evidenceRefs": [
-            "tools/test/aot/routing-context.test.ts",
-            "docs/records/2026-12-17-aot-routing-context-family-map.md",
-            "tools/test/aot-darwin-functional.test.ts"
-          ],
-          "decisionSha256": "41da7716ac4697c2f6684d20cb7b59152987d7450566ca7d7b84bd1ebae51572"
-        }
-      }
+      ]
     },
     {
       "familyId": "resume-1m-model-defaults",

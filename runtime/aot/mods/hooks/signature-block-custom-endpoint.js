@@ -67,7 +67,12 @@ export function register(on) {
     } catch {
       return next(event)
     }
-    if (url.pathname !== "/v1/messages" && url.pathname !== "/v1/messages/count_tokens") return next(event)
+    const isMessagesEndpoint =
+      url.pathname === "/v1/messages" ||
+      url.pathname.endsWith("/v1/messages") ||
+      url.pathname === "/v1/messages/count_tokens" ||
+      url.pathname.endsWith("/v1/messages/count_tokens")
+    if (!isMessagesEndpoint) return next(event)
     let parsed
     try {
       parsed = JSON.parse(bodyText)

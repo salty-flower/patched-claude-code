@@ -125,3 +125,7 @@ Account email isolation from model context:
 [`docs/guides/Account-Email-Privacy.md`](docs/guides/Account-Email-Privacy.md).
 Per-worker history windows, genuine question answers, and advisory delegation checks:
 [`docs/guides/Workflow-History.md`](docs/guides/Workflow-History.md).
+Zero-MITM BoringSSL egress audit report (GitHub Pages source), bilingual dataset, and structured ledger:
+[`docs/index.html`](docs/index.html),
+[`docs/data/audit-2.1.358.json`](docs/data/audit-2.1.358.json), and
+[`docs/records/2026-12-28-aot-privacy-audit-ledger-2.1.358.json`](docs/records/2026-12-28-aot-privacy-audit-ledger-2.1.358.json).

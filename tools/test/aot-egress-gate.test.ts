@@ -5,6 +5,7 @@ import { join, resolve } from "node:path"
 import { gzipSync } from "node:zlib"
 import {
   compareEgressBaseline,
+  defaultEgressGateBinaryPath,
   EGRESS_BASELINE_SCHEMA,
   type EgressBaseline,
   extractBillingHeaderKeys,
@@ -17,20 +18,34 @@ import {
   validateEgressBaseline,
 } from "../debug/aot/egress-gate"
 import { assertSafeAuditOutputPath, parseTlsProbeCapture, summarizeTlsCapture } from "../debug/aot/tls-probe"
-import { parseEgressGateArgs, runLiveDarwinEgressGate } from "../debug/aot-egress-gate"
+import {
+  assertValidEgressGateMode,
+  parseEgressGateArgs,
+  runLiveDarwinEgressCapture,
+  runLiveDarwinEgressGate,
+  runLiveEgressCapture,
+  runLiveEgressGate,
+} from "../debug/aot-egress-gate"
 import { stock as darwinStock } from "../patch/aot-darwin"
 import { stock as linuxStock } from "../patch/aot-linux"
 
 const ROOT = resolve(import.meta.dir, "../..")
 const BASELINE_PATH = resolve(ROOT, "docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json")
+const LINUX_BASELINE_PATH = resolve(ROOT, "docs/records/2026-12-28-aot-egress-baseline-2.1.358-linux-x64.json")
 const DARWIN_STOCK_PATH = resolve(ROOT, darwinStock)
 const LINUX_STOCK_PATH = resolve(ROOT, linuxStock)
 const DARWIN_PATCHED_PATH = resolve(ROOT, "dist/aot/2.1.358/darwin-arm64/claude")
+const LINUX_PATCHED_PATH = resolve(ROOT, "dist/aot/2.1.358/linux-x64/claude")
 const CAN_RUN_DARWIN =
   process.platform === "darwin" &&
   process.arch === "arm64" &&
   existsSync(DARWIN_PATCHED_PATH) &&
   existsSync(BASELINE_PATH)
+const CAN_RUN_LINUX =
+  process.platform === "linux" &&
+  process.arch === "x64" &&
+  existsSync(LINUX_PATCHED_PATH) &&
+  existsSync(LINUX_BASELINE_PATH)
 
 function makeFrame(magic: "SSLW" | "SSNI", sslPtr: bigint, payload: string | Buffer): Buffer {
   const data = typeof payload === "string" ? Buffer.from(payload, "utf8") : payload
@@ -496,16 +511,82 @@ describe("AOT egress gate fingerprint extraction and fail-closed diff", () => {
     }
   })
 
-  test("parses CLI options and validates tracked 2.1.358 baseline schema", () => {
-    const opts = parseEgressGateArgs(["--scenarios", "api-key,oauth", "--strict-beta", "--summary"])
-    expect(opts.scenarios).toEqual(["api-key", "oauth"])
-    expect(opts.strictBeta).toBe(true)
-    expect(opts.summary).toBe(true)
+  test("fails closed when neither --baseline nor --write-baseline is provided or when --baseline is missing", () => {
+    expect(() => assertValidEgressGateMode(parseEgressGateArgs(["--summary"]))).toThrow(/without --baseline/)
+    expect(() =>
+      assertValidEgressGateMode(parseEgressGateArgs(["--baseline", "/tmp/does-not-exist-egress-baseline-99999.json"])),
+    ).toThrow(/does not exist/)
 
-    if (existsSync(BASELINE_PATH)) {
-      const baseline = validateEgressBaseline(JSON.parse(readFileSync(BASELINE_PATH, "utf8")))
-      expect(baseline.version).toBe("2.1.358")
-      expect(Object.keys(baseline.scenarios).sort()).toEqual(["api-key", "api-key-tool", "oauth", "oauth-tool"])
+    const noBaselineCli = Bun.spawnSync([process.execPath, "tools/debug/aot-egress-gate.ts", "--summary"], {
+      cwd: ROOT,
+    })
+    expect(noBaselineCli.exitCode).toBe(1)
+    expect(noBaselineCli.stderr.toString("utf8")).toContain("without --baseline")
+
+    const missingBaselineCli = Bun.spawnSync(
+      [
+        process.execPath,
+        "tools/debug/aot-egress-gate.ts",
+        "--baseline",
+        "/tmp/does-not-exist-egress-baseline-99999.json",
+      ],
+      { cwd: ROOT },
+    )
+    expect(missingBaselineCli.exitCode).toBe(1)
+    expect(missingBaselineCli.stderr.toString("utf8")).toContain("does not exist")
+  })
+
+  test("parses platform-aware CLI options and validates tracked Darwin & Linux 2.1.358 baseline files", async () => {
+    expect(defaultEgressGateBinaryPath("darwin", "arm64")).toBe("dist/aot/2.1.358/darwin-arm64/claude")
+    expect(defaultEgressGateBinaryPath("linux", "x64")).toBe("dist/aot/2.1.358/linux-x64/claude")
+
+    const darwinOpts = parseEgressGateArgs(["--scenarios", "api-key,oauth", "--strict-beta", "--summary"], {
+      platform: "darwin",
+      arch: "arm64",
+    })
+    expect(darwinOpts.binaryPath).toBe("dist/aot/2.1.358/darwin-arm64/claude")
+    expect(darwinOpts.scenarios).toEqual(["api-key", "oauth"])
+    expect(darwinOpts.strictBeta).toBe(true)
+    expect(darwinOpts.summary).toBe(true)
+
+    const linuxOpts = parseEgressGateArgs(["--summary"], { platform: "linux", arch: "x64" })
+    expect(linuxOpts.binaryPath).toBe("dist/aot/2.1.358/linux-x64/claude")
+
+    // Backward-compatible function aliases remain bound to runLiveEgressGate
+    expect(runLiveDarwinEgressGate).toBe(runLiveEgressGate)
+    expect(runLiveEgressCapture).toBe(runLiveEgressGate)
+    expect(runLiveDarwinEgressCapture).toBe(runLiveEgressGate)
+
+    expect(existsSync(BASELINE_PATH)).toBe(true)
+    const darwinBaseline = validateEgressBaseline(JSON.parse(readFileSync(BASELINE_PATH, "utf8")))
+    expect(darwinBaseline.version).toBe("2.1.358")
+    expect(darwinBaseline.platform).toBe("macho64-arm64")
+    expect(Object.keys(darwinBaseline.scenarios).sort()).toEqual(["api-key", "api-key-tool", "oauth", "oauth-tool"])
+
+    expect(existsSync(LINUX_BASELINE_PATH)).toBe(true)
+    const linuxBaseline = validateEgressBaseline(JSON.parse(readFileSync(LINUX_BASELINE_PATH, "utf8")))
+    expect(linuxBaseline.version).toBe("2.1.358")
+    expect(linuxBaseline.platform).toBe("elf64-x86_64")
+    expect(linuxBaseline.secondaryBoringSsls).toEqual(["upstream-voiceclient/boringssl-0.20260929.0/ssl/ssl_lib.cc"])
+    expect(linuxBaseline.embeddedNativeModules).toHaveLength(3)
+    expect(linuxBaseline.embeddedNativeModules.map((m) => m.name)).toEqual([
+      "/$bunfs/root/audio-capture.node",
+      "/$bunfs/root/clipboard-napi.node",
+      "/$bunfs/root/voice-call.node",
+    ])
+    expect(Object.keys(linuxBaseline.scenarios).sort()).toEqual(["api-key", "api-key-tool", "oauth", "oauth-tool"])
+    if (existsSync(LINUX_STOCK_PATH)) {
+      expect(linuxBaseline.embeddedNativeModules).toEqual(extractEmbeddedNativeModules(readFileSync(LINUX_STOCK_PATH)))
+    }
+
+    if (process.platform === "darwin" && existsSync(LINUX_STOCK_PATH)) {
+      await expect(runLiveEgressGate({ binaryPath: LINUX_STOCK_PATH, version: "2.1.358" })).rejects.toThrow(
+        /requires linux-x64/,
+      )
+    } else if (process.platform === "linux" && existsSync(DARWIN_STOCK_PATH)) {
+      await expect(runLiveEgressGate({ binaryPath: DARWIN_STOCK_PATH, version: "2.1.358" })).rejects.toThrow(
+        /requires darwin-arm64/,
+      )
     }
   })
 })
@@ -513,11 +594,26 @@ describe("AOT egress gate fingerprint extraction and fail-closed diff", () => {
 describe.skipIf(!CAN_RUN_DARWIN)("Darwin arm64 live egress gate against tracked 2.1.358 baseline", () => {
   test("passes with zero egress violations across api-key, api-key-tool, oauth, and oauth-tool", async () => {
     const baseline = validateEgressBaseline(JSON.parse(readFileSync(BASELINE_PATH, "utf8")))
-    const { observed } = await runLiveDarwinEgressGate({
+    const { observed } = await runLiveEgressGate({
       binaryPath: DARWIN_PATCHED_PATH,
       version: baseline.version,
     })
     const report = compareEgressBaseline(baseline, observed, { requireLocalStubOnly: true })
+    expect(report.passed, formatEgressReportSummary(report)).toBe(true)
+    expect(report.totalViolations).toBe(0)
+  }, 90000)
+})
+
+describe.skipIf(!CAN_RUN_LINUX)("Linux x64 live egress gate against tracked 2.1.358 baseline", () => {
+  test("passes with zero egress violations across api-key, api-key-tool, oauth, and oauth-tool", async () => {
+    const baseline = validateEgressBaseline(JSON.parse(readFileSync(LINUX_BASELINE_PATH, "utf8")))
+    const { observed } = await runLiveEgressGate({
+      binaryPath: LINUX_PATCHED_PATH,
+      version: baseline.version,
+    })
+    const validatedObserved = validateEgressBaseline(observed)
+    expect(validatedObserved.platform).toBe("elf64-x86_64")
+    const report = compareEgressBaseline(baseline, validatedObserved, { requireLocalStubOnly: true })
     expect(report.passed, formatEgressReportSummary(report)).toBe(true)
     expect(report.totalViolations).toBe(0)
   }, 90000)

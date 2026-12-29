@@ -1,6 +1,6 @@
-// Local BoringSSL TLS upgrade egress gate: runs patched Darwin arm64 binaries
-// against an ephemeral local HTTPS stub across API-key, tool-roundtrip, and OAuth
-// scenarios, extracts a secret-free SNI + /v1/messages schema fingerprint, and
+// Local BoringSSL TLS upgrade egress gate: runs patched Darwin arm64 and Linux x64
+// binaries against an ephemeral local HTTPS stub across API-key, tool-roundtrip, and
+// OAuth scenarios, extracts a secret-free SNI + /v1/messages schema fingerprint, and
 // fails closed (exit 2) on any unexpected addition vs a tracked baseline.
 import { spawn } from "node:child_process"
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -8,6 +8,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import {
   compareEgressBaseline,
+  defaultEgressGateBinaryPath,
   EGRESS_BASELINE_SCHEMA,
   type EgressBaseline,
   type EgressComparisonReport,
@@ -19,9 +20,10 @@ import {
 } from "./aot/egress-gate"
 import {
   assertSafeAuditOutputPath,
-  buildDarwinTlsProbeBinary,
+  type BinaryFormat,
   canonicalTargetPath,
   DEFAULT_TLS_PROBE_FD,
+  instrumentTlsProbeBinary,
   locateBoringSslAnchors,
   parseTlsProbeCapture,
   summarizeTlsCapture,
@@ -45,14 +47,16 @@ export type EgressGateCliOptions = {
 }
 
 function usage(): string {
+  const defaultBin = defaultEgressGateBinaryPath()
   return [
     "Usage: bun tools/debug/aot-egress-gate.ts [options]",
     "",
     "Run a zero-MITM BoringSSL (SSL_write + SNI) egress gate against a patched",
-    "Darwin arm64 binary using an ephemeral local HTTPS stub.",
+    "Darwin arm64 or Linux x64 binary using an ephemeral local HTTPS stub.",
+    "Requires either --baseline <existing-file> (gate mode) or --write-baseline <path>.",
     "",
     "Options:",
-    "  --binary <path>          Patched Darwin arm64 binary (default dist/aot/2.1.358/darwin-arm64/claude)",
+    `  --binary <path>          Patched binary (default ${defaultBin})`,
     "  --mods <path>            Mods plugin directory (default: sibling mods/ next to --binary if present)",
     "  --version <label>        Version label for baseline/report (auto-detected from --version if omitted)",
     "  --baseline <path>        Tracked egress baseline JSON to diff against (exit 2 on violations)",
@@ -65,10 +69,13 @@ function usage(): string {
   ].join("\n")
 }
 
-export function parseEgressGateArgs(argv: string[]): EgressGateCliOptions {
+export function parseEgressGateArgs(
+  argv: string[],
+  host: { platform?: NodeJS.Platform; arch?: string } = {},
+): EgressGateCliOptions {
   const options: EgressGateCliOptions = {
     help: false,
-    binaryPath: "dist/aot/2.1.358/darwin-arm64/claude",
+    binaryPath: defaultEgressGateBinaryPath(host.platform, host.arch),
     summary: false,
     strictBeta: false,
     scenarios: [...DEFAULT_SCENARIOS],
@@ -178,7 +185,20 @@ function detectVersion(binaryPath: string): string {
   return match[1]
 }
 
-export async function runLiveDarwinEgressGate(options: {
+function assertRunnableOnCurrentHost(format: BinaryFormat, binaryPath: string): void {
+  if (format === "macho64-arm64" && !(process.platform === "darwin" && process.arch === "arm64")) {
+    throw new Error(
+      `Cannot execute macho64-arm64 binary ${binaryPath} on ${process.platform}-${process.arch} (requires darwin-arm64)`,
+    )
+  }
+  if (format === "elf64-x86_64" && !(process.platform === "linux" && process.arch === "x64")) {
+    throw new Error(
+      `Cannot execute elf64-x86_64 binary ${binaryPath} on ${process.platform}-${process.arch} (requires linux-x64)`,
+    )
+  }
+}
+
+export async function runLiveEgressGate(options: {
   binaryPath: string
   modsPath?: string
   version?: string
@@ -190,11 +210,12 @@ export async function runLiveDarwinEgressGate(options: {
   const absBin = resolve(options.binaryPath)
   const siblingMods = resolve(dirname(absBin), "mods")
   const modsDir = options.modsPath ? resolve(options.modsPath) : existsSync(siblingMods) ? siblingMods : undefined
-  const version = options.version ?? detectVersion(absBin)
   const scenarioList = options.scenarios ?? [...DEFAULT_SCENARIOS]
 
   const rawBinBytes = readFileSync(absBin)
   const anchors = locateBoringSslAnchors(rawBinBytes)
+  assertRunnableOnCurrentHost(anchors.format, absBin)
+  const version = options.version ?? detectVersion(absBin)
   const embeddedNativeModules = extractEmbeddedNativeModules(rawBinBytes)
   const workDir = mkdtempSync(join(tmpdir(), "aot-egress-gate-"))
   const probeBin = join(workDir, "claude.egress-probe")
@@ -212,7 +233,7 @@ export async function runLiveDarwinEgressGate(options: {
   let server: ReturnType<typeof Bun.serve> | null = null
 
   try {
-    buildDarwinTlsProbeBinary(absBin, probeBin)
+    instrumentTlsProbeBinary(absBin, probeBin)
 
     const gen = Bun.spawnSync([
       "openssl",
@@ -303,6 +324,7 @@ export async function runLiveDarwinEgressGate(options: {
         CLAUDE_CONFIG_DIR: cfgDir,
         ANTHROPIC_BASE_URL: `https://localhost:${server.port}`,
         NODE_EXTRA_CA_CERTS: certPath,
+        NO_PROXY: "127.0.0.1,localhost",
         CLAUDE_CODE_SKIP_ONBOARDING: "1",
         DISABLE_AUTOUPDATER: "1",
         DISABLE_PROMPT_CACHING: "1",
@@ -426,6 +448,27 @@ export async function runLiveDarwinEgressGate(options: {
   }
 }
 
+export const runLiveDarwinEgressGate = runLiveEgressGate
+export const runLiveEgressCapture = runLiveEgressGate
+export const runLiveDarwinEgressCapture = runLiveEgressGate
+
+export function assertValidEgressGateMode(options: EgressGateCliOptions): void {
+  if (options.help) return
+  if (!options.baselinePath && !options.writeBaselinePath) {
+    throw new Error(
+      "Refusing to run egress gate without --baseline <existing-file> (or explicit --write-baseline <path>)",
+    )
+  }
+  if (options.baselinePath && !existsSync(resolve(options.baselinePath))) {
+    throw new Error(`Egress baseline file does not exist: ${options.baselinePath}`)
+  }
+  if (options.baselinePath && options.writeBaselinePath) {
+    if (canonicalTargetPath(options.baselinePath) === canonicalTargetPath(options.writeBaselinePath)) {
+      throw new Error("Refusing to pass the same file to both --baseline and --write-baseline (self-comparison)")
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const options = parseEgressGateArgs(process.argv.slice(2))
   if (options.help) {
@@ -433,12 +476,8 @@ async function main(): Promise<void> {
     return
   }
 
-  // Read and validate --baseline BEFORE any --write-baseline, and forbid self-comparison on the same path.
-  if (options.baselinePath && options.writeBaselinePath) {
-    if (canonicalTargetPath(options.baselinePath) === canonicalTargetPath(options.writeBaselinePath)) {
-      throw new Error("Refusing to pass the same file to both --baseline and --write-baseline (self-comparison)")
-    }
-  }
+  // Fail closed unless an existing --baseline or explicit --write-baseline mode is provided, and forbid self-comparison.
+  assertValidEgressGateMode(options)
   const baseline = options.baselinePath
     ? validateEgressBaseline(JSON.parse(readFileSync(resolve(options.baselinePath), "utf8")))
     : null
@@ -448,7 +487,7 @@ async function main(): Promise<void> {
     : null
   const safeOutputPath = options.outputPath ? assertSafeAuditOutputPath(options.outputPath, protectedTargets) : null
 
-  const { observed, scenarioDetails } = await runLiveDarwinEgressGate({
+  const { observed, scenarioDetails } = await runLiveEgressGate({
     binaryPath: options.binaryPath,
     modsPath: options.modsPath,
     version: options.version,

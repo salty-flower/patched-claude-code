@@ -147,17 +147,30 @@ export function assembleLinuxOracleReceiptFromChecks(options: {
   const root = options.root ?? DEFAULT_ROOT
   assert(/^[0-9a-f]{40}$/.test(options.sourceCommit), `invalid sourceCommit: ${options.sourceCommit}`)
   assert(/^[0-9a-f]{64}$/.test(options.executableSha256), `invalid executableSha256: ${options.executableSha256}`)
+  const registry = loadPatchObligationRegistry(root)
+  const ledger = loadPatchObligationLedger(root, LINUX_VERSION)
+  const boundLinuxRecordRel = ledger.aotAdmissionRecords?.[LINUX_PLATFORM]?.path
+  let boundLinuxOracleRel: string | undefined
+  if (boundLinuxRecordRel && existsSync(join(root, boundLinuxRecordRel))) {
+    try {
+      const rawRec = JSON.parse(readFileSync(join(root, boundLinuxRecordRel), "utf8")) as {
+        oracleReceipt?: { path?: string }
+      }
+      boundLinuxOracleRel = rawRec.oracleReceipt?.path
+    } catch {
+      // Ignore unparseable prior record during evidence assembly
+    }
+  }
   const sourceTreeSha256 =
     options.sourceTreeSha256 ??
     computeNonAdmissionTrackedTreeSha256({
       root,
       version: LINUX_VERSION,
       platform: LINUX_PLATFORM,
+      ...(boundLinuxRecordRel ? { recordRelPath: boundLinuxRecordRel } : {}),
+      ...(boundLinuxOracleRel ? { oracleReceiptRelPath: boundLinuxOracleRel } : {}),
       treeRef: "HEAD",
     })
-
-  const registry = loadPatchObligationRegistry(root)
-  const ledger = loadPatchObligationLedger(root, LINUX_VERSION)
   const decisionByKey = new Map(ledger.decisions.map((d) => [obligationKey(d), d]))
 
   const requiredByOracle = new Map<string, "static" | "runtime" | "real-os-runtime">()

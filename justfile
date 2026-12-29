@@ -231,14 +231,42 @@ aot-linux-obligation-evidence output="dist/patch-obligation-evidence/2.1.358/lin
 aot-bump-preflight *args:
   bun tools/debug/aot-bump-preflight.ts {{args}}
 
-aot-tls-inspect input="dist/aot/2.1.358/darwin-arm64/claude" *args="":
-  bun tools/debug/aot-tls-probe.ts inspect {{quote(input)}} {{args}}
+aot-tls-inspect input="" *args="":
+  #!/usr/bin/env bash
+  set -euo pipefail
+  bin={{quote(input)}}
+  if [[ -z "$bin" ]]; then
+    if [[ "$(uname -sm)" == "Linux x86_64" ]]; then
+      bin="dist/aot/2.1.358/linux-x64/claude"
+    else
+      bin="dist/aot/2.1.358/darwin-arm64/claude"
+    fi
+  fi
+  bun tools/debug/aot-tls-probe.ts inspect "$bin" {{args}}
 
 aot-tls-probe *args:
   bun tools/debug/aot-tls-probe.ts {{args}}
 
 aot-egress-gate *args:
-  bun tools/debug/aot-egress-gate.ts --baseline docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json --summary {{args}}
+  #!/usr/bin/env bash
+  set -euo pipefail
+  if [[ "$(uname -sm)" == "Linux x86_64" ]]; then
+    default_baseline="docs/records/2026-12-28-aot-egress-baseline-2.1.358-linux-x64.json"
+  else
+    default_baseline="docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json"
+  fi
+  set -- {{args}}
+  has_explicit_mode=false
+  for arg in "$@"; do
+    if [[ "$arg" == "--baseline" || "$arg" == "--write-baseline" || "$arg" == "-h" || "$arg" == "--help" ]]; then
+      has_explicit_mode=true
+    fi
+  done
+  if [[ "$has_explicit_mode" == "false" ]]; then
+    bun tools/debug/aot-egress-gate.ts --baseline "$default_baseline" --summary "$@"
+  else
+    bun tools/debug/aot-egress-gate.ts --summary "$@"
+  fi
 
 aot-darwin-admission *args:
   bun tools/patch/aot-admission.ts --receipt dist/aot/2.1.358/darwin-arm64/receipt.json {{args}}

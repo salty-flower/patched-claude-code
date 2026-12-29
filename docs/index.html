@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claude Code 2.1.358 Zero-MITM Egress &amp; Binary Privacy Audit</title>
+  <meta name="description" content="Zero-MITM pre-encryption TLS audit of Claude Code 2.1.358 via a 196-byte BoringSSL SSL_write + SNI probe: comparing API Key vs OAuth traffic, blocking x-claude-code-wiggly-dove natively, and auditing all 7 embedded native addons.">
+  <meta property="og:title" content="Claude Code 2.1.358 Zero-MITM Egress &amp; Binary Privacy Audit">
+  <meta property="og:description" content="Zero-MITM pre-encryption TLS audit of Claude Code 2.1.358 via a 196-byte BoringSSL SSL_write + SNI probe.">
+  <meta property="og:type" content="article">
+  <link rel="alternate" hreflang="zh-CN" href="?lang=zh">
+  <link rel="alternate" hreflang="en" href="?lang=en">
+  <link rel="alternate" hreflang="x-default" href="./">
+  <script>
+    (() => {
+      const p = new URLSearchParams(location.search).get("lang") || "";
+      let saved = null;
+      try { saved = localStorage.getItem("pcc_audit_lang"); } catch {}
+      let lang = p.toLowerCase().startsWith("zh") ? "zh" : p.toLowerCase().startsWith("en") ? "en" : (saved === "zh" || saved === "en" ? saved : null);
+      if (!lang) {
+        const list = Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
+        lang = "en";
+        for (const raw of list) {
+          const t = String(raw || "").toLowerCase();
+          if (t === "zh" || t.startsWith("zh-")) { lang = "zh"; break; }
+          if (t === "en" || t.startsWith("en-")) { lang = "en"; break; }
+        }
+      }
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./assets/report.css">
+  <script defer src="./assets/report.js"></script>
+</head>
+<body data-ready="false">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="brand-name" href="#">patched-claude-code</a>
+        <span class="brand-meta hydrate-fade" data-i18n="topMeta"></span>
+      </div>
+      <div class="topbar-actions">
+        <span class="lang-source-tag" id="lang-source-tag" hidden>Auto</span>
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" id="btn-zh" aria-pressed="false">中文</button>
+          <button type="button" id="btn-en" aria-pressed="false">EN</button>
+        </div>
+        <a class="repo-link" href="https://github.com/salty-flower/patched-claude-code" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="load-error" id="load-error" role="alert" hidden></div>
+
+  <section class="hero hydrate-fade">
+    <div class="hero-grid">
+      <div>
+        <h1 data-i18n="heroTitle"></h1>
+        <p class="hero-lead" data-i18n="heroLead"></p>
+        <div class="hero-facts" id="hero-facts"></div>
+      </div>
+
+      <figure class="schematic-plate">
+        <div class="plate-caption">
+          <span class="plate-title" data-i18n="diagTitle"></span>
+          <span class="plate-sub">Bun 1.5.0 / 2.1.358</span>
+        </div>
+        <svg class="schematic-svg" viewBox="0 0 560 314" role="img" aria-label="Architecture diagram comparing JS diagnostics_channel blind spots with BoringSSL SSL_write and SNI interception">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#64748b"/>
+            </marker>
+            <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1d4ed8"/>
+            </marker>
+          </defs>
+
+          <rect x="12" y="14" width="166" height="52" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+          <text x="95" y="36" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="600" fill="#121826">fetch / node:http</text>
+          <text x="95" y="54" text-anchor="middle" font-family="Inter, Noto Sans SC, sans-serif" font-size="10.2" fill="#0f766e" data-i18n="svgVisible"></text>
+
+          <rect x="192" y="14" width="182" height="52" rx="5" fill="#fef2f2" stroke="#fca5a5"/>
+          <text x="283" y="36" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="600" fill="#991b1b">Bun.connect / SDK</text>
+          <text x="283" y="54" text-anchor="middle" font-family="Inter, Noto Sans SC, sans-serif" font-size="10.2" fill="#b91c1c" data-i18n="svgZeroEvents"></text>
+
+          <rect x="388" y="14" width="160" height="52" rx="5" fill="#fffbeb" stroke="#fcd34d"/>
+          <text x="468" y="36" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="600" fill="#92400e">curl / voice-call</text>
+          <text x="468" y="54" text-anchor="middle" font-family="Inter, Noto Sans SC, sans-serif" font-size="10.2" fill="#b45309" data-i18n="svgSubproc"></text>
+
+          <line x1="95" y1="66" x2="155" y2="110" stroke="#64748b" stroke-width="1.3" marker-end="url(#arr)"/>
+          <line x1="283" y1="66" x2="235" y2="110" stroke="#64748b" stroke-width="1.3" marker-end="url(#arr)"/>
+          <line x1="468" y1="66" x2="468" y2="236" stroke="#b45309" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+
+          <rect x="12" y="114" width="424" height="88" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+          <text x="26" y="136" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="12.2" font-weight="700" fill="#1e3a8a" data-i18n="svgBoringTitle"></text>
+          <text x="26" y="157" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#121826" data-i18n="svgSniLine"></text>
+          <text x="26" y="175" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#121826" data-i18n="svgWriteLine"></text>
+          <text x="26" y="192" font-family="Inter, Noto Sans SC, sans-serif" font-size="9.8" fill="#1d4ed8" data-i18n="svgPlatLine"></text>
+
+          <line x1="224" y1="202" x2="224" y2="236" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+
+          <rect x="12" y="240" width="536" height="58" rx="6" fill="#151c28" stroke="#334155"/>
+          <text x="280" y="263" text-anchor="middle" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="12.5" font-weight="600" fill="#f8fafc" data-i18n="svgTlsTitle"></text>
+          <text x="280" y="283" text-anchor="middle" font-family="Inter, Noto Sans SC, sans-serif" font-size="10.4" fill="#94a3b8" data-i18n="svgTlsSub"></text>
+        </svg>
+        <p class="schematic-footnote" data-i18n="diagFoot"></p>
+      </figure>
+    </div>
+  </section>
+
+  <div class="page-shell hydrate-fade">
+    <nav class="side-nav" aria-label="Section navigation">
+      <a href="#wire-diff" class="is-active" data-i18n="nav1"></a>
+      <a href="#wiggly-dove" data-i18n="nav2"></a>
+      <a href="#native-modules" data-i18n="nav3"></a>
+      <a href="#audit-ledger" data-i18n="nav4"></a>
+      <a href="#reproduce" data-i18n="nav5"></a>
+      <div class="side-nav-note" data-i18n="navNote"></div>
+    </nav>
+
+    <main class="content-flow">
+      <section id="wire-diff">
+        <h2 data-i18n="s1Title"></h2>
+        <p class="prose" data-i18n="s1Intro"></p>
+        <div class="inspector-plate">
+          <div class="inspector-bar">
+            <div class="mode-tabs" id="mode-tabs" role="tablist" aria-label="Wire capture scenarios"></div>
+            <span class="inspector-meta" id="wire-meta"></span>
+          </div>
+          <div class="inspector-body">
+            <div class="wire-pane" id="wire-pane" aria-live="polite"></div>
+            <aside class="detail-pane" id="detail-pane">
+              <p class="detail-hint" data-i18n="detailHint"></p>
+              <p class="detail-header" id="detail-header"></p>
+              <div><span class="pill" id="detail-badge"></span></div>
+              <p class="detail-text" id="detail-text"></p>
+              <dl class="detail-kv" id="detail-kv"></dl>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section id="wiggly-dove">
+        <h2 data-i18n="s2Title"></h2>
+        <p class="prose" data-i18n="s2Intro"></p>
+        <div class="callout">
+          <p class="callout-title" data-i18n="s2CalloutTitle"></p>
+          <p data-i18n="s2CalloutBody"></p>
+        </div>
+        <div class="signal-grid" id="signal-grid"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thHeader"></th>
+                <th data-i18n="thTrigger"></th>
+                <th data-i18n="thPayload"></th>
+                <th data-i18n="thAction"></th>
+              </tr>
+            </thead>
+            <tbody id="headers-tbody"></tbody>
+          </table>
+        </div>
+
+        <h3 data-i18n="s2H1Title"></h3>
+        <p class="prose" data-i18n="s2H1Desc"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thTarget"></th>
+                <th data-i18n="thPlatform"></th>
+                <th data-i18n="thFuncOff"></th>
+                <th data-i18n="thBytes"></th>
+                <th data-i18n="thAbi"></th>
+              </tr>
+            </thead>
+            <tbody id="blueprint-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="native-modules">
+        <h2 data-i18n="s3Title"></h2>
+        <p class="prose" data-i18n="s3Intro"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thPlat"></th>
+                <th data-i18n="thMod"></th>
+                <th data-i18n="thSize"></th>
+                <th data-i18n="thNet"></th>
+                <th data-i18n="thSens"></th>
+                <th data-i18n="thLoad"></th>
+              </tr>
+            </thead>
+            <tbody id="modules-tbody"></tbody>
+          </table>
+        </div>
+        <div class="callout is-info">
+          <p class="callout-title" data-i18n="ioregTitle"></p>
+          <p data-i18n="ioregBody"></p>
+        </div>
+      </section>
+
+      <section id="audit-ledger">
+        <h2 data-i18n="s4Title"></h2>
+        <p class="prose" data-i18n="s4Intro"></p>
+        <div class="ledger-controls">
+          <div class="ledger-tabs" role="tablist" aria-label="Audit ledger buckets">
+            <button class="ledger-tab" type="button" role="tab" data-bucket="discovered" aria-selected="true">
+              <span data-i18n="tabDisc"></span>
+              <span class="ledger-count" id="count-discovered"></span>
+            </button>
+            <button class="ledger-tab" type="button" role="tab" data-bucket="pursued" aria-selected="false">
+              <span data-i18n="tabPurs"></span>
+              <span class="ledger-count" id="count-pursued"></span>
+            </button>
+            <button class="ledger-tab" type="button" role="tab" data-bucket="deferred" aria-selected="false">
+              <span data-i18n="tabDef"></span>
+              <span class="ledger-count" id="count-deferred"></span>
+            </button>
+          </div>
+          <span class="inspector-meta" id="ledger-source-note"></span>
+        </div>
+        <div class="ledger-list" id="ledger-list" aria-live="polite"></div>
+      </section>
+
+      <section id="reproduce">
+        <h2 data-i18n="s5Title"></h2>
+        <p class="prose" data-i18n="s5Intro"></p>
+        <div class="cmd-block">
+          <button class="copy-btn" type="button" data-copy="cmd-repro" data-i18n="copy"></button>
+          <pre id="cmd-repro"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="hydrate-fade">
+    <span data-i18n="footerLeft"></span>
+    <span>
+      <a href="./data/audit-2.1.358.json" data-i18n="footReportJson"></a>
+      &nbsp;/&nbsp;
+      <a href="./records/2026-12-28-aot-privacy-audit-ledger-2.1.358.json" data-i18n="footLedgerJson"></a>
+      &nbsp;/&nbsp;
+      <a href="./records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json" data-i18n="footBaselineJson"></a>
+      &nbsp;/&nbsp;
+      <a href="https://github.com/salty-flower/patched-claude-code" target="_blank" rel="noopener" data-i18n="footRepo"></a>
+    </span>
+  </footer>
+</body>
+</html>

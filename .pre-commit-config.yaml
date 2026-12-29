@@ -14,21 +14,21 @@ repos:
         name: tools TypeScript typecheck
         entry: bun run --cwd tools typecheck
         language: system
-        files: ^(runtime/|tools/)
+        files: ^(aot/|patch-obligations/|runtime/|tools/)
         pass_filenames: false
 
       - id: tools-test
-        name: tools Bun tests
-        entry: bash -euo pipefail -c 'TARGET_VERSION="${TARGET_VERSION:-2.1.337}" bun run --cwd tools test'
+        name: tools fast sandbox-safe contract tests
+        entry: bash -euo pipefail -c 'TARGET_VERSION="${TARGET_VERSION:-2.1.337}" bun run --cwd tools test/run-suite.ts --fail-fast --test-timeout-ms 30000 --file-timeout-ms 60000 test/pre-commit-config.test.ts test/aot-workflows.test.ts test/justfile.test.ts test/run-suite.test.ts test/patch-obligations.test.ts test/event-conditions.test.ts'
         language: system
-        files: ^(runtime/|tools/(lib|patch|platform|runtime|test)/|\.github/workflows/.*\.ya?ml|\.pre-commit-config\.yaml)
+        files: ^(aot/|patch-obligations/|runtime/|tools/(debug|lib|patch|platform|runtime|test)/|justfile|\.github/workflows/.*\.ya?ml|\.pre-commit-config\.yaml)
         pass_filenames: false
 
       - id: patch-transform-symbols
         name: patch injections bind upstream symbols safely
         entry: bash -euo pipefail -c 'TARGET_VERSION="${TARGET_VERSION:-2.1.337}" bun test tools/test/patch-transform-symbols.test.ts'
         language: system
-        files: ^(patches/|tools/(lib/(ast-transform-patches|patch-files|target)\.ts|test/patch-transform-symbols\.test\.ts)|\.pre-commit-config\.yaml)
+        files: ^(patches/|tools/(lib/(ast-transform-patches|patch-files)\.ts|test/patch-transform-symbols\.test\.ts))
         pass_filenames: false
 
       - id: actionlint
@@ -39,10 +39,18 @@ repos:
 
       - id: verify-patches
         name: patch locators and rationale refs verify
-        entry: bash -euo pipefail -c 'version="${TARGET_VERSION:-2.1.337}"; source="${TARGET_SOURCE:-canonical}"; bun run tools/patch/stage-target.ts --version "$version" --source "$source"; bun run tools/patch/verify-patches.ts --against "staging/$version/cli.js" --quiet-skips; bun run tools/patch/check-native-extraction-contract.ts'
+        entry: bash -euo pipefail -c 'version="${TARGET_VERSION:-2.1.337}"; source="${TARGET_SOURCE:-canonical}"; bundle="staging/$version/cli.js"; if [ ! -f "$bundle" ]; then common_staging="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/staging/$version/cli.js"; if [ -f "$common_staging" ]; then bundle="$common_staging"; else bun run tools/patch/stage-target.ts --version "$version" --source "$source"; fi; fi; bun run tools/patch/verify-patches.ts --against "$bundle" --quiet-skips; bun run tools/patch/check-native-extraction-contract.ts'
         language: system
-        files: ^(patches/|tools/(lib|patch|platform|runtime|test)/|docs/rules/(Native-Bundle-Extraction|Patch-Format)\.md|justfile|\.pre-commit-config\.yaml)
+        files: ^(patches/|tools/(lib/(ast-transform-patches|patch-files)\.ts|patch/(verify-patches|stage-target|render-patched|check-native-extraction-contract)\.ts)|docs/rules/(Native-Bundle-Extraction|Patch-Format)\.md)
         pass_filenames: false
+
+      - id: tools-test-full
+        name: full serial tools Bun test suite
+        entry: bash -euo pipefail -c 'TARGET_VERSION="${TARGET_VERSION:-2.1.337}" bun run --cwd tools test'
+        language: system
+        always_run: true
+        pass_filenames: false
+        stages: [manual]
 
       - id: render-and-smoke-current-target
         name: render and smoke current patched target

@@ -352,6 +352,22 @@ function assembleDarwinReceipt(
     /^[0-9a-f]{40}$/.test(options.sourceCommit),
     `expected 40-char lowercase hex sourceCommit, got ${options.sourceCommit}`,
   )
+  const registry = options.registry ?? loadPatchObligationRegistry(root)
+  const ledger = options.ledger ?? loadPatchObligationLedger(root, target.version)
+  const fullLedger = "aotAdmissionRecords" in ledger ? (ledger as PatchObligationLedger) : undefined
+  const boundDarwinRecordRel =
+    options.admissionRecordPath ?? fullLedger?.aotAdmissionRecords?.[DARWIN_21347_PLATFORM]?.path
+  let boundDarwinOracleRel = options.oracleReceiptPath
+  if (!boundDarwinOracleRel && boundDarwinRecordRel && existsSync(join(root, boundDarwinRecordRel))) {
+    try {
+      const rawRec = JSON.parse(readFileSync(join(root, boundDarwinRecordRel), "utf8")) as {
+        oracleReceipt?: { path?: string }
+      }
+      boundDarwinOracleRel = rawRec.oracleReceipt?.path
+    } catch {
+      // Ignore unparseable prior record during evidence assembly
+    }
+  }
   let sourceTreeSha256 = options.sourceTreeSha256
   if (sourceTreeSha256 !== undefined) {
     assert(
@@ -363,15 +379,13 @@ function assembleDarwinReceipt(
       root,
       version: target.version,
       platform: DARWIN_21347_PLATFORM,
-      recordRelPath: options.admissionRecordPath,
-      oracleReceiptRelPath: options.oracleReceiptPath,
+      recordRelPath: boundDarwinRecordRel,
+      oracleReceiptRelPath: boundDarwinOracleRel,
       treeRef: options.sourceCommit,
     })
   } else {
     throw new Error("Darwin receipt assembly requires sourceTreeSha256 outside a git repository")
   }
-  const registry = options.registry ?? loadPatchObligationRegistry(root)
-  const ledger = options.ledger ?? loadPatchObligationLedger(root, target.version)
   const portedByOracle = collectPortedDarwinOracles(registry, ledger)
 
   const expectedOracleIds = Object.keys(target.roster).sort()

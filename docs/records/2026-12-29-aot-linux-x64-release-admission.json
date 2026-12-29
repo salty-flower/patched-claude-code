@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "kind": "aot-maintainer-admission-acknowledgement",
   "date": "2026-12-29",
-  "sourceCommit": "c6beb4a38ef8d9b4f6ed93e1d3ed47564ab064ca",
-  "sourceTreeSha256": "40537fc320912b8f459c5260cbbcad60f08846afbedd3969dab2eda214893a94",
+  "sourceCommit": "c72838ff423ee1746c6fedd83ba219078cd8a2a7",
+  "sourceTreeSha256": "1e4815290982f3681122c4f02f013ae81f9bcd96f33f6919d86f670819c113c0",
   "target": {
     "version": "2.1.358",
     "platform": "linux-x64",
@@ -15,7 +15,7 @@
   },
   "oracleReceipt": {
     "path": "docs/records/2026-12-29-aot-linux-x64-oracle-receipt.json",
-    "sha256": "5e1ad4fe4120e246ef8ad255e765d7a487f94e6d1457e96d50c8116274e62a18"
+    "sha256": "4bb6ff8dc44d844a9a1d31ed1ec768f507778bfab9fa7b6e8607cd43bbaf1147"
   },
   "aotEdits": 236,
   "patches": 14,

@@ -11,7 +11,44 @@ test("suite help exits cleanly without starting any tests", () => {
   })
   expect(result.exitCode).toBe(0)
   expect(result.stdout.toString()).toContain("--fail-fast")
+  expect(result.stdout.toString()).toContain("--test-timeout-ms")
+  expect(result.stdout.toString()).toContain("--file-timeout-ms")
   expect(result.stderr.toString()).toBe("")
+})
+
+test("suite rejects zero or negative timeout options and terminates hanging test files", () => {
+  const invalid = Bun.spawnSync({
+    cmd: [process.execPath, join(import.meta.dir, "run-suite.ts"), "--test-timeout-ms", "0"],
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  expect(invalid.exitCode).not.toBe(0)
+
+  const root = mkdtempSync(join(tmpdir(), "test-suite-timeout-"))
+  try {
+    const hung = join(root, "hung.test.ts")
+    writeFileSync(hung, 'import { test } from "bun:test"; test("never resolves", () => new Promise(() => {}), 60000)')
+    const result = Bun.spawnSync({
+      cmd: [
+        process.execPath,
+        join(import.meta.dir, "run-suite.ts"),
+        "--test-timeout-ms",
+        "30000",
+        "--file-timeout-ms",
+        "400",
+        hung,
+      ],
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const output = result.stdout.toString()
+    expect(result.exitCode).toBe(1)
+    expect(output).toContain("[FAIL]")
+    expect(output).toContain("timed out")
+    expect(output).toContain("1/1 files executed; 1 failed")
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 for (const failFast of [false, true]) {

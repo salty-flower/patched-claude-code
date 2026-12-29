@@ -6,6 +6,16 @@ import type { BinaryFormat, CapturedHttpRequest, TlsCaptureSummary } from "./tls
 export const EGRESS_BASELINE_SCHEMA = 1
 export const LOCAL_STUB_SNI_TOKEN = "<local-stub>"
 
+export function defaultEgressGateBinaryPath(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): string {
+  if (platform === "linux" && arch === "x64") {
+    return "dist/aot/2.1.358/linux-x64/claude"
+  }
+  return "dist/aot/2.1.358/darwin-arm64/claude"
+}
+
 const CORE_CONTEXT_MARKER = "As you answer the user's questions, you can use the following context:"
 const SYSTEM_REMINDER_RE = /<system-reminder>([\s\S]*?)<\/system-reminder>/g
 

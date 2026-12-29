@@ -1,9 +1,12 @@
 import { chmodSync, lstatSync, readFileSync, readlinkSync, realpathSync, statSync, writeFileSync } from "node:fs"
 import { dirname, resolve, sep } from "node:path"
 import { gunzipSync } from "node:zlib"
+import { writeU64 } from "../../patch/aot/bytes"
+import { type ElfImage, findElfBunSection, parseElf } from "../../patch/aot/elf"
 
 export const DEFAULT_TLS_PROBE_FD = 9
 const DARWIN_SYS_WRITEV = 121
+const LINUX_X64_SYS_WRITEV = 20
 
 const MAGIC_SSLW = "SSLW"
 const MAGIC_SSNI = "SSNI"
@@ -31,6 +34,46 @@ const AARCH64_SNI_EPILOGUE = [
   0xd65f03c0, // ret
 ] as const
 
+// Displaced 5 bytes: `addq $0x18, %rsp` (48 83 c4 18) + `popq %rbx` (5b)
+export const X64_SSL_WRITE_EPILOGUE = Buffer.from([
+  0x48,
+  0x83,
+  0xc4,
+  0x18, // addq $0x18, %rsp
+  0x5b, // popq %rbx
+  0x41,
+  0x5c, // popq %r12
+  0x41,
+  0x5d, // popq %r13
+  0x41,
+  0x5e, // popq %r14
+  0x41,
+  0x5f, // popq %r15
+  0x5d, // popq %rbp
+  0xc3, // retq
+])
+
+// Displaced 5 bytes: `xorl %eax, %eax` (31 c0) + `testq %r15, %r15` (4d 85 ff)
+export const X64_SNI_EPILOGUE = Buffer.from([
+  0x31,
+  0xc0, // xorl %eax, %eax
+  0x4d,
+  0x85,
+  0xff, // testq %r15, %r15
+  0x0f,
+  0x95,
+  0xc0, // setne %al
+  0x5b, // popq %rbx
+  0x41,
+  0x5c, // popq %r12
+  0x41,
+  0x5e, // popq %r14
+  0x41,
+  0x5f, // popq %r15
+  0x5d, // popq %rbp
+  0xc3, // retq
+])
+
 const HTTP2_PREFACE = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
 const SENSITIVE_HEADER_RE = /^(?:x-api-key|authorization|proxy-authorization|cookie|set-cookie|x-auth-token)$/i
 
@@ -54,6 +97,8 @@ export type CaveRegion = {
   fileOffset: number
   va: string
   availableZeroBytes: number
+  fillByte?: number
+  extendPhdrIndex?: number
 }
 
 export type BoringSslAuditInfo = {
@@ -109,12 +154,15 @@ export type TlsCaptureSummary = {
   connections: TlsConnectionSummary[]
 }
 
-export type BuiltDarwinTlsProbe = {
+export type BuiltTlsProbe = {
   anchors: BoringSslAuditInfo
   fd: number
   caveBytes: number
   hooks: Array<{ name: string; fileOffset: number; va: string; targetVa: string }>
 }
+
+export type BuiltDarwinTlsProbe = BuiltTlsProbe
+export type BuiltLinuxTlsProbe = BuiltTlsProbe
 
 type SegmentRange = {
   name: string
@@ -496,6 +544,35 @@ function locateLinuxBoringSsl(buf: Buffer): BoringSslAuditInfo {
   if (writeEntryOff < 0) {
     throw new Error("Could not locate x86-64 SSL_write prologue")
   }
+  const writePrologueWin = buf.subarray(
+    writeEntryOff,
+    Math.min(write66.seg.fileoff + write66.seg.filesize, writeEntryOff + 36),
+  )
+  // Prove `buf` (%rsi -> %r14: 49 89 f6) and `ssl` (%rdi -> %rbx: 48 89 fb) live in %r14/%rbx at the epilogue.
+  if (
+    !writePrologueWin.includes(Buffer.from([0x49, 0x89, 0xf6])) ||
+    !writePrologueWin.includes(Buffer.from([0x48, 0x89, 0xfb]))
+  ) {
+    throw new Error("x86-64 SSL_write prologue did not preserve (%rdi -> %rbx, %rsi -> %r14) register contract")
+  }
+
+  const writeSearchEnd = Math.min(write66.seg.fileoff + write66.seg.filesize, write66.fileOffset + 360)
+  let writeEpilogueOff = -1
+  for (let fo = writeEntryOff + 16; fo + X64_SSL_WRITE_EPILOGUE.length <= writeSearchEnd; fo++) {
+    // Preceded by stack-canary check `jne __stack_chk_fail` (0f 85 <rel32>)
+    if (
+      fo >= writeEntryOff + 6 &&
+      buf[fo - 6] === 0x0f &&
+      buf[fo - 5] === 0x85 &&
+      buf.subarray(fo, fo + X64_SSL_WRITE_EPILOGUE.length).equals(X64_SSL_WRITE_EPILOGUE)
+    ) {
+      writeEpilogueOff = fo
+      break
+    }
+  }
+  if (writeEpilogueOff < 0) {
+    throw new Error("Could not locate x86-64 SSL_write return-merge epilogue")
+  }
 
   const sniRefs = refs.filter((r) => r.reason === SSL_R_SSL3_EXT_INVALID_SERVERNAME)
   if (sniRefs.length !== 1) {
@@ -507,6 +584,37 @@ function locateLinuxBoringSsl(buf: Buffer): BoringSslAuditInfo {
     throw new Error("Could not locate x86-64 SSL_set_tlsext_host_name prologue")
   }
 
+  const sniSearchEnd = Math.min(sniRef.seg.fileoff + sniRef.seg.filesize, sniRef.fileOffset + 320)
+  let sniEpilogueOff = -1
+  for (let fo = sniRef.fileOffset; fo + X64_SNI_EPILOGUE.length <= sniSearchEnd; fo++) {
+    if (buf.subarray(fo, fo + X64_SNI_EPILOGUE.length).equals(X64_SNI_EPILOGUE)) {
+      sniEpilogueOff = fo
+      break
+    }
+  }
+  if (sniEpilogueOff < 0) {
+    throw new Error("Could not locate x86-64 SSL_set_tlsext_host_name success epilogue")
+  }
+  const sniBodyWin = buf.subarray(sniEntryOff, sniEpilogueOff)
+  // Prove `ssl` (%rdi -> %rbx: 48 89 fb), `strlen` + 1 (%rax -> %r12; inc %r12: 49 89 c4 ... 49 ff c4),
+  // and `copied_hostname` (%r15 -> 0x90(%rbx): 4c 89 bb 90 00 00 00) hold at sniEpilogueOff.
+  if (
+    !sniBodyWin.subarray(0, 24).includes(Buffer.from([0x48, 0x89, 0xfb])) ||
+    !sniBodyWin.includes(Buffer.from([0x49, 0x89, 0xc4])) ||
+    !sniBodyWin.includes(Buffer.from([0x49, 0xff, 0xc4])) ||
+    !sniBodyWin.includes(Buffer.from([0x4c, 0x89, 0xbb, 0x90, 0x00, 0x00, 0x00]))
+  ) {
+    throw new Error(
+      "x86-64 SSL_set_tlsext_host_name body did not match (%rbx=ssl, %r15=host, %r12=len+1) register contract",
+    )
+  }
+
+  const writeEntryVa = write66.seg.vmaddr + BigInt(writeEntryOff - write66.seg.fileoff)
+  const writeEpilogueVa = write66.seg.vmaddr + BigInt(writeEpilogueOff - write66.seg.fileoff)
+  const sniEntryVa = sniRef.seg.vmaddr + BigInt(sniEntryOff - sniRef.seg.fileoff)
+  const sniEpilogueVa = sniRef.seg.vmaddr + BigInt(sniEpilogueOff - sniRef.seg.fileoff)
+  const cave = locateLinuxExecutableCave(buf, write66.seg.fileoff, [writeEpilogueVa, sniEpilogueVa])
+
   return {
     format: "elf64-x86_64",
     sslLibString: {
@@ -516,15 +624,202 @@ function locateLinuxBoringSsl(buf: Buffer): BoringSslAuditInfo {
     },
     sslWrite: {
       entryFileOff: writeEntryOff,
-      entryVa: hexBigInt(write66.seg.vmaddr + BigInt(writeEntryOff - write66.seg.fileoff)),
+      entryVa: hexBigInt(writeEntryVa),
+      epilogueFileOff: writeEpilogueOff,
+      epilogueVa: hexBigInt(writeEpilogueVa),
     },
     sslSetTlsextHostName: {
       entryFileOff: sniEntryOff,
-      entryVa: hexBigInt(sniRef.seg.vmaddr + BigInt(sniEntryOff - sniRef.seg.fileoff)),
+      entryVa: hexBigInt(sniEntryVa),
+      epilogueFileOff: sniEpilogueOff,
+      epilogueVa: hexBigInt(sniEpilogueVa),
     },
-    cave: null,
+    cave,
     secondaryBoringSsls,
   }
+}
+
+function isWithinRel32Range(fromHookVa: bigint, targetVa: bigint): boolean {
+  const disp = targetVa - (fromHookVa + 5n)
+  return disp >= -0x80000000n && disp <= 0x7fffffffn
+}
+
+function rangesOverlap(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
+  return aStart < bEnd && bStart < aEnd
+}
+
+function hasSymbolOverlapInCave(buf: Buffer, elf: ElfImage, caveVaStart: number, caveVaEnd: number): boolean {
+  for (const secName of [".symtab", ".dynsym"]) {
+    const symSec = elf.sections.find((s) => s.name === secName)
+    if (!symSec || symSec.size < 24) continue
+    const count = Math.floor(symSec.size / 24)
+    for (let i = 0; i < count; i++) {
+      const o = symSec.offset + i * 24
+      const val = Number(buf.readBigUInt64LE(o + 8))
+      const sz = Number(buf.readBigUInt64LE(o + 16))
+      if (val === 0) continue
+      const end = sz > 0 ? val + sz : val + 1
+      if (rangesOverlap(val, end, caveVaStart, caveVaEnd)) return true
+    }
+  }
+  return false
+}
+
+function locateLinuxExecutableCave(buf: Buffer, preferredSegFileOff: number, hookVas: bigint[]): CaveRegion | null {
+  let elf: ElfImage
+  try {
+    elf = parseElf(buf)
+  } catch {
+    return null
+  }
+  const bunSec = elf.sections.find((s) => s.name === ".bun") ?? null
+  const phEnd = elf.phoff + elf.phnum * elf.phentsize
+  const shEnd = elf.shoff + elf.shnum * elf.shentsize
+  const SHT_NOBITS = 8
+  const SHF_EXECINSTR = 0x4
+
+  const candidates = elf.segments
+    .filter(
+      (seg) =>
+        seg.type === 1 &&
+        (seg.flags & 1) !== 0 &&
+        seg.filesz > 0 &&
+        seg.filesz <= seg.memsz &&
+        (bunSec === null || seg.offset + seg.filesz <= bunSec.offset),
+    )
+    .sort((a, b) => {
+      const aPref = a.offset === preferredSegFileOff ? 0 : 1
+      const bPref = b.offset === preferredSegFileOff ? 0 : 1
+      return aPref - bPref || a.index - b.index
+    })
+
+  // Strategy A: zero-header-mutation cave inside an already-mapped PF_X PT_LOAD tail filled with
+  // uniform linker trap/zero padding (0x00 zero fill, 0xf4 LLD HLT page fill, or 0xcc INT3 fill).
+  // Require >= 640 uniform bytes and claim only the last <= 512 bytes aligned to 256B so at least
+  // 128 bytes of untouched padding separate the last instruction in .text from the cave.
+  const ALLOWED_TRAP_FILLS = new Set([0x00, 0xf4, 0xcc])
+  for (const seg of candidates) {
+    const segEnd = seg.offset + seg.filesz
+    if (segEnd <= seg.offset) continue
+    const lastByte = buf[segEnd - 1]
+    if (!ALLOWED_TRAP_FILLS.has(lastByte)) continue
+    let uniformTail = 0
+    for (let p = segEnd - 1; p >= seg.offset && uniformTail < 0x10000 && buf[p] === lastByte; p--) {
+      uniformTail++
+    }
+    if (uniformTail < 640) continue
+    const caveFileOff = (segEnd - 512) & ~0xff
+    const availableBytes = segEnd - caveFileOff
+    if (caveFileOff < seg.offset || availableBytes < 512 || segEnd - uniformTail > caveFileOff - 128) continue
+
+    if (
+      rangesOverlap(caveFileOff, segEnd, 0, 64) ||
+      rangesOverlap(caveFileOff, segEnd, elf.phoff, phEnd) ||
+      rangesOverlap(caveFileOff, segEnd, elf.shoff, shEnd)
+    ) {
+      continue
+    }
+    const badSecOverlap = elf.sections.some((sec) => {
+      if (sec.type === SHT_NOBITS || sec.size === 0) return false
+      if (!rangesOverlap(caveFileOff, segEnd, sec.offset, sec.offset + sec.size)) return false
+      return sec.name === ".bun" || (sec.flags & SHF_EXECINSTR) === 0
+    })
+    if (badSecOverlap) continue
+
+    const caveVaNum = seg.vaddr + (caveFileOff - seg.offset)
+    const caveVaEndNum = seg.vaddr + seg.filesz
+    if (hasSymbolOverlapInCave(buf, elf, caveVaNum, caveVaEndNum)) continue
+
+    const caveVa = BigInt(caveVaNum)
+    if (!hookVas.every((hVa) => isWithinRel32Range(hVa, caveVa) && isWithinRel32Range(hVa, caveVa + 512n))) {
+      continue
+    }
+    return {
+      segmentName: `PT_LOAD[${seg.index}]`,
+      fileOffset: caveFileOff,
+      va: hexBigInt(caveVa),
+      availableZeroBytes: availableBytes,
+      fillByte: lastByte,
+    }
+  }
+
+  // Strategy B: zero-shift page-alignment 0x00 slack immediately following a non-.bun PF_X PT_LOAD
+  // segment, extending only that segment's p_filesz and p_memsz within verified unallocated zero bytes.
+  for (const seg of candidates) {
+    if (seg.filesz !== seg.memsz) continue
+    const segFileEnd = seg.offset + seg.filesz
+    const segVaEnd = seg.vaddr + seg.memsz
+    const pageSize = Math.max(0x1000, seg.align || 0x1000)
+
+    let nextFileBound = buf.length
+    if (bunSec && bunSec.offset >= segFileEnd) nextFileBound = Math.min(nextFileBound, bunSec.offset)
+    if (elf.phoff >= segFileEnd) nextFileBound = Math.min(nextFileBound, elf.phoff)
+    if (elf.shoff >= segFileEnd) nextFileBound = Math.min(nextFileBound, elf.shoff)
+    for (const other of elf.segments) {
+      if (other.index === seg.index || other.filesz === 0) continue
+      if (other.offset < segFileEnd && other.offset + other.filesz > segFileEnd) {
+        nextFileBound = segFileEnd
+        break
+      }
+      if (other.offset >= segFileEnd) nextFileBound = Math.min(nextFileBound, other.offset)
+    }
+    for (const sec of elf.sections) {
+      if (sec.type === SHT_NOBITS || sec.size === 0) continue
+      if (sec.offset < segFileEnd && sec.offset + sec.size > segFileEnd) {
+        nextFileBound = segFileEnd
+        break
+      }
+      if (sec.offset >= segFileEnd) nextFileBound = Math.min(nextFileBound, sec.offset)
+    }
+
+    const pageVaCeil = Math.ceil(segVaEnd / pageSize) * pageSize
+    let nextVaBound = pageVaCeil
+    for (const other of elf.segments) {
+      if (other.index === seg.index || other.memsz === 0) continue
+      if (other.vaddr < segVaEnd && other.vaddr + other.memsz > segVaEnd) {
+        nextVaBound = segVaEnd
+        break
+      }
+      if (other.vaddr >= segVaEnd) nextVaBound = Math.min(nextVaBound, other.vaddr)
+    }
+    for (const sec of elf.sections) {
+      if (sec.addr === 0 || sec.size === 0) continue
+      if (sec.addr < segVaEnd && sec.addr + sec.size > segVaEnd) {
+        nextVaBound = segVaEnd
+        break
+      }
+      if (sec.addr >= segVaEnd) nextVaBound = Math.min(nextVaBound, sec.addr)
+    }
+
+    const maxExtend = Math.min(nextFileBound - segFileEnd, nextVaBound - segVaEnd)
+    if (maxExtend < 512) continue
+    const caveFileOff = (segFileEnd + 15) & ~0xf
+    const alignPad = caveFileOff - segFileEnd
+    const availableZeroBytes = maxExtend - alignPad
+    if (availableZeroBytes < 512) continue
+
+    const slackSlice = buf.subarray(segFileEnd, segFileEnd + maxExtend)
+    if (!slackSlice.equals(Buffer.alloc(maxExtend))) continue
+
+    const caveVa = BigInt(segVaEnd + alignPad)
+    if (
+      !hookVas.every(
+        (hVa) => isWithinRel32Range(hVa, caveVa) && isWithinRel32Range(hVa, caveVa + BigInt(availableZeroBytes)),
+      )
+    ) {
+      continue
+    }
+    return {
+      segmentName: `PT_LOAD[${seg.index}]`,
+      fileOffset: caveFileOff,
+      va: hexBigInt(caveVa),
+      availableZeroBytes,
+      fillByte: 0x00,
+      extendPhdrIndex: seg.index,
+    }
+  }
+
+  return null
 }
 
 export function locateBoringSslAnchors(buf: Buffer): BoringSslAuditInfo {
@@ -632,6 +927,152 @@ function buildSniStub(fd: number): Buffer {
   const out = Buffer.alloc(w.length * 4)
   for (let i = 0; i < w.length; i++) out.writeUInt32LE(w[i] >>> 0, i * 4)
   return out
+}
+
+export function encodeX64JmpRel32(pcVa: bigint, targetVa: bigint, displacedBytes = 5): Buffer {
+  if (!Number.isInteger(displacedBytes) || displacedBytes < 5) {
+    throw new Error(`x86-64 jmp rel32 requires >= 5 displaced bytes, got ${displacedBytes}`)
+  }
+  const disp = targetVa - (pcVa + 5n)
+  if (disp < -0x80000000n || disp > 0x7fffffffn) {
+    throw new Error(`x86-64 jmp rel32 displacement out of signed 32-bit range: ${disp.toString()} bytes`)
+  }
+  const out = Buffer.alloc(displacedBytes, 0x90) // pad any trailing displaced bytes with 0x90 NOP
+  out[0] = 0xe9
+  out.writeInt32LE(Number(disp), 1)
+  return out
+}
+
+function pushU32LE(bytes: number[], value: number): void {
+  bytes.push(value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff)
+}
+
+export function buildLinuxSslWriteStub(fd: number): Buffer {
+  const b: number[] = []
+  // Entry at SSL_write return-merge epilogue:
+  //   %eax = bytes_written (<= 0 on WANT_WRITE/error), %rbx = SSL*, %r14 = const void *buf
+  // Respect 128-byte System V red zone before any stack push and preserve RFLAGS.
+  b.push(0x48, 0x8d, 0xa4, 0x24, 0x80, 0xff, 0xff, 0xff) // leaq -128(%rsp), %rsp
+  b.push(0x9c) // pushfq
+  b.push(0x85, 0xc0) // testl %eax, %eax
+  b.push(0x7e) // jle .Ldone
+  const jleDispIdx = b.length
+  b.push(0x00)
+
+  // Save all caller-saved / syscall-clobbered GPRs (%rax, %rcx, %rdx, %rsi, %rdi, %r8..%r11)
+  b.push(0x50, 0x51, 0x52, 0x56, 0x57)
+  b.push(0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53)
+
+  // Allocate 48B: iovec[2] at 0..31(%rsp) + 16B SSLW header at 32..47(%rsp)
+  b.push(0x48, 0x83, 0xec, 0x30) // subq $48, %rsp
+  b.push(0xc7, 0x44, 0x24, 0x20, 0x53, 0x53, 0x4c, 0x57) // movl $0x574c5353, 32(%rsp) ("SSLW")
+  b.push(0x89, 0x44, 0x24, 0x24) // movl %eax, 36(%rsp)
+  b.push(0x48, 0x89, 0x5c, 0x24, 0x28) // movq %rbx, 40(%rsp)
+
+  // iov[0] = { base: %rsp + 32, len: 16 }
+  b.push(0x48, 0x8d, 0x4c, 0x24, 0x20) // leaq 32(%rsp), %rcx
+  b.push(0x48, 0x89, 0x0c, 0x24) // movq %rcx, (%rsp)
+  b.push(0x48, 0xc7, 0x44, 0x24, 0x08, 0x10, 0x00, 0x00, 0x00) // movq $16, 8(%rsp)
+
+  // iov[1] = { base: %r14 (buf), len: (uint32_t)%eax }
+  b.push(0x89, 0xc0) // movl %eax, %eax (zero-extend to 64-bit %rax)
+  b.push(0x4c, 0x89, 0x74, 0x24, 0x10) // movq %r14, 16(%rsp)
+  b.push(0x48, 0x89, 0x44, 0x24, 0x18) // movq %rax, 24(%rsp)
+
+  // Linux x86_64 SYS_writev (__NR_writev = 20): syscall(%rax=20, %rdi=fd, %rsi=%rsp, %rdx=2)
+  b.push(0xbf)
+  pushU32LE(b, fd) // movl $fd, %edi
+  b.push(0x48, 0x89, 0xe6) // movq %rsp, %rsi
+  b.push(0xba, 0x02, 0x00, 0x00, 0x00) // movl $2, %edx
+  b.push(0xb8)
+  pushU32LE(b, LINUX_X64_SYS_WRITEV) // movl $20, %eax
+  b.push(0x0f, 0x05) // syscall (clobbers %rax, %rcx, %r11)
+
+  // Free stack buffer and restore volatile GPRs (restoring exact %eax return value)
+  b.push(0x48, 0x83, 0xc4, 0x30) // addq $48, %rsp
+  b.push(0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58)
+  b.push(0x5f, 0x5e, 0x5a, 0x59, 0x58)
+
+  const doneIdx = b.length
+  const skipBytes = doneIdx - (jleDispIdx + 1)
+  if (skipBytes < 0 || skipBytes > 127) {
+    throw new Error(`Unexpected x86-64 SSL_write stub rel8 branch offset: ${skipBytes}`)
+  }
+  b[jleDispIdx] = skipBytes
+
+  // Restore RFLAGS + red-zone pointer (leaq preserves RFLAGS) and replay exact epilogue
+  b.push(0x9d) // popfq
+  b.push(0x48, 0x8d, 0xa4, 0x24, 0x80, 0x00, 0x00, 0x00) // leaq 128(%rsp), %rsp
+  b.push(...X64_SSL_WRITE_EPILOGUE)
+  return Buffer.from(b)
+}
+
+export function buildLinuxSniStub(fd: number): Buffer {
+  const b: number[] = []
+  // Entry at SSL_set_tlsext_host_name success epilogue:
+  //   %rbx = SSL*, %r15 = copied_hostname (or NULL on OOM), %r12 = strlen(hostname) + 1
+  b.push(0x48, 0x8d, 0xa4, 0x24, 0x80, 0xff, 0xff, 0xff) // leaq -128(%rsp), %rsp
+  b.push(0x9c) // pushfq
+  b.push(0x4d, 0x85, 0xff) // testq %r15, %r15
+  b.push(0x74) // je .Ldone
+  const jeNullIdx = b.length
+  b.push(0x00)
+  b.push(0x49, 0x83, 0xfc, 0x01) // cmpq $1, %r12
+  b.push(0x76) // jbe .Ldone
+  const jbeEmptyIdx = b.length
+  b.push(0x00)
+
+  // Save all caller-saved / syscall-clobbered GPRs (%rax, %rcx, %rdx, %rsi, %rdi, %r8..%r11)
+  b.push(0x50, 0x51, 0x52, 0x56, 0x57)
+  b.push(0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53)
+
+  // Compute exact hostname length without trailing NUL: %rax = %r12 - 1
+  b.push(0x4c, 0x89, 0xe0) // movq %r12, %rax
+  b.push(0x48, 0xff, 0xc8) // decq %rax
+
+  // Allocate 48B: iovec[2] at 0..31(%rsp) + 16B SSNI header at 32..47(%rsp)
+  b.push(0x48, 0x83, 0xec, 0x30) // subq $48, %rsp
+  b.push(0xc7, 0x44, 0x24, 0x20, 0x53, 0x53, 0x4e, 0x49) // movl $0x494e5353, 32(%rsp) ("SSNI")
+  b.push(0x89, 0x44, 0x24, 0x24) // movl %eax, 36(%rsp)
+  b.push(0x48, 0x89, 0x5c, 0x24, 0x28) // movq %rbx, 40(%rsp)
+
+  // iov[0] = { base: %rsp + 32, len: 16 }
+  b.push(0x48, 0x8d, 0x4c, 0x24, 0x20) // leaq 32(%rsp), %rcx
+  b.push(0x48, 0x89, 0x0c, 0x24) // movq %rcx, (%rsp)
+  b.push(0x48, 0xc7, 0x44, 0x24, 0x08, 0x10, 0x00, 0x00, 0x00) // movq $16, 8(%rsp)
+
+  // iov[1] = { base: %r15 (copied_hostname), len: %rax (strlen) }
+  b.push(0x4c, 0x89, 0x7c, 0x24, 0x10) // movq %r15, 16(%rsp)
+  b.push(0x48, 0x89, 0x44, 0x24, 0x18) // movq %rax, 24(%rsp)
+
+  // Linux x86_64 SYS_writev (__NR_writev = 20)
+  b.push(0xbf)
+  pushU32LE(b, fd) // movl $fd, %edi
+  b.push(0x48, 0x89, 0xe6) // movq %rsp, %rsi
+  b.push(0xba, 0x02, 0x00, 0x00, 0x00) // movl $2, %edx
+  b.push(0xb8)
+  pushU32LE(b, LINUX_X64_SYS_WRITEV) // movl $20, %eax
+  b.push(0x0f, 0x05) // syscall
+
+  // Free stack buffer and restore volatile GPRs
+  b.push(0x48, 0x83, 0xc4, 0x30) // addq $48, %rsp
+  b.push(0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x41, 0x58)
+  b.push(0x5f, 0x5e, 0x5a, 0x59, 0x58)
+
+  const doneIdx = b.length
+  const skipNull = doneIdx - (jeNullIdx + 1)
+  const skipEmpty = doneIdx - (jbeEmptyIdx + 1)
+  if (skipNull < 0 || skipNull > 127 || skipEmpty < 0 || skipEmpty > 127) {
+    throw new Error(`Unexpected x86-64 SNI stub rel8 branch offset: ${skipNull}, ${skipEmpty}`)
+  }
+  b[jeNullIdx] = skipNull
+  b[jbeEmptyIdx] = skipEmpty
+
+  // Restore RFLAGS + red-zone pointer and replay displaced `xor %eax,%eax; test %r15,%r15` + epilogue
+  b.push(0x9d) // popfq
+  b.push(0x48, 0x8d, 0xa4, 0x24, 0x80, 0x00, 0x00, 0x00) // leaq 128(%rsp), %rsp
+  b.push(...X64_SNI_EPILOGUE)
+  return Buffer.from(b)
 }
 
 export function canonicalTargetPath(filePath: string): string {
@@ -785,6 +1226,166 @@ export function buildDarwinTlsProbeBinary(
     ],
   }
 }
+
+export const instrumentDarwinArm64TlsProbe = buildDarwinTlsProbeBinary
+
+export function buildLinuxTlsProbeBinary(
+  inputPath: string,
+  outputPath: string,
+  options: { fd?: number } = {},
+): BuiltLinuxTlsProbe {
+  const fd = options.fd ?? DEFAULT_TLS_PROBE_FD
+  if (!Number.isInteger(fd) || fd < 3 || fd > 64) {
+    throw new Error(`Invalid audit FD ${fd}; expected integer in 3..64`)
+  }
+  const absIn = canonicalTargetPath(inputPath)
+  const absOut = assertSafeAuditOutputPath(outputPath, [absIn])
+
+  const bytes = Buffer.from(readFileSync(absIn))
+  const elf = parseElf(bytes)
+  const bunSection = elf.sections.some((s) => s.name === ".bun") ? findElfBunSection(elf) : null
+  const anchors = locateBoringSslAnchors(bytes)
+  if (anchors.format !== "elf64-x86_64") {
+    throw new Error(`Linux ELF64 probe builder only supports elf64-x86_64 (got ${anchors.format})`)
+  }
+  if (!anchors.cave || anchors.sslWrite.epilogueFileOff === undefined || anchors.sslWrite.epilogueVa === undefined) {
+    throw new Error("Missing Linux x86-64 SSL_write epilogue or verified PF_X executable cave")
+  }
+  if (
+    anchors.sslSetTlsextHostName.epilogueFileOff === undefined ||
+    anchors.sslSetTlsextHostName.epilogueVa === undefined
+  ) {
+    throw new Error("Missing Linux x86-64 SSL_set_tlsext_host_name epilogue")
+  }
+
+  const writeStub = buildLinuxSslWriteStub(fd)
+  const sniStub = buildLinuxSniStub(fd)
+  const combinedCave = Buffer.concat([writeStub, sniStub])
+  if (combinedCave.length > anchors.cave.availableZeroBytes) {
+    throw new Error(`Combined stub (${combinedCave.length}B) exceeds cave (${anchors.cave.availableZeroBytes}B)`)
+  }
+
+  const caveFileOff = anchors.cave.fileOffset
+  const expectedFill = anchors.cave.fillByte ?? 0x00
+  const caveSlice = bytes.subarray(caveFileOff, caveFileOff + combinedCave.length)
+  if (!caveSlice.equals(Buffer.alloc(combinedCave.length, expectedFill))) {
+    throw new Error(
+      `Cave at 0x${caveFileOff.toString(16)} is not uniformly filled with 0x${expectedFill.toString(16).padStart(2, "0")}`,
+    )
+  }
+
+  const writeHookOff = anchors.sslWrite.epilogueFileOff
+  const sniHookOff = anchors.sslSetTlsextHostName.epilogueFileOff
+  if (
+    bunSection &&
+    (rangesOverlap(
+      caveFileOff,
+      caveFileOff + combinedCave.length,
+      bunSection.offset,
+      bunSection.offset + bunSection.size,
+    ) ||
+      rangesOverlap(writeHookOff, writeHookOff + 5, bunSection.offset, bunSection.offset + bunSection.size) ||
+      rangesOverlap(sniHookOff, sniHookOff + 5, bunSection.offset, bunSection.offset + bunSection.size))
+  ) {
+    throw new Error("Refusing to place TLS probe cave or hook inside ELF .bun section")
+  }
+
+  if (!bytes.subarray(writeHookOff, writeHookOff + X64_SSL_WRITE_EPILOGUE.length).equals(X64_SSL_WRITE_EPILOGUE)) {
+    throw new Error("Unexpected bytes at Linux SSL_write epilogue hook site")
+  }
+  if (!bytes.subarray(sniHookOff, sniHookOff + X64_SNI_EPILOGUE.length).equals(X64_SNI_EPILOGUE)) {
+    throw new Error("Unexpected bytes at Linux SSL_set_tlsext_host_name epilogue hook site")
+  }
+
+  if (anchors.cave.extendPhdrIndex !== undefined) {
+    const seg = elf.segments[anchors.cave.extendPhdrIndex]
+    if (!seg || seg.type !== 1 || (seg.flags & 1) === 0) {
+      throw new Error(`Invalid extendable PT_LOAD index ${anchors.cave.extendPhdrIndex}`)
+    }
+    const newEnd = caveFileOff + combinedCave.length
+    const growBy = newEnd - (seg.offset + seg.filesz)
+    if (growBy < 0) {
+      throw new Error(`Invalid negative PT_LOAD growth (${growBy}B)`)
+    }
+    const phBase = elf.phoff + seg.index * elf.phentsize
+    writeU64(bytes, seg.filesz + growBy, phBase + 32)
+    writeU64(bytes, seg.memsz + growBy, phBase + 40)
+  }
+
+  const writeCaveVa = BigInt(anchors.cave.va)
+  const sniCaveVa = writeCaveVa + BigInt(writeStub.length)
+  const writeHookVa = BigInt(anchors.sslWrite.epilogueVa)
+  const sniHookVa = BigInt(anchors.sslSetTlsextHostName.epilogueVa)
+
+  // Both displaced instruction pairs (`add $0x18,%rsp; pop %rbx` and `xor %eax,%eax; test %r15,%r15`) are 5 bytes.
+  encodeX64JmpRel32(writeHookVa, writeCaveVa, 5).copy(bytes, writeHookOff)
+  encodeX64JmpRel32(sniHookVa, sniCaveVa, 5).copy(bytes, sniHookOff)
+  combinedCave.copy(bytes, caveFileOff)
+
+  // Re-parse the output ELF64 image to fail closed on any malformed header or segment invariant.
+  const outElf = parseElf(bytes)
+  if (bunSection) {
+    const outBun = findElfBunSection(outElf)
+    if (outBun.offset !== bunSection.offset || outBun.size !== bunSection.size) {
+      throw new Error("ELF .bun section offset or size changed unexpectedly during probe instrumentation")
+    }
+  }
+
+  writeFileSync(absOut, bytes)
+  chmodSync(absOut, 0o755)
+
+  return {
+    anchors,
+    fd,
+    caveBytes: combinedCave.length,
+    hooks: [
+      {
+        name: "SSL_write.epilogue",
+        fileOffset: writeHookOff,
+        va: anchors.sslWrite.epilogueVa,
+        targetVa: hexBigInt(writeCaveVa),
+      },
+      {
+        name: "SSL_set_tlsext_host_name.epilogue",
+        fileOffset: sniHookOff,
+        va: anchors.sslSetTlsextHostName.epilogueVa,
+        targetVa: hexBigInt(sniCaveVa),
+      },
+    ],
+  }
+}
+
+export const instrumentLinuxX64TlsProbe = buildLinuxTlsProbeBinary
+
+export function buildTlsProbeBinary(
+  inputPath: string,
+  outputPath: string,
+  options: { fd?: number; skipCodesign?: boolean } = {},
+): BuiltTlsProbe {
+  const absIn = canonicalTargetPath(inputPath)
+  // Validate output path safety before inspecting input so invalid output paths fail closed consistently.
+  assertSafeAuditOutputPath(outputPath, [absIn])
+  const head = readFileSync(absIn)
+  if (head.length >= 8 && head.readUInt32LE(0) === 0xfeedfacf && head.readUInt32LE(4) === 0x0100000c) {
+    return buildDarwinTlsProbeBinary(inputPath, outputPath, options)
+  }
+  if (
+    head.length >= 20 &&
+    head[0] === 0x7f &&
+    head[1] === 0x45 &&
+    head[2] === 0x4c &&
+    head[3] === 0x46 &&
+    head[4] === 2 &&
+    head.readUInt16LE(18) === 62
+  ) {
+    return buildLinuxTlsProbeBinary(inputPath, outputPath, { fd: options.fd })
+  }
+  throw new Error(
+    "Unsupported executable format for TLS probe instrumentation (expected macho64-arm64 or elf64-x86_64)",
+  )
+}
+
+export const instrumentTlsProbeBinary = buildTlsProbeBinary
 
 export function parseTlsProbeCapture(buf: Buffer): TlsProbeRecord[] {
   const records: TlsProbeRecord[] = []

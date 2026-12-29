@@ -6,9 +6,9 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import {
   assertSafeAuditOutputPath,
-  buildDarwinTlsProbeBinary,
   DEFAULT_TLS_PROBE_FD,
   formatLinuxBpftraceScript,
+  instrumentTlsProbeBinary,
   locateBoringSslAnchors,
   parseTlsProbeCapture,
   summarizeTlsCapture,
@@ -17,8 +17,8 @@ import {
 function usage(): string {
   return [
     "Usage:",
-    "  bun tools/debug/aot-tls-probe.ts inspect <binary> [--json]",
-    "  bun tools/debug/aot-tls-probe.ts build <input> <output> [--fd <n>]",
+    "  bun tools/debug/aot-tls-probe.ts inspect <binary> [--json] [--uprobe-script]",
+    "  bun tools/debug/aot-tls-probe.ts build <input> <output> [--fd <n>] [--instrument]",
     "  bun tools/debug/aot-tls-probe.ts run <input> [--fd <n>] [--capture <path>] [--keep-binary] [--json] [--raw-secrets] -- <args...>",
     "  bun tools/debug/aot-tls-probe.ts parse <capture-file> [--json] [--raw-secrets]",
   ].join("\n")
@@ -118,16 +118,32 @@ async function main(): Promise<void> {
     return
   }
 
-  if (cmd === "inspect") {
-    const rest = argv.slice(1)
+  if (cmd === "inspect" || cmd === "uprobe-script" || cmd === "--uprobe-script") {
+    const rest =
+      cmd === "inspect"
+        ? argv.slice(1)
+        : [cmd === "--uprobe-script" ? "--uprobe-script" : "", ...argv.slice(1)].filter(Boolean)
     const asJson = rest.includes("--json")
+    const onlyUprobeScript = cmd !== "inspect" || rest.includes("--uprobe-script")
     const pos = positionalArgs(rest, new Set())
     const binPath = pos[0]
     if (!binPath) throw new Error(`Missing <binary>\n${usage()}`)
     const absPath = resolve(binPath)
     const anchors = locateBoringSslAnchors(readFileSync(absPath))
+    if (onlyUprobeScript && !asJson) {
+      console.log(formatLinuxBpftraceScript(anchors, absPath))
+      return
+    }
     if (asJson) {
-      console.log(JSON.stringify(anchors, null, 2))
+      console.log(
+        JSON.stringify(
+          onlyUprobeScript && anchors.format === "elf64-x86_64"
+            ? { ...anchors, uprobeScript: formatLinuxBpftraceScript(anchors, absPath) }
+            : anchors,
+          null,
+          2,
+        ),
+      )
       return
     }
     console.log(`Format: ${anchors.format}`)
@@ -147,8 +163,12 @@ async function main(): Promise<void> {
           : ""),
     )
     if (anchors.cave) {
+      const fillDesc =
+        anchors.cave.fillByte !== undefined && anchors.cave.fillByte !== 0
+          ? `${anchors.cave.availableZeroBytes} bytes, fill 0x${anchors.cave.fillByte.toString(16).padStart(2, "0")}`
+          : `${anchors.cave.availableZeroBytes} zero bytes`
       console.log(
-        `Cave: ${anchors.cave.segmentName} @ ${anchors.cave.va} (fileOff 0x${anchors.cave.fileOffset.toString(16)}, ${anchors.cave.availableZeroBytes} zero bytes)`,
+        `Cave: ${anchors.cave.segmentName} @ ${anchors.cave.va} (fileOff 0x${anchors.cave.fileOffset.toString(16)}, ${fillDesc})`,
       )
     }
     if (anchors.secondaryBoringSsls.length > 0) {
@@ -165,13 +185,13 @@ async function main(): Promise<void> {
     return
   }
 
-  if (cmd === "build") {
+  if (cmd === "build" || cmd === "instrument" || cmd === "--instrument") {
     const rest = argv.slice(1)
     const fd = parseIntFlag(rest, "--fd", DEFAULT_TLS_PROBE_FD)
     const pos = positionalArgs(rest, new Set(["--fd"]))
     const [inputPath, outputPath] = pos
     if (!inputPath || !outputPath) throw new Error(`Missing <input> <output>\n${usage()}`)
-    const built = buildDarwinTlsProbeBinary(inputPath, outputPath, { fd })
+    const built = instrumentTlsProbeBinary(inputPath, outputPath, { fd })
     console.log(JSON.stringify(built, null, 2))
     return
   }
@@ -208,7 +228,7 @@ async function main(): Promise<void> {
     const probeBin = join(workDir, "claude.tls-probe")
     const capturePath = captureOpt ? assertSafeAuditOutputPath(captureOpt, [inputPath]) : join(workDir, "capture.bin")
     try {
-      buildDarwinTlsProbeBinary(inputPath, probeBin, { fd })
+      instrumentTlsProbeBinary(inputPath, probeBin, { fd })
       const runRes = await runWithFd(probeBin, childArgs, fd, capturePath)
       const records = parseTlsProbeCapture(readFileSync(capturePath))
       const summary = summarizeTlsCapture(records, { redactSecrets })

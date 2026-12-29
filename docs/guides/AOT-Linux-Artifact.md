@@ -103,7 +103,7 @@ sha256sum ../patched-claude-code-2.1.358-linux-x64-patch.1.tar.gz
 The tarball digest must equal the beside manifest's `artifact.sha256Hex` and the `.sha256` file.
 The manifest's `stockInputHash` must equal the pinned stock ELF digest `b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5`.
 Compare `manifest.executable.sha256Hex` against `receipt.hashes.claude` and the verified `just aot-verify` output, and compare `manifest.receipt.sha256Hex` against the extracted `receipt.json` digest rather than pinning a static derived hash across patch revisions.
-`manifest.aotEdits` and `receipt.aotEdits` must match and list every reviewed in-image edit (header, privacy producer, and native feature edits; currently 234 entries).
+`manifest.aotEdits` and `receipt.aotEdits` must match and list every reviewed in-image edit (header, privacy producer, and native feature edits; currently 236 entries).
 `manifest.patches` and `receipt.patches` must match and list every normalized feature record (`name`, `kind`, `file`, `events`, optional `rationale_ref`, and `obligation_ids`) declared in `runtime/aot/manifest.toml` (currently 14 features; see [AOT-Patches](../rules/AOT-Patches.md#one-feature-per-record)).
 
 ## Known release boundary

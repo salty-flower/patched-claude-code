@@ -42,7 +42,7 @@ const STRING_TABLE_EDIT_RE = /^ask_user_question_unlimited\..*_(length|text)$/
 
 // Zero-debugger AArch64 post-guard hardware-counter observer for Darwin Mach-O:
 // Hooks 3-instruction (12-byte) non-PC-relative windows strictly AFTER our Tier-2 and Tier-1
-// entry/branch guards (zero byte overlap with all 250 darwinTarget edits) and records per-slot
+// entry/branch guards (zero byte overlap with all 252 darwinTarget edits) and records per-slot
 // uint32 hit counts in zero-filled __DATA alignment padding after __common, flushing
 // via Darwin arm64 SYS_pwrite(9, buf, 48, 0) without touching Apple-reserved register x18.
 const OBSERVER_CAVE_FILE_OFF = 0x123dd000
@@ -222,7 +222,7 @@ describe("Darwin arm64 AOT privacy lockfile invariants", () => {
       "explicit-macos-keychain",
     ])
     const fullEdits = selectTargetEdits(darwinTarget, false)
-    expect(fullEdits).toHaveLength(250)
+    expect(fullEdits).toHaveLength(252)
 
     for (const group of darwinTarget.editGroups) {
       if (group.id === "header") {
@@ -476,7 +476,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     }
     const liveReport = deriveAotAdmissionFromReceipt(distReceiptPath, { root })
     expect(receiptJson.releaseEligible).toBe(liveReport.releaseEligible)
-    expect(receiptJson.aotEdits).toHaveLength(250)
+    expect(receiptJson.aotEdits).toHaveLength(252)
 
     const rebuiltBin = resolve(rebuildCwd, darwinDirectory, "claude")
     const goodBytes = readFileSync(rebuiltBin)
@@ -1473,4 +1473,120 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
       proxy.stop(true)
     }
   }, 90_000)
+
+  test("paired OAuth tool turn blocks x-claude-code-wiggly-dove and x-claude-code-prev-tool-durations without Mods", async () => {
+    const controlDir = mkdtempSync(resolve(suite, "wiggly-prev-"))
+    const stockWigglyOn = resolve(controlDir, "claude-stock-wiggly-on")
+    const gateEdit = selectTargetEdits(darwinTarget, false).find(
+      (e) => e.name === "tier1.trace.wiggly_dove_gate.fn60523",
+    )
+    if (!gateEdit) throw new Error("missing tier1.trace.wiggly_dove_gate.fn60523 edit")
+    const stockBytes = readFileSync(stock)
+    expect(stockBytes.subarray(gateEdit.fileOffset, gateEdit.fileOffset + 8).toString("hex")).toBe("fd7bbfa9fd030091")
+    // Simulate online GrowthBook turning the wiggly-dove gate on (`mov w0, #1; ret`).
+    stockBytes.write("20008052c0035fd6", gateEdit.fileOffset, "hex")
+    writeFileSync(stockWigglyOn, stockBytes)
+    chmodSync(stockWigglyOn, 0o700)
+    const signed = Bun.spawnSync(["/usr/bin/codesign", "--force", "--sign", "-", stockWigglyOn], {
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    expect(signed.exitCode, signed.stderr.toString()).toBe(0)
+
+    for (const binary of [stockWigglyOn, patched]) {
+      const isStockControl = binary === stockWigglyOn
+      const home = mkdtempSync(resolve(controlDir, isStockControl ? "stock-" : "patched-"))
+      const sampleFile = resolve(home, "sample.txt")
+      writeFileSync(sampleFile, "DARWIN_OUTBOUND_HEADER_CANARY\n")
+      writeFileSync(
+        resolve(home, ".claude.json"),
+        JSON.stringify({
+          hasCompletedOnboarding: true,
+          oauthAccount: {
+            accountUuid: "00000000-0000-4000-8000-000000000358",
+            organizationUuid: "00000000-0000-4000-8000-000000000359",
+          },
+        }),
+      )
+
+      const stub = await startClaudeApiStub({
+        text: answer,
+        responder: (request) => {
+          if (!hasToolResult(request, "toolu_read_hdr")) {
+            return respond(
+              request,
+              [{ type: "tool_use", id: "toolu_read_hdr", name: "Read", input: { file_path: sampleFile } }],
+              "tool_use",
+            )
+          }
+          return respond(request, [{ type: "text", text: answer }])
+        },
+      })
+      try {
+        const child = Bun.spawn(
+          [
+            binary,
+            "--tools",
+            "Read",
+            "--permission-mode",
+            "dontAsk",
+            "--output-format",
+            "json",
+            "-p",
+            "Read sample.txt",
+          ],
+          {
+            cwd: home,
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: 30000,
+            env: isolatedPrivacyEnv({
+              HOME: home,
+              CLAUDE_CONFIG_DIR: home,
+              SHELL: "/bin/bash",
+              ANTHROPIC_BASE_URL: stub.baseUrl,
+              CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-local-dummy-token-000000000000",
+              CLAUDE_CODE_OAUTH_SCOPES: "user:inference",
+              CLAUDE_CODE_SUBSCRIPTION_TYPE: "max",
+              _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
+              CLAUDE_CODE_SKIP_ONBOARDING: "1",
+              NO_PROXY: "127.0.0.1,localhost",
+              CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+              DISABLE_AUTOUPDATER: "1",
+              ENABLE_TOOL_SEARCH: "false",
+            }),
+          },
+        )
+        const [exit, out, err] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ])
+        expect(exit, `${err}\n${out}`).toBe(0)
+        expect(JSON.parse(out).result).toBe(answer)
+
+        const messages = stub.requests.filter((r) => r.path.startsWith("/v1/messages"))
+        expect(messages.length).toBeGreaterThanOrEqual(2)
+        const wigglyHeaders = messages
+          .map((r) => r.headers["x-claude-code-wiggly-dove"])
+          .filter((v): v is string => typeof v === "string" && v.length > 0)
+        const durationHeaders = messages
+          .map((r) => r.headers["x-claude-code-prev-tool-durations"])
+          .filter((v): v is string => typeof v === "string" && v.length > 0)
+
+        if (isStockControl) {
+          expect(wigglyHeaders.length).toBeGreaterThan(0)
+          expect(wigglyHeaders[0]).toMatch(/\b[a-z]{2}=/)
+          expect(durationHeaders.length).toBeGreaterThan(0)
+          expect(durationHeaders[0]).toContain("Read")
+        } else {
+          expect(wigglyHeaders).toEqual([])
+          expect(durationHeaders).toEqual([])
+        }
+      } finally {
+        stub.stop()
+      }
+    }
+  }, 60_000)
 })

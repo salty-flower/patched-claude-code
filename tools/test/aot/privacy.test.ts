@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { chmodSync, copyFileSync, cpSync, mkdtempSync, rmSync } from "node:fs"
+import { chmodSync, copyFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { recordOracleCheck } from "../helpers/oracle-evidence"
 import { conversationText, hasToolResult, respond } from "../helpers/workflow-history-stub"
 import { checkNative, debuggerArgs } from "./native-observer"
-import { whex } from "./target-symbols"
+import { editOffset, whex } from "./target-symbols"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = mkdtempSync(resolve(root, "staging/aot-privacy-"))
@@ -416,3 +416,102 @@ for (const enabled of [false, true])
       })
     }
   }, 45000)
+
+test("paired OAuth tool turn blocks x-claude-code-wiggly-dove and x-claude-code-prev-tool-durations without Mods", async () => {
+  const controlHome = mkdtempSync(resolve(suite, "wiggly-prev-"))
+  const stockWigglyOn = resolve(controlHome, "claude-stock-wiggly-on")
+  const stockBytes = readFileSync(stock)
+  const gateOffset = editOffset("tier1.trace.wiggly_dove_gate.fn60480")
+  expect(stockBytes.subarray(gateOffset, gateOffset + 5).toString("hex")).toBe("55493b6528")
+  // Simulate online GrowthBook turning the wiggly-dove gate on (`push 1; pop rax; ret; nop`).
+  stockBytes.write("6a0158c390", gateOffset, "hex")
+  writeFileSync(stockWigglyOn, stockBytes)
+  chmodSync(stockWigglyOn, 0o700)
+
+  for (const binary of [stockWigglyOn, patched]) {
+    const isStockControl = binary === stockWigglyOn
+    const home = mkdtempSync(resolve(controlHome, isStockControl ? "stock-" : "patched-"))
+    const sampleFile = resolve(home, "sample.txt")
+    writeFileSync(sampleFile, "AOT_OUTBOUND_HEADER_CANARY\n")
+    writeFileSync(
+      resolve(home, ".claude.json"),
+      JSON.stringify({
+        hasCompletedOnboarding: true,
+        oauthAccount: {
+          accountUuid: "00000000-0000-4000-8000-000000000358",
+          organizationUuid: "00000000-0000-4000-8000-000000000359",
+        },
+      }),
+    )
+
+    const stub = await startClaudeApiStub({
+      text: answer,
+      responder: (request) => {
+        if (!hasToolResult(request, "toolu_read_hdr")) {
+          return respond(
+            request,
+            [{ type: "tool_use", id: "toolu_read_hdr", name: "Read", input: { file_path: sampleFile } }],
+            "tool_use",
+          )
+        }
+        return respond(request, [{ type: "text", text: answer }])
+      },
+    })
+    try {
+      const child = Bun.spawn(
+        [binary, "--tools", "Read", "--permission-mode", "dontAsk", "--output-format", "json", "-p", "Read sample.txt"],
+        {
+          cwd: home,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 30000,
+          env: {
+            HOME: home,
+            CLAUDE_CONFIG_DIR: home,
+            PATH: process.env.PATH,
+            SHELL: "/bin/bash",
+            ANTHROPIC_BASE_URL: stub.baseUrl,
+            CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-local-dummy-token-000000000000",
+            CLAUDE_CODE_OAUTH_SCOPES: "user:inference",
+            CLAUDE_CODE_SUBSCRIPTION_TYPE: "max",
+            _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
+            CLAUDE_CODE_SKIP_ONBOARDING: "1",
+            NO_PROXY: "127.0.0.1,localhost",
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+            DISABLE_AUTOUPDATER: "1",
+            ENABLE_TOOL_SEARCH: "false",
+          },
+        },
+      )
+      const [exit, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ])
+      expect(exit, `${err}\n${out}`).toBe(0)
+      expect(JSON.parse(out).result).toBe(answer)
+
+      const messages = stub.requests.filter((r) => r.path.startsWith("/v1/messages"))
+      expect(messages.length).toBeGreaterThanOrEqual(2)
+      const wigglyHeaders = messages
+        .map((r) => r.headers["x-claude-code-wiggly-dove"])
+        .filter((v): v is string => typeof v === "string" && v.length > 0)
+      const durationHeaders = messages
+        .map((r) => r.headers["x-claude-code-prev-tool-durations"])
+        .filter((v): v is string => typeof v === "string" && v.length > 0)
+
+      if (isStockControl) {
+        expect(wigglyHeaders.length).toBeGreaterThan(0)
+        expect(wigglyHeaders[0]).toMatch(/\b[a-z]{2}=/)
+        expect(durationHeaders.length).toBeGreaterThan(0)
+        expect(durationHeaders[0]).toContain("Read")
+      } else {
+        expect(wigglyHeaders).toEqual([])
+        expect(durationHeaders).toEqual([])
+      }
+    } finally {
+      stub.stop()
+    }
+  }
+}, 45000)

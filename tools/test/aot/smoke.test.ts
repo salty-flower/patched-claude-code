@@ -82,7 +82,7 @@ test("clean offline build matches the package and verification rejects producer 
     const bytes = readFileSync(binary)
     const { aotEdits, releaseEligible } = await Bun.file(receipt).json()
     expect(releaseEligible).toBe(liveReport.releaseEligible)
-    expect(aotEdits).toHaveLength(234)
+    expect(aotEdits).toHaveLength(236)
     expect(
       aotEdits.find((edit: { name: string }) => edit.name === "subagent_preserve_tool_results.enable_all_subagents"),
     ).toEqual({
@@ -121,6 +121,18 @@ test("clean offline build matches the package and verification rejects producer 
       name: "tier1.trace.get_current_traceparent.fn77458",
       fileOffset: editOffset("tier1.trace.get_current_traceparent.fn77458"),
       original: "534883ec10",
+      patched: "418d460ac3",
+    })
+    expect(aotEdits.find((edit: { name: string }) => edit.name === "tier1.trace.wiggly_dove_gate.fn60480")).toEqual({
+      name: "tier1.trace.wiggly_dove_gate.fn60480",
+      fileOffset: editOffset("tier1.trace.wiggly_dove_gate.fn60480"),
+      original: "55493b6528",
+      patched: "31c0c39090",
+    })
+    expect(aotEdits.find((edit: { name: string }) => edit.name === "tier1.trace.prev_tool_durations.fn50776")).toEqual({
+      name: "tier1.trace.prev_tool_durations.fn50776",
+      fileOffset: editOffset("tier1.trace.prev_tool_durations.fn50776"),
+      original: "554889e548",
       patched: "418d460ac3",
     })
     expect(

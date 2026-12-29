@@ -54,6 +54,7 @@ const FUNCTIONAL_GROUP_IDS = [
   "statusline-footer-control",
   "native-agent-history",
   "thinking-display",
+  "per-model-endpoint",
 ] as const
 
 const STRING_TABLE_EDIT_RE = /^ask_user_question_unlimited\..*_(length|text)$/
@@ -136,8 +137,8 @@ describe("Darwin arm64 AOT functional lockfile invariants", () => {
       }
     }
 
-    expect(functionalEditCount).toBe(56)
-    expect(selectTargetEdits(darwinTarget, false)).toHaveLength(252)
+    expect(functionalEditCount).toBe(59)
+    expect(selectTargetEdits(darwinTarget, false)).toHaveLength(255)
   })
 
   test("sanitizes inherited host credentials, secure-storage overrides, and proxies while prepending refusing security PATH shim", () => {
@@ -343,7 +344,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
     }
     const liveReport = deriveAotAdmissionFromReceipt(receiptPath, { root })
     expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
-    expect(receipt.aotEdits).toHaveLength(252)
+    expect(receipt.aotEdits).toHaveLength(255)
     for (const modName of [
       "model-effort-capabilities",
       "ask-user-question-unlimited",
@@ -3227,6 +3228,153 @@ process.stdin.on("data", (chunk) => {
       }
     }
 
+    // 1b. logged-out per-model-endpoint (no OAuth/Keychain, no global API_KEY/AUTH_TOKEN/BASE_URL, refusing security shim)
+    {
+      const { home, configDir } = setupHome("endpoint-logged-out-")
+      const loggedOutBareLog = resolve(home, "bare-security-logged-out.log")
+      const tokenStub = await startClaudeApiStub({ text: "DARWIN_LOGGED_OUT_TOKEN_OK" })
+      const keyStub = await startClaudeApiStub({ text: "DARWIN_LOGGED_OUT_KEY_OK" })
+      const trapStub = await startClaudeApiStub({ text: "DARWIN_UNEXPECTED_TRAP" })
+      const loggedOutEnv = buildIsolatedFunctionalEnv(
+        {
+          HOME: home,
+          CLAUDE_CONFIG_DIR: configDir,
+          HTTP_PROXY: trapStub.baseUrl,
+          HTTPS_PROXY: trapStub.baseUrl,
+          NO_PROXY: "127.0.0.1,localhost",
+          ANTHROPIC_MODEL_BASE_URL_custom_routed: tokenStub.baseUrl,
+          ANTHROPIC_MODEL_AUTH_TOKEN_custom_routed: "darwin-routed-token",
+          ANTHROPIC_MODEL_BASE_URL_key_routed: keyStub.baseUrl,
+          ANTHROPIC_MODEL_API_KEY_key_routed: "darwin-routed-key",
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          CLAUDE_CODE_SKIP_ONBOARDING: "1",
+          DISABLE_AUTOUPDATER: "1",
+          DISABLE_PROMPT_CACHING: "1",
+        },
+        { shimDir: suiteShimDir, bareSecurityLog: loggedOutBareLog },
+      )
+      try {
+        const stockLoggedOut = await runDirectCli(
+          control,
+          false,
+          ["--model", "custom-routed[1m]", "--tools", "", "-p", "hello"],
+          loggedOutEnv,
+          home,
+        )
+        expect(stockLoggedOut.code).not.toBe(0)
+        expect(`${stockLoggedOut.out}\n${stockLoggedOut.err}`).toContain("Not logged in")
+        expect(tokenStub.requests).toHaveLength(0)
+
+        // Reset bare-security log after stock control (stock touches default Keychain; patched must make 0 bare calls)
+        rmSync(loggedOutBareLog, { force: true })
+
+        const patchedTokenCreate = await runDirectCli(
+          patched,
+          true,
+          ["--model", "custom-routed[1m]", "--tools", "", "-p", "hello"],
+          loggedOutEnv,
+          home,
+        )
+        expect(patchedTokenCreate.code, patchedTokenCreate.err).toBe(0)
+        expect(patchedTokenCreate.out.trim()).toBe("DARWIN_LOGGED_OUT_TOKEN_OK")
+        expect(tokenStub.requests).toHaveLength(1)
+        const firstTokenReq = tokenStub.requests[0]
+        if (!firstTokenReq) throw new Error("expected first tokenStub request")
+        expect(firstTokenReq.headers.authorization).toBe("Bearer darwin-routed-token")
+        expect(firstTokenReq.headers["x-api-key"]).toBeUndefined()
+        expect(requestBody(firstTokenReq).model).toBe("custom-routed")
+
+        const patchedTokenCount = await runDirectCli(
+          patched,
+          true,
+          ["--model", "custom-routed[1m]", "--tools", "", "-p", "/context"],
+          loggedOutEnv,
+          home,
+        )
+        expect(patchedTokenCount.code, patchedTokenCount.err).toBe(0)
+        expect(tokenStub.requests.some((r) => r.path.endsWith("/messages/count_tokens"))).toBe(true)
+
+        const patchedKeyCreate = await runDirectCli(
+          patched,
+          true,
+          ["--model", "key-routed", "--tools", "", "-p", "hello"],
+          loggedOutEnv,
+          home,
+        )
+        expect(patchedKeyCreate.code, patchedKeyCreate.err).toBe(0)
+        expect(patchedKeyCreate.out.trim()).toBe("DARWIN_LOGGED_OUT_KEY_OK")
+        expect(keyStub.requests[0]?.headers["x-api-key"]).toBe("darwin-routed-key")
+        expect(keyStub.requests[0]?.headers.authorization).toBeUndefined()
+
+        const patchedKeyCount = await runDirectCli(
+          patched,
+          true,
+          ["--model", "key-routed", "--tools", "", "-p", "/context"],
+          loggedOutEnv,
+          home,
+        )
+        expect(patchedKeyCount.code, patchedKeyCount.err).toBe(0)
+        expect(keyStub.requests.some((r) => r.path.endsWith("/messages/count_tokens"))).toBe(true)
+
+        const tokenBefore = tokenStub.requests.length
+        const keyBefore = keyStub.requests.length
+        const unroutedLoggedOut = await runDirectCli(
+          patched,
+          true,
+          ["--model", "claude-sonnet-4-6", "--tools", "", "-p", "hello"],
+          { ...loggedOutEnv, NO_PROXY: "" },
+          home,
+        )
+        expect(unroutedLoggedOut.code).not.toBe(0)
+        expect(`${unroutedLoggedOut.out}\n${unroutedLoggedOut.err}`).toContain("Not logged in")
+        expect(trapStub.requests).toHaveLength(0)
+        expect(tokenStub.requests).toHaveLength(tokenBefore)
+        expect(keyStub.requests).toHaveLength(keyBefore)
+        const shimCalls = readRefusedBareSecurityCalls(loggedOutBareLog)
+        expect(shimCalls.length).toBeGreaterThan(0)
+        expect(shimCalls.every((c) => c.startsWith("find-generic-password "))).toBe(true)
+
+        // Single-credential tombstoning on live Mach-O: global API_KEY / AUTH_TOKEN must NOT leak across endpoints
+        const tokenReqsBeforeTombstone = tokenStub.requests.length
+        const keyReqsBeforeTombstone = keyStub.requests.length
+        const mixedGlobalEnv = {
+          ...loggedOutEnv,
+          ANTHROPIC_API_KEY: "global-first-party-key",
+          ANTHROPIC_AUTH_TOKEN: "global-first-party-bearer",
+          ANTHROPIC_BASE_URL: trapStub.baseUrl,
+        }
+        const bearerOnlyLive = await runDirectCli(
+          patched,
+          true,
+          ["--model", "custom-routed", "--tools", "", "-p", "hello"],
+          mixedGlobalEnv,
+          home,
+        )
+        expect(bearerOnlyLive.code, bearerOnlyLive.err).toBe(0)
+        const bearerLiveReq = tokenStub.requests[tokenReqsBeforeTombstone]
+        expect(bearerLiveReq?.headers.authorization).toBe("Bearer darwin-routed-token")
+        expect(bearerLiveReq?.headers["x-api-key"]).toBeUndefined()
+
+        const apiKeyOnlyLive = await runDirectCli(
+          patched,
+          true,
+          ["--model", "key-routed", "--tools", "", "-p", "hello"],
+          mixedGlobalEnv,
+          home,
+        )
+        expect(apiKeyOnlyLive.code, apiKeyOnlyLive.err).toBe(0)
+        const apiKeyLiveReq = keyStub.requests[keyReqsBeforeTombstone]
+        expect(apiKeyLiveReq?.headers["x-api-key"]).toBe("darwin-routed-key")
+        expect(apiKeyLiveReq?.headers.authorization).toBeUndefined()
+        expect(trapStub.requests).toHaveLength(0)
+      } finally {
+        tokenStub.stop()
+        keyStub.stop()
+        trapStub.stop()
+        rmSync(home, { recursive: true, force: true })
+      }
+    }
+
     // 2. per-model-context-window + system-prompt-section-overrides
     const stockCtx = await runPrint(control, false, ["--model", "my-custom", "--tools", "", "-p", "/context"], {
       CLAUDE_CODE_MAX_CONTEXT_TOKENS_my_custom: "163840",
@@ -3273,11 +3421,12 @@ process.stdin.on("data", (chunk) => {
     expect(sectionMismatch.code, sectionMismatch.err).toBe(0)
     expect(sectionMismatch.rawRequests[0]?.rawBody).not.toContain(sectionReplacement)
 
-    // 3. signature-block-custom-endpoint + resume-1m-model-defaults
-    for (const [label, binary, withPlugin, firstParty, expectBlocks] of [
-      ["stock-custom", control, false, false, true],
-      ["patched-custom", patched, true, false, false],
-      ["patched-firstparty", patched, true, true, true],
+    // 3. signature-block-custom-endpoint (including prefixed custom gateway path) + resume-1m-model-defaults
+    for (const [label, binary, withPlugin, firstParty, expectBlocks, basePathPrefix] of [
+      ["stock-custom", control, false, false, true, ""],
+      ["patched-custom", patched, true, false, false, ""],
+      ["patched-prefixed-custom", patched, true, false, false, "/anthropic"],
+      ["patched-firstparty", patched, true, true, true, ""],
     ] as const) {
       const { home, configDir } = setupHome(`sig-${label}-`)
       const projDir = resolve(configDir, "projects", "darwin-routing-sig")
@@ -3329,7 +3478,7 @@ process.stdin.on("data", (chunk) => {
             SHELL: "/bin/bash",
             CLAUDE_CODE_PROJECT_DIR_NAME: "darwin-routing-sig",
             ANTHROPIC_API_KEY: apiKey,
-            ANTHROPIC_BASE_URL: stub.baseUrl,
+            ANTHROPIC_BASE_URL: `${stub.baseUrl}${basePathPrefix}`,
             HTTP_PROXY: stub.baseUrl,
             HTTPS_PROXY: stub.baseUrl,
             NO_PROXY: "127.0.0.1,localhost",
@@ -3346,6 +3495,7 @@ process.stdin.on("data", (chunk) => {
         expect(res.code, res.err).toBe(0)
         const req = stub.requests.find((r) => r.path.endsWith("/messages"))
         expect(req).toBeDefined()
+        expect(req?.path).toBe(`${basePathPrefix}/v1/messages`)
         const rawMsgs = JSON.stringify(requestBody(req as ClaudeApiRequest).messages ?? [])
         expect(rawMsgs.includes("stale-signature")).toBe(expectBlocks)
         expect(rawMsgs.includes("stale-redacted")).toBe(expectBlocks)
@@ -3445,4 +3595,116 @@ process.stdin.on("data", (chunk) => {
       outcome: "passed",
     })
   }, 300_000)
+
+  test("logged-out interactive PTY/TUI completes a turn and /exit with hasCompletedOnboarding: true while hasCompletedOnboarding: false mounts onboarding", async () => {
+    const { home, configDir } = setupHome("pty-logged-out-onboarded-", {
+      claudeJson: { customApiKeyResponses: { approved: [], rejected: [] } },
+    })
+    const modelStub = await startClaudeApiStub({ text: "LOGGED_OUT_PTY_OK" })
+    const trapStub = await startClaudeApiStub({ text: "UNEXPECTED_PTY_TRAP" })
+    const { events, terminal, pty, line, viewport, input } = ptyHarness()
+    const env = cleanBaseEnv({
+      HOME: home,
+      CLAUDE_CONFIG_DIR: configDir,
+      PATH: process.env.PATH ?? "/usr/bin:/bin",
+      SHELL: "/bin/bash",
+      TERM: "xterm-256color",
+      HTTP_PROXY: trapStub.baseUrl,
+      HTTPS_PROXY: trapStub.baseUrl,
+      NO_PROXY: "127.0.0.1,localhost",
+      ANTHROPIC_MODEL_BASE_URL_custom_routed: modelStub.baseUrl,
+      ANTHROPIC_MODEL_AUTH_TOKEN_custom_routed: "pty-routed-token",
+      DISABLE_AUTOUPDATER: "1",
+      DISABLE_ERROR_REPORTING: "1",
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    })
+    const child = Bun.spawn(
+      [
+        patched,
+        "--plugin-dir",
+        plugin,
+        "--setting-sources",
+        "user",
+        "--strict-mcp-config",
+        "--tools",
+        "",
+        "--model",
+        "custom-routed[1m]",
+      ],
+      {
+        terminal: pty,
+        cwd: home,
+        env,
+        timeout: 35000,
+        killSignal: "SIGKILL",
+      },
+    )
+    void child.exited.then((code) => {
+      if (code !== 0) events.fail(new Error(`PTY exited ${code}`))
+    })
+    try {
+      await input.waitFor(() => viewport().includes("❯"), "logged-out onboarded initial prompt")
+      await Bun.sleep(300)
+      await submitPtyText(input, "hello")
+      await input.waitFor(
+        () =>
+          viewport().includes("LOGGED_OUT_PTY_OK") && emptyPrompt(line()) && !viewport().includes("esc to interrupt"),
+        "logged-out PTY answer",
+      )
+      await submitPtyText(input, "/exit")
+      expect(await child.exited).toBe(0)
+      expect(trapStub.requests).toHaveLength(0)
+      const msgReq = modelStub.requests.find((r) => r.path === "/v1/messages")
+      expect(msgReq).toBeDefined()
+      expect(msgReq?.headers.authorization).toBe("Bearer pty-routed-token")
+      expect(msgReq?.headers["x-api-key"]).toBeUndefined()
+    } finally {
+      if (child.exitCode === null) child.kill("SIGKILL")
+      await child.exited.catch(() => {})
+      modelStub.stop()
+      trapStub.stop()
+      pty.close()
+      terminal.dispose()
+      rmSync(home, { recursive: true, force: true })
+    }
+
+    // Verify fresh/post-logout profile (hasCompletedOnboarding: false, no CLAUDE_CODE_SKIP_ONBOARDING) gates on Onboarding UI.
+    const { home: freshHome, configDir: freshCfg } = setupHome("pty-logged-out-fresh-", {
+      claudeJson: { hasCompletedOnboarding: false, customApiKeyResponses: { approved: [], rejected: [] } },
+    })
+    const freshPty = ptyHarness()
+    const freshChild = Bun.spawn(
+      [patched, "--plugin-dir", plugin, "--setting-sources", "user", "--strict-mcp-config", "--model", "custom-routed"],
+      {
+        terminal: freshPty.pty,
+        cwd: freshHome,
+        env: cleanBaseEnv({
+          HOME: freshHome,
+          CLAUDE_CONFIG_DIR: freshCfg,
+          PATH: process.env.PATH ?? "/usr/bin:/bin",
+          SHELL: "/bin/bash",
+          TERM: "xterm-256color",
+          ANTHROPIC_MODEL_BASE_URL_custom_routed: "http://127.0.0.1:9",
+          ANTHROPIC_MODEL_AUTH_TOKEN_custom_routed: "pty-routed-token",
+          DISABLE_AUTOUPDATER: "1",
+          DISABLE_ERROR_REPORTING: "1",
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        }),
+        timeout: 20000,
+        killSignal: "SIGKILL",
+      },
+    )
+    try {
+      await freshPty.input.waitFor(
+        () => /login method|Claude account|Dark mode|Welcome to Claude Code/i.test(freshPty.viewport()),
+        "fresh logged-out onboarding screen",
+      )
+    } finally {
+      if (freshChild.exitCode === null) freshChild.kill("SIGKILL")
+      await freshChild.exited.catch(() => {})
+      freshPty.pty.close()
+      freshPty.terminal.dispose()
+      rmSync(freshHome, { recursive: true, force: true })
+    }
+  }, 60_000)
 })

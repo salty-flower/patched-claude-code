@@ -1223,7 +1223,7 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
     expect(kcGroup).toBeDefined()
     expect(kcGroup?.applyInProbe).toBe(false)
     expect(kcGroup?.edits).toHaveLength(15)
-    expect(darwinTarget.preload.appendSourceFiles).toEqual(["macos-keychain.js"])
+    expect(darwinTarget.preload.appendSourceFiles).toEqual(["per-model-prepare-options.js", "macos-keychain.js"])
 
     ensureDarwinDistSynchronized()
     const receiptPath = resolve(root, darwinDirectory, "receipt.json")
@@ -1234,7 +1234,7 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
       const report = deriveAotAdmissionFromReceipt(receiptPath, { root })
       const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as { releaseEligible: boolean; aotEdits: unknown[] }
       expect(receipt.releaseEligible).toBe(report.releaseEligible)
-      expect(receipt.aotEdits).toHaveLength(252)
+      expect(receipt.aotEdits).toHaveLength(255)
       if (report.releaseEligible) {
         expect(report.errors).toEqual([])
       }
@@ -2986,7 +2986,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       expect(relManifest.experimental).toBe(false)
       expect(relManifest.releaseEligible).toBe(true)
       expect(relManifest.admission).toBe("release-eligible")
-      expect(relManifest.aotEdits).toHaveLength(252)
+      expect(relManifest.aotEdits).toHaveLength(255)
       const nonExpSecond = Bun.spawnSync({
         cmd: nonExpArgs,
         cwd: root,
@@ -3069,7 +3069,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     expect(manifest.experimental).toBe(true)
     expect(manifest.releaseEligible).toBe(liveReport.releaseEligible)
     expect(manifest.admission).toBe("experimental-local-only")
-    expect(manifest.aotEdits).toHaveLength(252)
+    expect(manifest.aotEdits).toHaveLength(255)
 
     const second = Bun.spawnSync({ cmd: expArgs, cwd: root, stdout: "pipe", stderr: "pipe", timeout: 120_000 })
     expect(second.exitCode, second.stderr.toString()).toBe(0)

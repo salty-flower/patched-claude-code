@@ -38,7 +38,7 @@ export function register(on) {
     } catch {
       return next(event)
     }
-    if (url.pathname !== "/v1/messages") return next(event)
+    if (url.pathname !== "/v1/messages" && !url.pathname.endsWith("/v1/messages")) return next(event)
     let parsed
     try {
       parsed = JSON.parse(bodyText)

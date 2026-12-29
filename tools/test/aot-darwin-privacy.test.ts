@@ -42,7 +42,7 @@ const STRING_TABLE_EDIT_RE = /^ask_user_question_unlimited\..*_(length|text)$/
 
 // Zero-debugger AArch64 post-guard hardware-counter observer for Darwin Mach-O:
 // Hooks 3-instruction (12-byte) non-PC-relative windows strictly AFTER our Tier-2 and Tier-1
-// entry/branch guards (zero byte overlap with all 252 darwinTarget edits) and records per-slot
+// entry/branch guards (zero byte overlap with all 255 darwinTarget edits) and records per-slot
 // uint32 hit counts in zero-filled __DATA alignment padding after __common, flushing
 // via Darwin arm64 SYS_pwrite(9, buf, 48, 0) without touching Apple-reserved register x18.
 const OBSERVER_CAVE_FILE_OFF = 0x123dd000
@@ -203,7 +203,7 @@ function decodeObserverCounts(bytes: Buffer): ObserverCounts {
 }
 
 describe("Darwin arm64 AOT privacy lockfile invariants", () => {
-  test("encodes all 15 privacy, functional, and Keychain edit groups with 4-byte aligned AArch64 code patches", () => {
+  test("encodes all 16 privacy, functional, and Keychain edit groups with 4-byte aligned AArch64 code patches", () => {
     expect(darwinTarget.editGroups.map((g) => g.id)).toEqual([
       "header",
       "tier2-chokepoints",
@@ -215,6 +215,7 @@ describe("Darwin arm64 AOT privacy lockfile invariants", () => {
       "statusline-footer-control",
       "native-agent-history",
       "thinking-display",
+      "per-model-endpoint",
       "tier1-otel-metrics-spans",
       "tier1-profilers",
       "tier1-trace-propagation",
@@ -222,7 +223,7 @@ describe("Darwin arm64 AOT privacy lockfile invariants", () => {
       "explicit-macos-keychain",
     ])
     const fullEdits = selectTargetEdits(darwinTarget, false)
-    expect(fullEdits).toHaveLength(252)
+    expect(fullEdits).toHaveLength(255)
 
     for (const group of darwinTarget.editGroups) {
       if (group.id === "header") {
@@ -476,7 +477,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT runtime privacy & intera
     }
     const liveReport = deriveAotAdmissionFromReceipt(distReceiptPath, { root })
     expect(receiptJson.releaseEligible).toBe(liveReport.releaseEligible)
-    expect(receiptJson.aotEdits).toHaveLength(252)
+    expect(receiptJson.aotEdits).toHaveLength(255)
 
     const rebuiltBin = resolve(rebuildCwd, darwinDirectory, "claude")
     const goodBytes = readFileSync(rebuiltBin)

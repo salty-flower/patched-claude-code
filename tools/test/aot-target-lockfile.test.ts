@@ -40,13 +40,14 @@ describe("AOT target lockfile", () => {
     expect(inputHash).toBe("b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5")
     expect(target.aot.magic).toBe("BUNAOT01")
     expect(target.aot.fileOffset).toBe(0x51e0000)
+    expect(target.preload.appendSourceFiles).toEqual(["per-model-prepare-options.js"])
 
-    expect(target.editGroups).toHaveLength(14)
+    expect(target.editGroups).toHaveLength(15)
     const probeEdits = selectTargetEdits(target, true)
     expect(probeEdits.map((e) => e.name)).toEqual(["no_compile_function_source", "compile_inspector"])
 
     const fullEdits = selectTargetEdits(target, false)
-    expect(fullEdits).toHaveLength(236)
+    expect(fullEdits).toHaveLength(239)
     expect(fullEdits[0]).toEqual({
       name: "no_compile_function_source",
       fileOffset: 0x51e0059,
@@ -70,7 +71,7 @@ describe("AOT target lockfile", () => {
     expect(darwinInputHash).toBe("82c0947e258f28cc8531d6d37fb367f06f2731c9bc06368a54038250c34b8d89")
     expect(darwinTarget.aot.magic).toBe("BUNAOT01")
     expect(darwinTarget.aot.fileOffset).toBe(0x3e54000)
-    expect(darwinTarget.preload.appendSourceFiles).toEqual(["macos-keychain.js"])
+    expect(darwinTarget.preload.appendSourceFiles).toEqual(["per-model-prepare-options.js", "macos-keychain.js"])
     expect(darwinTarget.editGroups.map((g) => g.id)).toEqual([
       ...target.editGroups.map((g) => g.id),
       "explicit-macos-keychain",
@@ -86,6 +87,7 @@ describe("AOT target lockfile", () => {
       "statusline-footer-control",
       "native-agent-history",
       "thinking-display",
+      "per-model-endpoint",
       "tier1-otel-metrics-spans",
       "tier1-profilers",
       "tier1-trace-propagation",
@@ -95,7 +97,7 @@ describe("AOT target lockfile", () => {
     const probeEdits = selectTargetEdits(darwinTarget, true)
     expect(probeEdits.map((e) => e.name)).toEqual(["no_compile_function_source", "compile_inspector"])
     const fullEdits = selectTargetEdits(darwinTarget, false)
-    expect(fullEdits).toHaveLength(252)
+    expect(fullEdits).toHaveLength(255)
     expect(fullEdits[fullEdits.length - 1]?.name).toBe("explicit_macos_keychain.cave")
     expect(getContainerBackend(darwinTarget.format).format).toBe("macho64-arm64")
   })
@@ -144,7 +146,7 @@ describe("AOT target lockfile", () => {
       platform: "linux-x64",
       evidenceClass: "static",
       check:
-        "aot-target-lockfile.test.ts: verified 236-edit linux-x64 ELF lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 239-edit linux-x64 ELF lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
       outcome: "passed",
     })
   })
@@ -154,7 +156,7 @@ describe("AOT target lockfile", () => {
     expect(existsSync(linuxStockFullPath)).toBe(true)
     const linuxStockBytes = readFileSync(linuxStockFullPath)
     const linuxJumpReport = verifyTargetMidFunctionJumpSafety(linuxStockBytes, target)
-    expect(linuxJumpReport.checkedBodies).toBe(197)
+    expect(linuxJumpReport.checkedBodies).toBe(199)
     expect(linuxJumpReport.checkedForwardJumps).toBeGreaterThanOrEqual(65)
     expect(linuxJumpReport.violations).toEqual([])
 
@@ -200,7 +202,7 @@ describe("AOT target lockfile", () => {
     if (existsSync(darwinStockFullPath)) {
       const darwinStockBytes = readFileSync(darwinStockFullPath)
       const darwinJumpReport = verifyTargetMidFunctionJumpSafety(darwinStockBytes, darwinTarget)
-      expect(darwinJumpReport.checkedBodies).toBe(210)
+      expect(darwinJumpReport.checkedBodies).toBe(212)
       expect(darwinJumpReport.checkedForwardJumps).toBeGreaterThanOrEqual(69)
       expect(darwinJumpReport.violations).toEqual([])
 
@@ -216,7 +218,7 @@ describe("AOT target lockfile", () => {
         /tier1\.otel\.span\.compaction\.fn513949 .* skips write to \[sp\+0xd8\]/,
       )
     }
-  })
+  }, 30_000)
 
   test("2.1.358 darwin-arm64 static realizations map every static ported obligation to verified lockfile edits and manifest registrations", async () => {
     const registry = loadPatchObligationRegistry(root)
@@ -262,7 +264,7 @@ describe("AOT target lockfile", () => {
       platform: "darwin-arm64",
       evidenceClass: "static",
       check:
-        "aot-target-lockfile.test.ts: verified 252-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
       outcome: "passed",
     })
   })

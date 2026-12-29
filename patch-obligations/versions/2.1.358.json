@@ -9,11 +9,11 @@
   "aotAdmissionRecords": {
     "linux-x64": {
       "path": "docs/records/2026-12-29-aot-linux-x64-release-admission.json",
-      "sha256": "4a1d96159cdf54e46dd580ca93f1a213b07be6e4cf2ebc2e74daa0eccb3ffb9f"
+      "sha256": "d2a211b355354cbbefd44b6bfa3a2af64f1d0da687aab9aaf93a46a63227a738"
     },
     "darwin-arm64": {
       "path": "docs/records/2026-12-29-aot-darwin-release-admission.json",
-      "sha256": "e51fff2bf4de22a2c8f650781e86951bcaa661d084b50493dd8888d999fb4310"
+      "sha256": "e6333daad68391599e634545cb5f65f894df82ed0f708db38e0213cf5a31a03d"
     }
   },
   "decisions": [
@@ -2523,38 +2523,31 @@
           "platforms": [
             "darwin-arm64"
           ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.disable_default_base_url_guard"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.disable_default_base_url_guard"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
         }
       ],
-      "knownLoss": "native buildURL guard and SDK client construction remain unchanged; nonbeta branches share the rewritten path without a separate CLI trigger.",
       "evidenceRefs": [
         "tools/test/aot/routing-context.test.ts",
         "docs/records/2026-12-17-aot-routing-context-family-map.md",
         "tools/test/aot-darwin-functional.test.ts"
-      ],
-      "platformAcknowledgements": {
-        "linux-x64": {
-          "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
-          "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: native buildURL guard and SDK client construction remain unchanged; nonbeta branches share the rewritten path without a separate CLI trigger.",
-          "evidenceRefs": [
-            "tools/test/aot/routing-context.test.ts",
-            "docs/records/2026-12-17-aot-routing-context-family-map.md",
-            "tools/test/aot-darwin-functional.test.ts"
-          ],
-          "decisionSha256": "ee1438aae828639c1b5833d26a1907da455dc8337c0e665392cbd0bdbcdafdfc"
-        },
-        "darwin-arm64": {
-          "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
-          "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: native buildURL guard and SDK client construction remain unchanged; nonbeta branches share the rewritten path without a separate CLI trigger.",
-          "evidenceRefs": [
-            "tools/test/aot/routing-context.test.ts",
-            "docs/records/2026-12-17-aot-routing-context-family-map.md",
-            "tools/test/aot-darwin-functional.test.ts"
-          ],
-          "decisionSha256": "c1470db9ddb0ad31e2cdb019ce74bc69e0ddbd98ebf1ba4e9e96d0c9cea292cc"
-        }
-      }
+      ]
     },
     {
       "familyId": "per-model-endpoint",
@@ -2571,6 +2564,26 @@
         {
           "kind": "aot-mod",
           "feature": "per-model-endpoint",
+          "platforms": [
+            "darwin-arm64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
           "platforms": [
             "darwin-arm64"
           ]
@@ -2600,6 +2613,26 @@
           "platforms": [
             "darwin-arm64"
           ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
         }
       ],
       "evidenceRefs": [
@@ -2626,6 +2659,26 @@
           "platforms": [
             "darwin-arm64"
           ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
         }
       ],
       "knownLoss": "nonbeta count_tokens lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
@@ -2637,25 +2690,25 @@
       "platformAcknowledgements": {
         "linux-x64": {
           "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
+          "decidedAt": "2026-12-29",
           "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: nonbeta count_tokens lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
           "evidenceRefs": [
             "tools/test/aot/routing-context.test.ts",
             "docs/records/2026-12-17-aot-routing-context-family-map.md",
             "tools/test/aot-darwin-functional.test.ts"
           ],
-          "decisionSha256": "55703b6eb5dd0b137082e2e7c74dec93dc2dbfe8ecdf19def60518de56814c1d"
+          "decisionSha256": "fd162d3f8826ce966c8f4e94449be8a6e482cd8dd9bbd961787eb1cd5419663d"
         },
         "darwin-arm64": {
           "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
+          "decidedAt": "2026-12-29",
           "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: nonbeta count_tokens lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
           "evidenceRefs": [
             "tools/test/aot/routing-context.test.ts",
             "docs/records/2026-12-17-aot-routing-context-family-map.md",
             "tools/test/aot-darwin-functional.test.ts"
           ],
-          "decisionSha256": "c20e33569e1cd70c6784e436a3b180b8bc8c97f83168dd5a31fb06b3b241544b"
+          "decisionSha256": "71b329555e2d7a0b2faa519b24b5fac34fb818b96de121c799d2e87615b6610c"
         }
       }
     },
@@ -2677,6 +2730,26 @@
           "platforms": [
             "darwin-arm64"
           ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "linux-x64"
+          ]
+        },
+        {
+          "kind": "aot-native",
+          "edits": [
+            "per_model_endpoint.prepare_options",
+            "per_model_endpoint.cave"
+          ],
+          "platforms": [
+            "darwin-arm64"
+          ]
         }
       ],
       "knownLoss": "nonbeta create lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
@@ -2688,25 +2761,25 @@
       "platformAcknowledgements": {
         "linux-x64": {
           "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
+          "decidedAt": "2026-12-29",
           "reason": "Retain the 2.1.347 scope for linux-x64 on 2.1.358. Accepted limitation: nonbeta create lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
           "evidenceRefs": [
             "tools/test/aot/routing-context.test.ts",
             "docs/records/2026-12-17-aot-routing-context-family-map.md",
             "tools/test/aot-darwin-functional.test.ts"
           ],
-          "decisionSha256": "8234f2e4a6700ed0bb60f86749e4c8d760aa27176eda01a22c6572efa543f667"
+          "decisionSha256": "4d23267ca808af483592f616c898506a3c51c5711df9d34ca4efc81bdb5120f9"
         },
         "darwin-arm64": {
           "decidedBy": "salty-flower",
-          "decidedAt": "2026-12-27",
+          "decidedAt": "2026-12-29",
           "reason": "Retain the 2.1.347 scope for darwin-arm64 on 2.1.358. Accepted limitation: nonbeta create lacks a separate runtime CLI control, so that branch is evidenced by shared path only.",
           "evidenceRefs": [
             "tools/test/aot/routing-context.test.ts",
             "docs/records/2026-12-17-aot-routing-context-family-map.md",
             "tools/test/aot-darwin-functional.test.ts"
           ],
-          "decisionSha256": "41da7716ac4697c2f6684d20cb7b59152987d7450566ca7d7b84bd1ebae51572"
+          "decisionSha256": "c0e7b2f5ee13d83d396e03f028b152f43c532f60d39b8293c739811442300286"
         }
       }
     },

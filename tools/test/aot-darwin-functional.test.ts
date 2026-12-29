@@ -137,7 +137,7 @@ describe("Darwin arm64 AOT functional lockfile invariants", () => {
     }
 
     expect(functionalEditCount).toBe(56)
-    expect(selectTargetEdits(darwinTarget, false)).toHaveLength(250)
+    expect(selectTargetEdits(darwinTarget, false)).toHaveLength(252)
   })
 
   test("sanitizes inherited host credentials, secure-storage overrides, and proxies while prepending refusing security PATH shim", () => {
@@ -343,7 +343,7 @@ describe.skipIf(!canRunDarwinRuntime)("Darwin arm64 AOT functional native patche
     }
     const liveReport = deriveAotAdmissionFromReceipt(receiptPath, { root })
     expect(receipt.releaseEligible).toBe(liveReport.releaseEligible)
-    expect(receipt.aotEdits).toHaveLength(250)
+    expect(receipt.aotEdits).toHaveLength(252)
     for (const modName of [
       "model-effort-capabilities",
       "ask-user-question-unlimited",

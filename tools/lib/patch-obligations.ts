@@ -1231,6 +1231,8 @@ export function isDedicatedAotOracleReceiptRelPath(platform: ObligationPlatform,
 
 const DARWIN_STATIC_LOCKFILE_CHECK =
   "aot-target-lockfile.test.ts: verified 250-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
+const DARWIN_21358_STATIC_LOCKFILE_CHECK =
+  "aot-target-lockfile.test.ts: verified 252-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
 const DARWIN_KC_ENTRYPOINT_CHECK =
   "aot-darwin-keychain.test.ts: entrypoint_guard, empty CLAUDE_CODE_KEYCHAIN_PATH, and missing-bridge mode-3 fail closed"
 const DARWIN_KC_PREFETCH_CHECK =
@@ -1474,7 +1476,12 @@ export const DARWIN_21347_REQUIRED_ORACLE_CHECKS: Readonly<Record<string, readon
 
 // The SDK now hydrates sessions in native code. Its real-OS check is mandatory for this target.
 export const DARWIN_21358_REQUIRED_ORACLE_CHECKS: Readonly<Record<string, readonly string[]>> = {
-  ...DARWIN_21347_REQUIRED_ORACLE_CHECKS,
+  ...Object.fromEntries(
+    Object.entries(DARWIN_21347_REQUIRED_ORACLE_CHECKS).map(([oracleId, checks]) => [
+      oracleId,
+      checks.map((check) => (check === DARWIN_STATIC_LOCKFILE_CHECK ? DARWIN_21358_STATIC_LOCKFILE_CHECK : check)),
+    ]),
+  ),
   "explicit-macos-keychain/explicit-macos-keychain-session-store-resume": [
     "aot-darwin-keychain.test.ts: compiled 2.1.358 Agent SDK query() SessionStore.load()/listSessions() hydration against empty ephemeral config dirs isolates selected Keychain with zero plaintext materialization or bare security calls",
   ],

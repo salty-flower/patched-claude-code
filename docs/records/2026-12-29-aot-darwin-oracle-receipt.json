@@ -1,11 +1,11 @@
 {
   "schema": 2,
   "targetVersion": "2.1.358",
-  "sourceCommit": "d590c5675c52f90577c25f303f9662277b98fffc",
-  "sourceTreeSha256": "1a8922f714bcd66699373d2f7d90aeb45285268ada5c816fd672397f325e849f",
+  "sourceCommit": "d2fe555275cb74bf7bb2d5e7c2ed5b88e192b0bf",
+  "sourceTreeSha256": "aa307970482fab5863e590027b16f3325d10df01f097e770ba26f255c11e310b",
   "platform": "darwin-arm64",
   "upstreamEntrypointSha256": "82c0947e258f28cc8531d6d37fb367f06f2731c9bc06368a54038250c34b8d89",
-  "patchedEntrypointSha256": "b49394259686ff0b18b1e6c21beb8162b996cfc25090aee5cffef4b0775a036a",
+  "patchedEntrypointSha256": "d49091526fc0ba7de8097d2c97e9e2514635300afe8dee3a5dbbf669ce098d25",
   "selectedPatchEntries": [],
   "executedOracleIds": [
     "anti-trace/disable-raw-api-body-otel",
@@ -100,7 +100,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-privacy.test.ts: native Tier-2 + Tier-1 machine-code edits suppress raw API body OTel, assistant response OTel, and telemetry queues without preload",
         "aot-darwin-privacy.test.ts: interactive rendered PTY/TUI turn and /exit emit zero OTel, raw API body files, or telemetry spools"
       ]
@@ -110,7 +110,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-privacy.test.ts: native Tier-2 + Tier-1 machine-code edits suppress raw API body OTel, assistant response OTel, and telemetry queues without preload",
         "aot-darwin-privacy.test.ts: interactive rendered PTY/TUI turn and /exit emit zero OTel, raw API body files, or telemetry spools"
       ]
@@ -120,7 +120,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-prompt-privacy gates GrowthBook served WebSearch text strictly on CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT=1 and verifies project_thread_author Mach-O literal"
       ]
     },
@@ -129,7 +129,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-prompt-privacy gates GrowthBook served WebSearch text strictly on CLAUDE_CODE_ALLOW_SERVED_TOOL_TEXT=1 and verifies project_thread_author Mach-O literal"
       ]
     },
@@ -138,7 +138,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -147,7 +147,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -156,7 +156,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -165,7 +165,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -174,7 +174,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -183,7 +183,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -192,7 +192,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -209,7 +209,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -218,7 +218,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -227,7 +227,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -236,7 +236,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -245,7 +245,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -254,7 +254,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -263,7 +263,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -272,7 +272,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -281,7 +281,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -290,7 +290,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-interrupt preserves Escape handoff and prevents double Ctrl+C background kills"
       ]
     },
@@ -299,7 +299,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-interrupt preserves Escape handoff and prevents double Ctrl+C background kills"
       ]
     },
@@ -412,7 +412,7 @@
       "evidenceClass": "static",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
       ]
     },
     {
@@ -420,7 +420,7 @@
       "evidenceClass": "static",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
       ]
     },
     {
@@ -428,7 +428,7 @@
       "evidenceClass": "static",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
       ]
     },
     {
@@ -436,7 +436,7 @@
       "evidenceClass": "static",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
       ]
     },
     {
@@ -444,7 +444,7 @@
       "evidenceClass": "static",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
       ]
     },
     {
@@ -452,7 +452,7 @@
       "evidenceClass": "static",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations"
       ]
     },
     {
@@ -460,7 +460,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-tools-policy and packaged Mods uncap AskUserQuestion (6-question TUI batch), open channel gates, and register /later"
       ]
     },
@@ -493,7 +493,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: model-effort-ui isolates per-model session effort, guards CLI --effort, scopes slider non-persistently, and reports effort echoes"
       ]
     },
@@ -510,7 +510,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: model-effort-ui isolates per-model session effort, guards CLI --effort, scopes slider non-persistently, and reports effort echoes"
       ]
     },
@@ -535,7 +535,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O"
       ]
     },
@@ -544,7 +544,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O"
       ]
     },
@@ -553,7 +553,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O"
       ]
     },
@@ -562,7 +562,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O"
       ]
     },
@@ -571,7 +571,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O"
       ]
     },
@@ -580,7 +580,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O"
       ]
     },
@@ -589,7 +589,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O"
       ]
     },
@@ -598,7 +598,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O"
       ]
     },
@@ -607,7 +607,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: statusline-footer-control emits permission_mode and flat effort_level across mode cycling and null on non-effort models"
       ]
     },
@@ -616,7 +616,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: statusline-footer-control emits permission_mode and flat effort_level across mode cycling and null on non-effort models"
       ]
     },
@@ -625,7 +625,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: statusline-footer-control emits permission_mode and flat effort_level across mode cycling and null on non-effort models"
       ]
     },
@@ -634,7 +634,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: statusline-footer-control emits permission_mode and flat effort_level across mode cycling and null on non-effort models"
       ]
     },
@@ -643,7 +643,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-agent-history preserves subagent Read toolUseResult and REPL/virtual rows across interactive PTY session forks"
       ]
     },
@@ -652,7 +652,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: per-model-endpoint, per-model-context-window, signature-block-custom-endpoint, resume-1m-model-defaults, system-prompt-section-overrides, and native AGENTS.md ordering verified on Darwin Mach-O"
       ]
     },
@@ -661,7 +661,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: thinking-display defaults interactive sessions to summarized, renders expanded multiline blocks without blank glyphs, and flushes Read summary boundaries"
       ]
     },
@@ -670,7 +670,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: thinking-display defaults interactive sessions to summarized, renders expanded multiline blocks without blank glyphs, and flushes Read summary boundaries"
       ]
     },
@@ -679,7 +679,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: thinking-display defaults interactive sessions to summarized, renders expanded multiline blocks without blank glyphs, and flushes Read summary boundaries"
       ]
     },
@@ -704,7 +704,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-agent-history preserves subagent Read toolUseResult and REPL/virtual rows across interactive PTY session forks"
       ]
     },
@@ -713,7 +713,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -722,7 +722,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -731,7 +731,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -740,7 +740,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -749,7 +749,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -758,7 +758,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },
@@ -767,7 +767,7 @@
       "evidenceClass": "runtime",
       "outcome": "passed",
       "checks": [
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 257-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
         "aot-darwin-functional.test.ts: native-picker-effort enables Opus 4.6 ultracode fallback, custom model slots 2..10, and model-effort-capabilities Mod"
       ]
     },

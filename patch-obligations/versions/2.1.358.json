@@ -9,11 +9,11 @@
   "aotAdmissionRecords": {
     "linux-x64": {
       "path": "docs/records/2026-12-29-aot-linux-x64-release-admission.json",
-      "sha256": "d2a211b355354cbbefd44b6bfa3a2af64f1d0da687aab9aaf93a46a63227a738"
+      "sha256": "fb9fb64192310ad282959003e80dc3743f1d352e354dc3e0d827594d01c71674"
     },
     "darwin-arm64": {
       "path": "docs/records/2026-12-29-aot-darwin-release-admission.json",
-      "sha256": "e6333daad68391599e634545cb5f65f894df82ed0f708db38e0213cf5a31a03d"
+      "sha256": "2e29dc219204dd05aa64445001702be5e3fa1cdd2f4047bd0e0274781ff618b5"
     }
   },
   "decisions": [

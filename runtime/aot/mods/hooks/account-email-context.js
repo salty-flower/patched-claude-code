@@ -132,7 +132,7 @@ export function sanitizeCoreReminderText(text, settings) {
 function sanitizeMessageContent(content, settings) {
   if (typeof content === "string") {
     const next = sanitizeCoreReminderText(content, settings)
-    return next === content ? content : next
+    return next !== content && !next.trim() ? "[Context removed]" : next
   }
   if (!Array.isArray(content)) return content
   let changed = false
@@ -154,7 +154,8 @@ function sanitizeMessageContent(content, settings) {
     mapped.push({ ...block, text })
   }
   if (!changed) return content
-  return mapped.length > 0 ? mapped : content
+  // Keep the turn and role intact even when its only block was private context.
+  return mapped.length > 0 ? mapped : [{ type: "text", text: "[Context removed]" }]
 }
 
 export function sanitizeReplayedBody(body, settings) {

@@ -490,6 +490,67 @@ describe("CLI subcommands: inspect, replay (.bin & .jsonl), and watch (--no-foll
     },
   )
 
+  test("default replay and watch sanitize raw recordings and re-evaluate SNI policy", () => {
+    const dir = mkdtempSync(join(tmpdir(), "xray-replay-"))
+    try {
+      const input = join(dir, "raw events.jsonl")
+      const output = join(dir, "safe events.jsonl")
+      const body = JSON.stringify({
+        code: "private-code",
+        code_verifier: "private-verifier",
+        refresh_token: "private-refresh",
+      })
+      const frames = Buffer.concat([
+        makeFrame("SSNI", 1n, "exchange.invalid"),
+        makeFrame(
+          "SSLW",
+          1n,
+          [
+            "POST /oauth/token?code=private-query HTTP/1.1",
+            "Authorization: Basic private-header",
+            "Cookie: private-cookie",
+            `Content-Length: ${body.length}`,
+            "",
+            body,
+          ].join("\r\n"),
+        ),
+      ])
+      for (const redactSecrets of [true, false]) {
+        const events: XrayEvent[] = []
+        const stream = new TlsLiveXrayStream({ redactSecrets, onEvent: (e) => events.push(e) })
+        stream.push(frames)
+        stream.finish()
+        const log = events.map((e) => JSON.stringify(e)).join("\n")
+        if (redactSecrets) expect(log).not.toContain("private-")
+        else {
+          expect(log).toContain("private-verifier")
+          writeFileSync(input, log)
+        }
+      }
+      const run = (...args: string[]) => {
+        const result = Bun.spawnSync(["just", "aot-xray", ...args, input], { cwd: ROOT })
+        expect(result.exitCode, result.stderr.toString()).toBe(0)
+        return result.stdout.toString()
+      }
+      expect(run("watch", "--no-follow")).not.toContain("private-")
+      expect(run("replay", "--raw-secrets", "--json")).toContain("private-header")
+      for (const allow of [false, true]) {
+        const text = run("replay", "--json", "-o", output, ...(allow ? ["--allow-sni", "exchange.invalid"] : []))
+        expect(text).not.toContain("private-")
+        expect(readFileSync(output, "utf8")).not.toContain("private-")
+        const { events, summary } = JSON.parse(text)
+        expect(summary.redactSecrets).toBe(true)
+        expect(events[0].allowed).toBe(allow)
+        expect(events[1].classification.leaks.unexpectedSni).toBe(allow ? undefined : "exchange.invalid")
+        expect(summary.unexpectedSnis).toEqual(allow ? [] : ["exchange.invalid"])
+        expect(summary.verdict === "HIGH_RISK").toBe(!allow)
+        expect(text.includes("unexpected_sni")).toBe(!allow)
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test("replay parses raw .bin captures and .jsonl logs, and watch renders both --no-follow and live follow + SIGINT", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "aot-xray-cli-sub-"))
     try {

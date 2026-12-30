@@ -38,12 +38,12 @@ test("ci gates the pinned Linux x64 AOT target without the retired JS pipeline",
   expect(CI).not.toContain("just stage")
   expect(CI).not.toContain("just render")
   expect(CI).not.toContain("canonical-platform-merge")
-  expect(CI).not.toContain("macos-")
   expect(CI).not.toContain("bun run --cwd tools test")
 
   const aot = workflowJob(CI, "linux-aot")
   expect(aot).toContain("name: linux-aot (ubuntu-24.04)")
   expect(aot).toContain("runs-on: ubuntu-24.04")
+  expect(aot).toContain("if: needs.changes.outputs.full == 'true' && !inputs.darwin_only")
   expect(aot).toContain("if: needs.changes.outputs.full == 'true'")
   expect(aot).toContain("sudo apt-get install -y just poppler-utils ripgrep strace gdb")
   expect(aot).toContain("pdftoppm -v")
@@ -63,6 +63,36 @@ test("ci gates the pinned Linux x64 AOT target without the retired JS pipeline",
     '.experimental == false and .releaseEligible == true and .admission == "release-eligible" and .version == $version and .platform == $platform and .releaseTag == null and .sourceCommit == null',
   )
   expect(aot).not.toContain("--experimental")
+})
+
+test("manual Darwin CI runs native verification and uploads only the matching oracle receipt", () => {
+  expect(CI).toContain("workflow_dispatch:\n    inputs:\n      darwin_only:")
+  const job = workflowJob(CI, "darwin-aot")
+  expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.darwin_only")
+  expect(job).toContain("runs-on: macos-15")
+  expect(job).toContain('test "$(uname -sm)" = "Darwin arm64"')
+  expect(job).toContain('AOT_PLATFORM: "darwin-arm64"')
+  expect(job).toContain("persist-credentials: false")
+  const stages = [
+    "await stageAotStock(target)",
+    "just aot-darwin-test",
+    "just aot-darwin-obligation-evidence",
+    ".sourceCommit == $sha",
+    ".skippedOracleIds == []",
+    "actions/upload-artifact@",
+  ]
+  let last = -1
+  for (const stage of stages) {
+    const index = job.indexOf(stage)
+    expect(index, stage).toBeGreaterThan(last)
+    last = index
+  }
+  const upload = workflowStep(job, "Save Darwin oracle evidence")
+  expect(upload).toContain("name: darwin-oracle-${{ github.sha }}")
+  expect(upload).toContain("path: dist/patch-obligation-evidence/${{ env.AOT_VERSION }}/darwin-arm64-aot.json")
+  expect(upload).toContain("if-no-files-found: error")
+  expect(job).not.toContain("just aot-darwin-admission")
+  expect(job).not.toContain("just aot-package")
 })
 
 test("ci routes AOT source, lockfile, admission, release docs, and workflow edits through full verification", () => {

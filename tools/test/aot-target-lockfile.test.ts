@@ -97,7 +97,7 @@ describe("AOT target lockfile", () => {
     const probeEdits = selectTargetEdits(darwinTarget, true)
     expect(probeEdits.map((e) => e.name)).toEqual(["no_compile_function_source", "compile_inspector"])
     const fullEdits = selectTargetEdits(darwinTarget, false)
-    expect(fullEdits).toHaveLength(255)
+    expect(fullEdits).toHaveLength(256)
     expect(fullEdits[fullEdits.length - 1]?.name).toBe("explicit_macos_keychain.cave")
     expect(getContainerBackend(darwinTarget.format).format).toBe("macho64-arm64")
   })
@@ -202,7 +202,7 @@ describe("AOT target lockfile", () => {
     if (existsSync(darwinStockFullPath)) {
       const darwinStockBytes = readFileSync(darwinStockFullPath)
       const darwinJumpReport = verifyTargetMidFunctionJumpSafety(darwinStockBytes, darwinTarget)
-      expect(darwinJumpReport.checkedBodies).toBe(212)
+      expect(darwinJumpReport.checkedBodies).toBe(213)
       expect(darwinJumpReport.checkedForwardJumps).toBeGreaterThanOrEqual(69)
       expect(darwinJumpReport.violations).toEqual([])
 
@@ -264,7 +264,7 @@ describe("AOT target lockfile", () => {
       platform: "darwin-arm64",
       evidenceClass: "static",
       check:
-        "aot-target-lockfile.test.ts: verified 255-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
+        "aot-target-lockfile.test.ts: verified 256-edit darwin-arm64 Mach-O lockfile and 14-feature manifest AST/runtime registrations for all 56 static ported obligations",
       outcome: "passed",
     })
   })

@@ -72,7 +72,7 @@ Expanded Read result rows include the basename for text, image, notebook, parts 
 The Mod resolves each Read basename from the matching Read input in session messages by `tool_use_id`, falling back to the stored result path; image results omit their own path.
 At narrow widths the suffix wraps with the row instead of being clipped; paired stock comparisons cover grouping, wrapping and Ctrl+O expansion.
 The Mod also registers `/later` with the reviewed description through `$.command.register` at `session.start`, and one native suggestion row appears without duplicates.
-Packaged Mods also carry reviewed routing and context hooks for per-model endpoints and credentials, per-model context-window fallback, default 1m resume headers, custom-endpoint thinking normalization, independent WebSearch model selection, local prompt-ablation admission, and account email context omission.
+Packaged Mods also carry reviewed routing and context hooks for per-model endpoints and credentials, per-model context-window fallback, default 1m resume headers, custom-endpoint thinking normalization and client-telemetry stripping, independent WebSearch model selection, local prompt-ablation admission, and account email context omission (plus opt-in `gitStatus` suppression and host-path redaction).
 `tools/test/aot/routing-context.test.ts` checks those paths in paired stock and patched runs with temporary homes, loopback stubs and dummy credentials.
 The [family map](../records/2026-12-17-aot-routing-context-family-map.md) records the remaining host-boundary losses and the native privacy proposal.
 The package removes the standard and extended `AskUserQuestion` question caps, replaces the host, extended and SDK descriptions with unbounded wording, and appends batching guidance through `tool.describe`.
@@ -158,6 +158,7 @@ jq -r '.calls[] | select(.pending) | [.pc,.functionId,.siteFunctionId,.pending.c
 
 Use [the seam-finder record](../records/2026-12-20-aot-seam-finder.md) to rediscover Tier-1 and Tier-2 privacy seams on future `BUNAOT01` targets (`--expected-sha256 <sha256>`) and review the resulting candidate manifest under [ADR-0007](../decisions/0007-limit-agent-authority-to-proposals.md).
 For a complete bump preflight with baseline comparison, prior-edit inventory, and relocation triage, follow the [AOT bump guide](AOT-Bumping.md).
+Run `just aot-egress-gate` to diff pre-encryption BoringSSL `SSL_write` and SNI traffic against the tracked 4-scenario baseline, or `just aot-xray` (`run`, `watch`, `replay`, `inspect`) to audit live stock or patched outbound sessions without MITM certificates.
 
 Filter the first column for the `otel_recorder_wrapper` and `otel_recorder_body` symbols.
 Treat nearby literals as leads until disassembly and runtime argument checks agree.

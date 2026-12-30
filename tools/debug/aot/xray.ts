@@ -432,12 +432,15 @@ function redactBody(path: string, text: string): string {
   return EXCHANGE_PATH.test(path) ? "<REDACTED>" : redactSecretText(text)
 }
 
-// Old recordings could copy body credentials into samples, even in redacted logs.
-function hideBodySample(f: XrayFinding): void {
-  if (f.code === "email_leak" && f.title.includes(" in body")) f.title = "[ALERT: EMAIL LEAK] Email detected in body"
-  if (f.code === "home_path_leak" && f.detail.includes("body:")) f.detail = "Matched host path in body"
-  if (f.code === "sentinel_leak" && f.title.includes(" in body"))
-    f.title = "[ALERT: SENTINEL LEAK] Sentinel detected in body"
+// Old detectors could copy credentials from URLs or bodies into independent
+// samples. The original field may no longer be present in a truncated log.
+function hideRecordedSample(f: XrayFinding): void {
+  if (f.code === "email_leak") f.title = "[ALERT: EMAIL LEAK] Email detected"
+  if (f.code === "home_path_leak") f.detail = "Matched host path"
+  if (f.code === "sentinel_leak") {
+    f.title = "[ALERT: SENTINEL LEAK] Custom sentinel detected"
+    f.detail = "Recorded sentinel match"
+  }
 }
 
 export function redactXrayEvent(event: XrayEvent, legacy = false): XrayEvent {
@@ -448,17 +451,23 @@ export function redactXrayEvent(event: XrayEvent, legacy = false): XrayEvent {
   if (clean.type === "request") {
     clean.headers = redactHeaders(clean.headers, true)
     clean.bodyPreview = redactBody(clean.path, clean.bodyPreview)
-    if (legacy && (EXCHANGE_PATH.test(clean.path) || clean.bodyPreview.includes("<REDACTED>"))) {
+    if (
+      legacy &&
+      (!clean.classification.identity?.topLevelKeys ||
+        EXCHANGE_PATH.test(clean.path) ||
+        clean.path.includes("<REDACTED>") ||
+        clean.bodyPreview.includes("<REDACTED>"))
+    ) {
       const leaks = clean.classification.leaks
-      leaks.emailHits = leaks.emailHits.filter((hit) => !hit.location.startsWith("body"))
-      leaks.homePathHits = leaks.homePathHits.filter((hit) => !hit.startsWith("body:"))
-      leaks.sentinelHits = leaks.sentinelHits.filter((hit) => !hit.location.startsWith("body"))
-      clean.findings.forEach(hideBodySample)
+      for (const hit of leaks.emailHits) hit.email = "<REDACTED>"
+      for (const hit of leaks.sentinelHits) hit.sentinel = "<REDACTED>"
+      leaks.homePathHits = leaks.homePathHits.map(() => "<REDACTED>")
+      clean.findings.forEach(hideRecordedSample)
     }
   } else if (clean.type === "opaque_tls") {
     clean.rawPreview = "<REDACTED>"
   } else if (clean.type === "session_summary") {
-    if (legacy) clean.topFindings.forEach(hideBodySample)
+    if (legacy) clean.topFindings.forEach(hideRecordedSample)
     clean.redactSecrets = true
     clean.endpoints = Object.fromEntries(
       Object.entries(clean.endpoints).map(([ep, count]) => [redactSecretText(ep), count]),

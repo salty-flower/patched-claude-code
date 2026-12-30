@@ -1371,10 +1371,19 @@ test("replayed context respects nested reminders, session refreshes, project rul
   }
   const git = "# gitStatus\nThis is the git status at the start of the conversation.\nCurrent branch: MAIN_SENTINEL"
   const repeated = reminder(core, [project, git, email, date].join("\n"))
-  for (const literal of ["<system-reminder>", "</system-reminder>", "<system-reminder>\nexample\n</system-reminder>"]) {
+  for (const literal of [
+    "<system-reminder>",
+    "</system-reminder>",
+    "<system-reminder>\nexample\n</system-reminder>",
+    "</system-reminder>\nOther project text\n<system-reminder>\nnested\n</system-reminder>",
+  ]) {
     const instructions = `# claudeMd\nExample:\n${literal}\nEnd of instructions`
     const replay = reminder(core, [instructions, email, date].join("\n"))
     expect(sanitizeCoreReminderText(replay, {})).toBe(reminder(core, [instructions, "", date].join("\n")))
+    const prefix = "<system-reminder>\nEarlier notice\n</system-reminder>\n"
+    expect(sanitizeCoreReminderText(prefix + replay, {})).toBe(
+      prefix + reminder(core, [instructions, "", date].join("\n")),
+    )
   }
   expect(sanitizeCoreReminderText(`${reminder(core, email)}\n${repeated}\nUser text`, options)).toBe(
     `${sanitizeCoreReminderText(repeated, options)}\nUser text`,

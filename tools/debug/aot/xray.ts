@@ -454,11 +454,17 @@ function redactBody(path: string, text: string, contentType?: string): string {
     try {
       let changed = false
       const parsed = JSON.parse(text, (key, value) => {
-        if (!SECRET_FIELD.test(key) && !SENSITIVE_HEADER_RE.test(key)) return value
-        changed = true
-        return "<REDACTED>"
+        if (SECRET_FIELD.test(key) || SENSITIVE_HEADER_RE.test(key)) {
+          changed = true
+          return "<REDACTED>"
+        }
+        if (typeof value !== "string") return value
+        const clean = redactSecretText(value)
+        if (clean !== value) changed = true
+        return clean
       })
-      if (changed) return redactSecretText(JSON.stringify(parsed))
+      if (changed) return JSON.stringify(parsed)
+      return EXCHANGE_PATH.test(path) ? "<REDACTED>" : text
     } catch {
       // Legacy previews can end inside a JSON string or an escape sequence.
       if (
@@ -485,7 +491,9 @@ function hideRecordedSample(f: XrayFinding): void {
 export function redactXrayEvent(event: XrayEvent, legacy = false): XrayEvent {
   // Findings and derived classification strings can also contain request data.
   const clean = JSON.parse(
-    JSON.stringify(event, (_key, value) => (typeof value === "string" ? redactSecretText(value) : value)),
+    JSON.stringify(event, (key, value) =>
+      typeof value === "string" && key !== "bodyPreview" ? redactSecretText(value) : value,
+    ),
   ) as XrayEvent
   if (clean.type === "request") {
     clean.headers = redactHeaders(clean.headers, true)

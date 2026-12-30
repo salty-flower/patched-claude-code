@@ -146,6 +146,9 @@ export type XrayRequestClassification = {
     clientRequestId?: string
     anthropicBetaCount: number
     anthropicBetaFlags: string[]
+    // Older recordings only have the first 320 characters of the request.
+    topLevelKeys?: string[]
+    metadataKeys?: string[]
     metadataUserIdKeys: string[]
     metadataUserIdPopulatedKeys: string[]
     accountUuidPopulated: boolean
@@ -369,14 +372,28 @@ function compareBaseline(
 export function replayBaseline(baseline: EgressBaseline, ev: XrayRequestEvent) {
   const { identity, authKind } = ev.classification
   const preview = analyzeMessagesBody(ev.method, ev.path, ev.bodyPreview)
-  return compareBaseline(
+  const incomplete =
+    preview.isMessagesEndpoint && !preview.parsedJson && (!identity.topLevelKeys || !identity.metadataKeys)
+  const result = compareBaseline(
     baseline,
     authKind,
     ev.normalizedEndpoint,
     Object.keys(ev.headers).map((h) => h.toLowerCase()),
     identity.anthropicBetaFlags,
-    { ...preview, ...identity },
+    {
+      ...identity,
+      topLevelKeys:
+        identity.topLevelKeys ??
+        (incomplete ? ev.classification.baselineDrift?.addedTopLevelKeys : undefined) ??
+        preview.topLevelKeys,
+      metadataKeys:
+        identity.metadataKeys ??
+        (incomplete ? ev.classification.baselineDrift?.addedMetadataKeys : undefined) ??
+        preview.metadataKeys,
+    },
   )
+  if (incomplete) result.driftParts.push("Incomplete recording: cannot verify all body and metadata keys")
+  return result
 }
 
 export function redactSecretText(text: string): string {
@@ -1012,7 +1029,7 @@ function severityRank(severity: XraySeverity | "clean"): number {
   return 0
 }
 
-function maxFindingSeverity(findings: readonly XrayFinding[]): XraySeverity | "clean" {
+export function maxFindingSeverity(findings: readonly XrayFinding[]): XraySeverity | "clean" {
   let best: XraySeverity | "clean" = "clean"
   for (const f of findings) {
     if (severityRank(f.severity) > severityRank(best)) best = f.severity
@@ -2041,6 +2058,8 @@ export class TlsLiveXrayStream {
           clientRequestId,
           anthropicBetaCount: anthropicBetaFlags.length,
           anthropicBetaFlags,
+          topLevelKeys: msgInfo.topLevelKeys,
+          metadataKeys: msgInfo.metadataKeys,
           metadataUserIdKeys: msgInfo.metadataUserIdKeys,
           metadataUserIdPopulatedKeys: msgInfo.metadataUserIdPopulatedKeys,
           accountUuidPopulated: msgInfo.accountUuidPopulated,

@@ -5,6 +5,11 @@ on:
     branches: ["main"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      darwin_only:
+        description: "Run Darwin arm64 verification and collect evidence without release admission"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -139,7 +144,7 @@ jobs:
   linux-aot:
     name: linux-aot (ubuntu-24.04)
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' && !inputs.darwin_only
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
@@ -228,3 +233,59 @@ jobs:
           test "$expected" = "$actual"
           recorded="$(awk '{print $1}' "$sha_file")"
           test "$recorded" = "$actual"
+
+  darwin-aot:
+    name: darwin-aot (macos-15)
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' && inputs.darwin_only
+    runs-on: macos-15
+    env:
+      AOT_PLATFORM: "darwin-arm64"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Prepare Darwin arm64 tools
+        run: |
+          set -euo pipefail
+          test "$(uname -sm)" = "Darwin arm64"
+          test -x /usr/bin/codesign
+          test -x /usr/bin/security
+          missing=()
+          command -v just >/dev/null || missing+=(just)
+          command -v jq >/dev/null || missing+=(jq)
+          command -v rg >/dev/null || missing+=(ripgrep)
+          if (( ${#missing[@]} )); then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install "${missing[@]}"
+          fi
+          bun install --cwd tools --frozen-lockfile
+          just typecheck
+
+      - name: Stage Linux stock for cross-platform checks
+        run: |
+          bun -e 'import { target } from "./tools/patch/aot-linux"; import { stageAotStock } from "./tools/patch/aot/engine"; await stageAotStock(target)'
+
+      - name: Run Darwin arm64 native tests
+        run: just aot-darwin-test
+
+      - name: Collect Darwin oracle evidence
+        run: |
+          set -euo pipefail
+          just aot-darwin-obligation-evidence
+          jq -e --arg sha "$GITHUB_SHA" --arg version "$AOT_VERSION" --arg platform "$AOT_PLATFORM" \
+            '.sourceCommit == $sha and .targetVersion == $version and .platform == $platform and
+             .outcome == "passed" and .skippedOracleIds == [] and (.executedOracleIds | length > 0)' \
+            "dist/patch-obligation-evidence/$AOT_VERSION/$AOT_PLATFORM-aot.json"
+
+      - name: Save Darwin oracle evidence
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: darwin-oracle-${{ github.sha }}
+          path: dist/patch-obligation-evidence/${{ env.AOT_VERSION }}/darwin-arm64-aot.json
+          if-no-files-found: error

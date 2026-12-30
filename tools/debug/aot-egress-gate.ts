@@ -3,7 +3,17 @@
 // OAuth scenarios, extracts a secret-free SNI + /v1/messages schema fingerprint, and
 // fails closed (exit 2) on any unexpected addition vs a tracked baseline.
 import { spawn } from "node:child_process"
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  closeSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import {
@@ -205,6 +215,7 @@ export async function runLiveEgressGate(options: {
   scenarios?: GateScenarioName[]
 }): Promise<{
   observed: EgressBaseline
+  customGatewayMods: boolean
   scenarioDetails: Record<string, { exitCode: number | null; stdout: string; stderr: string; serverPaths: string[] }>
 }> {
   const absBin = resolve(options.binaryPath)
@@ -233,6 +244,9 @@ export async function runLiveEgressGate(options: {
   let server: ReturnType<typeof Bun.serve> | null = null
 
   try {
+    // The plugin loader can write generated declarations. Keep packaged Mods pristine.
+    const pluginDir = join(workDir, "mods")
+    if (modsDir) cpSync(modsDir, pluginDir, { recursive: true })
     instrumentTlsProbeBinary(absBin, probeBin)
 
     const gen = Bun.spawnSync([
@@ -357,7 +371,7 @@ export async function runLiveEgressGate(options: {
       }
 
       const cliArgs: string[] = []
-      if (modsDir) cliArgs.push("--plugin-dir", modsDir)
+      if (modsDir) cliArgs.push("--plugin-dir", pluginDir)
       cliArgs.push(
         "--print",
         "--no-session-persistence",
@@ -441,7 +455,7 @@ export async function runLiveEgressGate(options: {
       embeddedNativeModules,
       scenarios,
     }
-    return { observed, scenarioDetails }
+    return { observed, scenarioDetails, customGatewayMods: Boolean(modsDir) }
   } finally {
     server?.stop(true)
     rmSync(workDir, { recursive: true, force: true })
@@ -487,7 +501,7 @@ async function main(): Promise<void> {
     : null
   const safeOutputPath = options.outputPath ? assertSafeAuditOutputPath(options.outputPath, protectedTargets) : null
 
-  const { observed, scenarioDetails } = await runLiveEgressGate({
+  const { observed, scenarioDetails, customGatewayMods } = await runLiveEgressGate({
     binaryPath: options.binaryPath,
     modsPath: options.modsPath,
     version: options.version,
@@ -498,6 +512,7 @@ async function main(): Promise<void> {
   if (baseline) {
     comparison = compareEgressBaseline(baseline, observed, {
       requireLocalStubOnly: true,
+      customGatewayMods,
       strictBetaFlags: options.strictBeta,
     })
   }

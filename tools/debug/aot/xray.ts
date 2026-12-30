@@ -36,11 +36,11 @@ const HTTP1_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS
 const HTTP1_REQ_LINE_RE = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT)\s+(\S+)\s+(HTTP\/1\.[01])$/
 const MAX_HTTP_HEADER_BYTES = 512 * 1024
 
-const SENSITIVE_HEADER_RE = /^(?:x-api-key|authorization|proxy-authorization|cookie|set-cookie|x-auth-token)$/i
+const SENSITIVE_HEADER_RE =
+  /^(?:(?:x-|x-goog-)?api[-_]?key|x-amz-security-token|x-amz-signature|authorization|proxy-authorization|cookie|set-cookie|x-auth-token|x-access-token)$/i
 const SK_ANT_TOKEN_RE = /sk-ant-[A-Za-z0-9_-]+/g
 const BEARER_TOKEN_RE = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{10,}/gi
-const QUERY_SECRET_RE =
-  /((?:^|[?&])(?:api_key|x-api-key|access_token|auth_token|refresh_token|id_token|client_secret|code_verifier|code|token|key)=)[^&\s#]+/gi
+const QUERY_FIELD_RE = /(^|[?&])([^?&=\s#]+)=([^&\s#]*)/g
 const EMAIL_PATTERN_RE = /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}\b/g
 const GENERIC_HOME_PATH_RE = /\/(?:Users|home)\/[A-Za-z0-9._-]{2,64}(?:\/[^\s"'<>\\)]*)?/g
 const SYSTEM_REMINDER_BLOCK_RE = /<system-reminder>([\s\S]*?)<\/system-reminder>/g
@@ -306,6 +306,20 @@ function hexBigInt(value: bigint): string {
   return `0x${value.toString(16)}`
 }
 
+export function baselineSniFinding(baseline: EgressBaseline, sni: string): XrayFinding | undefined {
+  const host = sni.toLowerCase()
+  const normSni = host === "localhost" || host === "127.0.0.1" ? LOCAL_STUB_SNI_TOKEN : host
+  const baseSnis = new Set(Object.values(baseline.scenarios).flatMap((sc) => sc.snis))
+  if (!baseSnis.size || baseSnis.has(normSni)) return undefined
+  return {
+    severity: "warn",
+    category: "baseline",
+    code: "baseline_sni_drift",
+    title: `[DRIFT] New SNI vs baseline: ${sni}`,
+    detail: `Normalized SNI ${normSni} is absent from baseline (${[...baseSnis].join(", ")})`,
+  }
+}
+
 function compareBaseline(
   baseline: EgressBaseline,
   authKind: string,
@@ -359,6 +373,7 @@ function compareBaseline(
   if (addedHeaders.length > 0) driftParts.push(`+headers(${addedHeaders.join(", ")})`)
   if (addedTopLevelKeys.length > 0) driftParts.push(`+bodyKeys(${addedTopLevelKeys.join(", ")})`)
   if (addedMetadataKeys.length > 0) driftParts.push(`+metadata(${addedMetadataKeys.join(", ")})`)
+  if (addedMetadataUserIdKeys.length > 0) driftParts.push(`+user_id_keys(${addedMetadataUserIdKeys.join(", ")})`)
   if (addedMetadataUserIdPopulatedKeys.length > 0) {
     driftParts.push(`+user_id(${addedMetadataUserIdPopulatedKeys.join(", ")})`)
   }
@@ -398,34 +413,50 @@ export function replayBaseline(baseline: EgressBaseline, ev: XrayRequestEvent) {
 
 export function redactSecretText(text: string): string {
   return text
-    .replace(
-      /^(x-api-key|authorization|proxy-authorization|cookie|set-cookie|x-auth-token):\s*[^\r\n]+$/gim,
-      "$1: <REDACTED>",
-    )
+    .replace(/^([\w-]+):[^\r\n]*$/gm, (line, key) => (SENSITIVE_HEADER_RE.test(key) ? `${key}: <REDACTED>` : line))
     .replace(SK_ANT_TOKEN_RE, "<REDACTED>")
     .replace(BEARER_TOKEN_RE, "$1<REDACTED>")
-    .replace(QUERY_SECRET_RE, "$1<REDACTED>")
+    .replace(QUERY_FIELD_RE, (match, separator, name) =>
+      isSecretParameter(name) ? `${separator}${name}=<REDACTED>` : match,
+    )
 }
 
 const SECRET_FIELD =
-  /^(?:code|code_verifier|client_secret|access_token|refresh_token|id_token|password|api_key|token|authorization)$/i
+  /^(?:code|code[-_]?verifier|client[-_]?secret|(?:access|refresh|auth|id)[-_]?token|password|passwd|api[-_]?key|token|authorization)$/i
 const EXCHANGE_PATH = /\/(?:oauth2?|token)(?:[/?#]|$)/i
+
+function isSecretParameter(name: string): boolean {
+  const key = name.includes("%") ? (new URLSearchParams(`${name}=`).keys().next().value ?? name) : name
+  return SECRET_FIELD.test(key) || SENSITIVE_HEADER_RE.test(key) || key.toLowerCase() === "key"
+}
 
 // Filter before leak detection so credentials cannot be echoed as email/path findings.
 // Preserve unrelated fields for sentinel scans, including on credential exchanges.
-function redactBody(path: string, text: string): string {
+function redactBody(path: string, text: string, contentType?: string): string {
+  if (/^application\/x-www-form-urlencoded\b/i.test(contentType ?? "")) {
+    // Exchange forms can include provider-specific credential fields.
+    if (EXCHANGE_PATH.test(path)) return "<REDACTED>"
+    // Form values end at '&', even when a sender left a literal '#' or space unescaped.
+    const sanitized = text.replace(/(^|&)([^&=]*)=[^&]*/g, (match, separator, name) =>
+      isSecretParameter(name) ? `${separator}${name}=<REDACTED>` : match,
+    )
+    return redactSecretText(sanitized)
+  }
   if (/^\s*[[{]/.test(text)) {
     try {
       let changed = false
       const parsed = JSON.parse(text, (key, value) => {
-        if (!SECRET_FIELD.test(key)) return value
+        if (!SECRET_FIELD.test(key) && !SENSITIVE_HEADER_RE.test(key)) return value
         changed = true
         return "<REDACTED>"
       })
       if (changed) return redactSecretText(JSON.stringify(parsed))
     } catch {
       // Legacy previews can end inside a JSON string or an escape sequence.
-      if (/\\u[0-9a-f]{4}/i.test(text) || [...text.matchAll(/"(\w+)"\s*:/g)].some((m) => SECRET_FIELD.test(m[1] ?? "")))
+      if (
+        /\\u[0-9a-f]{4}/i.test(text) ||
+        [...text.matchAll(/"([\w-]+)"\s*:/g)].some((m) => isSecretParameter(m[1] ?? ""))
+      )
         return "<REDACTED>"
     }
   }
@@ -450,10 +481,12 @@ export function redactXrayEvent(event: XrayEvent, legacy = false): XrayEvent {
   ) as XrayEvent
   if (clean.type === "request") {
     clean.headers = redactHeaders(clean.headers, true)
-    clean.bodyPreview = redactBody(clean.path, clean.bodyPreview)
+    const contentType = Object.entries(clean.headers).find(([name]) => name.toLowerCase() === "content-type")?.[1]
+    clean.bodyPreview = redactBody(clean.path, clean.bodyPreview, contentType)
     if (
       legacy &&
       (!clean.classification.identity?.topLevelKeys ||
+        Object.keys(clean.headers).some((name) => SENSITIVE_HEADER_RE.test(name.trim())) ||
         EXCHANGE_PATH.test(clean.path) ||
         clean.path.includes("<REDACTED>") ||
         clean.bodyPreview.includes("<REDACTED>"))
@@ -466,6 +499,7 @@ export function redactXrayEvent(event: XrayEvent, legacy = false): XrayEvent {
     }
   } else if (clean.type === "opaque_tls") {
     clean.rawPreview = "<REDACTED>"
+    if (legacy) clean.findings.forEach(hideRecordedSample)
   } else if (clean.type === "session_summary") {
     if (legacy) clean.topFindings.forEach(hideRecordedSample)
     clean.redactSecrets = true
@@ -1060,6 +1094,7 @@ type LiveConnectionState = {
   pendingBuf: Buffer
   requestCount: number
   opaqueEmitted: boolean
+  sentinelTail?: Buffer
   missingSniAlerted: boolean
 }
 
@@ -1067,6 +1102,7 @@ export class TlsLiveXrayStream {
   private readonly redactSecrets: boolean
   private readonly allowedSnis: string[]
   private readonly customSentinels: string[]
+  private readonly sentinelOverlap: number
   private readonly homeDir: string | null
   private readonly userName: string | null
   private readonly baseline: EgressBaseline | null
@@ -1104,6 +1140,7 @@ export class TlsLiveXrayStream {
       anthropicBaseUrl: options.anthropicBaseUrl,
     })
     this.customSentinels = (options.sentinels ?? []).map((s) => s.trim()).filter(Boolean)
+    this.sentinelOverlap = this.customSentinels.reduce((n, s) => Math.max(n, Buffer.byteLength(s) - 1), 0)
     const detectHost = options.detectHostIdentity ?? true
     const rawHome = options.homeDir ?? (detectHost ? (process.env.HOME ?? homedir()) : "")
     const cleanHome = rawHome.trim().replace(/\/+$/, "")
@@ -1375,20 +1412,8 @@ export class TlsLiveXrayStream {
     }
 
     if (this.baseline) {
-      const localStubSet = new Set(["localhost", "127.0.0.1"])
-      const normSni = localStubSet.has(sni.toLowerCase()) ? LOCAL_STUB_SNI_TOKEN : sni.toLowerCase()
-      const baseSnis = new Set(Object.values(this.baseline.scenarios).flatMap((sc) => sc.snis))
-      if (baseSnis.size > 0 && !baseSnis.has(normSni)) {
-        findings.push(
-          this.recordFinding({
-            severity: "warn",
-            category: "baseline",
-            code: "baseline_sni_drift",
-            title: `[DRIFT] New SNI vs baseline: ${sni}`,
-            detail: `Normalized SNI ${normSni} is absent from baseline (${[...baseSnis].join(", ")})`,
-          }),
-        )
-      }
+      const drift = baselineSniFinding(this.baseline, sni)
+      if (drift) findings.push(this.recordFinding(drift))
     }
 
     const nowMs = this.nowFn()
@@ -1420,16 +1445,22 @@ export class TlsLiveXrayStream {
         }),
       )
     }
-    const safeText = redactSecretText(buf.toString("utf8"))
+    if (!this.customSentinels.length) return
+    // Match bytes before decoding so a split UTF-8 sequence can still complete.
+    // Retain only a copied suffix; do not keep entire write buffers alive.
+    const tail = conn.sentinelTail
+    const bytes = tail ? Buffer.concat([tail, buf]) : buf
+    if (this.sentinelOverlap) conn.sentinelTail = Buffer.from(bytes.subarray(-this.sentinelOverlap))
     for (const sentinel of this.customSentinels) {
-      if (safeText.includes(sentinel)) {
+      const start = Math.max(0, (tail?.length ?? 0) - Buffer.byteLength(sentinel) + 1)
+      if (bytes.includes(sentinel, start)) {
         findings.push(
           this.recordFinding({
             severity: "high",
             category: "leak",
             code: "sentinel_leak",
             title: `[ALERT: SENTINEL LEAK] Custom sentinel matched in ${conn.protocol} stream`,
-            detail: `Sentinel ${JSON.stringify(sentinel)} matched on conn#${conn.connectionIndex}`,
+            detail: `Custom sentinel matched on conn#${conn.connectionIndex}`,
           }),
         )
       }
@@ -1845,7 +1876,7 @@ export class TlsLiveXrayStream {
     // 6. Sentinel, Email, $HOME & $USER Leak Detector (always scan secret-redacted text so API tokens cannot echo)
     const redactedHeadersMap = redactHeaders(extracted.rawHeaders, true)
     const safePath = redactSecretText(extracted.path)
-    const safeBodyText = redactBody(extracted.path, rawBodyText)
+    const safeBodyText = redactBody(extracted.path, rawBodyText, lowerHeaders.get("content-type")?.value)
 
     const sentinelHits: Array<{ sentinel: string; location: string }> = []
     for (const sentinel of this.customSentinels) {

@@ -581,6 +581,12 @@ describe("CLI subcommands: inspect, replay (.bin & .jsonl), and watch (--no-foll
       legacy[1].classification.leaks.emailHits.push({ email, location: "body" })
       legacy[1].findings.push(sample)
       legacy[2].topFindings.push(sample)
+      const queryCode = "private-query@example.invalid"
+      legacy[1].path = `/oauth/token?code=${queryCode}`
+      legacy[1].classification.leaks.emailHits.push({ email: queryCode, location: "url" })
+      const urlSample = { ...sample, title: `[ALERT: EMAIL LEAK] ${queryCode} in url`, detail: "Email in url" }
+      legacy[1].findings.push(urlSample)
+      legacy[2].topFindings.push(urlSample)
       writeFileSync(input, legacy.map((e) => JSON.stringify(e)).join("\n"))
       expect(run("replay", "--json")).not.toContain("private-")
       expect(run("watch", "--no-follow")).not.toContain("private-")

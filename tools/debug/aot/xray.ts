@@ -40,7 +40,7 @@ const SENSITIVE_HEADER_RE =
   /^(?:(?:x-|x-goog-)?api[-_]?key|x-amz-security-token|x-amz-signature|authorization|proxy-authorization|cookie|set-cookie|x-auth-token|x-access-token)$/i
 const SK_ANT_TOKEN_RE = /sk-ant-[A-Za-z0-9_-]+/g
 const BEARER_TOKEN_RE = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{10,}/gi
-const QUERY_FIELD_RE = /(^|[?&])([^?&=\s#]+)=([^&\s#]*)/g
+const QUERY_FIELD_RE = /(?:^|[?&])([^?&=\s#]+)=/g
 const EMAIL_PATTERN_RE = /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}\b/g
 const GENERIC_HOME_PATH_RE = /\/(?:Users|home)\/[A-Za-z0-9._-]{2,64}(?:\/[^\s"'<>\\)]*)?/g
 const SYSTEM_REMINDER_BLOCK_RE = /<system-reminder>([\s\S]*?)<\/system-reminder>/g
@@ -412,13 +412,21 @@ export function replayBaseline(baseline: EgressBaseline, ev: XrayRequestEvent) {
 }
 
 export function redactSecretText(text: string): string {
-  return text
+  const sanitized = text
     .replace(/^([\w-]+):[^\r\n]*$/gm, (line, key) => (SENSITIVE_HEADER_RE.test(key) ? `${key}: <REDACTED>` : line))
     .replace(SK_ANT_TOKEN_RE, "<REDACTED>")
     .replace(BEARER_TOKEN_RE, "$1<REDACTED>")
-    .replace(QUERY_FIELD_RE, (match, separator, name) =>
-      isSecretParameter(name) ? `${separator}${name}=<REDACTED>` : match,
-    )
+  // Match names first. A path like /thing=v1 must not swallow the real query.
+  let cursor = 0
+  let output = ""
+  for (const field of sanitized.matchAll(QUERY_FIELD_RE)) {
+    if (field.index < cursor || !isSecretParameter(field[1])) continue
+    const start = field.index + field[0].length
+    output += `${sanitized.slice(cursor, start)}<REDACTED>`
+    cursor = start
+    while (cursor < sanitized.length && !/[&\s#]/.test(sanitized[cursor])) cursor++
+  }
+  return output + sanitized.slice(cursor)
 }
 
 const SECRET_FIELD =

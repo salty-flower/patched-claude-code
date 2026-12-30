@@ -390,29 +390,58 @@ export function redactSecretText(text: string): string {
     .replace(QUERY_SECRET_RE, "$1<REDACTED>")
 }
 
-// Previews may end in the middle of a credential, so never rely on parsing a full JSON value.
-function redactBodyPreview(path: string, preview: string): string {
-  if (
-    /\/(?:oauth2?|token)(?:[/?#]|$)/i.test(path) ||
-    /"(?:code|code_verifier|client_secret|access_token|refresh_token|id_token|password|api_key|token|authorization)"\s*:/i.test(
-      preview,
-    )
-  )
-    return "<REDACTED>"
-  return redactSecretText(preview)
+const SECRET_FIELD =
+  /^(?:code|code_verifier|client_secret|access_token|refresh_token|id_token|password|api_key|token|authorization)$/i
+const EXCHANGE_PATH = /\/(?:oauth2?|token)(?:[/?#]|$)/i
+
+// Filter before leak detection so credentials cannot be echoed as email/path findings.
+// Preserve unrelated fields for sentinel scans, including on credential exchanges.
+function redactBody(path: string, text: string): string {
+  if (/^\s*[[{]/.test(text)) {
+    try {
+      let changed = false
+      const parsed = JSON.parse(text, (key, value) => {
+        if (!SECRET_FIELD.test(key)) return value
+        changed = true
+        return "<REDACTED>"
+      })
+      if (changed) return redactSecretText(JSON.stringify(parsed))
+    } catch {
+      // Legacy previews can end inside a JSON string or an escape sequence.
+      if (/\\u[0-9a-f]{4}/i.test(text) || [...text.matchAll(/"(\w+)"\s*:/g)].some((m) => SECRET_FIELD.test(m[1] ?? "")))
+        return "<REDACTED>"
+    }
+  }
+  return EXCHANGE_PATH.test(path) ? "<REDACTED>" : redactSecretText(text)
 }
 
-export function redactXrayEvent(event: XrayEvent): XrayEvent {
+// Old recordings could copy body credentials into samples, even in redacted logs.
+function hideBodySample(f: XrayFinding): void {
+  if (f.code === "email_leak" && f.title.includes(" in body")) f.title = "[ALERT: EMAIL LEAK] Email detected in body"
+  if (f.code === "home_path_leak" && f.detail.includes("body:")) f.detail = "Matched host path in body"
+  if (f.code === "sentinel_leak" && f.title.includes(" in body"))
+    f.title = "[ALERT: SENTINEL LEAK] Sentinel detected in body"
+}
+
+export function redactXrayEvent(event: XrayEvent, legacy = false): XrayEvent {
   // Findings and derived classification strings can also contain request data.
   const clean = JSON.parse(
     JSON.stringify(event, (_key, value) => (typeof value === "string" ? redactSecretText(value) : value)),
   ) as XrayEvent
   if (clean.type === "request") {
     clean.headers = redactHeaders(clean.headers, true)
-    clean.bodyPreview = redactBodyPreview(clean.path, clean.bodyPreview)
+    clean.bodyPreview = redactBody(clean.path, clean.bodyPreview)
+    if (legacy && (EXCHANGE_PATH.test(clean.path) || clean.bodyPreview.includes("<REDACTED>"))) {
+      const leaks = clean.classification.leaks
+      leaks.emailHits = leaks.emailHits.filter((hit) => !hit.location.startsWith("body"))
+      leaks.homePathHits = leaks.homePathHits.filter((hit) => !hit.startsWith("body:"))
+      leaks.sentinelHits = leaks.sentinelHits.filter((hit) => !hit.location.startsWith("body"))
+      clean.findings.forEach(hideBodySample)
+    }
   } else if (clean.type === "opaque_tls") {
     clean.rawPreview = "<REDACTED>"
   } else if (clean.type === "session_summary") {
+    if (legacy) clean.topFindings.forEach(hideBodySample)
     clean.redactSecrets = true
     clean.endpoints = Object.fromEntries(
       Object.entries(clean.endpoints).map(([ep, count]) => [redactSecretText(ep), count]),
@@ -1790,7 +1819,7 @@ export class TlsLiveXrayStream {
     // 6. Sentinel, Email, $HOME & $USER Leak Detector (always scan secret-redacted text so API tokens cannot echo)
     const redactedHeadersMap = redactHeaders(extracted.rawHeaders, true)
     const safePath = redactSecretText(extracted.path)
-    const safeBodyText = redactSecretText(rawBodyText)
+    const safeBodyText = redactBody(extracted.path, rawBodyText)
 
     const sentinelHits: Array<{ sentinel: string; location: string }> = []
     for (const sentinel of this.customSentinels) {

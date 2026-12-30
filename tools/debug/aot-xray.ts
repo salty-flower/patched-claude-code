@@ -780,7 +780,7 @@ function applyReplayOverridesToJsonlEvents(
     redactSecrets: boolean
   },
 ): { events: XrayEvent[]; summary: XraySessionSummaryEvent } {
-  const rawEvents = opts.redactSecrets ? inputEvents.map(redactXrayEvent) : inputEvents
+  const rawEvents = opts.redactSecrets ? inputEvents.map((e) => redactXrayEvent(e, true)) : inputEvents
   const hasCustomFilters = opts.baseline !== null || opts.allowSnis.length > 0 || opts.sentinels.length > 0
 
   if (!hasCustomFilters) {
@@ -866,7 +866,7 @@ function applyReplayOverridesToJsonlEvents(
     }
   }
 
-  const events = opts.redactSecrets ? nonSummary.map(redactXrayEvent) : nonSummary
+  const events = opts.redactSecrets ? nonSummary.map((e) => redactXrayEvent(e)) : nonSummary
   const summary = synthesizeSummaryFromEvents(events, opts.redactSecrets)
   const recorded = rawEvents.find((e) => e.type === "session_summary")
   if (recorded) {
@@ -895,7 +895,7 @@ async function runWatchCommand(opts: XrayWatchCliOptions): Promise<void> {
     }
     const text = readFileSync(absPath, "utf8")
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0)
-    const events = lines.map((line, i) => redactXrayEvent(parseJsonlEventLine(line, i + 1)))
+    const events = lines.map((line, i) => redactXrayEvent(parseJsonlEventLine(line, i + 1), true))
     for (const ev of events) {
       if (ev.type === "session_summary") {
         process.stdout.write(`${formatXrayScorecard(ev, { color: useColor, columns: getColumns() })}\n`)
@@ -952,7 +952,7 @@ async function runWatchCommand(opts: XrayWatchCliOptions): Promise<void> {
           const lineStr = lineBuf.toString("utf8").trim()
           if (!lineStr) continue
           lineCounter++
-          const ev = redactXrayEvent(parseJsonlEventLine(lineStr, lineCounter))
+          const ev = redactXrayEvent(parseJsonlEventLine(lineStr, lineCounter), true)
           if (ev.type === "session_summary") {
             process.stdout.write(`${formatXrayScorecard(ev, { color: useColor, columns: getColumns() })}\n`)
           } else {

@@ -1,6 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { spawn } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { gzipSync } from "node:zlib"
@@ -595,6 +605,44 @@ describe("CLI subcommands: inspect, replay (.bin & .jsonl), and watch (--no-foll
     }
   })
 
+  test("filtered replay preserves EOF warnings, recomputes SNI drift and reports partial sentinel coverage", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "xray-policy-"))
+    try {
+      const input = join(tmp, "stream.jsonl")
+      const replay = (frames: Buffer[], ...args: string[]) => {
+        const stream = new TlsLiveXrayStream({ detectHostIdentity: false })
+        const events = [...stream.push(Buffer.concat(frames)), ...stream.finish()]
+        writeFileSync(input, events.map((e) => JSON.stringify(e)).join("\n"))
+        const result = Bun.spawnSync(
+          [process.execPath, "tools/debug/aot-xray.ts", "replay", "--json", ...args, input],
+          { cwd: ROOT },
+        )
+        expect(result.exitCode, result.stderr.toString()).toBe(0)
+        return JSON.parse(result.stdout.toString()).summary as XraySessionSummaryEvent
+      }
+      const sni = makeFrame("SSNI", 1n, "api.anthropic.com")
+      const drift = replay([sni], "--baseline", LINUX_BASELINE_PATH)
+      expect(drift.topFindings.map((f) => f.code)).toContain("baseline_sni_drift")
+      const truncated = replay([sni, Buffer.from("SSLW")], "--allow-sni", "api.anthropic.com")
+      expect(truncated.verdict).toBe("WARN")
+      expect(truncated.topFindings.map((f) => f.code)).toEqual(["truncated_probe_frame"])
+      const request = (body: string) =>
+        makeFrame("SSLW", 1n, `POST /v1/messages HTTP/1.1\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`)
+      const partial = replay(
+        [sni, request(JSON.stringify({ text: `${"x".repeat(350)}CANARY` }))],
+        "--sentinel",
+        "CANARY",
+      )
+      expect(partial.verdict).toBe("WARN")
+      expect(partial.topFindings.map((f) => f.code)).toContain("incomplete_sentinel_scan")
+      expect(replay([sni, request("{}")], "--sentinel", "CANARY").verdict).toBe("CLEAN")
+      const opaque = replay([sni, makeFrame("SSLW", 1n, "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n")], "--sentinel", "CANARY")
+      expect(opaque.topFindings.map((f) => f.code)).toContain("incomplete_sentinel_scan")
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
   test("replay parses raw .bin captures and .jsonl logs, and watch renders both --no-follow and live follow + SIGINT", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "aot-xray-cli-sub-"))
     try {
@@ -608,6 +656,8 @@ describe("CLI subcommands: inspect, replay (.bin & .jsonl), and watch (--no-foll
       )
 
       // 1. replay .bin -> --json + -o exported.jsonl
+      writeFileSync(exportedJsonlPath, "")
+      chmodSync(exportedJsonlPath, 0o644)
       const replayBin = Bun.spawnSync(
         [
           process.execPath,
@@ -622,6 +672,7 @@ describe("CLI subcommands: inspect, replay (.bin & .jsonl), and watch (--no-foll
         { cwd: ROOT, env: { ...process.env, NO_COLOR: "1" } },
       )
       expect(replayBin.exitCode, replayBin.stderr.toString("utf8")).toBe(0)
+      expect(statSync(exportedJsonlPath).mode & 0o777).toBe(0o600)
       const replayReport = JSON.parse(replayBin.stdout.toString("utf8")) as {
         events: XrayEvent[]
         summary: XraySessionSummaryEvent
@@ -807,9 +858,15 @@ describe.skipIf(!CAN_RUN_LINUX_E2E)("Linux x64 live end-to-end aot-xray run: sto
 
       const jsonlPath = join(scenDir, `${label}.jsonl`)
       const capturePath = join(scenDir, `${label}.bin`)
+      for (const path of [capturePath, jsonlPath]) {
+        writeFileSync(path, "")
+        chmodSync(path, 0o644)
+      }
       const claudeArgs: string[] = []
-      if (useMods && existsSync(LINUX_MODS_PATH)) {
-        claudeArgs.push("--plugin-dir", LINUX_MODS_PATH)
+      if (useMods) {
+        const mods = join(scenDir, "mods")
+        cpSync(LINUX_MODS_PATH, mods, { recursive: true })
+        claudeArgs.push("--plugin-dir", mods)
       }
       claudeArgs.push(
         "--print",
@@ -881,6 +938,7 @@ describe.skipIf(!CAN_RUN_LINUX_E2E)("Linux x64 live end-to-end aot-xray run: sto
       expect(rawJsonl).not.toContain(oauthSecret)
       expect(stderr).not.toContain(oauthSecret)
       expect(statSync(capturePath).size).toBeGreaterThan(64)
+      for (const path of [capturePath, jsonlPath]) expect(statSync(path).mode & 0o777).toBe(0o600)
 
       const events = rawJsonl
         .trim()

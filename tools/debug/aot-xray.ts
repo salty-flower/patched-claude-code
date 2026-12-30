@@ -11,6 +11,7 @@ import {
   openSync,
   readFileSync,
   readSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -27,6 +28,7 @@ import {
   instrumentTlsProbeBinary,
 } from "./aot/tls-probe"
 import {
+  baselineSniFinding,
   formatXrayEventHud,
   formatXrayInspection,
   formatXrayInteractiveBanner,
@@ -454,6 +456,28 @@ function assertRunnableHostFormat(format: "macho64-arm64" | "elf64-x86_64", bina
   }
 }
 
+// Publish a fresh private inode before recording. Truncating an existing file
+// would preserve its old access mode and previously opened reader descriptors.
+function openPrivateRecording(path: string): number {
+  const parent = dirname(path)
+  mkdirSync(parent, { recursive: true })
+  if (existsSync(path) && !statSync(path).isFile()) throw new Error(`Expected regular output file: ${path}`)
+  const dir = mkdtempSync(join(parent, ".xray-"))
+  try {
+    const staged = join(dir, "recording")
+    const fd = openSync(staged, "wx", 0o600)
+    try {
+      renameSync(staged, path)
+      return fd
+    } catch (err) {
+      closeSync(fd)
+      throw err
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 async function runXrayCommand(opts: XrayRunCliOptions): Promise<void> {
   if (opts.help) {
     console.log(formatXrayHelp("run"))
@@ -476,7 +500,7 @@ async function runXrayCommand(opts: XrayRunCliOptions): Promise<void> {
   if (opts.jsonlPath) {
     safeJsonlPath = assertSafeAuditOutputPath(opts.jsonlPath, protectedPaths)
   } else if (plan.createPersistentTempJsonl) {
-    safeJsonlPath = join(tmpdir(), `aot-xray-live-${process.pid}-${Date.now()}.jsonl`)
+    safeJsonlPath = join(mkdtempSync(join(tmpdir(), "aot-xray-live-")), "events.jsonl")
   }
 
   const safeCapturePath = opts.capturePath ? assertSafeAuditOutputPath(opts.capturePath, protectedPaths) : null
@@ -493,16 +517,8 @@ async function runXrayCommand(opts: XrayRunCliOptions): Promise<void> {
     const built = instrumentTlsProbeBinary(targetBinary, probeBin, { fd: opts.fd })
     assertRunnableHostFormat(built.anchors.format, targetBinary)
 
-    if (safeJsonlPath) {
-      mkdirSync(dirname(safeJsonlPath), { recursive: true })
-      writeFileSync(safeJsonlPath, "", { mode: 0o600 })
-      jsonlFd = openSync(safeJsonlPath, "a")
-    }
-    if (safeCapturePath) {
-      mkdirSync(dirname(safeCapturePath), { recursive: true })
-      writeFileSync(safeCapturePath, Buffer.alloc(0), { mode: 0o600 })
-      captureFd = openSync(safeCapturePath, "a")
-    }
+    if (safeJsonlPath) jsonlFd = openPrivateRecording(safeJsonlPath)
+    if (safeCapturePath) captureFd = openPrivateRecording(safeCapturePath)
 
     const useColor = shouldUseAnsiColor(process.env, Boolean(process.stderr.isTTY))
     const columns = process.stderr.columns || process.stdout.columns || 100
@@ -654,7 +670,11 @@ function parseJsonlEventLine(line: string, lineNumber: number): XrayEvent {
   return parsed as XrayEvent
 }
 
-function synthesizeSummaryFromEvents(events: readonly XrayEvent[], redactSecrets = true): XraySessionSummaryEvent {
+function synthesizeSummaryFromEvents(
+  events: readonly XrayEvent[],
+  redactSecrets = true,
+  sessionFindings: readonly XrayFinding[] = [],
+): XraySessionSummaryEvent {
   const existing = [...events].reverse().find((e): e is XraySessionSummaryEvent => e.type === "session_summary")
   if (existing) return existing
 
@@ -665,7 +685,7 @@ function synthesizeSummaryFromEvents(events: readonly XrayEvent[], redactSecrets
   const authKinds = new Set<string>()
   const billingKeys = new Set<string>()
   const contextSections = new Set<string>()
-  const allFindings: XrayFinding[] = []
+  const allFindings: XrayFinding[] = [...sessionFindings]
   const connWithSni = new Set<number>()
   const connWithData = new Set<number>()
   let accountUuidPopulated = false
@@ -772,6 +792,17 @@ function synthesizeSummaryFromEvents(events: readonly XrayEvent[], redactSecrets
   }
 }
 
+function markPartialScan(findings: XrayFinding[]): void {
+  if (findings.some((f) => f.code === "incomplete_sentinel_scan")) return
+  findings.push({
+    severity: "warn",
+    category: "protocol",
+    code: "incomplete_sentinel_scan",
+    title: "[PARTIAL] Sentinel scan limited to recorded previews. Replay the original .bin for full coverage.",
+    detail: "JSONL does not contain the complete payload.",
+  })
+}
+
 function applyReplayOverridesToJsonlEvents(
   inputEvents: readonly XrayEvent[],
   opts: {
@@ -797,7 +828,13 @@ function applyReplayOverridesToJsonlEvents(
   for (const ev of rawEvents) {
     if (ev.type === "session_summary") continue
     if (ev.type === "sni") {
-      const nextFindings = ev.findings.filter((f) => !allowedSnis || f.code !== "unexpected_sni")
+      const nextFindings = ev.findings.filter(
+        (f) => (!allowedSnis || f.code !== "unexpected_sni") && (!opts.baseline || f.code !== "baseline_sni_drift"),
+      )
+      if (opts.baseline) {
+        const drift = baselineSniFinding(opts.baseline, ev.sni)
+        if (drift) nextFindings.push(drift)
+      }
       let allowed = ev.allowed
       if (allowedSnis) {
         allowed = isAllowedSni(ev.sni, allowedSnis)
@@ -830,6 +867,12 @@ function applyReplayOverridesToJsonlEvents(
         classification.leaks.unexpectedSni = ev.sni && !isAllowedSni(ev.sni, allowedSnis) ? ev.sni : undefined
       }
       classification.leaks.sentinelHits = [...classification.leaks.sentinelHits]
+      if (
+        opts.sentinels.length &&
+        (Buffer.byteLength(ev.bodyPreview) !== ev.decodedBodyBytes || ev.bodyPreview.includes("<REDACTED>"))
+      ) {
+        markPartialScan(nextFindings)
+      }
       for (const s of new Set(opts.sentinels)) {
         const locations = []
         if (ev.path.includes(s)) locations.push("url")
@@ -864,14 +907,33 @@ function applyReplayOverridesToJsonlEvents(
       }
       const maxSev = maxFindingSeverity(nextFindings)
       nonSummary.push({ ...ev, classification, maxSeverity: maxSev, findings: nextFindings })
+    } else if (opts.sentinels.length) {
+      const findings = [...ev.findings]
+      // Opaque streams can omit entire writes, even with raw previews.
+      markPartialScan(findings)
+      nonSummary.push({ ...ev, findings })
     } else {
       nonSummary.push(ev)
     }
   }
 
   const events = opts.redactSecrets ? nonSummary.map((e) => redactXrayEvent(e)) : nonSummary
-  const summary = synthesizeSummaryFromEvents(events, opts.redactSecrets)
   const recorded = rawEvents.find((e) => e.type === "session_summary")
+  // EOF truncation belongs to the stream itself, never to a complete frame.
+  // It can fall outside the twelve displayed findings on busy sessions.
+  const eof = recorded?.parseErrors.find((error) => error.startsWith("Truncated trailing TLS probe frame"))
+  const sessionFindings: XrayFinding[] = eof
+    ? [
+        {
+          severity: "warn",
+          category: "protocol",
+          code: "truncated_probe_frame",
+          title: "[PROTOCOL] Truncated probe frame at EOF",
+          detail: eof,
+        },
+      ]
+    : []
+  const summary = synthesizeSummaryFromEvents(events, opts.redactSecrets, sessionFindings)
   if (recorded) {
     const { totalFrames, writeFrames, totalWriteBytes, parseErrors, elapsedMs } = recorded
     Object.assign(summary, { totalFrames, writeFrames, totalWriteBytes, parseErrors, elapsedMs })
@@ -1046,8 +1108,12 @@ function runReplayCommand(opts: XrayReplayCliOptions): void {
   }
 
   if (safeJsonlOut) {
-    mkdirSync(dirname(safeJsonlOut), { recursive: true })
-    writeFileSync(safeJsonlOut, `${events.map((e) => JSON.stringify(e)).join("\n")}\n`, { mode: 0o600 })
+    const fd = openPrivateRecording(safeJsonlOut)
+    try {
+      writeFileSync(fd, `${events.map((e) => JSON.stringify(e)).join("\n")}\n`)
+    } finally {
+      closeSync(fd)
+    }
   }
 
   if (opts.json) {

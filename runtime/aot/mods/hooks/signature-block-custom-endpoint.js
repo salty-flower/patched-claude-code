@@ -33,7 +33,7 @@ function parseEnv(text) {
 }
 
 function isTruthyEnv(value) {
-  return typeof value === "string" && value !== "" && value !== "0" && value.toLowerCase() !== "false"
+  return typeof value === "string" && /^(?:1|true|yes|on)$/i.test(value.trim())
 }
 
 function isTruthyOption(value) {

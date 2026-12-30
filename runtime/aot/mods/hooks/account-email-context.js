@@ -1,9 +1,10 @@
 const CORE_CONTEXT_HEADER = "As you answer the user's questions, you can use the following context:"
-const RESUME_CONTEXT_HEADER =
-  "The session context was re-read when this session started; these values replace the earlier ones:"
+const REFRESH_CONTEXT_HEADER_RE =
+  /^The session context (?:was re-read[^;\r\n]*|has changed); these values replace the earlier ones:/
 const CLAUDE_MD_REMINDER_HEADER =
   "Codebase and user instructions are shown below. Be sure to adhere to these instructions. IMPORTANT: These instructions OVERRIDE any default behavior and you MUST follow them exactly as written."
-const SYSTEM_REMINDER_RE = /<system-reminder>([\s\S]*?)<\/system-reminder>(?:\r?\n)?/g
+const REMINDER_OPEN = "<system-reminder>"
+const REMINDER_CLOSE = "</system-reminder>"
 const USER_EMAIL_SECTION_RE =
   /(^|\r?\n)# userEmail\r?\n[\s\S]*?(?=\r?\n# [^\r\n]+\r?\n|\r?\n\s*IMPORTANT: this context may or may not be relevant|\r?\nThe [^\r\n]+ announced earlier no longer applies\.|\r?\nClaude Code attached this context automatically;|$)/g
 const GIT_STATUS_SECTION_RE =
@@ -27,7 +28,7 @@ function parseEnv(text) {
 }
 
 function isTruthyEnv(value) {
-  return typeof value === "string" && value !== "" && value !== "0" && value.toLowerCase() !== "false"
+  return typeof value === "string" && /^(?:1|true|yes|on)$/i.test(value.trim())
 }
 
 function isTruthyOption(value) {
@@ -82,51 +83,69 @@ function redactContextBlock(block, prefixes) {
   return next
 }
 
-export function sanitizeCoreReminderText(text, settings) {
-  if (
-    typeof text !== "string" ||
-    (!text.includes(CORE_CONTEXT_HEADER) &&
-      !text.includes(RESUME_CONTEXT_HEADER) &&
-      !text.includes(CLAUDE_MD_REMINDER_HEADER))
-  ) {
-    return text
+function sanitizeReminder(inner, settings) {
+  const intro = inner.trimStart()
+  const header = intro.startsWith(CORE_CONTEXT_HEADER)
+    ? CORE_CONTEXT_HEADER
+    : REFRESH_CONTEXT_HEADER_RE.exec(intro)?.[0]
+  if (!header && !intro.startsWith(CLAUDE_MD_REMINDER_HEADER)) return inner
+
+  let result = inner
+  if (header) {
+    result = result.replace(USER_EMAIL_SECTION_RE, "$1")
+    if (settings?.suppressGitStatus) {
+      // A Markdown heading in CLAUDE.md can share the section name. Only a
+      // native status preamble identifies a new git block after project text.
+      const projectStart = result.search(/(?:^|\r?\n)# claudeMd\r?\n/)
+      result = result.replace(GIT_STATUS_SECTION_RE, (section, newline, offset) => {
+        if (
+          projectStart >= 0 &&
+          offset > projectStart &&
+          !/\n(?:This is the git status at the start of the conversation\.|Current branch: )/.test(section)
+        ) {
+          return section
+        }
+        return newline
+      })
+    }
+    if (result !== inner) {
+      const withoutFooter = result.trimStart().slice(header.length).replace(CORE_CONTEXT_FOOTER_RE, "")
+      if (!REMAINING_SECTION_HEADING_RE.test(withoutFooter)) return ""
+    }
   }
-  const suppressGitStatus = Boolean(settings?.suppressGitStatus)
-  const prefixes = Array.isArray(settings?.homePrefixes) ? settings.homePrefixes : []
-  if (!suppressGitStatus && prefixes.length === 0 && !text.includes("# userEmail")) return text
+  return redactHostPathsInText(result, settings?.homePrefixes)
+}
 
-  return text.replace(SYSTEM_REMINDER_RE, (fullMatch, inner) => {
-    if (typeof inner !== "string") return fullMatch
-    const isCore = inner.includes(CORE_CONTEXT_HEADER)
-    const isResume = !isCore && inner.includes(RESUME_CONTEXT_HEADER)
-    const isClaudeMd = !isCore && !isResume && inner.includes(CLAUDE_MD_REMINDER_HEADER)
-    if (!isCore && !isResume && !isClaudeMd) return fullMatch
+export function sanitizeCoreReminderText(text, settings) {
+  if (typeof text !== "string" || !text.trimStart().startsWith(REMINDER_OPEN)) return text
+  if (!settings?.suppressGitStatus && !settings?.homePrefixes?.length && !text.includes("# userEmail")) return text
 
-    let nextInner = inner
-    if (isCore || isResume) {
-      if (nextInner.includes("# userEmail")) {
-        nextInner = nextInner.replace(USER_EMAIL_SECTION_RE, "$1")
+  // Only the leading run belongs to the harness. Once user prose starts,
+  // examples are literal. Nested tags inside instructions do not end a wrapper.
+  let depth = 0
+  let start = 0
+  let cursor = 0
+  let output = ""
+  for (const token of text.matchAll(/<\/?system-reminder>/g)) {
+    if (token[0] === REMINDER_OPEN) {
+      if (depth === 0) {
+        if (text.slice(cursor, token.index).trim()) break
+        start = token.index
       }
-      if (suppressGitStatus && nextInner.includes("# gitStatus")) {
-        nextInner = nextInner.replace(GIT_STATUS_SECTION_RE, "$1")
-      }
-
-      const activeHeader = isCore ? CORE_CONTEXT_HEADER : RESUME_CONTEXT_HEADER
-      const headerIdx = nextInner.indexOf(activeHeader)
-      const afterHeader = headerIdx >= 0 ? nextInner.slice(headerIdx + activeHeader.length) : nextInner
-      const withoutFooter = afterHeader.replace(CORE_CONTEXT_FOOTER_RE, "")
-      if (!REMAINING_SECTION_HEADING_RE.test(withoutFooter)) {
-        return ""
-      }
+      depth++
+    } else {
+      if (depth === 0) break
+      if (--depth !== 0) continue
+      const inner = text.slice(start + REMINDER_OPEN.length, token.index)
+      const sanitized = sanitizeReminder(inner, settings)
+      output += text.slice(cursor, start)
+      cursor = token.index + REMINDER_CLOSE.length
+      if (sanitized) output += REMINDER_OPEN + sanitized + REMINDER_CLOSE
+      else if (text.startsWith("\r\n", cursor)) cursor += 2
+      else if (text[cursor] === "\n") cursor++
     }
-
-    if (prefixes.length > 0) {
-      nextInner = redactHostPathsInText(nextInner, prefixes)
-    }
-    if (nextInner === inner) return fullMatch
-    const trailingNewline = fullMatch.endsWith("\r\n") ? "\r\n" : fullMatch.endsWith("\n") ? "\n" : ""
-    return `<system-reminder>${nextInner}</system-reminder>${trailingNewline}`
-  })
+  }
+  return output + text.slice(cursor)
 }
 
 function sanitizeMessageContent(content, settings) {
@@ -162,7 +181,7 @@ export function sanitizeReplayedBody(body, settings) {
   if (!body || typeof body !== "object" || !Array.isArray(body.messages)) return body
   let changed = false
   const messages = body.messages.map((message) => {
-    if (!message || typeof message !== "object") return message
+    if (!message || message.role !== "user") return message
     const content = sanitizeMessageContent(message.content, settings)
     if (content === message.content) return message
     changed = true

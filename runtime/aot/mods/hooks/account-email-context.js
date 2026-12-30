@@ -123,8 +123,6 @@ export function sanitizeCoreReminderText(text, settings) {
   // Only the leading run belongs to the harness. Once user prose starts,
   // examples are literal. The harness emits delimiters on their own lines.
   // Mentioning either tag inline in project instructions must not affect depth.
-  let depth = 0
-  let start = 0
   let cursor = 0
   let output = ""
   const tokens = Array.from(text.matchAll(/<\/?system-reminder>/g)).filter((token, index) => {
@@ -132,36 +130,45 @@ export function sanitizeCoreReminderText(text, settings) {
     const end = token.index + token[0].length
     return end === text.length || (text[token.index - 1] === "\n" && /[\r\n]/.test(text[end]))
   })
-  for (const [index, token] of tokens.entries()) {
-    if (token[0] === REMINDER_OPEN) {
-      if (depth === 0) {
-        if (text.slice(cursor, token.index).trim()) break
-        start = token.index
-      }
-      depth++
-    } else {
-      if (depth === 0) break
-      const next = tokens[index + 1]
-      // A lone literal delimiter can also occupy a line in CLAUDE.md. Reserve
-      // the last close for the wrapper, and keep a following context section
-      // inside it if another close precedes the next wrapper.
-      if (
-        depth === 1 &&
-        next?.[0] === REMINDER_CLOSE &&
-        /(?:^|\n)# (?:userEmail|gitStatus|currentDate|claudeMd)\r?\n/.test(text.slice(token.index, next.index))
-      ) {
-        continue
-      }
-      if (--depth !== 0 && next) continue
-      depth = 0
-      const inner = text.slice(start + REMINDER_OPEN.length, token.index)
-      const sanitized = sanitizeReminder(inner, settings)
-      output += text.slice(cursor, start)
-      cursor = token.index + REMINDER_CLOSE.length
-      if (sanitized) output += REMINDER_OPEN + sanitized + REMINDER_CLOSE
-      else if (text.startsWith("\r\n", cursor)) cursor += 2
-      else if (text[cursor] === "\n") cursor++
+  // Pair nested examples from the right. A close followed by another
+  // unmatched close is literal project text, even with examples in between.
+  const boundaries = new Set()
+  let available = 0
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    if (tokens[i][0] === REMINDER_CLOSE) {
+      if (available === 0) boundaries.add(i)
+      available++
+      continue
     }
+    available = Math.max(0, available - 1)
+    // An adjacent, independently introduced context starts a new wrapper.
+    // A literal closing tag there cannot absorb an earlier reminder.
+    const previous = tokens[i - 1]
+    if (
+      available &&
+      previous?.[0] === REMINDER_CLOSE &&
+      !text.slice(previous.index + REMINDER_CLOSE.length, tokens[i].index).trim()
+    ) {
+      const intro = text.slice(tokens[i].index + REMINDER_OPEN.length).trimStart()
+      if (intro.startsWith(CORE_CONTEXT_HEADER) || REFRESH_CONTEXT_HEADER_RE.test(intro)) available = 0
+    }
+  }
+  let start = null
+  for (const [index, token] of tokens.entries()) {
+    if (start === null) {
+      if (token[0] !== REMINDER_OPEN || text.slice(cursor, token.index).trim()) break
+      start = token.index
+      continue
+    }
+    if (!boundaries.has(index)) continue
+    const inner = text.slice(start + REMINDER_OPEN.length, token.index)
+    const sanitized = sanitizeReminder(inner, settings)
+    output += text.slice(cursor, start)
+    cursor = token.index + REMINDER_CLOSE.length
+    if (sanitized) output += REMINDER_OPEN + sanitized + REMINDER_CLOSE
+    else if (text.startsWith("\r\n", cursor)) cursor += 2
+    else if (text[cursor] === "\n") cursor++
+    start = null
   }
   return output + text.slice(cursor)
 }

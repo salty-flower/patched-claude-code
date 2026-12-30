@@ -65,6 +65,20 @@ test("cloud header and form secrets stay out of live events, derived samples and
   expect(live.summary.findingCounts.high).toBe(1)
 })
 
+test("query redaction cannot consume subsequent JSON field names during replay", () => {
+  const body = JSON.stringify({
+    url: "/path=v1?api_key=private-key",
+    password: "first private-suffix",
+    marker: "visible",
+  })
+  const frames = request("/login", body)
+  const raw = capture(frames, { redactSecrets: false })
+  for (const events of [capture(frames).events, raw.events.map((event) => redactXrayEvent(event, true))]) {
+    expect(JSON.stringify(events)).not.toContain("private-")
+    expect(events.find((e) => e.type === "request")?.bodyPreview).toContain("visible")
+  }
+})
+
 test("JSON aliases and truncated credentials are redacted before preview and leak detection", () => {
   const frames = request(
     "/login",

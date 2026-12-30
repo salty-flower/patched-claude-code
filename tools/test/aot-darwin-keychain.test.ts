@@ -19,6 +19,8 @@ import {
 import { tmpdir, userInfo } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { Terminal } from "@xterm/headless"
+import { parseImage } from "../debug/aot/image"
+import { resolveArm64BranchTarget } from "../debug/aot/seam-index"
 import { buildPatchedBlob } from "../patch/aot/blob"
 import { sha256 } from "../patch/aot/bytes"
 import { macho64Arm64Backend } from "../patch/aot/macho"
@@ -376,6 +378,9 @@ function buildCustomMachoBinary(
  *   kind 8: legacyReadSyncPublic()      (0x10cf7f6e8)
  *   kind 9: legacyReadAsyncPublic()     (0x10fbd4720)
  *   kind 10: install native invoke closure & call driver("direct", invokeFn) for synchronous try/catch & Agent SDK tests!
+ *   kind 11: pluginEvalGuard1()         (0x116a12c54)
+ *   kind 12: pluginEvalGuard2()         (0x116a12e74)
+ *   kind 13: saveRefreshedOAuthTokensRespectingLock(opts) (0x10fbe0360 -> body#81179 at 0x10fbe0390)
  */
 function buildNativeHarnessEdits(stockBytes: Buffer) {
   const VA_SLIDE = 0x104f28000
@@ -621,11 +626,23 @@ function buildNativeHarnessEdits(stockBytes: Buffer) {
 
   // kind 12: enter body#308538 frame layout and jump to 0x116a12e74 (Z=0/NE) to exercise plugin_eval_guard_2!
   label("h_k12")
+  emit(encCmpImm32(21, 12))
+  fixup((pc) => encBCond(1, pc, res("h_k13")))
   fixup((pc) => encBl(pc, 0x1144d43f4))
   emit(encMov64(4, 0))
   emit(encMovz(2, 0xa))
   emit(encMovz(3, 0xa))
   fixup((pc) => encBl(pc, res("h_pe2_entry")))
+  fixup((pc) => encB(pc, res("h_deliver")))
+
+  // kind 13: invoke saveRefreshedOAuthTokensRespectingLock (body#81178 at 0x10fbe0360 -> body#81179 at 0x10fbe0390)!
+  label("h_k13")
+  emit(encMov64(0, 22))
+  emit(encMovz(1, 0xa))
+  emit(encMovz(2, 0xa))
+  emit(encMovz(3, 0xa))
+  emit(encMovz(8, 0xa))
+  callFar(0x10fbe0360)
 
   label("h_deliver")
   emit(encMov64(20, 0))
@@ -952,6 +969,25 @@ const HARNESS_DRIVER_JS = `
             },
           };
         }
+        if (action === "oauth-cas-refresh") {
+          maybeRemoveBefore();
+          return {
+            kind: 13,
+            arg0: {
+              isCompromised: process.env.PCC_KC_COMPROMISED === "1",
+              postedRefreshToken: process.env.PCC_KC_POSTED_REFRESH ?? "",
+              refreshedTokens: {
+                accessToken: process.env.PCC_KC_ACCESS ?? "synthetic-cas-refresh-access",
+                refreshToken: process.env.PCC_KC_REFRESH ?? "synthetic-cas-refresh-token",
+                expiresAt: Date.now() + 3600000,
+                scopes: ["user:profile", "user:inference"],
+                subscriptionType: "pro",
+                rateLimitTier: null,
+              },
+              credentials: undefined,
+            },
+          };
+        }
         if (action === "doctor-probe") { maybeRemoveBefore(); return { kind: 7, arg0: undefined }; }
         if (action === "caught-sync-throws" || action === "sdk-session-store") return { kind: 10, arg0: undefined };
         if (action === "plugin-eval-guard-1") return { kind: 11, arg0: undefined };
@@ -1218,11 +1254,11 @@ function ensureDarwinDistSynchronized(): void {
 }
 
 describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge unit invariants", () => {
-  test("binds all 15 explicit-macos-keychain native edits and keeps Darwin releaseEligible fail-closed under ADR-0007", () => {
+  test("binds all 16 explicit-macos-keychain native edits and keeps Darwin releaseEligible fail-closed under ADR-0007", () => {
     const kcGroup = darwinTarget.editGroups.find((g) => g.id === "explicit-macos-keychain")
     expect(kcGroup).toBeDefined()
     expect(kcGroup?.applyInProbe).toBe(false)
-    expect(kcGroup?.edits).toHaveLength(15)
+    expect(kcGroup?.edits).toHaveLength(16)
     expect(darwinTarget.preload.appendSourceFiles).toEqual(["per-model-prepare-options.js", "macos-keychain.js"])
 
     ensureDarwinDistSynchronized()
@@ -1234,7 +1270,7 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
       const report = deriveAotAdmissionFromReceipt(receiptPath, { root })
       const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as { releaseEligible: boolean; aotEdits: unknown[] }
       expect(receipt.releaseEligible).toBe(report.releaseEligible)
-      expect(receipt.aotEdits).toHaveLength(255)
+      expect(receipt.aotEdits).toHaveLength(256)
       if (report.releaseEligible) {
         expect(report.errors).toEqual([])
       }
@@ -1242,6 +1278,95 @@ describe("Darwin arm64 AOT Keychain obligation, admission, and shipped bridge un
       expect(report.errors.filter((e) => e.startsWith("aotEdits:"))).toEqual([])
       expect(report.errors.filter((e) => e.startsWith("manifest feature"))).toEqual([])
     }
+  }, 60_000)
+
+  test("scans all 327,278 Darwin AOT bodies to prove zero unpatched inline or direct se(L, B) bypasses remain", () => {
+    if (!existsSync(stockFullPath)) {
+      expect(isDarwinArm64Host).toBe(false)
+      return
+    }
+    const stockBytes = readFileSync(stockFullPath)
+    expect(sha256(stockBytes)).toBe(darwinInputHash)
+    const img = parseImage(stockBytes, "stock")
+    expect(img.header.counts.functions).toBe(327_278)
+
+    const patchedBytes = Buffer.from(stockBytes)
+    for (const edit of selectTargetEdits(darwinTarget, false)) {
+      const width = edit.original.length / 2
+      expect(stockBytes.subarray(edit.fileOffset, edit.fileOffset + width).toString("hex"), edit.name).toBe(
+        edit.original,
+      )
+      Buffer.from(edit.patched, "hex").copy(patchedBytes, edit.fileOffset)
+    }
+
+    const storageGetter = img.body(74706) // fn=21499 getSecureStorage()
+    const fallbackComposer = img.body(74725) // fn=21518 se(L, B)
+    const oauthCasRefresh = img.body(81179) // fn=505198 saveRefreshedOAuthTokensRespectingLock()
+    expect(storageGetter.functionId).toBe(21_499)
+    expect(fallbackComposer.functionId).toBe(21_518)
+    expect(oauthCasRefresh.functionId).toBe(505_198)
+
+    // 1. Exhaustive SideTables.inline scan across all 327,278 AOT bodies:
+    //    body#81179 is the sole body inlining getSecureStorage() (fn=21499), and zero bodies inline se(L, B) (fn=21518).
+    const inlinersOfGetter: number[] = []
+    const inlinersOfComposer: number[] = []
+    for (let bi = 0; bi < img.header.counts.functions; bi++) {
+      const b = img.body(bi)
+      if (b.inline.some((inl) => inl.functionId === storageGetter.functionId)) inlinersOfGetter.push(bi)
+      if (b.inline.some((inl) => inl.functionId === fallbackComposer.functionId)) inlinersOfComposer.push(bi)
+    }
+    expect(inlinersOfGetter).toEqual([81_179])
+    expect(inlinersOfComposer).toEqual([])
+
+    // 2. Indirect dispatch scan: neither body#74706 nor body#74725 is exposed via ClosureWords or MethodTable.
+    for (const cw of img.closures()) {
+      expect(cw.entry >= fallbackComposer.start && cw.entry < fallbackComposer.end).toBe(false)
+    }
+    for (const mt of img.methods()) {
+      expect(mt.entry >= fallbackComposer.start && mt.entry < fallbackComposer.end).toBe(false)
+    }
+
+    // 3. Exhaustive machine-code branch scan across [codeStart, funcEnd) in the patched image:
+    //    Zero external b/bl branches target body#74725 outside body#74706 (whose own prologue is hooked at +0x8).
+    const codeStart = img.header.codeBase
+    const funcEnd = codeStart + img.header.code.functionsEnd
+    const sharedRanges = img.shared.map((s) => [codeStart + s, codeStart + s + img.header.code.sharedCodeSize] as const)
+    const isShared = (pc: number) => sharedRanges.some(([s0, s1]) => pc >= s0 && pc < s1)
+
+    const externalBranchesToComposer: Array<{ callerBody: number | null; pc: number; dst: number }> = []
+    for (let pc = codeStart; pc + 4 <= funcEnd; pc += 4) {
+      if (isShared(pc)) continue
+      const w = patchedBytes.readUInt32LE(pc)
+      const op6 = w >>> 26
+      if (op6 !== 0b100101 && op6 !== 0b000101) continue
+      const dst = resolveArm64BranchTarget(patchedBytes, pc, w, codeStart, funcEnd)
+      if (dst < fallbackComposer.start || dst >= fallbackComposer.end) continue
+      const callerIdx = img.locate(pc)
+      if (callerIdx === 74_725) continue // intra-body branch
+      externalBranchesToComposer.push({ callerBody: callerIdx, pc, dst })
+    }
+    expect(externalBranchesToComposer).toEqual([
+      {
+        callerBody: 74_706,
+        pc: 0xa9f5628,
+        dst: fallbackComposer.start,
+      },
+    ])
+
+    // 4. Verify body#81179's patched call at 0xacb8830 targets body#74706 entry (0xa9f55e0 / VA 0x10f91d5e0)
+    //    and its ReturnPC (0xacb8834, word offset 0x129) is registered in body#81179 SideTables.sites.
+    const patchedCallSiteFile = 0xacb8830
+    const patchedWord = patchedBytes.readUInt32LE(patchedCallSiteFile)
+    expect(patchedWord >>> 26).toBe(0b100101) // bl
+    expect(resolveArm64BranchTarget(patchedBytes, patchedCallSiteFile, patchedWord, codeStart, funcEnd)).toBe(
+      storageGetter.start,
+    )
+    const expectedReturnWordOffset = (patchedCallSiteFile + 4 - oauthCasRefresh.start) / 4
+    expect(expectedReturnWordOffset).toBe(0x129)
+    const matchingSite = oauthCasRefresh.sites.find((s) => s.returnOffset === expectedReturnWordOffset)
+    expect(matchingSite).toBeDefined()
+    expect(matchingSite?.inlineFrame).toBe(3)
+    expect(oauthCasRefresh.inline[(matchingSite?.inlineFrame ?? 0) - 1]?.functionId).toBe(storageGetter.functionId)
   }, 60_000)
 
   test("shipped macos-keychain.js enforces 4032-byte stdin boundary, quoting, control-char rejection, live-owner lock heartbeat, bounded stale retries, scoped AsyncLocalStorage tokens, and cache revocation", async () => {
@@ -2261,7 +2386,54 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       })
       expect(saverOk.exitCode, saverOk.stderr).toBe(0)
       expect(JSON.parse(readGenericPassword(kcPath, oauthService, account).stdout)).toMatchObject({
-        claudeAiOauth: { accessToken: "synthetic-saver-access" },
+        claudeAiOauth: { accessToken: "synthetic-saver-access", refreshToken: "synthetic-saver-refresh" },
+      })
+
+      // 7. Native saveRefreshedOAuthTokensRespectingLock (body#81179, which inlined getSecureStorage() in stock AOT)
+      //    reads and CAS-updates the explicitly selected Keychain instead of reading empty default Keychain and
+      //    misclassifying the refresh as "adopted_sibling"!
+      const casSaved = runCli(harnessBin, home, ["auth", "logout"], {
+        CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+        PCC_KC_HARNESS_ACTION: "oauth-cas-refresh",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
+        PCC_KC_POSTED_REFRESH: "synthetic-saver-refresh",
+        PCC_KC_ACCESS: "synthetic-cas-access-rotated",
+        PCC_KC_REFRESH: "synthetic-cas-refresh-rotated",
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
+      })
+      expect(casSaved.exitCode, casSaved.stderr).toBe(0)
+      expect(JSON.parse(casSaved.stdout)).toMatchObject({
+        result: "saved",
+        hasStack: true,
+      })
+      expect(JSON.parse(readGenericPassword(kcPath, oauthService, account).stdout)).toMatchObject({
+        claudeAiOauth: {
+          accessToken: "synthetic-cas-access-rotated",
+          refreshToken: "synthetic-cas-refresh-rotated",
+        },
+      })
+
+      // Stale postedRefreshToken against already-rotated selected Keychain returns "adopted_sibling" without clobbering
+      const casSibling = runCli(harnessBin, home, ["auth", "logout"], {
+        CLAUDE_CODE_KEYCHAIN_PATH: kcPath,
+        PCC_KC_HARNESS_ACTION: "oauth-cas-refresh",
+        PCC_KC_FORCE_GC_IN_CAVE: "1",
+        PCC_KC_POSTED_REFRESH: "synthetic-saver-refresh",
+        PCC_KC_ACCESS: "synthetic-cas-stale-must-not-clobber",
+        PCC_KC_REFRESH: "synthetic-cas-stale-refresh",
+        PCC_BARE_SECURITY_LOG: bareLog,
+        PCC_BARE_SECURITY_SENTINEL: defaultSentinel,
+      })
+      expect(casSibling.exitCode, casSibling.stderr).toBe(0)
+      expect(JSON.parse(casSibling.stdout)).toMatchObject({
+        result: "adopted_sibling",
+      })
+      expect(JSON.parse(readGenericPassword(kcPath, oauthService, account).stdout)).toMatchObject({
+        claudeAiOauth: {
+          accessToken: "synthetic-cas-access-rotated",
+          refreshToken: "synthetic-cas-refresh-rotated",
+        },
       })
 
       rmSync(join(configDir, ".credentials.json"), { force: true })
@@ -2986,7 +3158,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
       expect(relManifest.experimental).toBe(false)
       expect(relManifest.releaseEligible).toBe(true)
       expect(relManifest.admission).toBe("release-eligible")
-      expect(relManifest.aotEdits).toHaveLength(255)
+      expect(relManifest.aotEdits).toHaveLength(256)
       const nonExpSecond = Bun.spawnSync({
         cmd: nonExpArgs,
         cwd: root,
@@ -3069,7 +3241,7 @@ describe.skipIf(!isDarwinArm64Host)("Darwin arm64 AOT explicit macOS Keychain re
     expect(manifest.experimental).toBe(true)
     expect(manifest.releaseEligible).toBe(liveReport.releaseEligible)
     expect(manifest.admission).toBe("experimental-local-only")
-    expect(manifest.aotEdits).toHaveLength(255)
+    expect(manifest.aotEdits).toHaveLength(256)
 
     const second = Bun.spawnSync({ cmd: expArgs, cwd: root, stdout: "pipe", stderr: "pipe", timeout: 120_000 })
     expect(second.exitCode, second.stderr.toString()).toBe(0)

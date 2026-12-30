@@ -1642,6 +1642,7 @@
           "kind": "aot-native",
           "edits": [
             "explicit_macos_keychain.storage_bridge",
+            "explicit_macos_keychain.save_refreshed_oauth_tokens",
             "explicit_macos_keychain.cave"
           ],
           "platforms": [

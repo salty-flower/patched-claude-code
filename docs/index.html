@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Claude Code 2.1.358 Zero-MITM Egress &amp; Binary Privacy Audit</title>
-  <meta name="description" content="Zero-MITM pre-encryption TLS audit of Claude Code 2.1.358 via a 196-byte BoringSSL SSL_write + SNI probe: comparing API Key vs OAuth traffic, blocking x-claude-code-wiggly-dove natively, and auditing all 7 embedded native addons.">
+  <meta name="description" content="Zero-MITM pre-encryption TLS audit of Claude Code 2.1.358 via dual-platform BoringSSL SSL_write + SNI probes (Darwin 196 B / Linux 289 B): live aot-xray CLI, native wiggly-dove block, custom-gateway telemetry stripping, IOPlatformUUID call-chain proof, and 7-addon binary audit.">
   <meta property="og:title" content="Claude Code 2.1.358 Zero-MITM Egress &amp; Binary Privacy Audit">
-  <meta property="og:description" content="Zero-MITM pre-encryption TLS audit of Claude Code 2.1.358 via a 196-byte BoringSSL SSL_write + SNI probe.">
+  <meta property="og:description" content="Zero-MITM pre-encryption TLS audit of Claude Code 2.1.358 via dual-platform 196 B / 289 B BoringSSL SSL_write + SNI probes and live aot-xray CLI.">
   <meta property="og:type" content="article">
   <link rel="alternate" hreflang="zh-CN" href="?lang=zh">
   <link rel="alternate" hreflang="en" href="?lang=en">
@@ -249,6 +249,8 @@
       <a href="./records/2026-12-28-aot-privacy-audit-ledger-2.1.358.json" data-i18n="footLedgerJson"></a>
       &nbsp;/&nbsp;
       <a href="./records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json" data-i18n="footBaselineJson"></a>
+      &nbsp;/&nbsp;
+      <a href="./records/2026-12-28-aot-egress-baseline-2.1.358-linux-x64.json" data-i18n="footLinuxBaselineJson"></a>
       &nbsp;/&nbsp;
       <a href="https://github.com/salty-flower/patched-claude-code" target="_blank" rel="noopener" data-i18n="footRepo"></a>
     </span>

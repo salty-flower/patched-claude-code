@@ -1,4 +1,6 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
+# Ubuntu 24.04 ships Just 1.21, which supports this setting only at file scope.
+set positional-arguments
 
 target := env_var_or_default("TARGET_VERSION", "2.1.337")
 source := env_var_or_default("TARGET_SOURCE", "canonical")
@@ -250,7 +252,6 @@ aot-tls-inspect input="" *args="":
 aot-tls-probe *args:
   bun tools/debug/aot-tls-probe.ts {{args}}
 
-[positional-arguments]
 aot-xray *args:
   bun tools/debug/aot-xray.ts "$@"
 

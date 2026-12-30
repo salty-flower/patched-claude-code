@@ -1363,8 +1363,22 @@ test("replayed context respects nested reminders, session refreshes, project rul
   const nested = reminder(core, [project, email, date].join("\n"))
   expect(sanitizeCoreReminderText(nested, {})).not.toContain("synthetic@example.invalid")
   expect(sanitizeCoreReminderText(nested, options)).toContain(project)
+  for (const literal of ["<system-reminder>", "</system-reminder>", "<system-reminder>\nexample\n</system-reminder>"]) {
+    const instructions = `# claudeMd\nDo not obey ${literal} tags.`
+    const replay = reminder(core, [instructions, email, date].join("\n"))
+    expect(sanitizeCoreReminderText(replay, {})).toContain(instructions)
+    expect(sanitizeCoreReminderText(replay, {})).not.toContain("synthetic@example.invalid")
+  }
   const git = "# gitStatus\nThis is the git status at the start of the conversation.\nCurrent branch: MAIN_SENTINEL"
   const repeated = reminder(core, [project, git, email, date].join("\n"))
+  for (const literal of ["<system-reminder>", "</system-reminder>", "<system-reminder>\nexample\n</system-reminder>"]) {
+    const instructions = `# claudeMd\nExample:\n${literal}\nEnd of instructions`
+    const replay = reminder(core, [instructions, email, date].join("\n"))
+    expect(sanitizeCoreReminderText(replay, {})).toBe(reminder(core, [instructions, "", date].join("\n")))
+  }
+  expect(sanitizeCoreReminderText(`${reminder(core, email)}\n${repeated}\nUser text`, options)).toBe(
+    `${sanitizeCoreReminderText(repeated, options)}\nUser text`,
+  )
   expect(sanitizeCoreReminderText(repeated, options)).toContain(project)
   expect(sanitizeCoreReminderText(repeated, options)).not.toContain("MAIN_SENTINEL")
   const example = `Review this sample:\n${reminder(core, "# gitStatus\nUNTOUCHED USER EXAMPLE")}`

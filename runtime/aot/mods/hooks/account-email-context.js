@@ -121,12 +121,18 @@ export function sanitizeCoreReminderText(text, settings) {
   if (!settings?.suppressGitStatus && !settings?.homePrefixes?.length && !text.includes("# userEmail")) return text
 
   // Only the leading run belongs to the harness. Once user prose starts,
-  // examples are literal. Nested tags inside instructions do not end a wrapper.
+  // examples are literal. The harness emits delimiters on their own lines.
+  // Mentioning either tag inline in project instructions must not affect depth.
   let depth = 0
   let start = 0
   let cursor = 0
   let output = ""
-  for (const token of text.matchAll(/<\/?system-reminder>/g)) {
+  const tokens = Array.from(text.matchAll(/<\/?system-reminder>/g)).filter((token, index) => {
+    if (index === 0) return true
+    const end = token.index + token[0].length
+    return end === text.length || (text[token.index - 1] === "\n" && /[\r\n]/.test(text[end]))
+  })
+  for (const [index, token] of tokens.entries()) {
     if (token[0] === REMINDER_OPEN) {
       if (depth === 0) {
         if (text.slice(cursor, token.index).trim()) break
@@ -135,7 +141,19 @@ export function sanitizeCoreReminderText(text, settings) {
       depth++
     } else {
       if (depth === 0) break
-      if (--depth !== 0) continue
+      const next = tokens[index + 1]
+      // A lone literal delimiter can also occupy a line in CLAUDE.md. Reserve
+      // the last close for the wrapper, and keep a following context section
+      // inside it if another close precedes the next wrapper.
+      if (
+        depth === 1 &&
+        next?.[0] === REMINDER_CLOSE &&
+        /(?:^|\n)# (?:userEmail|gitStatus|currentDate|claudeMd)\r?\n/.test(text.slice(token.index, next.index))
+      ) {
+        continue
+      }
+      if (--depth !== 0 && next) continue
+      depth = 0
       const inner = text.slice(start + REMINDER_OPEN.length, token.index)
       const sanitized = sanitizeReminder(inner, settings)
       output += text.slice(cursor, start)

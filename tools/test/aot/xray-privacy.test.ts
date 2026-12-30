@@ -42,7 +42,7 @@ function request(path: string, body: string, headers: string[] = []) {
 
 test("cloud header and form secrets stay out of live events, derived samples and replay", () => {
   const frames = request(
-    "/login?apiKey=private-query",
+    "/login=v1?apiKey=private-query?still-private-query&marker=visible",
     "password=private-user@example.invalid&pass%77ord=private-encoded&password=private-repeat#private-suffix&api-key=private-api&marker=PUBLIC_CANARY",
     [
       "Content-Type: application/x-www-form-urlencoded; charset=UTF-8",

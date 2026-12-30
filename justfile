@@ -247,8 +247,9 @@ aot-tls-inspect input="" *args="":
 aot-tls-probe *args:
   bun tools/debug/aot-tls-probe.ts {{args}}
 
+[positional-arguments]
 aot-xray *args:
-  bun tools/debug/aot-xray.ts {{args}}
+  bun tools/debug/aot-xray.ts "$@"
 
 aot-egress-gate *args:
   #!/usr/bin/env bash

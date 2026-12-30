@@ -1269,6 +1269,19 @@ test("custom-endpoint and context sanitization helpers handle header shapes, bod
     }),
   ).toBe("")
 
+  for (const content of [emptyCoreReminder, [{ type: "text", text: emptyCoreReminder }]]) {
+    const body = emailMod.sanitizeReplayedBody(
+      { messages: [{ role: "user", content }] },
+      { suppressGitStatus: true, homePrefixes: [] },
+    )
+    expect(body.messages).toEqual([
+      {
+        role: "user",
+        content: typeof content === "string" ? "[Context removed]" : [{ type: "text", text: "[Context removed]" }],
+      },
+    ])
+  }
+
   const emptiedReminderBody = emailMod.sanitizeReplayedBody(
     {
       messages: [

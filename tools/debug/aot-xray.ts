@@ -34,7 +34,8 @@ import {
   inspectBinaryXray,
   isAllowedSni,
   isBunAotBinary,
-  redactSecretText,
+  redactXrayEvent,
+  replayBaseline,
   resolveAllowedSnis,
   resolveDefaultXrayBinary,
   shouldUseAnsiColor,
@@ -771,7 +772,7 @@ function synthesizeSummaryFromEvents(events: readonly XrayEvent[], redactSecrets
 }
 
 function applyReplayOverridesToJsonlEvents(
-  rawEvents: readonly XrayEvent[],
+  inputEvents: readonly XrayEvent[],
   opts: {
     baseline: EgressBaseline | null
     allowSnis: readonly string[]
@@ -779,6 +780,7 @@ function applyReplayOverridesToJsonlEvents(
     redactSecrets: boolean
   },
 ): { events: XrayEvent[]; summary: XraySessionSummaryEvent } {
+  const rawEvents = opts.redactSecrets ? inputEvents.map(redactXrayEvent) : inputEvents
   const hasCustomFilters = opts.baseline !== null || opts.allowSnis.length > 0 || opts.sentinels.length > 0
 
   if (!hasCustomFilters) {
@@ -790,32 +792,15 @@ function applyReplayOverridesToJsonlEvents(
 
   const allowedSnis = opts.allowSnis.length > 0 ? resolveAllowedSnis({ allowSnis: [...opts.allowSnis] }) : null
 
-  const baseEndpoints = opts.baseline
-    ? new Set(Object.values(opts.baseline.scenarios).flatMap((s) => s.endpoints))
-    : null
-  const baseHeadersByEp = new Map<string, Set<string>>()
-  if (opts.baseline) {
-    for (const sc of Object.values(opts.baseline.scenarios)) {
-      for (const [ep, hdrs] of Object.entries(sc.requestHeaders)) {
-        let set = baseHeadersByEp.get(ep)
-        if (!set) {
-          set = new Set<string>()
-          baseHeadersByEp.set(ep, set)
-        }
-        for (const h of hdrs) set.add(h.toLowerCase())
-      }
-    }
-  }
-
   const nonSummary: XrayEvent[] = []
   for (const ev of rawEvents) {
     if (ev.type === "session_summary") continue
     if (ev.type === "sni") {
-      const nextFindings = [...ev.findings]
+      const nextFindings = ev.findings.filter((f) => !allowedSnis || f.code !== "unexpected_sni")
       let allowed = ev.allowed
       if (allowedSnis) {
         allowed = isAllowedSni(ev.sni, allowedSnis)
-        if (!allowed && !nextFindings.some((f) => f.code === "unexpected_sni")) {
+        if (!allowed) {
           nextFindings.push({
             severity: "high",
             category: "sni",
@@ -838,7 +823,11 @@ function applyReplayOverridesToJsonlEvents(
       }
       nonSummary.push({ ...ev, allowed, findings: nextFindings })
     } else if (ev.type === "request") {
-      const nextFindings = [...ev.findings]
+      const nextFindings = ev.findings.filter((f) => !opts.baseline || f.code !== "baseline_drift")
+      const classification = { ...ev.classification, leaks: { ...ev.classification.leaks } }
+      if (allowedSnis) {
+        classification.leaks.unexpectedSni = ev.sni && !isAllowedSni(ev.sni, allowedSnis) ? ev.sni : undefined
+      }
       for (const s of opts.sentinels) {
         const hay = `${ev.path}\n${JSON.stringify(ev.headers)}\n${ev.bodyPreview}`
         if (hay.includes(s)) {
@@ -851,19 +840,10 @@ function applyReplayOverridesToJsonlEvents(
           })
         }
       }
-      if (opts.baseline && baseEndpoints) {
-        const driftParts: string[] = []
-        if (baseEndpoints.size > 0 && !baseEndpoints.has(ev.normalizedEndpoint)) {
-          driftParts.push(`+endpoint(${ev.normalizedEndpoint})`)
-        }
-        const allowedHdrs = baseHeadersByEp.get(ev.normalizedEndpoint)
-        if (allowedHdrs) {
-          const added = Object.keys(ev.headers)
-            .map((h) => h.toLowerCase())
-            .filter((h) => !allowedHdrs.has(h))
-          if (added.length > 0) driftParts.push(`+headers(${added.join(", ")})`)
-        }
-        if (driftParts.length > 0 && !nextFindings.some((f) => f.code === "baseline_drift")) {
+      if (opts.baseline) {
+        const { baselineDrift, driftParts } = replayBaseline(opts.baseline, ev)
+        classification.baselineDrift = baselineDrift
+        if (driftParts.length > 0) {
           nextFindings.push({
             severity: "warn",
             category: "baseline",
@@ -873,28 +853,27 @@ function applyReplayOverridesToJsonlEvents(
           })
         }
       }
-      const cleanFindings = opts.redactSecrets
-        ? nextFindings.map((f) => ({
-            ...f,
-            title: redactSecretText(f.title),
-            detail: redactSecretText(f.detail),
-          }))
-        : nextFindings
-      const maxSev = cleanFindings.some((f) => f.severity === "high")
+      const maxSev = nextFindings.some((f) => f.severity === "high")
         ? "high"
-        : cleanFindings.some((f) => f.severity === "warn")
+        : nextFindings.some((f) => f.severity === "warn")
           ? "warn"
-          : cleanFindings.some((f) => f.severity === "info")
+          : nextFindings.some((f) => f.severity === "info")
             ? "info"
             : "clean"
-      nonSummary.push({ ...ev, maxSeverity: maxSev, findings: cleanFindings })
+      nonSummary.push({ ...ev, classification, maxSeverity: maxSev, findings: nextFindings })
     } else {
       nonSummary.push(ev)
     }
   }
 
-  const summary = synthesizeSummaryFromEvents(nonSummary, opts.redactSecrets)
-  return { events: [...nonSummary, summary], summary }
+  const events = opts.redactSecrets ? nonSummary.map(redactXrayEvent) : nonSummary
+  const summary = synthesizeSummaryFromEvents(events, opts.redactSecrets)
+  const recorded = rawEvents.find((e) => e.type === "session_summary")
+  if (recorded) {
+    const { totalFrames, writeFrames, totalWriteBytes, parseErrors, elapsedMs } = recorded
+    Object.assign(summary, { totalFrames, writeFrames, totalWriteBytes, parseErrors, elapsedMs })
+  }
+  return { events: [...events, summary], summary }
 }
 
 async function runWatchCommand(opts: XrayWatchCliOptions): Promise<void> {
@@ -916,7 +895,7 @@ async function runWatchCommand(opts: XrayWatchCliOptions): Promise<void> {
     }
     const text = readFileSync(absPath, "utf8")
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0)
-    const events = lines.map((line, i) => parseJsonlEventLine(line, i + 1))
+    const events = lines.map((line, i) => redactXrayEvent(parseJsonlEventLine(line, i + 1)))
     for (const ev of events) {
       if (ev.type === "session_summary") {
         process.stdout.write(`${formatXrayScorecard(ev, { color: useColor, columns: getColumns() })}\n`)
@@ -973,7 +952,7 @@ async function runWatchCommand(opts: XrayWatchCliOptions): Promise<void> {
           const lineStr = lineBuf.toString("utf8").trim()
           if (!lineStr) continue
           lineCounter++
-          const ev = parseJsonlEventLine(lineStr, lineCounter)
+          const ev = redactXrayEvent(parseJsonlEventLine(lineStr, lineCounter))
           if (ev.type === "session_summary") {
             process.stdout.write(`${formatXrayScorecard(ev, { color: useColor, columns: getColumns() })}\n`)
           } else {

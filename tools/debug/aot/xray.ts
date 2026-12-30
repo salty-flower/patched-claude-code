@@ -39,7 +39,8 @@ const MAX_HTTP_HEADER_BYTES = 512 * 1024
 const SENSITIVE_HEADER_RE = /^(?:x-api-key|authorization|proxy-authorization|cookie|set-cookie|x-auth-token)$/i
 const SK_ANT_TOKEN_RE = /sk-ant-[A-Za-z0-9_-]+/g
 const BEARER_TOKEN_RE = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{10,}/gi
-const QUERY_SECRET_RE = /([?&](?:api_key|x-api-key|access_token|auth_token|token|key)=)[^&\s#]+/gi
+const QUERY_SECRET_RE =
+  /((?:^|[?&])(?:api_key|x-api-key|access_token|auth_token|refresh_token|id_token|client_secret|code_verifier|code|token|key)=)[^&\s#]+/gi
 const EMAIL_PATTERN_RE = /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}\b/g
 const GENERIC_HOME_PATH_RE = /\/(?:Users|home)\/[A-Za-z0-9._-]{2,64}(?:\/[^\s"'<>\\)]*)?/g
 const SYSTEM_REMINDER_BLOCK_RE = /<system-reminder>([\s\S]*?)<\/system-reminder>/g
@@ -302,6 +303,82 @@ function hexBigInt(value: bigint): string {
   return `0x${value.toString(16)}`
 }
 
+function compareBaseline(
+  baseline: EgressBaseline,
+  authKind: string,
+  normalizedEndpoint: string,
+  headerNames: string[],
+  anthropicBetaFlags: string[],
+  msgInfo: Pick<
+    ParsedMessagesBodyInfo,
+    | "topLevelKeys"
+    | "metadataKeys"
+    | "metadataUserIdKeys"
+    | "metadataUserIdPopulatedKeys"
+    | "diagnosticsKeys"
+    | "billingHeaderKeys"
+    | "contextSections"
+  >,
+) {
+  const preferOauth = authKind === "oauth"
+  const baseProf = buildBaselineProfile(baseline, preferOauth)
+  const addedEndpoint = baseProf.endpoints.size > 0 && !baseProf.endpoints.has(normalizedEndpoint)
+  const allowedHdrs = baseProf.headersByEndpoint.get(normalizedEndpoint)
+  const addedHeaders = allowedHdrs ? sortedUnique(headerNames.filter((h) => !allowedHdrs.has(h))) : []
+  const addedBetaFlags = anthropicBetaFlags.filter((b) => !baseProf.betaFlags.has(b))
+
+  const addedTopLevelKeys = msgInfo.topLevelKeys.filter((k) => !baseProf.topLevelKeys.has(k))
+  const addedMetadataKeys = msgInfo.metadataKeys.filter((k) => !baseProf.metadataKeys.has(k))
+  const addedMetadataUserIdKeys = msgInfo.metadataUserIdKeys.filter((k) => !baseProf.metadataUserIdKeys.has(k))
+  const addedMetadataUserIdPopulatedKeys = msgInfo.metadataUserIdPopulatedKeys.filter(
+    (k) => !baseProf.metadataUserIdPopulatedKeys.has(k),
+  )
+  const addedDiagnosticsKeys = msgInfo.diagnosticsKeys.filter((k) => !baseProf.diagnosticsKeys.has(k))
+  const addedBillingHeaderKeys = msgInfo.billingHeaderKeys.filter((k) => !baseProf.billingHeaderKeys.has(k))
+  const addedContextSections = msgInfo.contextSections.filter((k) => !baseProf.contextSections.has(k))
+
+  const baselineDrift = {
+    profile: baseProf.profile,
+    addedEndpoint,
+    addedHeaders,
+    addedBetaFlags,
+    addedTopLevelKeys,
+    addedMetadataKeys,
+    addedMetadataUserIdKeys,
+    addedMetadataUserIdPopulatedKeys,
+    addedDiagnosticsKeys,
+    addedBillingHeaderKeys,
+    addedContextSections,
+  }
+
+  const driftParts: string[] = []
+  if (addedEndpoint) driftParts.push(`+endpoint(${normalizedEndpoint})`)
+  if (addedHeaders.length > 0) driftParts.push(`+headers(${addedHeaders.join(", ")})`)
+  if (addedTopLevelKeys.length > 0) driftParts.push(`+bodyKeys(${addedTopLevelKeys.join(", ")})`)
+  if (addedMetadataKeys.length > 0) driftParts.push(`+metadata(${addedMetadataKeys.join(", ")})`)
+  if (addedMetadataUserIdPopulatedKeys.length > 0) {
+    driftParts.push(`+user_id(${addedMetadataUserIdPopulatedKeys.join(", ")})`)
+  }
+  if (addedDiagnosticsKeys.length > 0) driftParts.push(`+diagnostics(${addedDiagnosticsKeys.join(", ")})`)
+  if (addedBillingHeaderKeys.length > 0) driftParts.push(`+billing(${addedBillingHeaderKeys.join(", ")})`)
+  if (addedContextSections.length > 0) driftParts.push(`+context(${addedContextSections.join(", ")})`)
+
+  return { baselineDrift, driftParts }
+}
+
+export function replayBaseline(baseline: EgressBaseline, ev: XrayRequestEvent) {
+  const { identity, authKind } = ev.classification
+  const preview = analyzeMessagesBody(ev.method, ev.path, ev.bodyPreview)
+  return compareBaseline(
+    baseline,
+    authKind,
+    ev.normalizedEndpoint,
+    Object.keys(ev.headers).map((h) => h.toLowerCase()),
+    identity.anthropicBetaFlags,
+    { ...preview, ...identity },
+  )
+}
+
 export function redactSecretText(text: string): string {
   return text
     .replace(
@@ -311,6 +388,37 @@ export function redactSecretText(text: string): string {
     .replace(SK_ANT_TOKEN_RE, "<REDACTED>")
     .replace(BEARER_TOKEN_RE, "$1<REDACTED>")
     .replace(QUERY_SECRET_RE, "$1<REDACTED>")
+}
+
+// Previews may end in the middle of a credential, so never rely on parsing a full JSON value.
+function redactBodyPreview(path: string, preview: string): string {
+  if (
+    /\/(?:oauth2?|token)(?:[/?#]|$)/i.test(path) ||
+    /"(?:code|code_verifier|client_secret|access_token|refresh_token|id_token|password|api_key|token|authorization)"\s*:/i.test(
+      preview,
+    )
+  )
+    return "<REDACTED>"
+  return redactSecretText(preview)
+}
+
+export function redactXrayEvent(event: XrayEvent): XrayEvent {
+  // Findings and derived classification strings can also contain request data.
+  const clean = JSON.parse(
+    JSON.stringify(event, (_key, value) => (typeof value === "string" ? redactSecretText(value) : value)),
+  ) as XrayEvent
+  if (clean.type === "request") {
+    clean.headers = redactHeaders(clean.headers, true)
+    clean.bodyPreview = redactBodyPreview(clean.path, clean.bodyPreview)
+  } else if (clean.type === "opaque_tls") {
+    clean.rawPreview = "<REDACTED>"
+  } else if (clean.type === "session_summary") {
+    clean.redactSecrets = true
+    clean.endpoints = Object.fromEntries(
+      Object.entries(clean.endpoints).map(([ep, count]) => [redactSecretText(ep), count]),
+    )
+  }
+  return clean
 }
 
 export function redactHeaders(headers: Record<string, string>, redactSecrets: boolean): Record<string, string> {
@@ -1101,6 +1209,7 @@ export class TlsLiveXrayStream {
   }
 
   private emit(event: XrayEvent, bucket: XrayEvent[]): void {
+    if (this.redactSecrets) event = redactXrayEvent(event)
     bucket.push(event)
     this.onEvent?.(event)
   }
@@ -1832,56 +1941,23 @@ export class TlsLiveXrayStream {
     // 7. Live --baseline drift comparison
     let baselineDrift: XrayBaselineDrift | undefined
     if (this.baseline) {
-      const preferOauth = authKind === "oauth"
-      const baseProf = buildBaselineProfile(this.baseline, preferOauth)
-      const addedEndpoint = baseProf.endpoints.size > 0 && !baseProf.endpoints.has(normalizedEndpoint)
-      const allowedHdrs = baseProf.headersByEndpoint.get(normalizedEndpoint)
-      const addedHeaders = allowedHdrs ? sortedUnique([...lowerHeaders.keys()].filter((h) => !allowedHdrs.has(h))) : []
-      const addedBetaFlags = anthropicBetaFlags.filter((b) => !baseProf.betaFlags.has(b))
-
-      const addedTopLevelKeys = msgInfo.topLevelKeys.filter((k) => !baseProf.topLevelKeys.has(k))
-      const addedMetadataKeys = msgInfo.metadataKeys.filter((k) => !baseProf.metadataKeys.has(k))
-      const addedMetadataUserIdKeys = msgInfo.metadataUserIdKeys.filter((k) => !baseProf.metadataUserIdKeys.has(k))
-      const addedMetadataUserIdPopulatedKeys = msgInfo.metadataUserIdPopulatedKeys.filter(
-        (k) => !baseProf.metadataUserIdPopulatedKeys.has(k),
+      const result = compareBaseline(
+        this.baseline,
+        authKind,
+        normalizedEndpoint,
+        [...lowerHeaders.keys()],
+        anthropicBetaFlags,
+        msgInfo,
       )
-      const addedDiagnosticsKeys = msgInfo.diagnosticsKeys.filter((k) => !baseProf.diagnosticsKeys.has(k))
-      const addedBillingHeaderKeys = msgInfo.billingHeaderKeys.filter((k) => !baseProf.billingHeaderKeys.has(k))
-      const addedContextSections = msgInfo.contextSections.filter((k) => !baseProf.contextSections.has(k))
-
-      baselineDrift = {
-        profile: baseProf.profile,
-        addedEndpoint,
-        addedHeaders,
-        addedBetaFlags,
-        addedTopLevelKeys,
-        addedMetadataKeys,
-        addedMetadataUserIdKeys,
-        addedMetadataUserIdPopulatedKeys,
-        addedDiagnosticsKeys,
-        addedBillingHeaderKeys,
-        addedContextSections,
-      }
-
-      const driftParts: string[] = []
-      if (addedEndpoint) driftParts.push(`+endpoint(${normalizedEndpoint})`)
-      if (addedHeaders.length > 0) driftParts.push(`+headers(${addedHeaders.join(", ")})`)
-      if (addedTopLevelKeys.length > 0) driftParts.push(`+bodyKeys(${addedTopLevelKeys.join(", ")})`)
-      if (addedMetadataKeys.length > 0) driftParts.push(`+metadata(${addedMetadataKeys.join(", ")})`)
-      if (addedMetadataUserIdPopulatedKeys.length > 0) {
-        driftParts.push(`+user_id(${addedMetadataUserIdPopulatedKeys.join(", ")})`)
-      }
-      if (addedDiagnosticsKeys.length > 0) driftParts.push(`+diagnostics(${addedDiagnosticsKeys.join(", ")})`)
-      if (addedBillingHeaderKeys.length > 0) driftParts.push(`+billing(${addedBillingHeaderKeys.join(", ")})`)
-      if (addedContextSections.length > 0) driftParts.push(`+context(${addedContextSections.join(", ")})`)
-
+      baselineDrift = result.baselineDrift
+      const { driftParts } = result
       if (driftParts.length > 0) {
         findings.push(
           this.recordFinding({
             severity: "warn",
             category: "baseline",
             code: "baseline_drift",
-            title: `[DRIFT] Live egress drift vs ${baseProf.profile} baseline`,
+            title: `[DRIFT] Live egress drift vs ${baselineDrift.profile} baseline`,
             detail: driftParts.join("; "),
           }),
         )

@@ -496,7 +496,9 @@ describe("CLI subcommands: inspect, replay (.bin & .jsonl), and watch (--no-foll
       const input = join(dir, "raw events.jsonl")
       const output = join(dir, "safe events.jsonl")
       const body = JSON.stringify({
-        code: "private-code",
+        code: "private-code@example.invalid",
+        client_secret: "/home/private-name/hidden",
+        marker: "VISIBLE_CANARY",
         code_verifier: "private-verifier",
         refresh_token: "private-refresh",
       })
@@ -534,6 +536,7 @@ describe("CLI subcommands: inspect, replay (.bin & .jsonl), and watch (--no-foll
       }
       expect(run("watch", "--no-follow")).not.toContain("private-")
       expect(run("replay", "--raw-secrets", "--json")).toContain("private-header")
+      expect(run("replay", "--json", "--sentinel", "VISIBLE_CANARY")).toContain("sentinel_leak")
       for (const allow of [false, true]) {
         const text = run("replay", "--json", "-o", output, ...(allow ? ["--allow-sni", "exchange.invalid"] : []))
         expect(text).not.toContain("private-")
@@ -546,6 +549,24 @@ describe("CLI subcommands: inspect, replay (.bin & .jsonl), and watch (--no-foll
         expect(summary.verdict === "HIGH_RISK").toBe(!allow)
         expect(text.includes("unexpected_sni")).toBe(!allow)
       }
+      // Simulate a pre-fix log whose detectors copied the OAuth code into both records.
+      const legacy = readFileSync(input, "utf8")
+        .split("\n")
+        .map((line) => JSON.parse(line))
+      const email = "private-code@example.invalid"
+      const sample = {
+        code: "email_leak",
+        severity: "high",
+        category: "leak",
+        title: `[ALERT: EMAIL LEAK] ${email} in body`,
+        detail: "Email in body",
+      }
+      legacy[1].classification.leaks.emailHits.push({ email, location: "body" })
+      legacy[1].findings.push(sample)
+      legacy[2].topFindings.push(sample)
+      writeFileSync(input, legacy.map((e) => JSON.stringify(e)).join("\n"))
+      expect(run("replay", "--json")).not.toContain("private-")
+      expect(run("watch", "--no-follow")).not.toContain("private-")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

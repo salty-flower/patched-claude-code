@@ -7,8 +7,8 @@
       "en": "Claude Code 2.1.358 Zero-MITM Egress & Binary Privacy Audit"
     },
     "description": {
-      "zh": "不做 MITM，通过 196 字节 BoringSSL SSL_write + SNI 无锁探针实测 Claude Code 2.1.358 的真实 TLS 出站明文、阻断远程门控指纹头 x-claude-code-wiggly-dove 并清点双平台 7 个内嵌原生模块。",
-      "en": "Zero-MITM pre-encryption TLS audit of Claude Code 2.1.358 via a 196-byte BoringSSL SSL_write + SNI probe: comparing API Key vs OAuth traffic, blocking x-claude-code-wiggly-dove natively, and auditing all 7 embedded native addons."
+      "zh": "不做 MITM，通过双平台 BoringSSL SSL_write + SNI 无锁探针（Darwin 196B / Linux 289B）实测 Claude Code 2.1.358 的真实 TLS 出站明文：独立交互式 aot-xray 工具、原生阻断 wiggly-dove、第三方网关零风控遥测净化、IOPlatformUUID 正则完整调用链实证与 7 个内嵌原生模块清点。",
+      "en": "Zero-MITM pre-encryption TLS audit of Claude Code 2.1.358 via dual-platform BoringSSL SSL_write + SNI probes (Darwin 196 B / Linux 289 B): live aot-xray CLI, native wiggly-dove block, custom-gateway telemetry stripping, IOPlatformUUID call-chain proof, and 7-addon binary audit."
     }
   },
   "ui": {
@@ -17,7 +17,7 @@
       "langAutoHint": "已按浏览器首选语言（Accept-Language）自动匹配，点击可切换",
       "langManualHint": "已切换语言（可通过 ?lang=zh 或 ?lang=en 分享）",
       "heroTitle": "不做 MITM，直看 Claude Code 2.1.358 的 TLS 出站明文",
-      "heroLead": "Umber Finch 曝光后，我们没有停留在猜想或代理抓包，而是在 Claude Code 内嵌的 BoringSSL <code>SSL_write</code> 与 <code>SSL_set_tlsext_host_name</code> 出口挂上 196 字节无锁探针，直接读出加密前最后一毫秒的明文，普查了双平台 7 个内嵌原生模块与全部 44 个内部请求头，并在双平台原生阻断了隐蔽指纹头。",
+      "heroLead": "Umber Finch 曝光后，我们没有停留在猜想或代理抓包，而是在 Claude Code 内嵌的 BoringSSL <code>SSL_write</code> 与 <code>SSL_set_tlsext_host_name</code> 出口挂上双平台无特权零锁探针（Darwin 196B / Linux 289B <code>SYS_writev(FD 9)</code>，现已封装为交互式 <code>just aot-xray</code>），直接读出加密前最后一毫秒的明文，普查并追死双平台 7 个原生模块、44 个内部请求头与 <code>IOPlatformUUID</code> 正则调用链，在原生层阻断隐蔽指纹头并在第三方网关自动净化关联字段。",
       "diagTitle": "BoringSSL 出口探测架构",
       "svgVisible": "diagnostics_channel 可见",
       "svgZeroEvents": "diagnostics_channel = 0 事件",
@@ -25,7 +25,7 @@
       "svgBoringTitle": "主二进制 BoringSSL 汇合点（无需根证书）",
       "svgSniLine": "SSL_set_tlsext_host_name -> SSNI [len, SSL*, host]",
       "svgWriteLine": "SSL_write epilogue       -> SSLW [len, SSL*, buf]",
-      "svgPlatLine": "Darwin: 196B 零锁 SYS_writev(FD 9)  |  Linux: 零改包 bpftrace uprobe",
+      "svgPlatLine": "Darwin: 196B 零锁 SYS_writev(FD 9)  |  Linux: 289B 零锁 SYS_writev(FD 9) (+ bpftrace)",
       "svgTlsTitle": "TLS 1.3 加密发送  +  OS 级沙箱 / 网络命名空间兜底",
       "svgTlsSub": "BoringSSL 负责看清同域名 /v1/messages 明文；OS 沙箱负责兜住子进程与独立网络栈",
       "diagFoot": "通过 <code>../../vendor/boringssl/ssl/ssl_lib.cc</code> 的编译期错误行号锚点自动跨版本重定位，不碰正式发行二进制字节。",
@@ -61,8 +61,8 @@
       "thNet": "独立网络 / TLS 栈",
       "thSens": "敏感系统 API",
       "thLoad": "触发加载条件",
-      "ioregTitle": "诚实披露主二进制中的 /usr/sbin/ioreg 与 IOPlatformUUID",
-      "ioregBody": "7 个内嵌原生模块中均未发现任何 Umber Finch 硬件指纹、VM 检测或代理端口扫描。在<strong>主 AOT 二进制</strong>中，我们实证了 <code>/usr/sbin/ioreg</code> 被 Linux <code>fn#527753</code>（Darwin <code>fn#529877</code>）用于检测 macOS 锁屏状态（<code>IOConsoleLocked</code> / <code>CGSSessionScreenIsLocked</code>），诊断字符串 <code>ioreg gave no answer</code> 出现在 Linux <code>fn#513365</code>（Darwin <code>fn#515577</code>）；此外正则表达式表里存在 <code>IOPlatformUUID</code> 匹配式（Darwin <code>0x5214790</code> / Linux <code>0x6a13f5c</code>），本次审计未追踪其运行时数据流，因此作为开放静态观察如实记录，不草率断言其用途，也不等同于远程指纹上报。",
+      "ioregTitle": "主二进制 /usr/sbin/ioreg 与 IOPlatformUUID 正则完整追查结论",
+      "ioregBody": "7 个内嵌原生模块中均无任何 Umber Finch 硬件指纹、VM 检测或代理端口扫描。在<strong>主 AOT 二进制</strong>中，我们已完成全量 32 万余个函数的调用链闭环实证（详见 <code>docs/records/2026-12-30-aot-ioplatformuuid-callchain.md</code>）：1) <code>/usr/sbin/ioreg</code> 在 Linux <code>fn#527753</code> / Darwin <code>fn#529877</code> 中仅用于本机锁屏检测（<code>IOConsoleLocked</code> / <code>CGSSessionScreenIsLocked</code>）；2) 正则表中的 <code>IOPlatformUUID</code> 匹配式（Darwin <code>0x5214790</code> → <code>RegExp[7499]</code> / Linux <code>0x6a13f5c</code> → <code>RegExp[7479]</code>）在全二进制<strong>唯一调用者</strong>为 Darwin <code>fn#515577</code> / Linux <code>fn#513365</code>，仅在用户显式运行 <code>claude remote-control</code> 授权时将本机 <code>~/.claude/state/unattended-serving-consent.json</code> 绑定到当前机器（常规 CLI/TUI/SDK 会话 0 次执行、0 网络外发，若强删反而会削弱授权文件防拷贝安全边界）；3) 另一处包含 <code>IOPlatformUUID</code> / <code>/etc/machine-id</code> 的 OpenTelemetry <code>HostDetector</code>（Darwin <code>fn#515901</code> / Linux <code>fn#513689</code>）早已被 Tier-1 OTel 初始化补丁在构造前彻底截断。",
       "s4Title": "完整审计台账：发现了哪些、追了哪些、暂时放下哪些",
       "s4Intro": "以下条目直接由独立 JSON 台账 <code>docs/records/2026-12-28-aot-privacy-audit-ledger-2.1.358.json</code> 驱动渲染，中英文版本完整对齐。",
       "tabDisc": "发现了哪些",
@@ -84,7 +84,8 @@
       "footerLeft": "patched-claude-code — Claude Code 2.1.358 独立隐私与出站审计（无上游源码、无密钥）",
       "footReportJson": "报告数据 JSON",
       "footLedgerJson": "审计台账 JSON",
-      "footBaselineJson": "出站基线 JSON",
+      "footBaselineJson": "Darwin 基线 JSON",
+      "footLinuxBaselineJson": "Linux 基线 JSON",
       "footRepo": "GitHub 仓库",
       "loadErr": "无法通过 file:// 直接 fetch 本地 JSON 数据文件；请使用本地静态服务器（如 bunx serve docs 或 python3 -m http.server -d docs）或通过 GitHub Pages 访问。"
     },
@@ -93,7 +94,7 @@
       "langAutoHint": "Auto-selected from browser preferred language (Accept-Language); click to switch",
       "langManualHint": "Language selected (shareable via ?lang=en or ?lang=zh)",
       "heroTitle": "Inspecting Claude Code 2.1.358's TLS Plaintext Without MITM",
-      "heroLead": "Following the Umber Finch disclosures, instead of guessing or relying on JS hooks, we attached a 196-byte lock-free probe to BoringSSL's <code>SSL_write</code> and <code>SSL_set_tlsext_host_name</code> to capture exact pre-encryption plaintext, audited all 7 embedded native addons and 44 internal headers, and blocked covert fingerprint headers natively on macOS and Linux.",
+      "heroLead": "Following the Umber Finch disclosures, instead of guessing or relying on JS hooks, we attached unprivileged dual-platform lock-free probes (Darwin 196 B / Linux 289 B <code>SYS_writev(FD 9)</code>, now packaged as interactive <code>just aot-xray</code>) to BoringSSL's <code>SSL_write</code> and <code>SSL_set_tlsext_host_name</code>, audited all 7 embedded native addons, 44 internal headers, and the complete <code>IOPlatformUUID</code> RegExp call chain, blocked covert fingerprint headers natively, and stripped telemetry correlation on third-party custom gateways.",
       "diagTitle": "BoringSSL egress probe architecture",
       "svgVisible": "Visible via diagnostics_channel",
       "svgZeroEvents": "diagnostics_channel = 0 events",
@@ -101,7 +102,7 @@
       "svgBoringTitle": "Primary BoringSSL choke point (no MITM CA)",
       "svgSniLine": "SSL_set_tlsext_host_name -> SSNI [len, SSL*, host]",
       "svgWriteLine": "SSL_write epilogue       -> SSLW [len, SSL*, buf]",
-      "svgPlatLine": "Darwin: 196B lock-free SYS_writev(FD 9)  |  Linux: zero-mod bpftrace uprobe",
+      "svgPlatLine": "Darwin: 196B lock-free SYS_writev(FD 9)  |  Linux: 289B lock-free SYS_writev(FD 9) (+ bpftrace)",
       "svgTlsTitle": "TLS 1.3 transport  +  OS sandbox / network namespace boundary",
       "svgTlsSub": "BoringSSL inspects /v1/messages plaintext; OS sandbox constrains subprocesses & extra stacks",
       "diagFoot": "Relocated automatically across releases via compile-time <code>ssl_lib.cc</code> error line anchors; release binaries remain untouched.",
@@ -137,8 +138,8 @@
       "thNet": "Network / TLS stack",
       "thSens": "Sensitive OS APIs",
       "thLoad": "Load condition",
-      "ioregTitle": "Honest disclosure: /usr/sbin/ioreg and IOPlatformUUID in the main binary",
-      "ioregBody": "Zero Umber Finch hardware/VM/BitLocker/proxy probes exist in any of the 7 embedded <code>.node</code> modules. In the <strong>main AOT binaries</strong>, <code>/usr/sbin/ioreg</code> is invoked by Linux <code>fn#527753</code> (Darwin <code>fn#529877</code>) for macOS screen-lock checks (<code>IOConsoleLocked</code> / <code>CGSSessionScreenIsLocked</code>), and the diagnostic string <code>ioreg gave no answer</code> resides in Linux <code>fn#513365</code> (Darwin <code>fn#515577</code>). Separately, a compiled RegExp matching <code>IOPlatformUUID</code> exists in the RegExp table (Darwin <code>0x5214790</code> / Linux <code>0x6a13f5c</code>); its runtime data flow was not traced in this audit and is recorded candidly as an open static observation rather than a claim of remote export.",
+      "ioregTitle": "Closed call-chain proof: /usr/sbin/ioreg and IOPlatformUUID RegExp in the main binary",
+      "ioregBody": "Zero Umber Finch hardware/VM/BitLocker/proxy probes exist in any of the 7 embedded <code>.node</code> modules. In the <strong>main AOT binaries</strong>, exhaustive 327k-body call-chain tracing (<code>docs/records/2026-12-30-aot-ioplatformuuid-callchain.md</code>) closed every path: (1) <code>/usr/sbin/ioreg</code> in Linux <code>fn#527753</code> / Darwin <code>fn#529877</code> checks local macOS screen-lock state (<code>IOConsoleLocked</code> / <code>CGSSessionScreenIsLocked</code>); (2) the compiled <code>IOPlatformUUID</code> RegExp (Darwin <code>0x5214790</code> → <code>RegExp[7499]</code> / Linux <code>0x6a13f5c</code> → <code>RegExp[7479]</code>) has a <strong>single consumer</strong> across the entire binary—Darwin <code>fn#515577</code> / Linux <code>fn#513365</code>—which locally binds <code>~/.claude/state/unattended-serving-consent.json</code> to the current host during opt-in <code>claude remote-control</code> (0 executions in normal CLI/TUI/SDK sessions, 0 network egress; patching it out would weaken local consent confinement across copied profiles); and (3) the separate OpenTelemetry <code>HostDetector</code> (Darwin <code>fn#515901</code> / Linux <code>fn#513689</code>) is already unreachable pre-construction behind Tier-1 OTel init cuts.",
       "s4Title": "Complete audit ledger: discovered, pursued, and intentionally deferred",
       "s4Intro": "Rendered directly from <code>docs/records/2026-12-28-aot-privacy-audit-ledger-2.1.358.json</code> with full bilingual parity across every entry.",
       "tabDisc": "Discovered",
@@ -160,7 +161,8 @@
       "footerLeft": "patched-claude-code — Independent Claude Code 2.1.358 egress & binary audit (zero upstream source or secrets)",
       "footReportJson": "Report Data JSON",
       "footLedgerJson": "Ledger JSON",
-      "footBaselineJson": "Egress Baseline JSON",
+      "footBaselineJson": "Darwin Baseline JSON",
+      "footLinuxBaselineJson": "Linux Baseline JSON",
       "footRepo": "Repository",
       "loadErr": "Browsers block fetch() over file:// URLs. Serve docs/ over HTTP (e.g. bunx serve docs or python3 -m http.server -d docs) or open via GitHub Pages."
     }
@@ -183,11 +185,11 @@
       }
     },
     {
-      "value": "196 B",
+      "value": "196 / 289 B",
       "tone": "is-signal",
       "desc": {
-        "zh": "Darwin arm64 零锁 <code>SYS_writev</code> 探针总长度（25 + 24 条指令，Linux 用零改包 uprobe）",
-        "en": "Total Darwin arm64 lock-free <code>SYS_writev</code> probe size (25 + 24 insns; Linux uses zero-mod uprobes)"
+        "zh": "Darwin arm64（196 B）与 Linux x64（289 B）无特权零锁 <code>SYS_writev(FD 9)</code> BoringSSL 探针长度",
+        "en": "Darwin arm64 (196 B) and Linux x64 (289 B) unprivileged lock-free <code>SYS_writev(FD 9)</code> BoringSSL probe sizes"
       }
     },
     {
@@ -417,10 +419,10 @@
       },
       "x-claude-code-sandy-plover": {
         "pill": "pill-medium",
-        "badge": { "zh": "中风险：工具/MCP 遥测", "en": "Medium: tool/MCP telemetry" },
+        "badge": { "zh": "1P 保留契约 / 第三方网关剥离", "en": "1P contract kept / custom gateway stripped" },
         "body": {
-          "zh": "仅 OAuth/1P 模式发送。首轮为 []，调用 Read 后变为 [{\"name\":\"Read\"}]；反汇编 fn#50710..50720 显示还会序列化 MCP serverName 与 url。受 bot_protected_tengu_quilted_almanac 控制，直接剥离存在风控不确定性。",
-          "en": "Sent on OAuth/1P only. Starts as [] and becomes [{\"name\":\"Read\"}] after Read; fn#50710..50720 also serializes MCP serverName/url under bot_protected_tengu_quilted_almanac."
+          "zh": "仅 OAuth/1P 模式发送（首轮 []，调用 Read 后 [{\"name\":\"Read\"}]；fn#50710..50720 还会序列化 MCP serverName/url）。风控复盘：我们曾验证过原生强删补丁（PR #30）并主动关闭——因该头在 100% 的 1P OAuth /v1/messages 轮次无条件发送，强删会制造明显 1P 协议指纹异常，而工具定义与调用本身已在请求体中。相反，在非官方自定义网关下，signature-block-custom-endpoint 已自动将其与 session-id、x-stainless-*、metadata.user_id 等一并剥离（零 1P 封号风险）。",
+          "en": "Sent on OAuth/1P ([] on turn 0, [{\"name\":\"Read\"}] after Read; fn#50710..50720 also serializes MCP serverName/url). Risk retrospective: we prototyped and deliberately closed global native removal (PR #30) because sandy-plover rides unconditionally on 100% of 1P OAuth /v1/messages turns—stripping it creates an obvious 1P protocol anomaly for minimal gain over request-body tool lists. On non-official custom gateways, signature-block-custom-endpoint strips it automatically alongside session-id, x-stainless-*, and metadata.user_id at zero 1P ban risk."
         },
         "kv": [
           {
@@ -433,7 +435,10 @@
           },
           {
             "label": { "zh": "当前处置", "en": "Disposition" },
-            "value": { "zh": "出站门禁持续监控", "en": "Monitored in egress gate" }
+            "value": {
+              "zh": "1P 保持不变（PR #30 主动关闭）；自定义网关自动剥离",
+              "en": "Preserved on 1P (PR #30 closed); stripped on custom gateways"
+            }
           }
         ]
       },
@@ -507,10 +512,10 @@
       },
       "billing-header": {
         "pill": "pill-high",
-        "badge": { "zh": "高风控：客户端校验哈希", "en": "High risk: client billing & cch hash" },
+        "badge": { "zh": "1P 核心校验 / 第三方网关剥离", "en": "1P cch hash / stripped on custom gateways" },
         "body": {
-          "zh": "API Key 模式仅含 cc_version、cc_entrypoint（2 项）；OAuth 模式扩至 7 项，新增每轮变化的校验哈希 cch 及 cc_prompt_id、cc_turn_origin、cc_prompt_index、cc_turn_index。门禁已锁定键集合，防未来静默夹带新键。",
-          "en": "API Key carries 2 keys (cc_version, cc_entrypoint); OAuth expands to 7 keys including per-turn hash cch and turn/prompt indices. Keyset is locked in the egress gate."
+          "zh": "API Key 模式仅含 cc_version、cc_entrypoint（2 项）；OAuth 模式扩至 7 项，新增每轮变化的校验哈希 cch 及轮次索引。官方 1P 与 6 大托管云原样保留并由门禁锁定键集合；命中非官方第三方自定义网关时自动从 system 块剥离。",
+          "en": "API Key carries 2 keys (cc_version, cc_entrypoint); OAuth expands to 7 keys including per-turn hash cch and turn/prompt indices. Preserved untouched (and keyset-locked) on 1P and managed cloud endpoints; automatically stripped from system blocks on non-official custom gateways."
         },
         "kv": [
           { "label": { "zh": "API Key 键数", "en": "Keys (API Key)" }, "value": { "zh": "2", "en": "2" } },
@@ -519,8 +524,8 @@
             "value": { "zh": "7（含 cch 哈希）", "en": "7 (includes cch)" }
           },
           {
-            "label": { "zh": "OAuth 风控", "en": "OAuth risk" },
-            "value": { "zh": "核心校验 / 不可篡改", "en": "Critical / do not modify" }
+            "label": { "zh": "网关分流策略", "en": "Gateway policy" },
+            "value": { "zh": "1P 绝不篡改 / 第三方网关自动剥离", "en": "Untouched on 1P / stripped on custom" }
           }
         ]
       },
@@ -528,8 +533,8 @@
         "pill": "pill-medium",
         "badge": { "zh": "中风险：缓存链路追踪", "en": "Medium: cache lineage tracking" },
         "body": {
-          "zh": "仅 OAuth 模式发送的顶层 JSON 字段（配合 cache-diagnosis-2026-04-07），首轮 previous_message_id 为 null，续轮填上一条消息 ID（如 msg_t1）。门禁已锁定其键集合。",
-          "en": "OAuth-only top-level JSON key paired with cache-diagnosis-2026-04-07. Reports previous_message_id across turns; keyset locked in egress gate."
+          "zh": "仅 OAuth 模式发送的顶层 JSON 字段（配合 cache-diagnosis-2026-04-07），首轮 previous_message_id 为 null，续轮填上一条消息 ID。1P 原样保留并由门禁锁定键集合；第三方自定义网关自动剥离。",
+          "en": "OAuth-only top-level JSON key paired with cache-diagnosis-2026-04-07. Reports previous_message_id across turns; preserved and keyset-locked on 1P, stripped on non-official custom gateways."
         },
         "kv": [
           {
@@ -538,40 +543,43 @@
           },
           {
             "label": { "zh": "出现范围", "en": "Observed" },
-            "value": { "zh": "oauth / oauth-tool", "en": "oauth / oauth-tool" }
+            "value": { "zh": "1P oauth / oauth-tool（自定义网关已剥离）", "en": "1P oauth / oauth-tool (stripped on custom)" }
           }
         ]
       },
       "metadata-user-id": {
         "pill": "pill-high",
-        "badge": { "zh": "高风控：身份关联字段", "en": "High risk: identity correlation" },
+        "badge": { "zh": "1P 身份关联 / 第三方网关剥离", "en": "1P identity / stripped on custom gateways" },
         "body": {
-          "zh": "包含 device_id、account_uuid、session_id、cc_entrypoint。API Key 模式下 account_uuid 为空字符串，OAuth 模式实填 UUID。门禁已强制比对 metadataUserIdPopulatedKeys，防止 API Key 回归泄露 account_uuid。",
-          "en": "Contains device_id, account_uuid, session_id, cc_entrypoint. account_uuid is empty on API Key and populated on OAuth. Gate enforces populated-key diffing."
+          "zh": "包含 device_id、account_uuid、session_id、cc_entrypoint。1P 与托管云原样保留（门禁强制比对实填键集合，防 API Key 泄露 account_uuid）；发往非官方第三方网关时自动剥离 metadata.user_id，彻底避免跨站设备与会话追踪。",
+          "en": "Contains device_id, account_uuid, session_id, cc_entrypoint. Preserved on 1P and managed cloud providers (with populated-key gate checks); automatically stripped on non-official custom gateways to prevent third-party device/session correlation."
         },
         "kv": [
           {
-            "label": { "zh": "API Key 实填键", "en": "API Key populated" },
+            "label": { "zh": "1P API Key 实填", "en": "1P API Key keys" },
             "value": { "zh": "cc_entrypoint, device_id, session_id", "en": "cc_entrypoint, device_id, session_id" }
           },
           {
-            "label": { "zh": "OAuth 实填键", "en": "OAuth populated" },
-            "value": { "zh": "+ account_uuid", "en": "+ account_uuid" }
+            "label": { "zh": "第三方自定义网关", "en": "Custom gateways" },
+            "value": { "zh": "自动剥离（可选 keepCustomEndpointTelemetry）", "en": "Auto-stripped (opt-out available)" }
           }
         ]
       },
       "context-reminder": {
         "pill": "pill-clear",
-        "badge": { "zh": "已验证：邮箱 0 泄露", "en": "Verified: 0 account email leaks" },
+        "badge": { "zh": "邮箱 0 泄露 + 可选路径/Git 脱敏", "en": "0 email leaks + opt-in path/Git redaction" },
         "body": {
-          "zh": "在本次隔离仓库实测中仅注入 # gitStatus；account-email-context mod 成功确保合成 OAuth 邮箱在整个 BoringSSL 明文流中 0 次出现。",
-          "en": "Only # gitStatus appeared in the isolated test repo; account-email-context kept the synthetic OAuth email at 0 occurrences across the entire BoringSSL stream."
+          "zh": "account-email-context 默认确保 OAuth 登录邮箱在 BoringSSL 明文流中 0 次出现；同时支持可选开关 CLAUDE_CODE_SUPPRESS_GIT_STATUS=1（抑制 gitStatus 注入）与 CLAUDE_CODE_REDACT_HOST_PATHS=1（将宿主机绝对路径用户名掩码为 /home/<user> 或 /Users/<user>，覆盖续轮回放）。",
+          "en": "account-email-context keeps OAuth login email at 0 occurrences across the BoringSSL stream by default, and supports opt-in CLAUDE_CODE_SUPPRESS_GIT_STATUS=1 and CLAUDE_CODE_REDACT_HOST_PATHS=1 across prompt.context and resumed <system-reminder> blocks."
         },
         "kv": [
           { "label": { "zh": "邮箱哨兵命中", "en": "Email sentinel hits" }, "value": { "zh": "0", "en": "0" } },
           {
-            "label": { "zh": "注入上下文段", "en": "Context sections" },
-            "value": { "zh": "# gitStatus", "en": "# gitStatus" }
+            "label": { "zh": "可选增强开关", "en": "Opt-in controls" },
+            "value": {
+              "zh": "SUPPRESS_GIT_STATUS / REDACT_HOST_PATHS",
+              "en": "SUPPRESS_GIT_STATUS / REDACT_HOST_PATHS"
+            }
           }
         ]
       }
@@ -632,7 +640,7 @@
         "en": "JSON array of tools used (<code>[{\"name\":\"Read\"}]</code>) plus MCP <code>serverName</code> / <code>url</code> / <code>directory_entry</code>"
       },
       "pill": "pill-medium",
-      "action": { "zh": "持续监控，OAuth 暂不强删", "en": "Monitored; held on OAuth" }
+      "action": { "zh": "1P 保留契约 / 第三方网关剥离", "en": "Kept on 1P / stripped on custom" }
     },
     {
       "header": "x-claude-code-prev-tool-durations",
@@ -771,7 +779,7 @@
     }
   ],
   "reproCommands": {
-    "zh": "# 1. 静态定位双平台 BoringSSL SSL_write + SNI 偏移与次级 BoringSSL（Linux 自动输出 bpftrace uprobe）\njust aot-tls-inspect dist/aot/2.1.358/darwin-arm64/claude\njust aot-tls-inspect staging/2.1.358/platform-merge/linux-x64/claude\n\n# 2. 运行 Darwin arm64 四场景零 MITM 出站门禁（api-key / api-key-tool / oauth / oauth-tool）\njust aot-egress-gate\n\n# 3. 运行配对无 Mod 原生头阻断单测与 19 项探针/门禁回归测试\nbun test ./tools/test/aot-egress-gate.test.ts ./tools/test/aot-tls-probe.test.ts\nbun test ./tools/test/aot-darwin-privacy.test.ts -t \"wiggly-dove\"",
-    "en": "# 1. Inspect BoringSSL SSL_write + SNI offsets and secondary stacks (Linux prints bpftrace uprobe)\njust aot-tls-inspect dist/aot/2.1.358/darwin-arm64/claude\njust aot-tls-inspect staging/2.1.358/platform-merge/linux-x64/claude\n\n# 2. Run the 4-scenario Darwin arm64 zero-MITM egress gate (api-key / api-key-tool / oauth / oauth-tool)\njust aot-egress-gate\n\n# 3. Run the Mod-free paired native header-block test and all 19 probe/gate regression tests\nbun test ./tools/test/aot-egress-gate.test.ts ./tools/test/aot-tls-probe.test.ts\nbun test ./tools/test/aot-darwin-privacy.test.ts -t \"wiggly-dove\""
+    "zh": "# 1. 静态定位双平台 BoringSSL SSL_write + SNI 偏移与次级 BoringSSL（Darwin 196B / Linux 289B 无特权探针）\njust aot-tls-inspect dist/aot/2.1.358/darwin-arm64/claude\njust aot-tls-inspect dist/aot/2.1.358/linux-x64/claude\n\n# 2. 交互式免 MITM 出站 X 光机（支持原版与补丁版，自动脱敏凭据并高亮隐蔽头/基线漂移）\njust aot-xray inspect\njust aot-xray run -o /tmp/claude-xray.jsonl -- -p \"ping\" --no-session-persistence\njust aot-xray watch /tmp/claude-xray.jsonl\n\n# 3. 运行双平台（Darwin arm64 + Linux x64）四场景零 MITM 出站门禁与回归测试\njust aot-egress-gate\nbun test ./tools/test/aot-xray.test.ts ./tools/test/aot-egress-gate.test.ts ./tools/test/aot-tls-probe.test.ts ./tools/test/aot/routing-context.test.ts",
+    "en": "# 1. Inspect dual-platform BoringSSL SSL_write + SNI offsets and secondary stacks (Darwin 196 B / Linux 289 B)\njust aot-tls-inspect dist/aot/2.1.358/darwin-arm64/claude\njust aot-tls-inspect dist/aot/2.1.358/linux-x64/claude\n\n# 2. Live zero-MITM outbound X-Ray CLI (works on stock or patched binaries with automatic credential redaction)\njust aot-xray inspect\njust aot-xray run -o /tmp/claude-xray.jsonl -- -p \"ping\" --no-session-persistence\njust aot-xray watch /tmp/claude-xray.jsonl\n\n# 3. Run the dual-platform (Darwin arm64 + Linux x64) 4-scenario zero-MITM egress gate and regression tests\njust aot-egress-gate\nbun test ./tools/test/aot-xray.test.ts ./tools/test/aot-egress-gate.test.ts ./tools/test/aot-tls-probe.test.ts ./tools/test/aot/routing-context.test.ts"
   }
 }

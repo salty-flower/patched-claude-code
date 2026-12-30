@@ -1,14 +1,17 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-28",
+  "generatedAt": "2026-12-30",
   "targetVersion": "2.1.358",
   "platforms": ["darwin-arm64", "linux-x64"],
   "purpose": "Structured bilingual audit ledger tracking what we discovered, what we pursued/shipped, and what we intentionally deferred during the post-Umber-Finch Claude Code 2.1.358 privacy and egress audit. Designed as the canonical data source for future upgrades and the public GitHub Pages report (contains original audit findings only; no upstream source code or secrets).",
   "baselineArtifacts": {
     "darwinEgressBaseline": "docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json",
+    "linuxEgressBaseline": "docs/records/2026-12-28-aot-egress-baseline-2.1.358-linux-x64.json",
     "darwinSeamBaseline": "docs/records/2026-12-26-aot-seam-baseline-2.1.358-darwin-arm64.json",
     "linuxSeamBaseline": "docs/records/2026-12-26-aot-seam-baseline-2.1.358-linux-x64.json",
+    "ioplatformuuidAudit": "docs/records/2026-12-30-aot-ioplatformuuid-callchain.md",
     "tlsProbeCli": "tools/debug/aot-tls-probe.ts",
+    "xrayCli": "tools/debug/aot-xray.ts",
     "egressGateCli": "tools/debug/aot-egress-gate.ts"
   },
   "discovered": [
@@ -16,19 +19,19 @@
       "id": "disc-umber-finch-scope",
       "category": "scope-boundary",
       "severity": "info",
-      "title": "Umber Finch lives in Claude Desktop, not Claude Code CLI 2.1.358",
+      "title": "Umber Finch lives in Claude Desktop, not Claude Code CLI 2.1.358 (IOPlatformUUID RegExp fully traced)",
       "platforms": ["darwin-arm64", "linux-x64"],
-      "summary": "Static inspection of all 7 embedded native .node modules found zero Umber Finch hardware-fingerprint, VM-detection, BitLocker/AV, or proxy-port scanning modules. In the main AOT binaries, /usr/sbin/ioreg is invoked by Linux fn#527753 (Darwin fn#529877) for macOS screen-lock checks (IOConsoleLocked / CGSSessionScreenIsLocked), and the diagnostic string 'ioreg gave no answer' appears in Linux fn#513365 (Darwin fn#515577); a compiled RegExp matching IOPlatformUUID also exists in the RegExp table (Darwin 0x5214790, Linux 0x6a13f5c), whose runtime caller/data-flow was not traced in this audit and does not by itself establish remote fingerprint export.",
+      "summary": "Static inspection of all 7 embedded native .node modules found zero Umber Finch hardware-fingerprint, VM-detection, BitLocker/AV, or proxy-port scanning modules. In the main AOT binaries, exhaustive 327k-body call-chain tracing closed every ioreg and machine-id site: /usr/sbin/ioreg in Linux fn#527753 (Darwin fn#529877) checks local macOS screen-lock state; the compiled IOPlatformUUID RegExp (Darwin 0x5214790 -> RegExp[7499] @ 0x5ef65e0; Linux 0x6a13f5c -> RegExp[7479] @ 0x758c6b0) has a single consumer across the entire binary—Darwin fn#515577 (body#156117) / Linux fn#513365 (body#154882)—which locally binds ~/.claude/state/unattended-serving-consent.json to the current host during opt-in 'claude remote-control' (0 runs in normal CLI/TUI/SDK sessions, 0 network egress; patching it out would weaken local consent confinement); and the separate OpenTelemetry HostDetector (Darwin fn#515901 / Linux fn#513689) is already unreachable pre-construction behind Tier-1 OTel init cuts.",
       "evidence": [
         "All 7 embedded $bunfs native modules audited via otool/objdump/nm/string scans with zero IOPlatformUUID, IOPlatformSerialNumber, VMware/Parallels, BitLocker, or Clash port probes",
-        "Main binary AOT inspection verified /usr/sbin/ioreg in Linux fn#527753 / Darwin fn#529877 (macOS lock-state check) and the diagnostic string 'ioreg gave no answer' in Linux fn#513365 / Darwin fn#515577; IOPlatformUUID RegExp resides separately at Darwin 0x5214790 and Linux 0x6a13f5c (untraced open static observation)"
+        "Complete 327k-body call-chain proof in docs/records/2026-12-30-aot-ioplatformuuid-callchain.md: RegExp[7499] (Darwin) / RegExp[7479] (Linux) is consumed solely by fn#515577 / fn#513365 for local unattended-serving-consent.json host binding, while OTel HostDetector (fn#515901 / fn#513689) is dead behind tier1.otel.init.*"
       ],
       "zh": {
-        "title": "Umber Finch 位于 Claude Desktop，不在 Claude Code CLI 2.1.358 中",
-        "summary": "对全部 7 个内嵌原生 .node 模块做静态分析后，未发现任何 Umber Finch 硬件指纹、虚拟机检测、BitLocker/杀毒软件检查或代理端口扫描模块。在主 AOT 二进制中，/usr/sbin/ioreg 被 Linux fn#527753（Darwin fn#529877）用于 macOS 锁屏状态检查（IOConsoleLocked / CGSSessionScreenIsLocked），诊断字符串 'ioreg gave no answer' 位于 Linux fn#513365（Darwin fn#515577）；此外正则表中存在匹配 IOPlatformUUID 的编译正则表达式（Darwin 0x5214790，Linux 0x6a13f5c），本次审计未追踪其运行时调用链，不能仅凭该静态字面量断言存在远程指纹上报。",
+        "title": "Umber Finch 位于 Claude Desktop，不在 Claude Code CLI 2.1.358 中（IOPlatformUUID 正则已完成全调用链实证）",
+        "summary": "对全部 7 个内嵌原生 .node 模块做静态分析后，未发现任何 Umber Finch 硬件指纹、虚拟机检测、BitLocker/杀毒软件检查或代理端口扫描模块。在主 AOT 二进制中，对全部 32.7 万个函数的调用链追踪已将所有 ioreg 与 machine-id 位点彻底查清：/usr/sbin/ioreg 在 Linux fn#527753（Darwin fn#529877）中用于本机 macOS 锁屏检测；编译正则表中的 IOPlatformUUID 匹配式（Darwin 0x5214790 -> RegExp[7499] @ 0x5ef65e0；Linux 0x6a13f5c -> RegExp[7479] @ 0x758c6b0）在全二进制唯一调用者为 Darwin fn#515577（body#156117）/ Linux fn#513365（body#154882），仅在显式开启 claude remote-control 时将本机 ~/.claude/state/unattended-serving-consent.json 绑定到当前宿主机（常规 CLI/TUI/SDK 会话 0 次执行、0 网络外发，若强删反而削弱授权防拷贝安全边界）；另一处 OpenTelemetry HostDetector（Darwin fn#515901 / Linux fn#513689）早已被 Tier-1 OTel 初始化补丁在构造前彻底截断。",
         "evidence": [
           "通过 otool / objdump / nm 与字符串扫描审计全部 7 个 $bunfs 内嵌原生模块：0 处 IOPlatformUUID、IOPlatformSerialNumber、VMware/Parallels、BitLocker 或 Clash 端口探测",
-          "主二进制反汇编实证 /usr/sbin/ioreg 位于 Linux fn#527753 / Darwin fn#529877（macOS 锁屏检查），诊断字符串 'ioreg gave no answer' 位于 Linux fn#513365 / Darwin fn#515577；IOPlatformUUID 正则独立位于 Darwin 0x5214790 与 Linux 0x6a13f5c（未追踪运行时流向的开放静态观察）"
+          "完整调用链实证记录于 docs/records/2026-12-30-aot-ioplatformuuid-callchain.md：RegExp[7499]（Darwin）/ RegExp[7479]（Linux）唯一消费者为 fn#515577 / fn#513365（本机 unattended-serving-consent.json 绑定），而 OTel HostDetector（fn#515901 / fn#513689）已被 tier1.otel.init.* 在构造前阻断"
         ]
       }
     },
@@ -151,18 +154,20 @@
       "category": "egress-telemetry",
       "severity": "medium",
       "title": "OAuth /v1/messages sends +6 headers, +1 body key (diagnostics), +5 billing-header keys, and populated account_uuid vs API Key mode",
-      "platforms": ["darwin-arm64"],
-      "summary": "Compared live BoringSSL plaintext of API Key vs OAuth mode: OAuth adds Authorization, x-claude-1p-request-class, x-claude-code-request-class, x-claude-code-prompt-id, x-claude-code-sandy-plover, x-client-request-id, top-level body.diagnostics ({ previous_message_id }), 6 extra anthropic-beta flags (including cache-diagnosis-2026-04-07 and tool-provenance-2026-10-26), 5 extra x-anthropic-billing-header keys inside system[0] (cch per-request hash, cc_prompt_id, cc_turn_origin, cc_prompt_index, cc_turn_index), and populates metadata.user_id.account_uuid. Synthetic account email had 0 leaks thanks to account-email-context.",
+      "platforms": ["darwin-arm64", "linux-x64"],
+      "summary": "Compared live BoringSSL plaintext of API Key vs OAuth mode on both Darwin arm64 and Linux x64: OAuth adds Authorization, x-claude-1p-request-class, x-claude-code-request-class, x-claude-code-prompt-id, x-claude-code-sandy-plover, x-client-request-id, top-level body.diagnostics ({ previous_message_id }), 6 extra anthropic-beta flags (including cache-diagnosis-2026-04-07 and tool-provenance-2026-10-26), 5 extra x-anthropic-billing-header keys inside system[0] (cch per-request hash, cc_prompt_id, cc_turn_origin, cc_prompt_index, cc_turn_index), and populates metadata.user_id.account_uuid. Synthetic account email had 0 leaks thanks to account-email-context.",
       "evidence": [
-        "Live 4-scenario Darwin BoringSSL capture (api-key, api-key-tool, oauth, oauth-tool)",
-        "docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json"
+        "Live 4-scenario dual-platform BoringSSL capture (api-key, api-key-tool, oauth, oauth-tool)",
+        "docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json",
+        "docs/records/2026-12-28-aot-egress-baseline-2.1.358-linux-x64.json"
       ],
       "zh": {
         "title": "OAuth 模式的 /v1/messages 比 API Key 多发 6 个头、顶层 diagnostics 字段、5 个计费头键与实填 account_uuid",
-        "summary": "对比 API Key 与 OAuth 模式的 BoringSSL 加密前明文：OAuth 额外增加 Authorization、x-claude-1p-request-class、x-claude-code-request-class、x-claude-code-prompt-id、x-claude-code-sandy-plover、x-client-request-id，新增顶层 JSON 字段 diagnostics（{ previous_message_id }）、6 个 anthropic-beta 标记（含 cache-diagnosis-2026-04-07 与 tool-provenance-2026-10-26）、system[0] 内 x-anthropic-billing-header 的 5 个新键（含每轮旋转的校验哈希 cch 及轮次索引），并实填 metadata.user_id.account_uuid。在 account-email-context 保护下，合成登录邮箱全程 0 泄露。",
+        "summary": "在 Darwin arm64 与 Linux x64 双平台对比 API Key 与 OAuth 模式的 BoringSSL 加密前明文：OAuth 额外增加 Authorization、x-claude-1p-request-class、x-claude-code-request-class、x-claude-code-prompt-id、x-claude-code-sandy-plover、x-client-request-id，新增顶层 JSON 字段 diagnostics（{ previous_message_id }）、6 个 anthropic-beta 标记（含 cache-diagnosis-2026-04-07 与 tool-provenance-2026-10-26）、system[0] 内 x-anthropic-billing-header 的 5 个新键（含每轮旋转的校验哈希 cch 及轮次索引），并实填 metadata.user_id.account_uuid。在 account-email-context 保护下，合成登录邮箱全程 0 泄露。",
         "evidence": [
-          "Darwin 四场景 BoringSSL 明文实测（api-key、api-key-tool、oauth、oauth-tool）",
-          "docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json"
+          "Darwin 与 Linux 双平台四场景 BoringSSL 明文实测（api-key、api-key-tool、oauth、oauth-tool）",
+          "docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json",
+          "docs/records/2026-12-28-aot-egress-baseline-2.1.358-linux-x64.json"
         ]
       }
     },
@@ -179,35 +184,56 @@
         "summary": "遍历索引了 2.1.358 中全部 44 个 x-claude-* / x-cc-* / x-anthropic-* 请求头。确认 x-cc-tender-quilt 属于实时网络安全拒绝回退路由（而非环境指纹采集），x-claude-gateway-user-email 仅在网关显式开启 forwardUserIdentity 时激活，且 fn#60496 支持网关协商的 gzipRequestBody 请求体压缩。",
         "evidence": ["基于 buildSeamIndex 对 326,311 个 AOT 函数的全量扫描普查"]
       }
+    },
+    {
+      "id": "disc-darwin-inline-keychain-refresh",
+      "category": "credential-isolation",
+      "severity": "high",
+      "title": "Bun AOT inlined getSecureStorage() inside Darwin saveRefreshedOAuthTokensRespectingLock (body#81179)",
+      "platforms": ["darwin-arm64"],
+      "summary": "Exhaustive 327,278-body Darwin AOT scan confirmed saveRefreshedOAuthTokensRespectingLock (body#81179, fn#505198 @ 0xacb8830) was the sole compiled body inlining getSecureStorage() (fn#21499, body#74706) and branching directly to se(L, B) (body#74725 @ 0x10f91ef24). Under CLAUDE_CODE_KEYCHAIN_PATH isolation, OAuth auto-refresh at expiresAt - 5m read the empty default login Keychain, misclassified the CAS check as adopted_sibling, discarded rotated refresh tokens, and cleared the selected Keychain on subsequent 401/invalid_grant.",
+      "evidence": [
+        "SideTables.inline scan across all 327,278 Darwin AOT bodies: body#81179 is the sole inliner of fn#21499 (inlineFrame=3, returnOffset=0x129)",
+        "Fixed via explicit_macos_keychain.save_refreshed_oauth_tokens (0xacb8830: bdf9f497 -> 6cf3f497) and gated statically in tools/test/aot-darwin-keychain.test.ts"
+      ],
+      "zh": {
+        "title": "Darwin AOT 编译器在 saveRefreshedOAuthTokensRespectingLock（body#81179）中内联了 getSecureStorage()",
+        "summary": "对 Darwin 二进制全部 327,278 个 AOT 函数体扫描证实：saveRefreshedOAuthTokensRespectingLock（body#81179，fn#505198 @ 0xacb8830）是全二进制唯一一处内联 getSecureStorage()（fn#21499，body#74706）并直调 se(L, B)（body#74725 @ 0x10f91ef24）的位置。在 CLAUDE_CODE_KEYCHAIN_PATH 隔离下，每逢 expiresAt - 5m 自动续期会错读空的默认钥匙串、CAS 误判 adopted_sibling 丢弃新 refresh token，并在 401 重试失败后自行清空隔离钥匙串。",
+        "evidence": [
+          "全量 327,278 个 AOT body 的 SideTables.inline 扫描：body#81179 为 fn#21499 的唯一内联宿主（inlineFrame=3，returnOffset=0x129）",
+          "已通过 explicit_macos_keychain.save_refreshed_oauth_tokens（0xacb8830：bdf9f497 -> 6cf3f497）修复，并在 tools/test/aot-darwin-keychain.test.ts 加入全二进制静态门禁与真机 CAS 续期回归测试"
+        ]
+      }
     }
   ],
   "pursued": [
     {
       "id": "purs-boringssl-tls-probe",
       "status": "shipped",
-      "title": "Zero-MITM BoringSSL SSL_write + SSL_set_tlsext_host_name audit probe",
-      "summary": "Auto-locates SSL_write and SSL_set_tlsext_host_name via ssl_lib.cc error anchors on both Darwin arm64 and Linux x64, reports secondary BoringSSL copies, instruments temporary Darwin audit binaries with a 196-byte (25 + 24 instructions) lock-free SYS_writev FD-9 cave (with canonical realpath overwrite guards), and emits zero-modification Linux bpftrace uprobe scripts.",
+      "title": "Dual-platform zero-MITM BoringSSL SSL_write + SSL_set_tlsext_host_name lock-free probes (Darwin 196 B + Linux 289 B)",
+      "summary": "Auto-locates SSL_write and SSL_set_tlsext_host_name via ssl_lib.cc error anchors on both Darwin arm64 and Linux x64, reports secondary BoringSSL copies, and instruments temporary audit binaries on both platforms with unprivileged lock-free SYS_writev(FD 9) caves—196 bytes on Darwin Mach-O and 289 bytes in Linux ELF PF_X PT_LOAD tail padding (plus optional zero-modification Linux bpftrace uprobe scripts)—guarded by canonical realpath/inode overwrite checks.",
       "files": ["tools/debug/aot/tls-probe.ts", "tools/debug/aot-tls-probe.ts", "tools/test/aot-tls-probe.test.ts"],
       "zh": {
-        "title": "零 MITM 的 BoringSSL SSL_write + SSL_set_tlsext_host_name 明文审计探针",
-        "summary": "通过 ssl_lib.cc 编译期错误行号锚点在 Darwin arm64 与 Linux x64 上自动定位 SSL_write 与 SSL_set_tlsext_host_name，检测次级 BoringSSL 副本；在 Darwin 临时审计副本中注入 196 字节（25 + 24 条指令）无锁 SYS_writev FD-9 代码洞（带符号链接/硬链接防覆盖护栏），在 Linux 上输出零改包 bpftrace uprobe 脚本。"
+        "title": "双平台零 MITM 的 BoringSSL SSL_write + SSL_set_tlsext_host_name 无特权零锁探针（Darwin 196 B + Linux 289 B）",
+        "summary": "通过 ssl_lib.cc 编译期错误行号锚点在 Darwin arm64 与 Linux x64 上自动定位 SSL_write 与 SSL_set_tlsext_host_name 并检测次级 BoringSSL 副本；在双平台临时审计副本中均实现无特权零锁 SYS_writev(FD 9) 代码洞注入（Darwin Mach-O 196 字节，Linux ELF PF_X PT_LOAD 尾部填充区 289 字节，同时保留 Linux bpftrace 零改包脚本），并带符号链接/硬链接防覆盖护栏。"
       }
     },
     {
       "id": "purs-upgrade-egress-gate",
       "status": "shipped",
-      "title": "Darwin arm64 upgrade egress gate (just aot-egress-gate) with 2.1.358 4-scenario baseline",
-      "summary": "Runs patched Darwin arm64 binary + mods over ephemeral local HTTPS across api-key, api-key-tool, oauth, and oauth-tool scenarios with strict per-scenario positive controls (exiting 1 on CLI/runtime/positive-control failures), full HTTP/1.1 body decoding (strict chunked without trailers, gzip, conflicting-framing, and unconsumed-byte checks), and exits 2 on baseline drift: unexpected external SNIs, missing SNIs, new endpoints, new headers, new /v1/messages top-level/metadata/populated-user_id/diagnostics/billing-header keys, malformed user_id, new core context sections, email sentinel leaks, new secondary BoringSSL copies, or new $bunfs native modules. Live execution is currently Darwin arm64 only (Linux relies on bpftrace uprobes).",
+      "title": "Dual-platform upgrade egress gate (just aot-egress-gate) with Darwin arm64 & Linux x64 4-scenario baselines",
+      "summary": "Runs patched Darwin arm64 and Linux x64 binaries + mods unprivileged over ephemeral local HTTPS across api-key, api-key-tool, oauth, and oauth-tool scenarios with strict per-scenario positive controls (exiting 1 on CLI/runtime/positive-control failures), full HTTP/1.1 body decoding (strict chunked without trailers, gzip, conflicting-framing, and unconsumed-byte checks), and exits 2 on baseline drift: unexpected external SNIs, missing SNIs, new endpoints, new headers, new /v1/messages top-level/metadata/populated-user_id/diagnostics/billing-header keys, malformed user_id, new core context sections, email sentinel leaks, new secondary BoringSSL copies, or new $bunfs native modules.",
       "files": [
         "tools/debug/aot/egress-gate.ts",
         "tools/debug/aot-egress-gate.ts",
         "tools/test/aot-egress-gate.test.ts",
         "docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json",
+        "docs/records/2026-12-28-aot-egress-baseline-2.1.358-linux-x64.json",
         "docs/guides/AOT-Bumping.md"
       ],
       "zh": {
-        "title": "Darwin arm64 版本升级出站门禁（just aot-egress-gate）与 2.1.358 四场景基线",
-        "summary": "在本地临时回环 HTTPS 上对打补丁后的 Darwin arm64 二进制与 Mods 实跑 api-key、api-key-tool、oauth、oauth-tool 四个场景，执行严格正向对照（运行或对照失败退出码 1）与完整 HTTP/1.1 解码（严格校验 chunked、拒绝非空 trailer、解压 gzip、拒绝冲突分帧与残留未消费字节）；一旦出现意外外部 SNI、缺失 SNI、新端点、新请求头、新 /v1/messages 顶层/metadata/实填 user_id/diagnostics/计费头键、畸形 user_id、新注入上下文段、邮箱哨兵泄露、新增次级 BoringSSL 或新增 $bunfs 原生模块，立即以退出码 2 拦截。当前实时执行限 Darwin arm64（Linux 使用 bpftrace uprobe）。"
+        "title": "双平台版本升级出站门禁（just aot-egress-gate）与 Darwin arm64 / Linux x64 四场景基线",
+        "summary": "在本地临时回环 HTTPS 上对打补丁后的 Darwin arm64 与 Linux x64 二进制及 Mods 无特权实跑 api-key、api-key-tool、oauth、oauth-tool 四个场景，执行严格正向对照（运行或对照失败退出码 1）与完整 HTTP/1.1 解码（严格校验 chunked、拒绝非空 trailer、解压 gzip、拒绝冲突分帧与残留未消费字节）；一旦出现意外外部 SNI、缺失 SNI、新端点、新请求头、新 /v1/messages 顶层/metadata/实填 user_id/diagnostics/计费头键、畸形 user_id、新注入上下文段、邮箱哨兵泄露、新增次级 BoringSSL 或新增 $bunfs 原生模块，立即以退出码 2 拦截。"
       }
     },
     {
@@ -230,18 +256,19 @@
       "id": "purs-wiggly-dove-blocking-blueprint",
       "status": "shipped",
       "title": "ADR-0014 Tier-1 native pre-construction blocks for x-claude-code-wiggly-dove and x-claude-code-prev-tool-durations",
-      "summary": "Landed the verified native AOT entry edits across both Linux x64 (236 total edits) and Darwin arm64 (252 total edits) under tier1-trace-propagation, backed by paired stock/patched OAuth tool-turn controls and an updated Darwin BoringSSL egress baseline where x-claude-code-prev-tool-durations is permanently absent.",
+      "summary": "Landed the verified native AOT entry edits across both Linux x64 (now 239 total lockfile edits) and Darwin arm64 (now 256 total lockfile edits) under tier1-trace-propagation, backed by paired stock/patched OAuth tool-turn controls and dual-platform BoringSSL egress baselines where x-claude-code-prev-tool-durations is permanently absent.",
       "files": [
         "aot/targets/2.1.358/linux-x64.json",
         "aot/targets/2.1.358/darwin-arm64.json",
         "patch-obligations/versions/2.1.358.json",
         "tools/test/aot/privacy.test.ts",
         "tools/test/aot-darwin-privacy.test.ts",
-        "docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json"
+        "docs/records/2026-12-28-aot-egress-baseline-2.1.358-darwin-arm64.json",
+        "docs/records/2026-12-28-aot-egress-baseline-2.1.358-linux-x64.json"
       ],
       "zh": {
         "title": "基于 ADR-0014 的 x-claude-code-wiggly-dove 与 x-claude-code-prev-tool-durations 双平台原生构造前阻断",
-        "summary": "已在 Linux x64（共 236 项补丁）与 Darwin arm64（共 252 项补丁）的 tier1-trace-propagation 组中实装经反汇编验证的原生入口补丁，配齐无 Mod 模式下的原版/补丁版 OAuth 工具轮配对实测，并更新了 Darwin BoringSSL 出站基线（x-claude-code-prev-tool-durations 已从实测明文彻底移除）。"
+        "summary": "已在 Linux x64（现共 239 项补丁）与 Darwin arm64（现共 256 项补丁）的 tier1-trace-propagation 组中实装经反汇编验证的原生入口补丁，配齐无 Mod 模式下的原版/补丁版 OAuth 工具轮配对实测，并同步建立双平台 BoringSSL 出站基线（x-claude-code-prev-tool-durations 已从实测明文彻底移除）。"
       },
       "adr0014Analysis": {
         "whyNativeOverModHook": "Under ADR-0014, mandatory privacy must hold even when functional Mods are absent/disabled. A Mod http.fetch strip would fail if --plugin-dir is omitted and still lets fn#506758/fn#60475/fn#60477 compute Git remote SHA-256 and sandbox probes in memory. Short-circuiting the native gate fn#60480/fn#60523 blocks construction completely.",
@@ -303,6 +330,55 @@
         "title": "数据与视图分离的中英双语 GitHub Pages 交互式审计报告",
         "summary": "发布中英双语 GitHub Pages 审计报告，将结构化 JSON 数据（docs/data/audit-2.1.358.json 与本台账）同 HTML / CSS / JS 表现层（docs/index.html、docs/assets/report.css、docs/assets/report.js）解耦，自动根据浏览器首选语言（HTTP Accept-Language / navigator.languages）匹配初始语言并支持一键切换。"
       }
+    },
+    {
+      "id": "purs-aot-xray-cli",
+      "status": "shipped",
+      "title": "Standalone zero-MITM outbound X-Ray CLI (just aot-xray) for stock and patched binaries",
+      "summary": "Packaged the dual-platform BoringSSL FD-9 probe into a standalone CLI (run, watch, replay, inspect) that instruments temporary copies of stock or patched binaries, streams pre-encryption TLS plaintext with split-pane watch mode so Ink TUI sessions stay uncorrupted, highlights covert x-claude-* headers, unexpected SNIs, sentinel leaks, and baseline drift in real time, and exports credential-redacted JSONL.",
+      "files": [
+        "tools/debug/aot-xray.ts",
+        "tools/debug/aot/xray.ts",
+        "tools/test/aot-xray.test.ts",
+        "justfile"
+      ],
+      "zh": {
+        "title": "独立免 MITM 交互式出站 X 光机 CLI（just aot-xray，同时支持原版与补丁版二进制）",
+        "summary": "将双平台 BoringSSL FD-9 探针封装为独立 CLI（run / watch / replay / inspect），可直接对任意原版或打补丁版二进制的临时副本跑真实会话，通过分屏 watch 模式保护 Ink TUI 渲染不受干扰，实时高亮隐蔽 x-claude-* 请求头、异常 SNI、邮箱/路径哨兵与基线漂移，并导出凭据自动脱敏的 JSONL。"
+      }
+    },
+    {
+      "id": "purs-custom-gateway-sanitization",
+      "status": "shipped",
+      "title": "Zero-1P-ban-risk third-party gateway telemetry stripping and opt-in context redaction",
+      "summary": "Extended signature-block-custom-endpoint so requests routed to non-official custom gateways automatically strip metadata.user_id, diagnostics, x-anthropic-billing-header, x-claude-code-session-id, x-stainless-*, x-claude-code-sandy-plover, x-claude-1p-*, x-claude-code-prompt-id, and x-client-request-id while keeping api.anthropic.com, _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL=1, and all 6 managed cloud providers 100% untouched; added opt-in CLAUDE_CODE_SUPPRESS_GIT_STATUS=1 and CLAUDE_CODE_REDACT_HOST_PATHS=1 to account-email-context across prompt.context and resumed <system-reminder> blocks.",
+      "files": [
+        "runtime/aot/mods/.claude-plugin/plugin.json",
+        "runtime/aot/mods/hooks/register.js",
+        "runtime/aot/mods/hooks/signature-block-custom-endpoint.js",
+        "runtime/aot/mods/hooks/account-email-context.js",
+        "tools/test/aot/routing-context.test.ts",
+        "docs/guides/Account-Email-Privacy.md"
+      ],
+      "zh": {
+        "title": "零 1P 封号风险的第三方网关出站遥测净化与可选上下文路径/Git 脱敏",
+        "summary": "扩展 signature-block-custom-endpoint：发往非官方自定义网关的请求自动剥离 metadata.user_id、diagnostics、x-anthropic-billing-header、x-claude-code-session-id、x-stainless-*、x-claude-code-sandy-plover、x-claude-1p-*、x-claude-code-prompt-id 与 x-client-request-id，同时保持官方 api.anthropic.com、_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL=1 与 6 大托管云请求契约 100% 原样不动；并在 account-email-context 中新增可选 CLAUDE_CODE_SUPPRESS_GIT_STATUS=1 与 CLAUDE_CODE_REDACT_HOST_PATHS=1，覆盖首轮与续轮回放。"
+      }
+    },
+    {
+      "id": "purs-darwin-keychain-inline-refresh-fix",
+      "status": "shipped",
+      "title": "Darwin AOT OAuth auto-refresh Keychain isolation fix (body#81179 inline getSecureStorage redirect)",
+      "summary": "Added explicit_macos_keychain.save_refreshed_oauth_tokens (0xacb8830: bdf9f497 -> 6cf3f497) redirecting saveRefreshedOAuthTokensRespectingLock's inlined se(L, B) call back to hooked getSecureStorage() (0x10f91d5e0), backed by an exhaustive 327,278-body static invariant scan and Darwin real-OS CAS refresh tests.",
+      "files": [
+        "aot/targets/2.1.358/darwin-arm64.json",
+        "patch-obligations/versions/2.1.358.json",
+        "tools/test/aot-darwin-keychain.test.ts"
+      ],
+      "zh": {
+        "title": "Darwin AOT OAuth 自动续期钥匙串隔离漏拦修复（重定向 body#81179 内联调用）",
+        "summary": "新增 explicit_macos_keychain.save_refreshed_oauth_tokens（0xacb8830：bdf9f497 -> 6cf3f497），将 saveRefreshedOAuthTokensRespectingLock 中内联直调 se(L, B) 的位点重定向回已挂钩的 getSecureStorage()（0x10f91d5e0），并配齐 327,278 个函数体全量静态扫描门禁与真机 CAS 续期回归测试。"
+      }
     }
   ],
   "deferred": [
@@ -330,13 +406,13 @@
     },
     {
       "id": "def-strip-sandy-plover",
-      "title": "Stripping x-claude-code-sandy-plover (tools_used header) on OAuth",
-      "reason": "Gated by bot_protected_tengu_quilted_almanac, implying potential server-side anti-bot/1P validation in OAuth mode. Higher ban-risk uncertainty than wiggly-dove.",
-      "revisitCondition": "Revisit if evidence shows MCP URL/serverName leakage is unacceptable and OAuth server accepts an empty [] or omitted header without risk flags.",
+      "title": "Stripping x-claude-code-sandy-plover on first-party OAuth (PR #30 risk-control retrospective)",
+      "reason": "We prototyped global native removal in PR #30 and deliberately closed it before merge: unlike wiggly-dove (offline-silent and gated behind a remote GrowthBook cohort), sandy-plover is sent unconditionally on 100% of 1P OAuth /v1/messages turns under bot_protected_tengu_quilted_almanac, while tool definitions and tool_use blocks already ride in the request body. Removing it on 1P OAuth creates an asymmetric anti-bot / protocol-invariant mismatch for minimal marginal privacy gain. Instead, signature-block-custom-endpoint now strips sandy-plover automatically on all non-official third-party custom gateways.",
+      "revisitCondition": "Revisit for 1P OAuth only if private remote MCP URLs require selective URL-only redaction while preserving the header envelope and array shape.",
       "zh": {
-        "title": "在 OAuth 模式下强删 x-claude-code-sandy-plover（已用工具与 MCP 列表头）",
-        "reason": "该头受 bot_protected_tengu_quilted_almanac 开关控制，命名暗示服务端在 OAuth / 1P 模式下可能存在反机器人一致性校验，风控不确定性高于 wiggly-dove。",
-        "revisitCondition": "若后续证实 MCP URL / serverName 泄露不可接受，且验证 OAuth 服务端允许空数组 [] 或省略该头而不触发风控标记时再行评估。"
+        "title": "在第一方 OAuth 模式下强删 x-claude-code-sandy-plover（PR #30 风控取舍复盘）",
+        "reason": "我们曾在 PR #30 完成双平台原生强删验证并主动在合并前关闭：与离线默认静默的 wiggly-dove 不同，sandy-plover 受 bot_protected_tengu_quilted_almanac 控制且在 100% 的 1P OAuth /v1/messages 轮次无条件发送，而会话工具定义与调用本身已在请求体中——在 1P OAuth 下整头强删会制造显著的反机器人协议指纹异常，收益风险比失衡。取而代之，我们已在 signature-block-custom-endpoint 中对所有非官方第三方自定义网关自动剥离该头（零 1P 封号风险）。",
+        "revisitCondition": "仅当未来存在私有远程 MCP URL 脱敏刚需时，再评估“保留请求头与工具数组结构、仅过滤私有 MCP URL 字段”的窄化方案。"
       }
     },
     {

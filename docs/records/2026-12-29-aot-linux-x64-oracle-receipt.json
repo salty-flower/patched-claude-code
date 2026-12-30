@@ -1,9 +1,9 @@
 {
   "schema": 2,
   "targetVersion": "2.1.358",
-  "sourceCommit": "d590c5675c52f90577c25f303f9662277b98fffc",
-  "sourceTreeSha256": "8a94c095f8edb2278b7b79fa0d924e310b96efeaf430c9c465bbde6c86c9e2a5",
   "platform": "linux-x64",
+  "sourceCommit": "3e50619283ac60142b9aa2abd78b688468413fe2",
+  "sourceTreeSha256": "953dcee7c4156c9e17266a973f6c3caba38c87865e5e3b203d7ffbf138f6d746",
   "upstreamEntrypointSha256": "b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5",
   "patchedEntrypointSha256": "b0d080086bb63107a9129910b92106d0a3ab9661fddb8d8be40ebd2832bbf084",
   "selectedPatchEntries": [
@@ -22,6 +22,8 @@
     "channel-access",
     "model-effort-capabilities"
   ],
+  "evidenceClass": "runtime",
+  "outcome": "passed",
   "executedOracleIds": [
     "account-email-context/no-model-context-email",
     "anti-trace/disable-raw-api-body-otel",
@@ -93,8 +95,6 @@
     "ultracode-opus46-max/ultracode-valid-options-max-fallback",
     "web-search-model/independent-search-model"
   ],
-  "evidenceClass": "runtime",
-  "outcome": "passed",
   "skippedOracleIds": [],
   "oracleResults": [
     {

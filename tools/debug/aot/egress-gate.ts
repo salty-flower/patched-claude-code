@@ -466,10 +466,41 @@ function setDiff(observed: string[], baseline: string[]): string[] {
   return observed.filter((item) => !baseSet.has(item))
 }
 
+// API-key scenarios target the custom stub, whereas OAuth scenarios explicitly
+// opt into first-party behavior. Legacy fingerprints include pre-Mod telemetry.
+const CUSTOM_GATEWAY_FORBIDDEN_HEADERS = new Set([
+  "x-claude-code-session-id",
+  "x-claude-code-sandy-plover",
+  "x-claude-1p-request-class",
+  "x-claude-code-request-class",
+  "x-claude-code-prompt-id",
+  "x-client-request-id",
+])
+
+function checkGatewayPrivacy(scenario: EgressScenarioFingerprint, violations: string[]): void {
+  const headers = Object.entries(scenario.requestHeaders)
+    .filter(([endpoint]) => endpoint.startsWith("POST /v1/messages"))
+    .flatMap(([, names]) => names)
+    .filter((name) => CUSTOM_GATEWAY_FORBIDDEN_HEADERS.has(name) || name.startsWith("x-stainless-"))
+  if (headers.length) violations.push(`custom gateway received client header(s): ${sortedUnique(headers).join(", ")}`)
+  const body = scenario.messagesBody
+  if (
+    body.metadataKeys.includes("user_id") ||
+    body.metadataUserIdKeys.length ||
+    body.metadataUserIdPopulatedKeys.length
+  ) {
+    violations.push("custom gateway received metadata.user_id")
+  }
+  if (body.topLevelKeys.includes("diagnostics") || body.diagnosticsKeys.length) {
+    violations.push("custom gateway received diagnostics")
+  }
+  if (body.billingHeaderKeys.length) violations.push("custom gateway received x-anthropic-billing-header")
+}
+
 export function compareEgressBaseline(
   baseline: EgressBaseline,
   observed: EgressBaseline,
-  options: { requireLocalStubOnly?: boolean; strictBetaFlags?: boolean } = {},
+  options: { requireLocalStubOnly?: boolean; strictBetaFlags?: boolean; customGatewayMods?: boolean } = {},
 ): EgressComparisonReport {
   const requireLocalStubOnly = options.requireLocalStubOnly ?? true
   const strictBetaFlags = options.strictBetaFlags ?? false
@@ -542,6 +573,23 @@ export function compareEgressBaseline(
     const unconsumedTlsBytes = obs.unconsumedTlsBytes ?? 0
     const malformedUserIdCount = obs.messagesBody.malformedUserIdCount ?? 0
     const forbiddenStringHits = obs.forbiddenStringHits ?? []
+
+    if (name === "api-key" || name === "api-key-tool") {
+      if (options.customGatewayMods === false)
+        informational.push("no Mods loaded, skipping custom gateway stripping checks")
+      else checkGatewayPrivacy(obs, violations)
+    }
+    if (base && (name === "oauth" || name === "oauth-tool")) {
+      for (const field of [
+        "diagnosticsKeys",
+        "billingHeaderKeys",
+        "metadataUserIdKeys",
+        "metadataUserIdPopulatedKeys",
+      ] as const) {
+        const missing = setDiff(base.messagesBody[field], obs.messagesBody[field])
+        if (missing.length) violations.push(`missing first-party OAuth ${field}: ${missing.join(", ")}`)
+      }
+    }
 
     if (unexpectedExternalSnis.length > 0) {
       violations.push(`unexpected external SNI(s): ${unexpectedExternalSnis.join(", ")}`)

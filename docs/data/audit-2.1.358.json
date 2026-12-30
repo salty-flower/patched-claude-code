@@ -78,7 +78,7 @@
       "st_shipped": "已实装",
       "st_deferred": "暂缓",
       "s5Title": "本地复现命令与每次升级的自动化门禁",
-      "s5Intro": "所有探针和门禁都在本地回环 HTTPS 上完成，不发真实外网请求、不消耗 Token，也绝不覆写 <code>dist/aot/</code> 发行产物。每次 Claude Code 发布新版本时运行门禁，只要新增外部 SNI、缺失 SNI、新增请求头、新增 <code>/v1/messages</code> 字段、新增 <code>x-anthropic-billing-header</code> 键、新增第二套 BoringSSL 或新增 <code>$bunfs</code> 原生模块，门禁立刻以退出码 <code>2</code> 拦截。",
+      "s5Intro": "下列命令只做静态检查或连接本地 HTTPS 测试服务。门禁使用相邻的 mods/ 副本，分别检查自定义网关的 API Key 请求和模拟官方端点的 OAuth 请求。没有 Mods 时，跳过自定义网关净化检查。对比发现违规时退出码为 <code>2</code>。单独执行 <code>aot-xray run</code> 会沿用真实客户端配置，可能外发项目上下文并消耗 API 配额。",
       "copy": "复制",
       "copied": "已复制",
       "footerLeft": "patched-claude-code — Claude Code 2.1.358 独立隐私与出站审计（无上游源码、无密钥）",
@@ -155,7 +155,7 @@
       "st_shipped": "shipped",
       "st_deferred": "deferred",
       "s5Title": "Reproduce locally and gate every future upstream bump",
-      "s5Intro": "All probes and gates run against an ephemeral local loopback HTTPS stub—zero external traffic, zero API tokens burned, and strict realpath/inode guards preventing writes to <code>dist/aot/</code>. On future releases, any unexpected external SNI, missing SNI, new header, new <code>/v1/messages</code> or billing-header key, new secondary BoringSSL, or new <code>$bunfs</code> native addon exits with code <code>2</code>.",
+      "s5Intro": "The commands below use static inspection or a local HTTPS stub. The gate loads a copy of the adjacent mods/ directory and checks API key requests to a custom gateway and OAuth requests to a simulated first-party endpoint. Without Mods it skips the custom gateway stripping checks. Policy violations return exit code <code>2</code>. Running <code>aot-xray run</code> separately uses your client configuration and can send project context and consume API credits.",
       "copy": "Copy",
       "copied": "Copied",
       "footerLeft": "patched-claude-code — Independent Claude Code 2.1.358 egress & binary audit (zero upstream source or secrets)",
@@ -514,8 +514,8 @@
         "pill": "pill-high",
         "badge": { "zh": "1P 核心校验 / 第三方网关剥离", "en": "1P cch hash / stripped on custom gateways" },
         "body": {
-          "zh": "API Key 模式仅含 cc_version、cc_entrypoint（2 项）；OAuth 模式扩至 7 项，新增每轮变化的校验哈希 cch 及轮次索引。官方 1P 与 6 大托管云原样保留并由门禁锁定键集合；命中非官方第三方自定义网关时自动从 system 块剥离。",
-          "en": "API Key carries 2 keys (cc_version, cc_entrypoint); OAuth expands to 7 keys including per-turn hash cch and turn/prompt indices. Preserved untouched (and keyset-locked) on 1P and managed cloud endpoints; automatically stripped from system blocks on non-official custom gateways."
+          "zh": "历史 API Key 基线包含 cc_version 和 cc_entrypoint。官方 OAuth 模拟场景按场景比对 7 个键，包含每轮变化的 cch 和轮次索引。Mods 在第三方网关上默认剥离计费信息。门禁不实测托管云。",
+          "en": "The historical API key baseline includes cc_version and cc_entrypoint. The gate checks the seven billing keys per simulated first-party OAuth scenario, including cch and turn indices. Mods strip billing information on custom gateways by default. The gate does not exercise managed clouds."
         },
         "kv": [
           { "label": { "zh": "API Key 键数", "en": "Keys (API Key)" }, "value": { "zh": "2", "en": "2" } },
@@ -533,8 +533,8 @@
         "pill": "pill-medium",
         "badge": { "zh": "中风险：缓存链路追踪", "en": "Medium: cache lineage tracking" },
         "body": {
-          "zh": "仅 OAuth 模式发送的顶层 JSON 字段（配合 cache-diagnosis-2026-04-07），首轮 previous_message_id 为 null，续轮填上一条消息 ID。1P 原样保留并由门禁锁定键集合；第三方自定义网关自动剥离。",
-          "en": "OAuth-only top-level JSON key paired with cache-diagnosis-2026-04-07. Reports previous_message_id across turns; preserved and keyset-locked on 1P, stripped on non-official custom gateways."
+          "zh": "OAuth 基线记录了 diagnostics.previous_message_id，首轮为 null，续轮为上一条消息 ID。门禁逐场景核对模拟官方 OAuth 请求中的键集合，并检查自定义网关请求已由 Mods 移除 diagnostics。",
+          "en": "The OAuth baseline records diagnostics.previous_message_id, null on the first turn and the previous message ID on later turns. The gate checks the keys per simulated first-party OAuth scenario and verifies that Mods remove diagnostics on custom gateways."
         },
         "kv": [
           {
@@ -551,8 +551,8 @@
         "pill": "pill-high",
         "badge": { "zh": "1P 身份关联 / 第三方网关剥离", "en": "1P identity / stripped on custom gateways" },
         "body": {
-          "zh": "包含 device_id、account_uuid、session_id、cc_entrypoint。1P 与托管云原样保留（门禁强制比对实填键集合，防 API Key 泄露 account_uuid）；发往非官方第三方网关时自动剥离 metadata.user_id，彻底避免跨站设备与会话追踪。",
-          "en": "Contains device_id, account_uuid, session_id, cc_entrypoint. Preserved on 1P and managed cloud providers (with populated-key gate checks); automatically stripped on non-official custom gateways to prevent third-party device/session correlation."
+          "zh": "包含 device_id、account_uuid、session_id、cc_entrypoint。门禁逐场景比对模拟官方 OAuth 请求中的键和实填键。Mods 在第三方自定义网关上默认剥离 metadata.user_id。",
+          "en": "Contains device_id, account_uuid, session_id and cc_entrypoint. The gate checks both present and populated keys per simulated first-party OAuth scenario. Mods strip metadata.user_id on custom gateways by default."
         },
         "kv": [
           {
@@ -569,8 +569,8 @@
         "pill": "pill-clear",
         "badge": { "zh": "邮箱 0 泄露 + 可选路径/Git 脱敏", "en": "0 email leaks + opt-in path/Git redaction" },
         "body": {
-          "zh": "account-email-context 默认确保 OAuth 登录邮箱在 BoringSSL 明文流中 0 次出现；同时支持可选开关 CLAUDE_CODE_SUPPRESS_GIT_STATUS=1（抑制 gitStatus 注入）与 CLAUDE_CODE_REDACT_HOST_PATHS=1（将宿主机绝对路径用户名掩码为 /home/<user> 或 /Users/<user>，覆盖续轮回放）。",
-          "en": "account-email-context keeps OAuth login email at 0 occurrences across the BoringSSL stream by default, and supports opt-in CLAUDE_CODE_SUPPRESS_GIT_STATUS=1 and CLAUDE_CODE_REDACT_HOST_PATHS=1 across prompt.context and resumed <system-reminder> blocks."
+          "zh": "回环测试在 OAuth 请求中未发现登录邮箱哨兵。account-email-context 支持 CLAUDE_CODE_SUPPRESS_GIT_STATUS=1（抑制 gitStatus 注入）和 CLAUDE_CODE_REDACT_HOST_PATHS=1（将宿主机主目录前缀替换为 ~），覆盖 prompt.context 与续轮回放。",
+          "en": "The OAuth loopback tests found no login email sentinel. The account-email-context Mod supports CLAUDE_CODE_SUPPRESS_GIT_STATUS=1 and CLAUDE_CODE_REDACT_HOST_PATHS=1, which replaces the host home directory prefix with ~ in prompt.context and replayed reminders."
         },
         "kv": [
           { "label": { "zh": "邮箱哨兵命中", "en": "Email sentinel hits" }, "value": { "zh": "0", "en": "0" } },
@@ -779,7 +779,7 @@
     }
   ],
   "reproCommands": {
-    "zh": "# 1. 静态定位双平台 BoringSSL SSL_write + SNI 偏移与次级 BoringSSL（Darwin 196B / Linux 289B 无特权探针）\njust aot-tls-inspect dist/aot/2.1.358/darwin-arm64/claude\njust aot-tls-inspect dist/aot/2.1.358/linux-x64/claude\n\n# 2. 交互式免 MITM 出站 X 光机（支持原版与补丁版，自动脱敏凭据并高亮隐蔽头/基线漂移）\njust aot-xray inspect\njust aot-xray run -o /tmp/claude-xray.jsonl -- -p \"ping\" --no-session-persistence\njust aot-xray watch /tmp/claude-xray.jsonl\n\n# 3. 运行双平台（Darwin arm64 + Linux x64）四场景零 MITM 出站门禁与回归测试\njust aot-egress-gate\nbun test ./tools/test/aot-xray.test.ts ./tools/test/aot-egress-gate.test.ts ./tools/test/aot-tls-probe.test.ts ./tools/test/aot/routing-context.test.ts",
-    "en": "# 1. Inspect dual-platform BoringSSL SSL_write + SNI offsets and secondary stacks (Darwin 196 B / Linux 289 B)\njust aot-tls-inspect dist/aot/2.1.358/darwin-arm64/claude\njust aot-tls-inspect dist/aot/2.1.358/linux-x64/claude\n\n# 2. Live zero-MITM outbound X-Ray CLI (works on stock or patched binaries with automatic credential redaction)\njust aot-xray inspect\njust aot-xray run -o /tmp/claude-xray.jsonl -- -p \"ping\" --no-session-persistence\njust aot-xray watch /tmp/claude-xray.jsonl\n\n# 3. Run the dual-platform (Darwin arm64 + Linux x64) 4-scenario zero-MITM egress gate and regression tests\njust aot-egress-gate\nbun test ./tools/test/aot-xray.test.ts ./tools/test/aot-egress-gate.test.ts ./tools/test/aot-tls-probe.test.ts ./tools/test/aot/routing-context.test.ts"
+    "zh": "# 1. 在已构建的平台上静态检查 BoringSSL 和原生模块\njust aot-tls-inspect\njust aot-xray inspect\n\n# 2. 用本地 HTTPS 测试服务验证四个场景，并运行离线回归测试\njust aot-egress-gate\nbun test ./tools/test/aot-xray.test.ts ./tools/test/aot-egress-gate.test.ts",
+    "en": "# 1. Inspect BoringSSL and native modules on the current platform after building\njust aot-tls-inspect\njust aot-xray inspect\n\n# 2. Check all four scenarios against a local HTTPS stub and run offline regression tests\njust aot-egress-gate\nbun test ./tools/test/aot-xray.test.ts ./tools/test/aot-egress-gate.test.ts"
   }
 }

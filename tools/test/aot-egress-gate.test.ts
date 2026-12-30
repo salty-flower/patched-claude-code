@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { spawn } from "node:child_process"
 import {
   closeSync,
+  cpSync,
   existsSync,
   linkSync,
   mkdirSync,
@@ -237,11 +238,60 @@ describe("AOT egress gate fingerprint extraction and fail-closed diff", () => {
     const baseline = makeBaseBaseline()
     const observed = structuredClone(baseline)
     if (observed.embeddedNativeModules?.[0]) observed.embeddedNativeModules[0].sha256 = "cccc"
-    const report = compareEgressBaseline(baseline, observed)
+    const report = compareEgressBaseline(baseline, observed, { customGatewayMods: false })
     expect(report.passed).toBe(true)
     expect(report.addedEmbeddedNativeModules).toEqual([])
     expect(report.changedEmbeddedNativeModuleHashes).toEqual(["/$bunfs/root/audio-capture.node"])
   })
+
+  for (const path of [BASELINE_PATH, LINUX_BASELINE_PATH]) {
+    const baseline = validateEgressBaseline(JSON.parse(readFileSync(path, "utf8")))
+    test(`enforces gateway stripping and OAuth key preservation on ${baseline.platform}`, () => {
+      // The historical API-key recordings predate gateway sanitization. They remain
+      // valid controls for a binary without Mods, but cannot authorize regressions.
+      expect(compareEgressBaseline(baseline, baseline, { customGatewayMods: false }).passed).toBe(true)
+      expect(compareEgressBaseline(baseline, baseline).passed).toBe(false)
+      const clean = structuredClone(baseline)
+      const endpoint = "POST /v1/messages?beta"
+      for (const name of ["api-key", "api-key-tool"]) {
+        const scenario = clean.scenarios[name]
+        scenario.requestHeaders[endpoint] = scenario.requestHeaders[endpoint].filter(
+          (header) => !header.startsWith("x-stainless-") && header !== "x-claude-code-session-id",
+        )
+        const body = scenario.messagesBody
+        body.topLevelKeys = body.topLevelKeys.filter((key) => key !== "metadata")
+        body.metadataKeys = []
+        body.metadataUserIdKeys = []
+        body.metadataUserIdPopulatedKeys = []
+        body.billingHeaderKeys = []
+      }
+      expect(compareEgressBaseline(baseline, clean).passed).toBe(true)
+      for (const name of ["api-key", "api-key-tool"]) {
+        for (const header of ["x-stainless-lang", "x-claude-code-session-id"]) {
+          const restored = structuredClone(clean)
+          restored.scenarios[name].requestHeaders[endpoint].push(header)
+          expect(compareEgressBaseline(baseline, restored).scenarios[name].passed).toBe(false)
+        }
+        for (const field of ["metadataKeys", "billingHeaderKeys"] as const) {
+          const restored = structuredClone(clean)
+          restored.scenarios[name].messagesBody[field] = baseline.scenarios[name].messagesBody[field]
+          expect(compareEgressBaseline(baseline, restored).scenarios[name].passed).toBe(false)
+        }
+      }
+      for (const name of ["oauth", "oauth-tool"]) {
+        for (const field of [
+          "diagnosticsKeys",
+          "billingHeaderKeys",
+          "metadataUserIdKeys",
+          "metadataUserIdPopulatedKeys",
+        ] as const) {
+          const removed = structuredClone(clean)
+          removed.scenarios[name].messagesBody[field].pop()
+          expect(compareEgressBaseline(baseline, removed).scenarios[name].passed).toBe(false)
+        }
+      }
+    })
+  }
 
   test.skipIf(!existsSync(DARWIN_STOCK_PATH) || !existsSync(LINUX_STOCK_PATH))(
     "extracts exact embedded $bunfs native modules on both Darwin arm64 and Linux x64",
@@ -617,11 +667,11 @@ describe("AOT egress gate fingerprint extraction and fail-closed diff", () => {
 describe.skipIf(!CAN_RUN_DARWIN)("Darwin arm64 live egress gate against tracked 2.1.358 baseline", () => {
   test("passes with zero egress violations across api-key, api-key-tool, oauth, and oauth-tool", async () => {
     const baseline = validateEgressBaseline(JSON.parse(readFileSync(BASELINE_PATH, "utf8")))
-    const { observed } = await runLiveEgressGate({
+    const { observed, customGatewayMods } = await runLiveEgressGate({
       binaryPath: DARWIN_PATCHED_PATH,
       version: baseline.version,
     })
-    const report = compareEgressBaseline(baseline, observed, { requireLocalStubOnly: true })
+    const report = compareEgressBaseline(baseline, observed, { requireLocalStubOnly: true, customGatewayMods })
     expect(report.passed, formatEgressReportSummary(report)).toBe(true)
     expect(report.totalViolations).toBe(0)
   }, 90000)
@@ -764,7 +814,12 @@ describe.skipIf(!CAN_RUN_DARWIN)("Darwin arm64 live egress gate against tracked 
         DISABLE_AUTOUPDATER: "1",
         DISABLE_PROMPT_CACHING: "1",
       }
-      const pluginArgs = existsSync(siblingMods) ? ["--plugin-dir", siblingMods] : []
+      const pluginDir = join(workDir, "mods")
+      const pluginArgs: string[] = []
+      if (existsSync(siblingMods)) {
+        cpSync(siblingMods, pluginDir, { recursive: true })
+        pluginArgs.push("--plugin-dir", pluginDir)
+      }
 
       // 1. Negative privacy invariant: unrouted first-party Claude model fails locally in validateHeaders()
       // with ZERO BoringSSL SNI frames, ZERO SSL_write frames, ZERO stub hits, and ZERO bare security calls.
@@ -918,13 +973,13 @@ describe.skipIf(!CAN_RUN_DARWIN)("Darwin arm64 live egress gate against tracked 
 describe.skipIf(!CAN_RUN_LINUX)("Linux x64 live egress gate against tracked 2.1.358 baseline", () => {
   test("passes with zero egress violations across api-key, api-key-tool, oauth, and oauth-tool", async () => {
     const baseline = validateEgressBaseline(JSON.parse(readFileSync(LINUX_BASELINE_PATH, "utf8")))
-    const { observed } = await runLiveEgressGate({
+    const { observed, customGatewayMods } = await runLiveEgressGate({
       binaryPath: LINUX_PATCHED_PATH,
       version: baseline.version,
     })
     const validatedObserved = validateEgressBaseline(observed)
     expect(validatedObserved.platform).toBe("elf64-x86_64")
-    const report = compareEgressBaseline(baseline, validatedObserved, { requireLocalStubOnly: true })
+    const report = compareEgressBaseline(baseline, validatedObserved, { requireLocalStubOnly: true, customGatewayMods })
     expect(report.passed, formatEgressReportSummary(report)).toBe(true)
     expect(report.totalViolations).toBe(0)
   }, 90000)

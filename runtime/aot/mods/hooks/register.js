@@ -13,7 +13,7 @@ import { register as prompt } from "./system-prompt-section-overrides.js"
 import { register as webSearchModel } from "./web-search-model.js"
 
 export function register(on, options) {
-  accountEmail(on)
+  accountEmail(on, options)
   askUserQuestionUnlimited(on)
   channelAccess(on)
   fileRead(on)
@@ -24,6 +24,6 @@ export function register(on, options) {
   perModelEndpoint(on)
   prompt(on, options)
   resume1mDefaults(on)
-  signatureBlock(on)
+  signatureBlock(on, options)
   webSearchModel(on)
 }

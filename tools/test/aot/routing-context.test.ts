@@ -12,10 +12,11 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { directory, stock as stockPath } from "../../patch/aot-linux"
 import { startClaudeApiStub } from "../helpers/claude-api-stub"
 import { recordOracleCheck } from "../helpers/oracle-evidence"
-import { hasToolResult, requestBody, respond } from "../helpers/workflow-history-stub"
+import { hasToolResult, messageText, requestBody, respond } from "../helpers/workflow-history-stub"
 
 const root = resolve(import.meta.dir, "../../..")
 const suite = realpathSync(mkdtempSync(join(tmpdir(), "aot-routing-context-")))
@@ -1012,3 +1013,797 @@ test("the removed native unchanged Read branch is absent from stock and patched 
     expect(await contains(patched, needle)).toBe(false)
   }
 }, 30000)
+
+test("custom-endpoint and context sanitization helpers handle header shapes, body fields, and path boundaries", async () => {
+  const sigModUrl = pathToFileURL(resolve(root, "runtime/aot/mods/hooks/signature-block-custom-endpoint.js")).href
+  const emailModUrl = pathToFileURL(resolve(root, "runtime/aot/mods/hooks/account-email-context.js")).href
+
+  type FetchEvent = { url: string; init?: { headers?: unknown; body?: string } }
+  type NextFn = ((ev: FetchEvent) => Promise<FetchEvent>) & { origin?: { plugin?: string } }
+  type FetchHandler = (
+    ctx: { process?: { run?: (cmd: string[]) => Promise<{ exitCode: number; stdout: string }> } },
+    ev: FetchEvent,
+    next: NextFn,
+  ) => Promise<FetchEvent>
+  type ReminderSettings = { suppressGitStatus?: boolean; homePrefixes?: string[] }
+  type RegisterEmailHook = (event: string, filterOrFn: unknown, maybeFn?: unknown) => void
+
+  const sigMod = (await import(sigModUrl)) as {
+    register: (
+      on: (event: string, filter: { url: RegExp }, fn: FetchHandler) => void,
+      options?: Record<string, unknown>,
+    ) => void
+    sanitizeCustomEndpointHeaders: (headers: unknown) => unknown
+    sanitizeCustomEndpointBody: (body: Record<string, unknown>) => Record<string, unknown>
+  }
+  const emailMod = (await import(emailModUrl)) as {
+    register: (on: RegisterEmailHook, options?: Record<string, unknown>) => void
+    buildHostHomePrefixes: (env: Record<string, string>) => string[]
+    redactHostPathsInText: (text: string, prefixes: string[]) => string
+    sanitizeCoreReminderText: (text: string, settings: ReminderSettings) => string
+    sanitizeReplayedBody: (body: Record<string, unknown>, settings: ReminderSettings) => Record<string, unknown>
+  }
+
+  // 1. Headers instance, tuple array, and plain object sanitization
+  const rawHeaders = new Headers([
+    ["Authorization", "Bearer gw-secret"],
+    ["X-Api-Key", "gw-api-key"],
+    ["X-Claude-Code-Session-Id", "sess-123"],
+    ["X-Stainless-OS", "Linux"],
+    ["X-Stainless-Arch", "x64"],
+    ["X-Stainless-Helper-Method", "stream"],
+    ["X-Claude-Code-Sandy-Plover", "[]"],
+    ["X-Claude-1P-Request-Class", "main"],
+    ["X-Claude-Code-Request-Class", "main"],
+    ["X-Claude-Code-Prompt-Id", "prompt-1"],
+    ["X-Client-Request-Id", "req-1"],
+    ["X-Gateway-Custom", "keep-custom"],
+    ["Content-Type", "application/json"],
+  ])
+  const sanitizedHeadersObj = sigMod.sanitizeCustomEndpointHeaders(rawHeaders)
+  expect(sanitizedHeadersObj instanceof Headers).toBe(true)
+  const asHeaders = sanitizedHeadersObj as Headers
+  expect(asHeaders.get("authorization")).toBe("Bearer gw-secret")
+  expect(asHeaders.get("x-api-key")).toBe("gw-api-key")
+  expect(asHeaders.get("x-gateway-custom")).toBe("keep-custom")
+  expect(asHeaders.get("content-type")).toBe("application/json")
+  expect(asHeaders.get("x-claude-code-session-id")).toBeNull()
+  expect(asHeaders.get("x-stainless-os")).toBeNull()
+  expect(asHeaders.get("x-stainless-helper-method")).toBeNull()
+  expect(asHeaders.get("x-claude-code-sandy-plover")).toBeNull()
+  expect(asHeaders.get("x-claude-1p-request-class")).toBeNull()
+  expect(asHeaders.get("x-claude-code-request-class")).toBeNull()
+  expect(asHeaders.get("x-claude-code-prompt-id")).toBeNull()
+  expect(asHeaders.get("x-client-request-id")).toBeNull()
+  // Unchanged Headers returns identical reference
+  expect(sigMod.sanitizeCustomEndpointHeaders(asHeaders)).toBe(asHeaders)
+
+  const tupleHeaders: [string, string][] = [
+    ["X-API-Key", "k1"],
+    ["X-Stainless-Runtime", "bun"],
+    ["X-Claude-Code-Session-ID", "s1"],
+    ["X-Custom-Multi", "v1"],
+    ["X-Custom-Multi", "v2"],
+  ]
+  expect(sigMod.sanitizeCustomEndpointHeaders(tupleHeaders)).toEqual([
+    ["X-API-Key", "k1"],
+    ["X-Custom-Multi", "v1"],
+    ["X-Custom-Multi", "v2"],
+  ])
+
+  const recordHeaders = {
+    "x-api-key": "k2",
+    "X-Stainless-Package-Version": "0.80.0",
+    "x-claude-code-session-id": "s2",
+    "x-client-request-id": "c2",
+    "anthropic-version": "2023-06-01",
+  }
+  expect(sigMod.sanitizeCustomEndpointHeaders(recordHeaders)).toEqual({
+    "x-api-key": "k2",
+    "anthropic-version": "2023-06-01",
+  })
+
+  // 2. Body sanitization: sibling metadata keys, diagnostics, standalone/prefix/only billing header
+  const preservedSiblingMeta = sigMod.sanitizeCustomEndpointBody({
+    model: "custom",
+    metadata: { user_id: '{"device_id":"d"}', tenant_tag: "keep-tag" },
+    diagnostics: { previous_message_id: "msg_prev" },
+    system: [
+      { type: "text", text: "x-anthropic-billing-header: cc_version=2.1.358; cc_entrypoint=cli; cch=12345;" },
+      { type: "text", text: "Real system prompt" },
+    ],
+    messages: [{ role: "user", content: "hi" }],
+  })
+  expect(preservedSiblingMeta.metadata).toEqual({ tenant_tag: "keep-tag" })
+  expect("diagnostics" in preservedSiblingMeta).toBe(false)
+  expect(preservedSiblingMeta.system).toEqual([{ type: "text", text: "Real system prompt" }])
+
+  const omittedEmptySystemAndMeta = sigMod.sanitizeCustomEndpointBody({
+    model: "custom",
+    metadata: { user_id: '{"device_id":"d"}' },
+    system: [{ type: "text", text: "x-anthropic-billing-header: cc_version=2.1.358; cc_entrypoint=cli;" }],
+    messages: [{ role: "user", content: "hi" }],
+  })
+  expect("metadata" in omittedEmptySystemAndMeta).toBe(false)
+  expect("system" in omittedEmptySystemAndMeta).toBe(false)
+
+  const prefixStringSystem = sigMod.sanitizeCustomEndpointBody({
+    model: "custom",
+    system: "x-anthropic-billing-header: cc_version=2.1.358; cc_entrypoint=cli;\n\nRetained string prompt",
+    messages: [{ role: "user", content: "hi" }],
+  })
+  expect(prefixStringSystem.system).toBe("Retained string prompt")
+
+  // 3. Managed 1P cloud providers and fail-safe env error leave requests 100% untouched
+  let fetchHandler: FetchHandler | null = null
+  sigMod.register((_ev, _filter, fn) => {
+    fetchHandler = fn
+  })
+  if (!fetchHandler) throw new Error("expected signature-block-custom-endpoint handler")
+  const runSigHandler: FetchHandler = fetchHandler
+  const next: NextFn = Object.assign(async (ev: FetchEvent) => ev, { origin: { plugin: "engine" } })
+  const originalEvent: FetchEvent = {
+    url: "https://foundry.example.azure.com/anthropic/v1/messages?beta=true",
+    init: {
+      headers: { "x-claude-code-session-id": "keep-1p-cloud", "x-stainless-os": "Linux" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        metadata: { user_id: '{"device_id":"d1"}' },
+        diagnostics: { previous_message_id: "m1" },
+        system: [{ type: "text", text: "x-anthropic-billing-header: cc_version=2.1.358;" }],
+        messages: [
+          {
+            role: "assistant",
+            content: [{ type: "thinking", thinking: "t", signature: "keep-cloud-sig" }],
+          },
+        ],
+      }),
+    },
+  }
+  for (const cloudKey of [
+    "CLAUDE_CODE_USE_BEDROCK",
+    "CLAUDE_CODE_USE_VERTEX",
+    "CLAUDE_CODE_USE_FOUNDRY",
+    "CLAUDE_CODE_USE_ANTHROPIC_AWS",
+    "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+    "CLAUDE_CODE_USE_MANTLE",
+  ]) {
+    const res = await runSigHandler(
+      {
+        process: {
+          async run() {
+            return { exitCode: 0, stdout: `${cloudKey}=1` }
+          },
+        },
+      },
+      originalEvent,
+      next,
+    )
+    expect(res).toBe(originalEvent)
+  }
+  // Fail-safe when $.process.run throws
+  const failSafeRes = await runSigHandler(
+    {
+      process: {
+        async run() {
+          throw new Error("sandbox error")
+        },
+      },
+    },
+    originalEvent,
+    next,
+  )
+  expect(failSafeRes).toBe(originalEvent)
+
+  // 4. Context path-boundary safety and text/value/content block redaction + empty core reminder removal
+  const prefixes = emailMod.buildHostHomePrefixes({ HOME: "/var/home/al", USER: "al", LOGNAME: "x" })
+  expect(prefixes).toEqual(["/var/home/al", "/Users/al", "/home/al"])
+  const sampleText = [
+    "Contents of /var/home/al/project/CLAUDE.md:",
+    "Also /home/al/notes.md and /Users/al",
+    "Must keep /home/alice/notes.md and https://example.com/home/al/repo and /chroot/home/al/file",
+  ].join("\n")
+  expect(emailMod.redactHostPathsInText(sampleText, prefixes)).toBe(
+    [
+      "Contents of ~/project/CLAUDE.md:",
+      "Also ~/notes.md and ~",
+      "Must keep /home/alice/notes.md and https://example.com/home/al/repo and /chroot/home/al/file",
+    ].join("\n"),
+  )
+
+  type PromptContextHandler = (
+    ctx: { process?: { run?: (cmd: string[]) => Promise<{ exitCode: number; stdout: string }> } },
+    ev: unknown,
+    nextCtx: (ev: unknown) => Promise<{ blocks: Record<string, unknown>[] }>,
+  ) => Promise<{ blocks: Record<string, unknown>[] }>
+  let promptContextHandler: PromptContextHandler | null = null
+  emailMod.register(
+    (event, fnOrFilter) => {
+      if (event === "prompt.context") promptContextHandler = fnOrFilter as PromptContextHandler
+    },
+    { suppressGitStatus: true, redactHostPaths: true },
+  )
+  if (!promptContextHandler) throw new Error("expected prompt.context handler")
+  const invokePromptContext: PromptContextHandler = promptContextHandler
+  const ctxOut = await invokePromptContext(
+    {
+      process: {
+        async run() {
+          return { exitCode: 0, stdout: "HOME=/home/devuser\0USER=devuser" }
+        },
+      },
+    },
+    {},
+    async () => ({
+      blocks: [
+        { name: "userEmail", text: "The user's email address is dev@example.invalid" },
+        { name: "gitStatus", text: "Current branch: main" },
+        { name: "claudeMd", text: "Contents of /home/devuser/repo/CLAUDE.md" },
+        { name: "legacyValue", value: "Path /Users/devuser/config.json" },
+        { name: "legacyContent", content: "Dir /home/devuser" },
+      ],
+    }),
+  )
+  expect(ctxOut.blocks).toEqual([
+    { name: "claudeMd", text: "Contents of ~/repo/CLAUDE.md" },
+    { name: "legacyValue", value: "Path ~/config.json" },
+    { name: "legacyContent", content: "Dir ~" },
+  ])
+
+  const emptyCoreReminder = [
+    "<system-reminder>",
+    "As you answer the user's questions, you can use the following context:",
+    "# userEmail",
+    "dev@example.invalid",
+    "# gitStatus",
+    "Current branch: main",
+    "",
+    "      IMPORTANT: this context may or may not be relevant to your tasks.",
+    "</system-reminder>",
+    "",
+  ].join("\n")
+  expect(
+    emailMod.sanitizeCoreReminderText(emptyCoreReminder, {
+      suppressGitStatus: true,
+      homePrefixes: ["/home/devuser"],
+    }),
+  ).toBe("")
+
+  const emptiedReminderBody = emailMod.sanitizeReplayedBody(
+    {
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: emptyCoreReminder },
+            { type: "text", text: "Keep user prompt /home/devuser/main.ts" },
+          ],
+        },
+      ],
+    },
+    { suppressGitStatus: true, homePrefixes: ["/home/devuser"] },
+  )
+  expect(emptiedReminderBody.messages).toEqual([
+    {
+      role: "user",
+      content: [{ type: "text", text: "Keep user prompt /home/devuser/main.ts" }],
+    },
+  ])
+})
+
+test("custom gateways strip client telemetry headers and body fields while official 1P controls preserve them", async () => {
+  const model = "claude-sonnet-4-6"
+  const systemSentinel = "CUSTOM_GATEWAY_SYSTEM_PROMPT_SENTINEL"
+  const sampleSentinel = "CUSTOM_GATEWAY_TOOL_ROUNDTRIP_SENTINEL"
+  const toolId = "toolu_gateway_read_1"
+
+  const runGatewayScenario = async (opts: {
+    label: string
+    binary: string
+    withPlugin: boolean
+    firstParty?: boolean
+    oauth?: boolean
+    perModelRoute?: boolean
+    keepTelemetryEnv?: boolean
+    keepTelemetryOption?: boolean
+  }) => {
+    const extraHomeConfig = opts.oauth
+      ? {
+          oauthAccount: {
+            accountUuid: "00000000-0000-4000-8000-000000000777",
+            organizationUuid: "00000000-0000-4000-8000-000000000888",
+            emailAddress: EMAIL,
+            profileFetchedAt: Date.now(),
+          },
+        }
+      : {}
+    const { home, configDir } = setupHome(`gw-sanitize-${opts.label}-`, extraHomeConfig)
+    if (opts.keepTelemetryOption) {
+      writeFileSync(
+        join(configDir, "settings.json"),
+        JSON.stringify({
+          theme: "dark",
+          pluginConfigs: {
+            "patched-claude-code": {
+              options: { keepCustomEndpointTelemetry: true },
+            },
+          },
+        }),
+      )
+    }
+
+    const sampleFile = join(home, "sample.txt")
+    writeFileSync(sampleFile, `${sampleSentinel}\n`)
+
+    const projectDir = join(configDir, "projects", "gateway-sanitize-project")
+    mkdirSync(projectDir, { recursive: true })
+    const sessionId = "44444444-4444-4444-8444-444444444444"
+    const targetModel = opts.perModelRoute ? "routed-gateway-model" : model
+    const transcript = [
+      {
+        type: "user",
+        uuid: "55555555-5555-4555-8555-555555555555",
+        parentUuid: null,
+        sessionId,
+        timestamp: "2026-06-01T00:00:00.000Z",
+        message: { role: "user", content: "initial turn" },
+      },
+      {
+        type: "assistant",
+        uuid: "66666666-6666-4666-8666-666666666666",
+        parentUuid: "55555555-5555-4555-8555-555555555555",
+        sessionId,
+        timestamp: "2026-06-01T00:00:01.000Z",
+        requestId: "req_prior",
+        message: {
+          id: "msg_prior",
+          type: "message",
+          role: "assistant",
+          model: targetModel,
+          content: [
+            { type: "thinking", thinking: "prior reasoning", signature: "stale-sig-gateway" },
+            { type: "redacted_thinking", data: "stale-redacted-gateway" },
+            { type: "text", text: "prior reply" },
+          ],
+          stop_reason: "end_turn",
+          stop_sequence: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      },
+    ]
+    writeFileSync(
+      join(projectDir, `${sessionId}.jsonl`),
+      `${transcript.map((row) => JSON.stringify(row)).join("\n")}\n`,
+    )
+
+    const trapStub = await startClaudeApiStub({ text: "UNEXPECTED_GLOBAL_TRAP" })
+    const stub = await startClaudeApiStub({
+      responder(request) {
+        if (request.path.endsWith("/messages/count_tokens")) return Response.json({ input_tokens: 42 })
+        if (!hasToolResult(request, toolId)) {
+          return respond(
+            request,
+            [{ type: "tool_use", id: toolId, name: "Read", input: { file_path: sampleFile } }],
+            "tool_use",
+          )
+        }
+        return respond(request, [{ type: "text", text: `GATEWAY_OK_${opts.label}` }])
+      },
+    })
+
+    let routeEnv: Record<string, string> = {
+      ANTHROPIC_BASE_URL: stub.baseUrl,
+      ANTHROPIC_API_KEY: "test-api-key",
+    }
+    if (opts.perModelRoute) {
+      routeEnv = {
+        HTTP_PROXY: trapStub.baseUrl,
+        HTTPS_PROXY: trapStub.baseUrl,
+        NO_PROXY: "127.0.0.1,localhost",
+        ANTHROPIC_MODEL_BASE_URL_routed_gateway_model: stub.baseUrl,
+        ANTHROPIC_MODEL_AUTH_TOKEN_routed_gateway_model: "routed-gw-bearer-token",
+      }
+    } else if (opts.oauth) {
+      routeEnv = {
+        ANTHROPIC_BASE_URL: stub.baseUrl,
+        CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-local-firstparty-control",
+        CLAUDE_CODE_OAUTH_SCOPES: "user:inference",
+        CLAUDE_CODE_SUBSCRIPTION_TYPE: "max",
+      }
+    }
+
+    const env = cleanEnv({
+      HOME: home,
+      CLAUDE_CONFIG_DIR: configDir,
+      CLAUDE_CODE_PROJECT_DIR_NAME: "gateway-sanitize-project",
+      ANTHROPIC_CUSTOM_HEADERS: "x-gateway-tenant: local-tenant",
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+      CLAUDE_CODE_SKIP_ONBOARDING: "1",
+      DISABLE_PROMPT_CACHING: "1",
+      ...routeEnv,
+      ...(opts.firstParty ? { _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1" } : {}),
+      ...(opts.keepTelemetryEnv ? { CLAUDE_CODE_CUSTOM_ENDPOINT_KEEP_TELEMETRY: "1" } : {}),
+    })
+
+    try {
+      const turn = await runCli(
+        opts.binary,
+        [
+          "--print",
+          "--setting-sources",
+          "user",
+          "--dangerously-skip-permissions",
+          "--model",
+          targetModel,
+          "--tools",
+          "Read",
+          "--allowedTools",
+          "Read",
+          "--append-system-prompt",
+          systemSentinel,
+          "--no-session-persistence",
+          "--resume",
+          sessionId,
+          "Read sample.txt and finish",
+        ],
+        env,
+        home,
+        opts.withPlugin,
+        35000,
+      )
+      expect(turn.code, turn.err).toBe(0)
+      expect(turn.err).not.toContain("hooks module did not load")
+      expect(turn.out.trim()).toBe(`GATEWAY_OK_${opts.label}`)
+
+      const countTurn = await runCli(
+        opts.binary,
+        ["--setting-sources", "user", "--model", targetModel, "--tools", "", "-p", "/context"],
+        env,
+        home,
+        opts.withPlugin,
+        35000,
+      )
+      expect(countTurn.code, countTurn.err).toBe(0)
+      expect(trapStub.requests).toHaveLength(0)
+
+      const msgReqs = stub.requests.filter((r) => r.path.endsWith("/messages"))
+      const countReqs = stub.requests.filter((r) => r.path.endsWith("/messages/count_tokens"))
+      expect(msgReqs.length).toBeGreaterThanOrEqual(2)
+      expect(countReqs.length).toBeGreaterThan(0)
+      expect(msgReqs.some((r) => r.rawBody.includes(sampleSentinel))).toBe(true)
+
+      return {
+        messages: msgReqs.map((r) => ({
+          headers: r.headers,
+          rawBody: r.rawBody,
+          body: JSON.parse(r.rawBody) as Record<string, unknown>,
+        })),
+        counts: countReqs.map((r) => ({
+          headers: r.headers,
+          rawBody: r.rawBody,
+          body: JSON.parse(r.rawBody) as Record<string, unknown>,
+        })),
+      }
+    } finally {
+      stub.stop()
+      trapStub.stop()
+      rmSync(home, { recursive: true, force: true })
+    }
+  }
+
+  // 1. Stock custom control leaks session ID, Stainless headers, billing header, metadata.user_id, and stale signatures
+  const stockCustom = await runGatewayScenario({
+    label: "stock-custom",
+    binary: stock,
+    withPlugin: false,
+  })
+  for (const req of stockCustom.messages) {
+    expect(req.headers["x-api-key"]).toBe("test-api-key")
+    expect(req.headers["x-gateway-tenant"]).toBe("local-tenant")
+    expect(typeof req.headers["x-claude-code-session-id"]).toBe("string")
+    expect(Object.keys(req.headers).some((k) => k.startsWith("x-stainless-"))).toBe(true)
+    expect(req.rawBody).toContain("x-anthropic-billing-header:")
+    expect(req.rawBody).toContain('"user_id"')
+  }
+  expect(stockCustom.messages[0]?.rawBody).toContain("stale-sig-gateway")
+  expect(stockCustom.messages[0]?.rawBody).toContain("stale-redacted-gateway")
+
+  // 2. Patched custom gateway (ANTHROPIC_BASE_URL) strips all client telemetry while preserving auth, custom headers, real system prompt, and Read tool roundtrip
+  const patchedCustom = await runGatewayScenario({
+    label: "patched-custom",
+    binary: patched,
+    withPlugin: true,
+  })
+  for (const req of patchedCustom.messages) {
+    expect(req.headers["x-api-key"]).toBe("test-api-key")
+    expect(req.headers["x-gateway-tenant"]).toBe("local-tenant")
+    expect(typeof req.headers["anthropic-version"]).toBe("string")
+    expect(req.headers["x-claude-code-session-id"]).toBeUndefined()
+    expect(Object.keys(req.headers).filter((k) => k.startsWith("x-stainless-"))).toEqual([])
+    expect(req.headers["x-claude-code-sandy-plover"]).toBeUndefined()
+    expect(req.headers["x-claude-1p-request-class"]).toBeUndefined()
+    expect(req.headers["x-claude-code-request-class"]).toBeUndefined()
+    expect(req.headers["x-claude-code-prompt-id"]).toBeUndefined()
+    expect(req.headers["x-client-request-id"]).toBeUndefined()
+    expect("metadata" in req.body).toBe(false)
+    expect("diagnostics" in req.body).toBe(false)
+    expect(req.rawBody).not.toContain("x-anthropic-billing-header")
+    expect(req.rawBody).not.toContain("cc_version=")
+    expect(req.rawBody).not.toContain("stale-sig-gateway")
+    expect(req.rawBody).not.toContain("stale-redacted-gateway")
+    expect(req.rawBody).toContain("prior reply")
+    expect(messageText(req.body.system)).toContain(systemSentinel)
+  }
+  for (const countReq of patchedCustom.counts) {
+    expect(countReq.headers["x-api-key"]).toBe("test-api-key")
+    expect(countReq.headers["x-gateway-tenant"]).toBe("local-tenant")
+    expect(countReq.headers["x-claude-code-session-id"]).toBeUndefined()
+    expect(Object.keys(countReq.headers).filter((k) => k.startsWith("x-stainless-"))).toEqual([])
+    expect(countReq.rawBody).not.toContain("x-anthropic-billing-header")
+    expect("metadata" in countReq.body).toBe(false)
+  }
+
+  // 3. Per-model routed custom gateway (ANTHROPIC_MODEL_BASE_URL_*) strips all client telemetry across create + count_tokens
+  const patchedPerModel = await runGatewayScenario({
+    label: "patched-per-model",
+    binary: patched,
+    withPlugin: true,
+    perModelRoute: true,
+  })
+  for (const req of patchedPerModel.messages) {
+    expect(req.headers.authorization).toBe("Bearer routed-gw-bearer-token")
+    expect(req.headers["x-gateway-tenant"]).toBe("local-tenant")
+    expect(req.headers["x-claude-code-session-id"]).toBeUndefined()
+    expect(Object.keys(req.headers).filter((k) => k.startsWith("x-stainless-"))).toEqual([])
+    expect("metadata" in req.body).toBe(false)
+    expect("diagnostics" in req.body).toBe(false)
+    expect(req.rawBody).not.toContain("x-anthropic-billing-header")
+    expect(req.rawBody).not.toContain("stale-sig-gateway")
+    expect(messageText(req.body.system)).toContain(systemSentinel)
+  }
+  for (const countReq of patchedPerModel.counts) {
+    expect(countReq.headers.authorization).toBe("Bearer routed-gw-bearer-token")
+    expect(countReq.headers["x-claude-code-session-id"]).toBeUndefined()
+    expect(Object.keys(countReq.headers).filter((k) => k.startsWith("x-stainless-"))).toEqual([])
+  }
+
+  // 4. Official 1P controls (_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL=1 on API-key and OAuth) preserve full wire contract
+  const patchedFirstPartyKey = await runGatewayScenario({
+    label: "patched-1p-key",
+    binary: patched,
+    withPlugin: true,
+    firstParty: true,
+  })
+  for (const req of patchedFirstPartyKey.messages) {
+    expect(req.headers["x-api-key"]).toBe("test-api-key")
+    expect(typeof req.headers["x-claude-code-session-id"]).toBe("string")
+    expect(Object.keys(req.headers).some((k) => k.startsWith("x-stainless-"))).toBe(true)
+    expect(req.rawBody).toContain("x-anthropic-billing-header:")
+    const meta = req.body.metadata as { user_id?: string } | undefined
+    expect(typeof meta?.user_id).toBe("string")
+  }
+  expect(patchedFirstPartyKey.messages[0]?.rawBody).toContain("stale-sig-gateway")
+  expect(patchedFirstPartyKey.messages[0]?.rawBody).toContain("stale-redacted-gateway")
+
+  const patchedFirstPartyOauth = await runGatewayScenario({
+    label: "patched-1p-oauth",
+    binary: patched,
+    withPlugin: true,
+    firstParty: true,
+    oauth: true,
+  })
+  for (const req of patchedFirstPartyOauth.messages) {
+    expect(req.headers.authorization).toBe("Bearer sk-ant-oat01-local-firstparty-control")
+    expect(typeof req.headers["x-claude-code-session-id"]).toBe("string")
+    expect(typeof req.headers["x-client-request-id"]).toBe("string")
+    expect(Object.keys(req.headers).some((k) => k.startsWith("x-stainless-"))).toBe(true)
+    expect(req.rawBody).toContain("x-anthropic-billing-header:")
+    expect("diagnostics" in req.body).toBe(true)
+    const meta = req.body.metadata as { user_id?: string } | undefined
+    expect(String(meta?.user_id)).toContain("00000000-0000-4000-8000-000000000777")
+    expect(req.rawBody).not.toContain(EMAIL)
+  }
+  expect(patchedFirstPartyOauth.messages[0]?.rawBody).toContain("stale-sig-gateway")
+
+  // 5. Explicit custom-endpoint telemetry opt-out (env var and pluginConfigs option) keeps headers/metadata/billing while still stripping stale signed thinking
+  for (const [optLabel, keepEnv, keepOpt] of [
+    ["keep-env", true, false],
+    ["keep-option", false, true],
+  ] as const) {
+    const kept = await runGatewayScenario({
+      label: optLabel,
+      binary: patched,
+      withPlugin: true,
+      keepTelemetryEnv: keepEnv,
+      keepTelemetryOption: keepOpt,
+    })
+    const first = requireDefined(kept.messages[0])
+    expect(typeof first.headers["x-claude-code-session-id"]).toBe("string")
+    expect(Object.keys(first.headers).some((k) => k.startsWith("x-stainless-"))).toBe(true)
+    expect(first.rawBody).toContain("x-anthropic-billing-header:")
+    expect("metadata" in first.body).toBe(true)
+    expect(first.rawBody).not.toContain("stale-sig-gateway")
+  }
+}, 120000)
+
+test("opt-in suppressGitStatus and redactHostPaths sanitize prompt.context and resumed transcripts", async () => {
+  const hostUser = "redacthostuser"
+  const projectSentinel = "OPT_IN_CONTEXT_PROJECT_SENTINEL"
+
+  const initGitRepo = (dir: string) => {
+    expect(Bun.spawnSync(["git", "init", "-q", "-b", "main"], { cwd: dir }).exitCode).toBe(0)
+    expect(Bun.spawnSync(["git", "config", "user.name", "Local Fixture"], { cwd: dir }).exitCode).toBe(0)
+    expect(Bun.spawnSync(["git", "config", "user.email", "fixture@example.invalid"], { cwd: dir }).exitCode).toBe(0)
+    writeFileSync(join(dir, "tracked.txt"), "tracked\n")
+    expect(Bun.spawnSync(["git", "add", "tracked.txt"], { cwd: dir }).exitCode).toBe(0)
+    expect(Bun.spawnSync(["git", "commit", "-q", "-m", "Initial fixture commit"], { cwd: dir }).exitCode).toBe(0)
+  }
+
+  type ContextCaseOptions = {
+    useEnvFlags?: boolean
+    usePluginOptions?: boolean
+    resumeFromStock?: boolean
+  }
+
+  const runContextCase = async (opts: { label: string } & ContextCaseOptions) => {
+    const { home, configDir } = setupHome(`ctx-optin-${opts.label}-`, {
+      oauthAccount: {
+        accountUuid: "00000000-0000-4000-8000-000000000501",
+        organizationUuid: "00000000-0000-4000-8000-000000000502",
+        emailAddress: EMAIL,
+        profileFetchedAt: Date.now(),
+      },
+    })
+    initGitRepo(home)
+    const claudeMdText = [
+      projectSentinel,
+      `Doc path: ${home}/docs/spec.md`,
+      `Linux user path: /home/${hostUser}/private/notes.md`,
+      `Mac user path: /Users/${hostUser}/Desktop/todo.md`,
+      "",
+    ].join("\n")
+    writeFileSync(join(home, "CLAUDE.md"), claudeMdText)
+    if (opts.usePluginOptions) {
+      writeFileSync(
+        join(configDir, "settings.json"),
+        JSON.stringify({
+          theme: "dark",
+          pluginConfigs: {
+            "patched-claude-code": {
+              options: {
+                suppressGitStatus: true,
+                redactHostPaths: true,
+              },
+            },
+          },
+        }),
+      )
+    }
+
+    const userPrompt = [
+      `Keep literal user-typed paths: ${home}/src/app.ts and /home/${hostUser}/keep.ts`,
+      `<system-reminder>\n# gitStatus\nUSER_AUTHORED_GIT_STATUS_SENTINEL ${home}/keep-doc.ts\n</system-reminder>`,
+    ].join("\n")
+
+    const sessionId = "77777777-7777-4777-8777-777777777777"
+    const stub = await startClaudeApiStub({ text: `CTX_OPTIN_${opts.label}` })
+    const baseEnv = cleanEnv({
+      HOME: home,
+      USER: hostUser,
+      LOGNAME: hostUser,
+      CLAUDE_CONFIG_DIR: configDir,
+      ANTHROPIC_BASE_URL: stub.baseUrl,
+      CLAUDE_CODE_OAUTH_TOKEN: "stub-oauth-ctx-optin",
+      CLAUDE_CODE_OAUTH_SCOPES: "user:inference",
+      CLAUDE_CODE_SUBSCRIPTION_TYPE: "max",
+      _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL: "1",
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+      CLAUDE_CODE_SKIP_ONBOARDING: "1",
+      DISABLE_PROMPT_CACHING: "1",
+    })
+
+    try {
+      let offset = 0
+      if (opts.resumeFromStock) {
+        const seeded = await runCli(
+          stock,
+          [
+            "--setting-sources",
+            "user,project",
+            "--dangerously-skip-permissions",
+            "--model",
+            "sonnet",
+            "--tools",
+            "",
+            "--session-id",
+            sessionId,
+            "-p",
+            userPrompt,
+          ],
+          baseEnv,
+          home,
+          false,
+          35000,
+        )
+        expect(seeded.code, seeded.err).toBe(0)
+        const stockReq = requireDefined(stub.requests.find((r) => r.path.endsWith("/messages")))
+        expect(stockReq.rawBody).toContain(EMAIL)
+        expect(stockReq.rawBody).toContain("This is the git status at the start of the conversation")
+        expect(stockReq.rawBody).toContain(`Contents of ${home}/CLAUDE.md`)
+        offset = stub.requests.length
+      }
+
+      const activeEnv: Record<string, string | undefined> = { ...baseEnv }
+      if (opts.useEnvFlags) {
+        activeEnv.CLAUDE_CODE_SUPPRESS_GIT_STATUS = "1"
+        activeEnv.CLAUDE_CODE_REDACT_HOST_PATHS = "1"
+      }
+      const sharedArgs = [
+        "--setting-sources",
+        "user,project",
+        "--dangerously-skip-permissions",
+        "--model",
+        "sonnet",
+        "--tools",
+        "",
+      ]
+      let cliArgs = [...sharedArgs, "-p", userPrompt]
+      if (opts.resumeFromStock) {
+        cliArgs = [...sharedArgs, "--resume", sessionId, "-p", `Continue with ${home}/src/next.ts`]
+      }
+
+      const res = await runCli(patched, cliArgs, activeEnv, home, true, 35000)
+      expect(res.code, res.err).toBe(0)
+      expect(res.err).not.toContain("hooks module did not load")
+      const req = requireDefined(stub.requests.slice(offset).find((r) => r.path.endsWith("/messages")))
+      const messagesJson = JSON.stringify(requestBody(req).messages ?? [])
+      const systemText = messageText(requestBody(req).system)
+      return { home, messagesJson, systemText, rawBody: req.rawBody }
+    } finally {
+      stub.stop()
+      rmSync(home, { recursive: true, force: true })
+    }
+  }
+
+  // 1. Default patched run: omits userEmail, but keeps # gitStatus and unredacted host paths in prompt.context & system
+  const defaultRun = await runContextCase({ label: "default" })
+  expect(defaultRun.rawBody).not.toContain(EMAIL)
+  expect(defaultRun.rawBody).not.toContain("# userEmail")
+  expect(defaultRun.messagesJson).toContain("This is the git status at the start of the conversation")
+  expect(defaultRun.messagesJson).toContain(`Contents of ${defaultRun.home}/CLAUDE.md`)
+  expect(defaultRun.messagesJson).toContain(`${defaultRun.home}/docs/spec.md`)
+  expect(defaultRun.systemText).toContain(defaultRun.home)
+
+  // 2. Opt-in via env vars, pluginConfigs options, and resumed stock transcript
+  const contextCases: Array<[string, ContextCaseOptions]> = [
+    ["env-fresh", { useEnvFlags: true }],
+    ["plugin-options-fresh", { usePluginOptions: true }],
+    ["env-resume", { useEnvFlags: true, resumeFromStock: true }],
+    ["plugin-options-resume", { usePluginOptions: true, resumeFromStock: true }],
+  ]
+  for (const [caseLabel, config] of contextCases) {
+    const run = await runContextCase({ label: caseLabel, ...config })
+    expect(run.rawBody).not.toContain(EMAIL)
+    expect(run.rawBody).not.toContain("# userEmail")
+    // Harness gitStatus is suppressed while user-authored # gitStatus reminder and user-typed paths remain intact
+    expect(run.messagesJson).not.toContain("This is the git status at the start of the conversation")
+    expect(run.messagesJson).not.toContain("Initial fixture commit")
+    expect(run.messagesJson).toContain(projectSentinel)
+    expect(run.messagesJson).toContain("Contents of ~/CLAUDE.md")
+    expect(run.messagesJson).toContain("Doc path: ~/docs/spec.md")
+    expect(run.messagesJson).toContain("Linux user path: ~/private/notes.md")
+    expect(run.messagesJson).toContain("Mac user path: ~/Desktop/todo.md")
+    expect(run.messagesJson).not.toContain(`Contents of ${run.home}/CLAUDE.md`)
+    expect(run.messagesJson).not.toContain(`${run.home}/docs/spec.md`)
+    expect(run.messagesJson).not.toContain(`/home/${hostUser}/private/notes.md`)
+    expect(run.messagesJson).not.toContain(`/Users/${hostUser}/Desktop/todo.md`)
+    // User-typed literal paths and user-authored <system-reminder> outside core context reminder are untouched
+    expect(run.messagesJson).toContain(
+      `Keep literal user-typed paths: ${run.home}/src/app.ts and /home/${hostUser}/keep.ts`,
+    )
+    expect(run.messagesJson).toContain(`USER_AUTHORED_GIT_STATUS_SENTINEL ${run.home}/keep-doc.ts`)
+    if (config.resumeFromStock) {
+      expect(run.messagesJson).toContain(`Continue with ${run.home}/src/next.ts`)
+    }
+  }
+}, 120000)

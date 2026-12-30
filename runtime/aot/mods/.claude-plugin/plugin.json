@@ -18,6 +18,21 @@
       "type": "string",
       "title": "Replacement text",
       "description": "Nonempty replacement for the reviewed section. Leave unset to keep native text."
+    },
+    "keepCustomEndpointTelemetry": {
+      "type": "boolean",
+      "title": "Keep custom endpoint telemetry",
+      "description": "Preserve session, Stainless, billing, and user_id metadata on non-first-party custom endpoints."
+    },
+    "suppressGitStatus": {
+      "type": "boolean",
+      "title": "Suppress git status context",
+      "description": "Omit gitStatus from prompt context and replayed core system reminders."
+    },
+    "redactHostPaths": {
+      "type": "boolean",
+      "title": "Redact host home paths in context",
+      "description": "Replace host home prefixes with ~ in prompt context and replayed core system reminders."
     }
   }
 }

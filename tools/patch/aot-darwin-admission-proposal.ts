@@ -88,12 +88,12 @@ export const DEFAULT_DARWIN_21347_ADMISSION_RECORD_PATH = "docs/records/2026-12-
 export const DEFAULT_DARWIN_21347_ORACLE_RECEIPT_PATH = "docs/records/2026-12-25-aot-darwin-oracle-receipt.json"
 
 export const DARWIN_ORACLE_SUITES = [
+  "tools/test/aot-darwin-keychain.test.ts",
   "tools/test/aot-macho.test.ts",
   "tools/test/aot-target-lockfile.test.ts",
   "tools/test/aot-obligations.test.ts",
   "tools/test/aot-darwin-privacy.test.ts",
   "tools/test/aot-darwin-functional.test.ts",
-  "tools/test/aot-darwin-keychain.test.ts",
 ] as const
 
 export const DARWIN_21347_ADMISSION_ACKNOWLEDGEMENTS: readonly AotMaintainerAdmissionAcknowledgement[] = [

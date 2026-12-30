@@ -1181,6 +1181,26 @@ test("custom-endpoint and context sanitization helpers handle header shapes, bod
     )
     expect(res).toBe(originalEvent)
   }
+  const runWithFlag = (flag: string) =>
+    runSigHandler({ process: { run: async () => ({ exitCode: 0, stdout: flag }) } }, originalEvent, next)
+  for (const value of ["off", "no", " FALSE ", " 0 ", "unexpected"]) {
+    for (const key of [
+      "CLAUDE_CODE_USE_BEDROCK",
+      "_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL",
+      "CLAUDE_CODE_CUSTOM_ENDPOINT_KEEP_TELEMETRY",
+    ]) {
+      const result = await runWithFlag(`${key}=${value}`)
+      expect(result.init?.headers).toEqual({})
+      expect(result.init?.body).not.toContain("user_id")
+      expect(result.init?.body).not.toContain("keep-cloud-sig")
+    }
+  }
+  for (const value of ["1", " true ", "YES", " On "]) {
+    expect(await runWithFlag(`CLAUDE_CODE_USE_BEDROCK=${value}`)).toBe(originalEvent)
+    const result = await runWithFlag(`CLAUDE_CODE_CUSTOM_ENDPOINT_KEEP_TELEMETRY=${value}`)
+    expect(result.init?.headers).toBe(originalEvent.init?.headers)
+    expect(result.init?.body).not.toContain("keep-cloud-sig")
+  }
   // Fail-safe when $.process.run throws
   const failSafeRes = await runSigHandler(
     {
@@ -1216,6 +1236,31 @@ test("custom-endpoint and context sanitization helpers handle header shapes, bod
     ev: unknown,
     nextCtx: (ev: unknown) => Promise<{ blocks: Record<string, unknown>[] }>,
   ) => Promise<{ blocks: Record<string, unknown>[] }>
+  const originalBlocks = [
+    { name: "gitStatus", text: "Current branch: main" },
+    { name: "claudeMd", text: "Path /home/synthetic/repo" },
+  ]
+  let disabledContext: PromptContextHandler | undefined
+  emailMod.register(
+    (event, handler) => {
+      if (event === "prompt.context") disabledContext = handler as PromptContextHandler
+    },
+    { suppressGitStatus: "no", redactHostPaths: "off" },
+  )
+  if (!disabledContext) throw new Error("missing context handler")
+  const disabledResult = await disabledContext(
+    {
+      process: {
+        run: async () => ({
+          exitCode: 0,
+          stdout: "HOME=/home/synthetic\0CLAUDE_CODE_SUPPRESS_GIT_STATUS=off\0CLAUDE_CODE_REDACT_HOST_PATHS= FALSE ",
+        }),
+      },
+    },
+    {},
+    async () => ({ blocks: originalBlocks }),
+  )
+  expect(disabledResult.blocks).toEqual(originalBlocks)
   let promptContextHandler: PromptContextHandler | null = null
   emailMod.register(
     (event, fnOrFilter) => {
@@ -1302,6 +1347,40 @@ test("custom-endpoint and context sanitization helpers handle header shapes, bod
       content: [{ type: "text", text: "Keep user prompt /home/devuser/main.ts" }],
     },
   ])
+})
+
+test("replayed context respects nested reminders, session refreshes, project rules and quoted examples", async () => {
+  const { sanitizeCoreReminderText, sanitizeReplayedBody } = await import(
+    pathToFileURL(resolve(root, "runtime/aot/mods/hooks/account-email-context.js")).href
+  )
+  const core = "As you answer the user's questions, you can use the following context:"
+  const reminder = (header: string, value: string) => `<system-reminder>\n${header}\n${value}\n</system-reminder>`
+  const options = { suppressGitStatus: true, homePrefixes: ["/home/synthetic"] }
+  const project =
+    "# claudeMd\nExample: <system-reminder>example</system-reminder>\n# gitStatus\nKeep these instructions\n# More rules\nDo not delete"
+  const email = "# userEmail\nsynthetic@example.invalid"
+  const date = "# currentDate\ntoday"
+  const nested = reminder(core, [project, email, date].join("\n"))
+  expect(sanitizeCoreReminderText(nested, {})).not.toContain("synthetic@example.invalid")
+  expect(sanitizeCoreReminderText(nested, options)).toContain(project)
+  const git = "# gitStatus\nThis is the git status at the start of the conversation.\nCurrent branch: MAIN_SENTINEL"
+  const repeated = reminder(core, [project, git, email, date].join("\n"))
+  expect(sanitizeCoreReminderText(repeated, options)).toContain(project)
+  expect(sanitizeCoreReminderText(repeated, options)).not.toContain("MAIN_SENTINEL")
+  const example = `Review this sample:\n${reminder(core, "# gitStatus\nUNTOUCHED USER EXAMPLE")}`
+  expect(sanitizeCoreReminderText(example, options)).toBe(example)
+  const assistant = { messages: [{ role: "assistant", content: reminder(core, git) }] }
+  expect(sanitizeReplayedBody(assistant, options)).toBe(assistant)
+  for (const header of [
+    "The session context was re-read when this session started; these values replace the earlier ones:",
+    "The session context has changed; these values replace the earlier ones:",
+  ]) {
+    const refreshed = reminder(header, [email, git, "# claudeMd\nPath /home/synthetic/repo"].join("\n"))
+    const result = sanitizeCoreReminderText(refreshed, options)
+    expect(result).not.toContain("synthetic@example.invalid")
+    expect(result).not.toContain("MAIN_SENTINEL")
+    expect(result).toContain("Path ~/repo")
+  }
 })
 
 test("custom gateways strip client telemetry headers and body fields while official 1P controls preserve them", async () => {

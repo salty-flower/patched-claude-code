@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "kind": "aot-maintainer-admission-acknowledgement",
   "date": "2026-12-30",
-  "sourceCommit": "3e50619283ac60142b9aa2abd78b688468413fe2",
-  "sourceTreeSha256": "88071de54e1e6330d1cbae2059e25d1652d57a97691c56b6a37807144ed0d638",
+  "sourceCommit": "c7482c37d59882938ae868b9c13f837d1e961231",
+  "sourceTreeSha256": "bb5e83b102576de7686f4ea976711b00f01196d49c8a853729df2b87f4c2714e",
   "target": {
     "version": "2.1.358",
     "platform": "darwin-arm64",
@@ -15,7 +15,7 @@
   },
   "oracleReceipt": {
     "path": "docs/records/2026-12-29-aot-darwin-oracle-receipt.json",
-    "sha256": "364b2f6e177856a0f421de6dbefd8491754d575653bd4267719f823bebabab1d"
+    "sha256": "022a0eb5e27dfdded889c7d17db972ad1d472cd5042dea4415fcf640b2ee78e9"
   },
   "aotEdits": 256,
   "patches": 14,

@@ -16,6 +16,7 @@ import {
   formatXrayScorecard,
   inspectBinaryXray,
   LINUX_PROBE_CAVE_BYTES,
+  replayBaseline,
   resolveAllowedSnis,
   resolveDefaultXrayBinary,
   shouldUseAnsiColor,
@@ -229,6 +230,8 @@ describe("X-Ray telemetry classification, leak detectors, baseline drift, and se
           ],
         },
       ],
+      novelField: true,
+      metadata: { novelKey: "sample" },
     }
     const bodyStr = JSON.stringify(bodyObj)
     const rawHttp = [
@@ -292,6 +295,16 @@ describe("X-Ray telemetry classification, leak detectors, baseline drift, and se
       expect(codes0).toContain("baseline_drift")
       expect(r0?.classification.baselineDrift?.addedHeaders).toContain("x-claude-code-wiggly-dove")
       expect(r0?.classification.baselineDrift?.addedContextSections).toContain("userEmail")
+      if (!r0?.classification.baselineDrift) throw new Error("Missing baseline comparison")
+      expect(r0.bodyPreview).not.toContain("novelKey")
+      expect(replayBaseline(baseline, r0).baselineDrift).toEqual(r0.classification.baselineDrift)
+      const legacy = structuredClone(r0)
+      delete legacy.classification.identity.topLevelKeys
+      delete legacy.classification.identity.metadataKeys
+      const comparison = replayBaseline(baseline, legacy)
+      expect(comparison.baselineDrift.addedTopLevelKeys).toContain("novelField")
+      expect(comparison.baselineDrift.addedMetadataKeys).toContain("novelKey")
+      expect(comparison.driftParts.join(" ")).toContain("Incomplete recording")
     }
 
     // Second request had no SSNI -> missing_sni alert
@@ -536,7 +549,11 @@ describe("CLI subcommands: inspect, replay (.bin & .jsonl), and watch (--no-foll
       }
       expect(run("watch", "--no-follow")).not.toContain("private-")
       expect(run("replay", "--raw-secrets", "--json")).toContain("private-header")
-      expect(run("replay", "--json", "--sentinel", "VISIBLE_CANARY")).toContain("sentinel_leak")
+      const flagged = JSON.parse(run("replay", "--json", "--sentinel", "VISIBLE_CANARY"))
+      expect(flagged.events[1].classification.leaks.sentinelHits).toEqual([
+        { sentinel: "VISIBLE_CANARY", location: "body" },
+      ])
+      expect(flagged.events[1].maxSeverity).toBe("high")
       for (const allow of [false, true]) {
         const text = run("replay", "--json", "-o", output, ...(allow ? ["--allow-sni", "exchange.invalid"] : []))
         expect(text).not.toContain("private-")

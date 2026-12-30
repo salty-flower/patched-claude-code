@@ -34,6 +34,7 @@ import {
   inspectBinaryXray,
   isAllowedSni,
   isBunAotBinary,
+  maxFindingSeverity,
   redactXrayEvent,
   replayBaseline,
   resolveAllowedSnis,
@@ -828,14 +829,22 @@ function applyReplayOverridesToJsonlEvents(
       if (allowedSnis) {
         classification.leaks.unexpectedSni = ev.sni && !isAllowedSni(ev.sni, allowedSnis) ? ev.sni : undefined
       }
-      for (const s of opts.sentinels) {
-        const hay = `${ev.path}\n${JSON.stringify(ev.headers)}\n${ev.bodyPreview}`
-        if (hay.includes(s)) {
+      classification.leaks.sentinelHits = [...classification.leaks.sentinelHits]
+      for (const s of new Set(opts.sentinels)) {
+        const locations = []
+        if (ev.path.includes(s)) locations.push("url")
+        for (const [key, value] of Object.entries(ev.headers)) {
+          if (key.includes(s) || value.includes(s)) locations.push(`header:${key.toLowerCase()}`)
+        }
+        if (ev.bodyPreview.includes(s)) locations.push("body")
+        for (const location of locations) {
+          if (classification.leaks.sentinelHits.some((hit) => hit.sentinel === s && hit.location === location)) continue
+          classification.leaks.sentinelHits.push({ sentinel: s, location })
           nextFindings.push({
             severity: "high",
             category: "leak",
             code: "sentinel_leak",
-            title: `[ALERT: SENTINEL LEAK] ${JSON.stringify(s)} matched during replay`,
+            title: `[ALERT: SENTINEL LEAK] ${JSON.stringify(s)} in ${location}`,
             detail: `Custom sentinel matched on ${ev.normalizedEndpoint}`,
           })
         }
@@ -853,13 +862,7 @@ function applyReplayOverridesToJsonlEvents(
           })
         }
       }
-      const maxSev = nextFindings.some((f) => f.severity === "high")
-        ? "high"
-        : nextFindings.some((f) => f.severity === "warn")
-          ? "warn"
-          : nextFindings.some((f) => f.severity === "info")
-            ? "info"
-            : "clean"
+      const maxSev = maxFindingSeverity(nextFindings)
       nonSummary.push({ ...ev, classification, maxSeverity: maxSev, findings: nextFindings })
     } else {
       nonSummary.push(ev)

@@ -974,7 +974,8 @@ const HARNESS_DRIVER_JS = `
           return {
             kind: 13,
             arg0: {
-              isCompromised: process.env.PCC_KC_COMPROMISED === "1",
+              // The native saver checks the lock at mutation time.
+              isCompromised: () => process.env.PCC_KC_COMPROMISED === "1",
               postedRefreshToken: process.env.PCC_KC_POSTED_REFRESH ?? "",
               refreshedTokens: {
                 accessToken: process.env.PCC_KC_ACCESS ?? "synthetic-cas-refresh-access",

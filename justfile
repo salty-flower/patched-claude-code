@@ -213,8 +213,11 @@ aot-darwin-functional-test: aot-darwin-verify
 aot-darwin-keychain-test: aot-darwin-verify
   bun test ./tools/test/aot-darwin-keychain.test.ts
 
-aot-darwin-test: aot-darwin-probe aot-darwin-build aot-darwin-verify
-  bun test ./tools/test/aot-per-model-prepare-options.test.ts ./tools/test/aot-tls-probe.test.ts ./tools/test/aot-xray.test.ts ./tools/test/aot/xray-privacy.test.ts ./tools/test/aot-egress-gate.test.ts ./tools/test/aot-darwin-privacy.test.ts ./tools/test/aot-darwin-functional.test.ts ./tools/test/aot-darwin-keychain.test.ts
+aot-darwin-controls: aot-darwin-probe aot-darwin-build aot-darwin-verify
+  bun test ./tools/test/aot-per-model-prepare-options.test.ts ./tools/test/aot-tls-probe.test.ts ./tools/test/aot-xray.test.ts ./tools/test/aot/xray-privacy.test.ts ./tools/test/aot-egress-gate.test.ts
+
+aot-darwin-test: aot-darwin-controls
+  bun test ./tools/test/aot-darwin-privacy.test.ts ./tools/test/aot-darwin-functional.test.ts ./tools/test/aot-darwin-keychain.test.ts
 
 aot-darwin-obligation-evidence output="dist/patch-obligation-evidence/2.1.358/darwin-arm64-aot.json":
   bun tools/patch/aot-darwin-admission-proposal.ts evidence --output {{quote(output)}}

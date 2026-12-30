@@ -271,8 +271,8 @@ jobs:
         run: |
           bun -e 'import { target } from "./tools/patch/aot-linux"; import { stageAotStock } from "./tools/patch/aot/engine"; await stageAotStock(target)'
 
-      - name: Run Darwin arm64 native tests
-        run: just aot-darwin-test
+      - name: Build Darwin arm64 and run controls outside the oracle suites
+        run: just aot-darwin-controls
 
       - name: Collect Darwin oracle evidence
         run: |

@@ -75,7 +75,7 @@ test("manual Darwin CI runs native verification and uploads only the matching or
   expect(job).toContain("persist-credentials: false")
   const stages = [
     "await stageAotStock(target)",
-    "just aot-darwin-test",
+    "just aot-darwin-controls",
     "just aot-darwin-obligation-evidence",
     ".sourceCommit == $sha",
     ".skippedOracleIds == []",
@@ -93,6 +93,14 @@ test("manual Darwin CI runs native verification and uploads only the matching or
   expect(upload).toContain("if-no-files-found: error")
   expect(job).not.toContain("just aot-darwin-admission")
   expect(job).not.toContain("just aot-package")
+  const recipes = readFileSync(join(ROOT, "justfile"), "utf8")
+  expect(recipes).toContain("aot-darwin-controls: aot-darwin-probe aot-darwin-build aot-darwin-verify")
+  expect(recipes).toContain("aot-darwin-test: aot-darwin-controls")
+  const collector = readFileSync(join(ROOT, "tools/patch/aot-darwin-admission-proposal.ts"), "utf8")
+  const suites = collector.match(/export const DARWIN_ORACLE_SUITES = \[([\s\S]*?)\] as const/)?.[1]
+  for (const suite of ["keychain", "privacy", "functional"]) {
+    expect(suites).toContain(`tools/test/aot-darwin-${suite}.test.ts`)
+  }
 })
 
 test("ci routes AOT source, lockfile, admission, release docs, and workflow edits through full verification", () => {
